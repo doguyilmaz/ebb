@@ -32,4 +32,9 @@ public struct ImageCatalogComparisonResult: Sendable {
         if index < 0 { return comparison.ranked.contains { $0.candidate == source } }
         return comparison.ranked[index].candidate == source
     }
+
+    package func comparison(forCandidate path: String) -> ImageSimilarityComparison? {
+        guard let index = positionsByPath[path], index >= 0 else { return nil }
+        return comparison.ranked[index]
+    }
 }

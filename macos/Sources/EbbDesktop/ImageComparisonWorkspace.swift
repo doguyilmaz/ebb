@@ -25,8 +25,10 @@ struct ImageComparisonWorkspace: View {
     private var page: Int { choices.pdfPage(in: result) }
     var body: some View {
         let rows = projection.rows
-        let selection = projection.selectedIndex(for: choices.selectedPath)
-        let selected = selection.map { rows[$0] }
+        let selected = choices.comparedCandidate(in: result)
+        let comparedPath = selected?.candidate.path
+        let selection = comparedPath.flatMap(projection.index(for:))
+        let outsideFilter = comparedPath != nil && selection == nil
         let reference = result.comparison.reference.selectingPage(page)
         let candidate = selected?.candidate.selectingPage(page)
         let pdfRequest = isPDF ? PDFComparisonPreviewRequest(resultID: result.id, reference: reference, candidate: candidate) : nil
@@ -50,9 +52,20 @@ struct ImageComparisonWorkspace: View {
             HStack(spacing: 0) {
                 if !choices.expanded {
                     VStack(alignment: .leading, spacing: 12) {
-                        HStack { Text("Closest first").font(EbbTheme.heading); Spacer(); Text(rows.count.formatted()).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary) }
+                        HStack(spacing: 6) {
+                            Text(outsideFilter ? "Outside this filter" : "Closest first").font(EbbTheme.heading).lineLimit(1)
+                                .accessibilityLabel(outsideFilter ? "Compared file outside this filter" : "Closest first")
+                            Spacer(minLength: 0)
+                            Text(rows.count.formatted()).font(EbbTheme.caption).monospacedDigit().foregroundStyle(EbbTheme.secondary)
+                        }
                         EbbSearchField(prompt: "Filter " + items, text: $choices.filter)
-                        ImageCandidateList(projection: projection, choices: choices, isPDF: isPDF)
+                        ImageCandidateList(projection: projection, comparedPath: comparedPath, choices: choices, isPDF: isPDF)
+                            .overlay(alignment: .topLeading) {
+                                if rows.isEmpty && !projection.query.isEmpty {
+                                    Text("No matches for this filter").font(EbbTheme.body)
+                                        .foregroundStyle(EbbTheme.secondary).padding(.top, 8)
+                                }
+                            }
                     }.padding(16).frame(width: listWidth)
                     Divider()
                 }
@@ -62,8 +75,15 @@ struct ImageComparisonWorkspace: View {
                         Spacer(minLength: 8)
                         if let selection {
                             DuplicateComparisonNavigation(subject: .candidate, position: selection + 1, count: rows.count) {
-                                choices.stepCandidate(forward: $0, in: projection)
+                                choices.stepCandidate(forward: $0, in: projection, result: result)
                             }
+                        } else if outsideFilter {
+                            Button("Show in results") { choices.showComparedCandidate(in: projection, result: result) }
+                                .buttonStyle(EbbButtonStyle(tone: .quiet)).fixedSize()
+                                .help("Clear the filter and show the compared file in the list")
+                                .accessibilityLabel("Show compared file in results")
+                                .accessibilityHint("Clears the filter and opens the results list.")
+                                .accessibilityIdentifier("duplicates.show-compared-result")
                         }
                         if let count = result.comparison.pdfPageCount {
                             pageControls(count: count, showing: shownPage, largestChange: selected?.largestDifferencePage)

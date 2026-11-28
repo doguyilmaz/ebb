@@ -22,9 +22,4 @@ struct ImageCandidateProjection {
     }
 
     func index(for path: String) -> Int? { indicesByPath[path] }
-
-    func selectedIndex(for path: String?) -> Int? {
-        guard !rows.isEmpty else { return nil }
-        return path.flatMap(index(for:)) ?? rows.startIndex
-    }
 }

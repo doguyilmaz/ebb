@@ -4,6 +4,7 @@ import SwiftUI
 
 struct ImageCandidateList: NSViewRepresentable {
     let projection: ImageCandidateProjection
+    let comparedPath: String?
     @ObservedObject var choices: ImageSearchChoices
     var isPDF = false
     func makeCoordinator() -> ImageCandidateListCoordinator { .init(choices: choices) }
@@ -11,6 +12,7 @@ struct ImageCandidateList: NSViewRepresentable {
         let table = NativeFileTableView()
         table.headerView = nil; table.rowHeight = 72; table.intercellSpacing = .zero
         table.backgroundColor = .clear; table.allowsMultipleSelection = false; table.focusRingType = .none
+        table.allowsEmptySelection = true
         table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
         let column = NSTableColumn(identifier: .init("image")); column.minWidth = 120; column.width = 280; column.maxWidth = 3000; column.resizingMask = [.autoresizingMask]
         table.addTableColumn(column); table.delegate = context.coordinator; table.dataSource = context.coordinator
@@ -22,5 +24,5 @@ struct ImageCandidateList: NSViewRepresentable {
         context.coordinator.table = table
         return scroll
     }
-    func updateNSView(_ scroll: NSScrollView, context: Context) { context.coordinator.update(projection) }
+    func updateNSView(_ scroll: NSScrollView, context: Context) { context.coordinator.update(projection, comparedPath: comparedPath) }
 }

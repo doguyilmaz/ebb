@@ -15,8 +15,7 @@ extension EbbStore {
         guard !choices.choosing, case .ready(let result) = owner.phase, owner.canLoadPreviews(for: result.id),
               choices.folder == result.summary.root, choices.reference == result.comparison.reference.path,
               result.comparison.reference.stamp != nil else { return nil }
-        let projection = choices.projection(for: result)
-        let candidate = projection.selectedIndex(for: choices.selectedPath).map { projection.rows[$0].candidate }
+        let candidate = choices.comparedCandidate(in: result)?.candidate
         return VisualExactSearch(resultID: result.id, mode: duplicateMode, folder: result.summary.root,
             reference: result.comparison.reference, candidate: candidate?.stamp == nil ? nil : candidate,
             exactRevision: duplicateChoices.resultRevision, replacesResult: displayedDuplicates?.result != nil)

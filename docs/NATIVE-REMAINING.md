@@ -997,6 +997,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 5. Duplicate discovery and comparison — partial
 
+- [x] Build 847 holds the current visual pair while filtering photo or PDF results. The results list can reveal the exact comparison again, and exact-copy search uses the file shown in the preview. [Comparison and verification](qa/native-visual-filter-847.md).
+
 - [x] Build 836 compares both full paths, exact local modification times and review roles in one sheet. The signed PNG, PDF and data-file replays retain the current workspace and verify the exact kept and reviewed paths, including a keeper swap. [Light and dark captures and review checks](qa/native-duplicate-file-details-836.md).
 - [ ] Verify Escape dismissal of exact-copy Details with physical keyboard input and spoken VoiceOver. Done works in both appearances. Injected Escape was intermittent in 836. [Replay limits](qa/native-duplicate-file-details-836.md#verification).
 

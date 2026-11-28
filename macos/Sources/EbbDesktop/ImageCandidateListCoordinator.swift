@@ -9,7 +9,7 @@ final class ImageCandidateListCoordinator: NSObject, NSTableViewDataSource, NSTa
     private var rankWidth: CGFloat = 24
     private var updating = false
     init(choices: ImageSearchChoices) { self.choices = choices }
-    func update(_ projection: ImageCandidateProjection) {
+    func update(_ projection: ImageCandidateProjection, comparedPath: String?) {
         guard let table else { return }
         updating = true; defer { updating = false }
         let previous = self.projection
@@ -32,11 +32,14 @@ final class ImageCandidateListCoordinator: NSObject, NSTableViewDataSource, NSTa
                 revealSelection = true
             }
         }
-        let selected = projection.selectedIndex(for: choices.selectedPath)
+        let selected = comparedPath.flatMap(projection.index(for:))
         let indexes = selected.map { IndexSet(integer: $0) } ?? IndexSet()
         let selectionChanged = table.selectedRowIndexes != indexes
         if selectionChanged { table.selectRowIndexes(indexes, byExtendingSelection: false) }
-        if let selected, revealSelection || (selectionChanged && !changed) { table.scrollRowToVisible(selected) }
+        if let selected, let comparedPath {
+            let restoredToList = changed && previous?.index(for: comparedPath) == nil
+            if revealSelection || restoredToList || (selectionChanged && !changed) { table.scrollRowToVisible(selected) }
+        }
     }
     func numberOfRows(in tableView: NSTableView) -> Int { projection?.rows.count ?? 0 }
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { NativeFileRowView() }

@@ -173,6 +173,7 @@ final class ImageSearchLayoutTests: XCTestCase {
         store.imageChoices.filter = "0100"
         host.layoutSubtreeIfNeeded()
         XCTAssertEqual(table.numberOfRows, 1)
+        XCTAssertEqual(table.selectedRow, -1)
         XCTAssertLessThanOrEqual(store.imageChoices.previews.decodedBytes, 32 * 1_048_576)
         await store.stop()
     }
@@ -189,7 +190,7 @@ final class ImageSearchLayoutTests: XCTestCase {
         let labels = try RenderedViewText.frames(in: host, labels: [label])
         XCTAssertNotNil(labels[label], "The enlarged comparison needs a way to choose another candidate.")
         let projection = choices.projection(for: result)
-        choices.stepCandidate(forward: true, in: projection)
+        choices.stepCandidate(forward: true, in: projection, result: result)
         XCTAssertEqual(choices.selectedPath, result.comparison.ranked[index + 1].candidate.path)
         XCTAssertEqual(choices.projection(for: result).id, projection.id)
         choices.expanded = false
@@ -209,21 +210,102 @@ final class ImageSearchLayoutTests: XCTestCase {
         choices.selectCandidate(at: 250, in: all)
         let initial = choices.selectedPath
         choices.filter = "edit 000"
-        choices.stepCandidate(forward: true, in: all)
+        choices.stepCandidate(forward: true, in: all, result: result)
         XCTAssertEqual(choices.selectedPath, initial)
 
         let filtered = choices.projection(for: result)
         XCTAssertEqual(filtered.rows.count, 9)
-        XCTAssertEqual(filtered.selectedIndex(for: choices.selectedPath), 0)
-        choices.stepCandidate(forward: false, in: filtered)
+        XCTAssertEqual(choices.comparedCandidate(in: result)?.candidate.path, initial)
+        XCTAssertNil(initial.flatMap(filtered.index(for:)))
+        choices.stepCandidate(forward: false, in: filtered, result: result)
         XCTAssertEqual(choices.selectedPath, initial)
-        choices.stepCandidate(forward: true, in: filtered)
+        choices.stepCandidate(forward: true, in: filtered, result: result)
+        XCTAssertEqual(choices.selectedPath, initial)
+        choices.selectCandidate(at: 0, in: filtered)
+        choices.stepCandidate(forward: true, in: filtered, result: result)
         XCTAssertEqual(choices.selectedPath, filtered.rows[1].candidate.path)
         let chosen = choices.selectedPath
         choices.selectCandidate(at: 250, in: all)
         XCTAssertEqual(choices.selectedPath, chosen)
         choices.filter = ""
-        XCTAssertEqual(choices.projection(for: result).selectedIndex(for: chosen), 1)
+        XCTAssertEqual(chosen.flatMap(choices.projection(for: result).index(for:)), 1)
+    }
+
+    func testPhotoFilterKeepsThePairAndRevealsTheExactCandidateAgain() async throws {
+        for dark in [false, true] {
+            let (store, _) = try await ImageSearchLayoutFixture.store(count: 300)
+            let choices = store.imageChoices
+            let result = try XCTUnwrap(store.imageSearch.phase.displayed)
+            let index = 149
+            let compared = result.comparison.ranked[index].candidate
+            choices.selectedPath = compared.path
+            choices.previews.insert(try ImageSearchLayoutFixture.image(1), detail: "512 × 384", for: compared)
+            store.engineCapabilities.insert("verified-folder-reference-v1")
+            let (host, window) = mount(store, width: 900, dark: dark)
+            defer { window.contentView = nil }
+            let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first)
+            let before = table.enclosingScrollView!.frame
+            let mode = dark ? "dark" : "light"
+            try render(host, "visual-unfiltered-\(mode)")
+            choices.filter = "edit 000"
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(table.numberOfRows, 9)
+            XCTAssertEqual(table.selectedRow, -1)
+            XCTAssertEqual(table.enclosingScrollView!.frame, before)
+            XCTAssertEqual(store.visualExactSearch()?.candidate, compared)
+            let labels = ["edit 0150", "Outside this filter", "Show in results"]
+            let filtered = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { XCTAssertNotNil(filtered[label], label) }
+            try render(host, "visual-filtered-\(mode)")
+
+            choices.filter = "nothing matches this query"
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(table.numberOfRows, 0)
+            XCTAssertEqual(store.visualExactSearch()?.candidate, compared)
+            let empty = try RenderedViewText.frames(in: host, labels: ["edit 0150", "No matches for this filter"])
+            XCTAssertNotNil(empty["edit 0150"])
+            XCTAssertNotNil(empty["No matches for this filter"])
+
+            choices.filter = "edit 000"
+            host.layoutSubtreeIfNeeded()
+            let projection = choices.projection(for: result)
+            choices.showComparedCandidate(in: projection, result: result)
+            host.layoutSubtreeIfNeeded()
+            XCTAssertTrue(choices.filter.isEmpty)
+            XCTAssertEqual(table.selectedRow, index)
+            XCTAssertTrue(table.visibleRect.intersects(table.rect(ofRow: index)))
+            XCTAssertEqual(store.visualExactSearch()?.candidate, compared)
+            await store.stop()
+        }
+    }
+
+    func testPDFFilterKeepsTheCandidateAndCurrentPageInTheExpandedView() throws {
+        let request = ImageCatalogRequest(id: "pdf-filtered", path: ImageSearchLayoutFixture.folder, kind: .pdf)
+        let result = ImageSearchLayoutFixture.result(request, count: 30)
+        for scheme in [ColorScheme.light, .dark] {
+            let choices = ImageSearchChoices()
+            let all = choices.projection(for: result)
+            choices.selectCandidate(at: 19, in: all)
+            choices.selectPDFPage(7, in: result)
+            choices.expanded = true
+            choices.filter = "edit 000"
+            let projection = choices.projection(for: result)
+            let view = ImageComparisonWorkspace(result: result, projection: projection, choices: choices,
+                                                owner: ImageSearch(), reveal: { _ in })
+                .environment(\.colorScheme, scheme).background(EbbTheme.paper)
+            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 852, height: 470),
+                appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let labels = ["edit 0020", "Show in results", "Page 7 of 12"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label))) }
+            try render(host, "pdf-filtered-expanded-\(scheme == .dark ? "dark" : "light")")
+            choices.showComparedCandidate(in: projection, result: result)
+            XCTAssertFalse(choices.expanded)
+            XCTAssertTrue(choices.filter.isEmpty)
+            XCTAssertEqual(choices.pdfPage(in: result), 7)
+            XCTAssertEqual(choices.selectedPath, result.comparison.ranked[19].candidate.path)
+        }
     }
 
     func testPdfCandidateAndPageControlsStayInPlaceWhenTheChangeHintAppears() throws {
@@ -248,7 +330,7 @@ final class ImageSearchLayoutTests: XCTestCase {
             let originalCandidate = try RenderedViewPixels.bytes(in: host, region: candidatePrefix)
             let pageRegion = try XCTUnwrap(first["Page 1 of 12"]).insetBy(dx: -3, dy: -3)
             let originalPage = try RenderedViewPixels.bytes(in: host, region: pageRegion)
-            choices.stepCandidate(forward: true, in: projection)
+            choices.stepCandidate(forward: true, in: projection, result: result)
             host.layoutSubtreeIfNeeded()
             let next = try RenderedViewText.frames(in: host, labels: ["Candidate 2 of 2", "Page 1 of 12", "Page changes", "Taller means more change"])
             let candidate = try XCTUnwrap(next["Candidate 2 of 2"])

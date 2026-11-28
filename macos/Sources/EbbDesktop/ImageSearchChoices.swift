@@ -33,9 +33,21 @@ final class ImageSearchChoices: ObservableObject {
         return projection
     }
 
-    func stepCandidate(forward: Bool, in projection: ImageCandidateProjection) {
-        guard let index = projection.selectedIndex(for: selectedPath) else { return }
+    func comparedCandidate(in result: ImageCatalogComparisonResult) -> ImageSimilarityComparison? {
+        selectedPath.flatMap(result.comparison(forCandidate:)) ?? result.comparison.ranked.first
+    }
+
+    func stepCandidate(forward: Bool, in projection: ImageCandidateProjection, result: ImageCatalogComparisonResult) {
+        guard projection.resultID == result.id, let path = comparedCandidate(in: result)?.candidate.path,
+              let index = projection.index(for: path) else { return }
         selectCandidate(at: index + (forward ? 1 : -1), in: projection)
+    }
+
+    func showComparedCandidate(in projection: ImageCandidateProjection, result: ImageCatalogComparisonResult) {
+        guard projected?.id == projection.id, projection.resultID == result.id, projection.query == filter,
+              let path = comparedCandidate(in: result)?.candidate.path, projection.index(for: path) == nil else { return }
+        filter = ""
+        expanded = false
     }
 
     func selectCandidate(at index: Int, in projection: ImageCandidateProjection) {
