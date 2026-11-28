@@ -9,6 +9,7 @@ struct BrewPackageInspector: View {
     var needsRead = false
     var inventoryShowsEarlierRead = false
     var activity: BrewPackageActivity?
+    var recentChange: BrewLastPackageChange?
     var reveal: (String) -> Void = { _ in }
     var manage: (BrewPackageOperation) -> Void = { _ in }
     let review: () -> Void
@@ -61,9 +62,15 @@ struct BrewPackageInspector: View {
             .id(package.id)
             WorkspaceDivider()
             HStack(spacing: 12) {
-                Text(footerTitle).font(EbbTheme.caption)
-                    .foregroundStyle(needsRead || waitingUpdate != nil ? EbbTheme.warning : EbbTheme.secondary)
-                    .lineLimit(2).help(footerTitle)
+                VStack(alignment: .leading, spacing: 4) {
+                    if let recentChange {
+                        BrewLastPackageChangeButton(change: recentChange, title: resultTitle(recentChange))
+                            .id(recentChange.id)
+                    }
+                    Text(footerTitle)
+                        .foregroundStyle(needsRead || waitingUpdate != nil ? EbbTheme.warning : EbbTheme.secondary)
+                        .lineLimit(recentChange == nil ? 2 : 1).help(footerTitle)
+                }.font(EbbTheme.caption)
                 Spacer(minLength: 12)
                 Menu("Manage…") {
                     if package.pinned == true { Button("Allow Homebrew updates…") { manage(.unpin) }.disabled(!package.canUnpin) }
@@ -79,6 +86,11 @@ struct BrewPackageInspector: View {
     }
 
     private var canChange: Bool { enabled && installed && !needsRead }
+    private func resultTitle(_ change: BrewLastPackageChange) -> String {
+        if let heading = change.heading { return "Last result · " + heading }
+        return change.needsAttention ? "Last result · Needs attention" : "Last result…"
+    }
+
     private var waitingUpdate: BrewUpgradeBlock? { installed ? package.reportedUpgradeBlock : nil }
     private var footerTitle: String {
         if needsRead { return "Read inventory again to review a change" }

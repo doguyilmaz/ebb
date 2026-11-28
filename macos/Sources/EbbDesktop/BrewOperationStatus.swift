@@ -23,8 +23,19 @@ struct BrewOperationStatus: View {
                 Button("View package") { showPackage(package.id) }.buttonStyle(.borderless)
                     .foregroundStyle(EbbTheme.tide).help(package.name)
             }
-            if let phase = state.phase {
-                BrewExecutionSteps(phase: phase, stopping: state.work == .stopping)
+            if state.phase != nil || state.workInstallation != nil {
+                VStack(alignment: .trailing, spacing: 4) {
+                    if let phase = state.phase {
+                        BrewExecutionSteps(phase: phase, stopping: state.work == .stopping)
+                    }
+                    if let installation = state.workInstallation {
+                        Label(installation.rawValue, systemImage: "externaldrive")
+                            .font(EbbTheme.caption)
+                            .foregroundStyle(EbbTheme.secondary)
+                            .accessibilityLabel("Homebrew operation installation \(installation.rawValue)")
+                    }
+                }
+                .fixedSize()
             }
             ZStack(alignment: .trailing) {
                 if state.error != nil {
@@ -71,7 +82,7 @@ struct BrewOperationStatus: View {
         }
         switch phase {
         case .validating: return "Checking the package and setup."
-        case .applying: return "Installed inventory checked next."
+        case .applying: return "Checking installed versions next."
         case .checkingInventory: return "Showing the previous inventory."
         }
     }

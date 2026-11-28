@@ -13,7 +13,7 @@ struct HomebrewInteractionControls: View {
                 Text("Version stays the same").tag("unchanged")
                 Text("Command fails").tag("command-failure")
                 Text("Inventory check fails").tag("follow-up-failure")
-            }.frame(width: 250).disabled(state.isRunning)
+            }.pickerStyle(.segmented).frame(width: 440).disabled(state.isRunning)
             Text(fixture.phaseLabel).font(.system(size: 12))
             Spacer(minLength: 0)
             Button("Next phase") { fixture.advance() }.disabled(!fixture.waiting)

@@ -5,6 +5,7 @@ import Foundation
 @MainActor
 final class BrewState: ObservableObject {
     static let installationPreferenceKey = "brew.preferredInstallation"
+    private static let recentPackageLimit = 32
 
     private enum InventoryRecovery {
         case read
@@ -76,11 +77,12 @@ final class BrewState: ObservableObject {
     private var owner: UUID?
     private(set) var activePackageName: String?
     private(set) var operationPackage: BrewPackage?
+    private(set) var workInstallation: BrewInstallation?
     private(set) var packageResultHeading: String?
     private(set) var upgradeResult: BrewUpgradeResult?
     private var inventoryExecutable: String?
     private var inventoryRecovery: [String: InventoryRecovery] = [:]
-    private var lastPackageChanges: [BrewInstallation: BrewLastPackageChange] = [:]
+    private var recentPackageChanges: [BrewInstallation: [BrewLastPackageChange]] = [:]
     private var lastAppPackageChanges: [BrewInstallation: BrewLastPackageChange] = [:]
     private var observedConfirmation: Bool?
     private var feedbackBeforePreparation: FeedbackBeforePreparation?
@@ -91,7 +93,7 @@ final class BrewState: ObservableObject {
     var isReadingOperationResult: Bool { phase == .checkingInventory || readingVerification != nil }
     var needsResultVerification: Bool { currentRecovery?.verification != nil }
     var resultConfirmed: Bool? { observedConfirmation ?? upgradeResult?.confirmed }
-    var lastPackageChange: BrewLastPackageChange? { selectedInstallation.flatMap { lastPackageChanges[$0] } }
+    var lastPackageChange: BrewLastPackageChange? { selectedInstallation.flatMap { recentPackageChanges[$0]?.first } }
     var lastAppPackageChange: BrewLastPackageChange? { selectedInstallation.flatMap { lastAppPackageChanges[$0] } }
     var isRunning: Bool { owner != nil }
     var selected: BrewPackage? {
@@ -108,9 +110,16 @@ final class BrewState: ObservableObject {
     private func inspectablePackage(_ id: String) -> BrewPackage? {
         if let installed = installedPackage(id) { return installed }
         if let operationPackage, operationPackage.id == id { return operationPackage }
-        if let lastPackageChange, lastPackageChange.package.id == id { return lastPackageChange.package }
-        if let lastAppPackageChange, lastAppPackageChange.package.id == id { return lastAppPackageChange.package }
-        return nil
+        return recentChange(for: id)?.package
+    }
+
+    func recentChange(for id: String) -> BrewLastPackageChange? {
+        guard let installation = selectedInstallation else { return nil }
+        if let change = recentPackageChanges[installation]?.first(where: { $0.package.id == id }) {
+            return change
+        }
+        let lastAppChange = lastAppPackageChanges[installation]
+        return lastAppChange?.package.id == id ? lastAppChange : nil
     }
 
     func needsResultVerification(in installation: BrewInstallation) -> Bool {
@@ -193,7 +202,7 @@ final class BrewState: ObservableObject {
     }
     func switchInstallation(_ installation: BrewInstallation) async {
         guard review == nil, installations.contains(installation), selectedInstallation != installation else { return }
-        await run(.reading) {
+        await run(.reading, installation: installation) {
             try await self.chooseInstallation(installation)
             self.installationToRestore = nil
             self.preferences?.set(installation.rawValue, forKey: Self.installationPreferenceKey)
@@ -271,6 +280,7 @@ final class BrewState: ObservableObject {
         self.phase = phase
     }
     private func run(_ work: BrewWork, review reviewed: BrewReview? = nil, package: BrewPackage? = nil,
+                     installation: BrewInstallation? = nil,
                      operation: @escaping @MainActor () async throws -> BrewResponse) async {
         guard !isRunning, !Task.isCancelled else { return }
         cancelReview()
@@ -286,6 +296,8 @@ final class BrewState: ObservableObject {
         let id = UUID(); owner = id; phase = nil; error = nil; hasUnreadResult = false
         if operationRevealRequest != nil { operationRevealPackageID = nil; operationRevealRequest = nil }
         operationPackage = reviewed?.package ?? package
+        workInstallation = reviewed.flatMap { BrewInstallation(executable: $0.executable) }
+            ?? installation ?? selectedInstallation
         activePackageName = operationPackage?.name
         packageResultHeading = nil
         upgradeResult = nil
@@ -410,7 +422,7 @@ final class BrewState: ObservableObject {
                 hasUnreadResult = work.reportsResult || verifiedResult || (readingVerification != nil && needsResultVerification)
             }
             if readingVerification != nil { readingVerification = nil }
-            owner = nil; phase = nil; activePackageName = nil; self.work = nil; owned = nil
+            owner = nil; phase = nil; activePackageName = nil; workInstallation = nil; self.work = nil; owned = nil
             if let prepared { review = prepared }
         }
         owned = task
@@ -434,9 +446,13 @@ final class BrewState: ObservableObject {
     private func recordLastPackageChange(_ package: BrewPackage, executable: String) {
         guard let installation = BrewInstallation(executable: executable), installation == selectedInstallation else { return }
         let change = BrewLastPackageChange(installation: installation, package: package,
-            title: notice, detail: noticeDetail, recordedAt: Date(),
+            heading: packageResultHeading, title: notice, detail: noticeDetail, recordedAt: Date(),
             needsAttention: error != nil || needsResultVerification || resultConfirmed == false)
-        lastPackageChanges[installation] = change
+        recentPackageChanges[installation, default: []].removeAll { $0.package.id == package.id }
+        recentPackageChanges[installation, default: []].insert(change, at: 0)
+        if recentPackageChanges[installation, default: []].count > Self.recentPackageLimit {
+            recentPackageChanges[installation, default: []].removeLast()
+        }
         if package.isApplicationCask { lastAppPackageChanges[installation] = change }
     }
 

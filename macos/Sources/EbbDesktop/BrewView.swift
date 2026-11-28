@@ -132,6 +132,7 @@ struct BrewView: View {
             let executable = state.inventory?.executable
             BrewPackageInspector(package: package, enabled: allowed, installed: installed, hasInventory: state.inventory != nil, needsRead: state.inventoryNeedsRefresh,
                                  inventoryShowsEarlierRead: state.inventoryShowsEarlierRead, activity: state.packageActivity,
+                                 recentChange: state.recentChange(for: package.id),
                                  reveal: store.reveal, manage: { operation in
                 Task { if canChange(package, from: executable) { await state.prepare(operation, for: package) } }
             }) {
@@ -151,7 +152,7 @@ struct BrewView: View {
                      ?? "Catalog freshness unknown").lineLimit(1)
             }
             Spacer(minLength: 8)
-            if let change = state.lastPackageChange {
+            if let change = state.lastPackageChange, state.selected?.id != change.package.id {
                 BrewLastPackageChangeButton(change: change) { state.showLastPackageChange(change) }
                     .id(change.id).fixedSize()
             }

@@ -4,13 +4,14 @@ struct BrewLastPackageChangeButton: View {
     let change: BrewLastPackageChange
     var title = "Last result…"
     var actionTitle = "View package"
-    let showPackage: () -> Void
+    var showPackage: (() -> Void)?
     @State private var showing = false
 
     var body: some View {
         Button { showing = true } label: {
             Label(title, systemImage: "clock.arrow.circlepath")
                 .foregroundStyle(change.needsAttention ? EbbTheme.warning : EbbTheme.tide)
+                .lineLimit(1)
         }
         .buttonStyle(.borderless)
         .help("\(change.title) · \(change.installation.rawValue)")
@@ -23,7 +24,10 @@ struct BrewLastPackageChangeButton: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Text("\(change.installation.rawValue) · \(change.recordedAt.formatted(date: .abbreviated, time: .shortened))")
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
-                Button(actionTitle) { showing = false; showPackage() }.buttonStyle(EbbButtonStyle(tone: .secondary))
+                if let showPackage {
+                    Button(actionTitle) { showing = false; showPackage() }
+                        .buttonStyle(EbbButtonStyle(tone: .secondary))
+                }
             }.padding(20).frame(width: 355, alignment: .leading)
         }
     }

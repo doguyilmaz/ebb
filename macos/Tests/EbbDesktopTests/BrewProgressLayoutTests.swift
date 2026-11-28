@@ -125,7 +125,7 @@ final class BrewProgressLayoutTests: XCTestCase {
                 let task = Task { await state.perform(review) }
                 do {
                     let steps = ["Check setup", "Run command", "Verify result", "Stop"]
-                    let captions = ["Checking the package and setup", "Installed inventory checked next", "Showing the previous inventory"]
+                    let captions = ["Checking the package and setup", "Checking installed versions next", "Showing the previous inventory"]
                     for (index, label) in ["Checking setup", "Updating", "Verifying result"].enumerated() {
                         await gates[index].waitUntilHeld(); host.layoutSubtreeIfNeeded()
                         XCTAssertEqual(host.convert(scroll.bounds, from: scroll), frame)
@@ -151,6 +151,8 @@ final class BrewProgressLayoutTests: XCTestCase {
                         let trackText = try RenderedViewText.frames(in: host, labels: steps, region: track)
                         let frames = try steps.map { try XCTUnwrap(trackText[$0], "\($0), \(name), \(width)") }
                         for (left, right) in zip(frames, frames.dropFirst()) { XCTAssertLessThan(left.maxX, right.minX) }
+                        let target = try XCTUnwrap(RenderedViewText.frames(in: host, labels: ["opt/homebrew"], region: track)["opt/homebrew"])
+                        XCTAssertLessThan(target.maxX, frames[3].minX)
                         if index == 1 {
                             let other = try XCTUnwrap(state.listing.first { $0.id != package.id })
                             let progressBounds = frames.dropFirst().reduce(frames[0]) { $0.union($1) }.insetBy(dx: -2, dy: -3)
@@ -236,7 +238,8 @@ final class BrewProgressLayoutTests: XCTestCase {
         let second = try XCTUnwrap(packages.first { $0.id != first.id })
         for scheme in [ColorScheme.light, .dark] {
             var performed: [String] = []
-            let state = BrewState(read: { initial }, prepare: { BrewReview(executable: initial.executable, package: $0) },
+            let state = BrewState(read: { performed.isEmpty ? initial : updated },
+                                  prepare: { BrewReview(executable: initial.executable, package: $0) },
                                   perform: { value in
                 if let id = value.package?.id { performed.append(id) }
                 return updated
@@ -274,6 +277,15 @@ final class BrewProgressLayoutTests: XCTestCase {
             XCTAssertEqual(state.selected?.id, first.id)
             XCTAssertEqual(state.selected?.installed, ["2.0.0"])
             XCTAssertTrue(state.selectedOutsideResults)
+            await state.read()
+            host.layoutSubtreeIfNeeded()
+            XCTAssertNil(state.operationPackage)
+            XCTAssertEqual(state.selected?.id, first.id)
+            XCTAssertEqual(host.convert(scroll.bounds, from: scroll), viewport)
+            let footer = CGRect(x: 365, y: host.isFlipped ? host.bounds.height - 108 : 46, width: 515, height: 62)
+            let receipt = try RenderedViewText.frames(in: host, labels: ["Last result", "Updated", "Manage"], region: footer)
+            for label in ["Last result", "Updated", "Manage"] { XCTAssertNotNil(receipt[label], label) }
+            try capture(host, name: "brew-package-result-after-read-\(scheme == .dark ? "dark" : "light")")
         }
     }
 

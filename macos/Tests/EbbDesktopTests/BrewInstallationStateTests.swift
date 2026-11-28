@@ -30,12 +30,14 @@ struct BrewInstallationStateTests {
         let read = Task { await state.switchInstallation(.intel) }
         await gate.waitUntilHeld()
         #expect(state.selectedInstallation == .intel && state.inventory == nil)
+        #expect(state.workInstallation == .intel)
         #expect(state.selected == nil && state.listing.isEmpty && state.position == 0)
         #expect(state.listContext != originalListContext)
         await state.switchInstallation(.appleSilicon)
         #expect(chosen == .intel)
         await gate.release()
         await read.value
+        #expect(state.workInstallation == nil)
         #expect(state.inventory == intel && state.selected == state.listing.first)
         #expect(state.listing.first { $0.kind == .formula }?.installed == ["1.2.0"])
         #expect(state.listing.count == intel.updates.count)
@@ -168,6 +170,54 @@ struct BrewInstallationStateTests {
         await state.switchInstallation(.appleSilicon)
         #expect(state.lastPackageChange == recorded)
         #expect(commands == 1)
+    }
+
+    @Test func packageResultsRemainDistinctAcrossChangesReadsAndInstallations() async throws {
+        let arm = try BrewFixture.inventory(count: 12)
+        let updated = try BrewFixture.inventory(count: 12, firstVersions: ["2.0.0"])
+        let intel = try BrewFixture.inventory(count: 12, firstVersions: ["1.4.0"], installation: .intel)
+        let gate = ReviewResponseGate(endpoint: "applying")
+        let first = try #require(arm.packages.first { $0.token == "studio/tools/tool-0" })
+        let second = try #require(arm.packages.first { $0.token == "studio/tools/tool-9" })
+        var selected = BrewInstallation.appleSilicon
+        var performed = false
+        let state = BrewState(read: { selected == .intel ? intel : performed ? updated : arm },
+            prepare: { BrewReview(executable: selected.executable, package: $0) },
+            performWithProgress: { review, progress in
+                if review.package?.id == first.id {
+                    await progress(.applying)
+                    await gate.pause("applying")
+                    performed = true
+                }
+                return updated
+            }, discover: { BrewInstallation.allCases }, choose: { selected = $0 })
+        await state.read()
+        await state.prepare(first)
+        let review = try #require(state.review)
+        let operation = Task { await state.perform(review) }
+        await gate.waitUntilHeld()
+        #expect(state.workInstallation == .appleSilicon)
+        #expect(state.recentChange(for: first.id) == nil)
+        await gate.release()
+        await operation.value
+        let firstResult = try #require(state.recentChange(for: first.id))
+        #expect(firstResult.heading == "Updated" && !firstResult.needsAttention)
+
+        await state.prepare(second)
+        await state.perform(try #require(state.review))
+        let secondResult = try #require(state.recentChange(for: second.id))
+        #expect(secondResult.needsAttention)
+        #expect(state.lastPackageChange == secondResult)
+        await state.read()
+        #expect(state.operationPackage == nil && state.workInstallation == nil)
+        #expect(state.recentChange(for: first.id) == firstResult)
+        #expect(state.recentChange(for: second.id) == secondResult)
+
+        await state.switchInstallation(.intel)
+        #expect(state.installedPackage(first.id)?.installed == ["1.4.0"])
+        #expect(state.recentChange(for: first.id) == nil && state.recentChange(for: second.id) == nil)
+        await state.switchInstallation(.appleSilicon)
+        #expect(state.recentChange(for: first.id) == firstResult && state.recentChange(for: second.id) == secondResult)
     }
 
     @Test func onlyExplicitChoiceIsRestoredBeforeInventoryOrReviewInANewSession() async throws {

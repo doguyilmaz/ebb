@@ -10,11 +10,7 @@ steps:
       text: Read inventory
   - await: { visible: { text: "1.0.0", role: AXStaticText } }
   - echo: Choose the completed command that leaves the installed version unchanged.
-  - tap:
-      text: Outcome
-  - await: { visible: { text: "Version stays the same", role: AXMenuItem } }
-  - echo: Use a fixture update with unchanged inventory.
-  - tap: { text: "Version stays the same", role: AXMenuItem }
+  - tap: { text: "Version stays the same" }
   - echo: Open the package review before applying it.
   - tap:
       text: Review update…
@@ -26,11 +22,11 @@ steps:
   - await: { visible: { text: "Checking aurora-tools before the change", role: AXUnknown } }
   - await:
       visible:
-        text: "aurora-tools · studio/tools/aurora-tools · 1.0.0 → 2.0.0 · Checking setup"
+        text: "aurora-tools · studio/tools/aurora-tools · Installed through Homebrew: 1.0.0 · Version in catalog: 2.0.0 · Checking setup"
         role: AXCell
   - await:
       visible:
-        text: "boreal-linter · studio/tools/boreal-linter · 3.0.0 → 4.0.0 · Update available"
+        text: "boreal-linter · studio/tools/boreal-linter · Installed through Homebrew: 3.0.0 · Version in catalog: 4.0.0 · Update available"
         role: AXCell
   - echo: Let Homebrew start applying this reviewed update.
   - tap:
@@ -46,11 +42,7 @@ steps:
   - await: { visible: { text: "version unchanged", role: AXUnknown } }
   - await: { visible: { text: "Version 1.0.0 is still installed", role: AXStaticText } }
   - echo: Switch the fixture to a command that adds the reviewed version.
-  - tap:
-      text: Outcome
-  - await: { visible: { text: "Success", role: AXMenuItem } }
-  - echo: Select the confirmed upgrade outcome.
-  - tap: { text: "Success", role: AXMenuItem }
+  - tap: { text: "Success" }
   - echo: Review the same update and verify the confirmation sheet.
   - tap:
       text: Review update…
@@ -67,6 +59,7 @@ steps:
         text: Updating aurora-tools
         role: AXUnknown
       timeout: 6500
+  - await: { visible: { text: "Homebrew operation installation /opt/homebrew" } }
   - tap:
       text: boreal-linter
       role: AXCell
@@ -77,7 +70,7 @@ steps:
       timeout: 6500
   - await:
       visible:
-        text: "aurora-tools · studio/tools/aurora-tools · 1.0.0 → 2.0.0 · Updating"
+        text: "aurora-tools · studio/tools/aurora-tools · Installed through Homebrew: 1.0.0 · Version in catalog: 2.0.0 · Updating"
         role: AXCell
   - await:
       visible:
@@ -137,6 +130,9 @@ steps:
         text: Installed through Homebrew, 2.0.0
         role: AXUnknown
       timeout: 6500
+  - tap: { text: Read again }
+  - await: { visible: { text: "Installed versions read" } }
+  - await: { visible: { text: "Last result · Updated", role: AXButton } }
   - tap:
       text: Installation info
   - await:
@@ -150,3 +146,8 @@ steps:
         text: /opt/homebrew/bin/brew
         role: AXStaticText
       timeout: 6500
+  - tool: keyboard
+    args: { key: escape }
+  - tap: { text: "Last result · Updated", role: AXButton }
+  - await: { visible: { text: "aurora-tools updated", role: AXHeading } }
+  - await: { visible: { text: "Installed version verified · 2.0.0 (was 1.0.0)", role: AXStaticText } }
