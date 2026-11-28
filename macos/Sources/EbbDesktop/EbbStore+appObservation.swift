@@ -3,6 +3,7 @@ import EbbRuntime
 
 extension EbbStore {
     var canEnableApplicationObservation: Bool { supportsAppObservation && client != nil }
+    var startsAppWatchOnLaunch: Bool { appObservationDefaults?.bool(forKey: Self.appWatchLaunchPreference) == true }
     var applicationObservationMayRead: Bool {
         client != nil && !working && !loading && reviewPlan == nil && !appsState.choosingApplication &&
             !maintenanceState.preparingFolder && !maintenanceState.choosingFolder &&
@@ -10,8 +11,14 @@ extension EbbStore {
     }
     func setApplicationObservation(_ value: Bool) {
         guard watchesRemovedApps != value else { return }
+        if !value { appObservationDefaults?.removeObject(forKey: Self.appWatchLaunchPreference) }
         watchesRemovedApps = value
         if value { retryApplicationObservation() } else { removedApps.cancel() }
+    }
+    func startApplicationObservationOnEveryLaunch() {
+        guard canEnableApplicationObservation, !watchesRemovedApps else { return }
+        appObservationDefaults?.set(true, forKey: Self.appWatchLaunchPreference)
+        setApplicationObservation(true)
     }
     func startApplicationObservationIfNeeded() {
         // Published activity values reach this gate before their stored values

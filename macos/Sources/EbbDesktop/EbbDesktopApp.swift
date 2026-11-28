@@ -3,7 +3,7 @@ import SwiftUI
 @MainActor
 struct EbbDesktopApp<Placement: WorkspaceWindowPlacement>: App {
     @AppStorage("appearance") private var appearance = "system"
-    @StateObject private var store = EbbStore()
+    @StateObject private var store = EbbStore(appObservationDefaults: .standard)
     @NSApplicationDelegateAdaptor(EbbAppDelegate.self) private var delegate
 
     init() { StartupTiming.mark(.appInitialized) }

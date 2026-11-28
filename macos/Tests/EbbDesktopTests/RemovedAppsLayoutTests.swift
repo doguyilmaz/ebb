@@ -87,6 +87,23 @@ final class RemovedAppsLayoutTests: XCTestCase {
         XCTAssertTrue(AppsPage.allCases.contains(.library)); XCTAssertTrue(AppsPage.allCases.contains(.updates))
     }
 
+    func testBothWatchChoicesFitTheNarrowWelcomeAtTheSameHeight() throws {
+        let store = EbbStore()
+        store.engineCapabilities = ["app-observation-review-v1"]
+        let endpoint = try XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1"))
+        store.connection = .ready(try EbbClient(baseURL: endpoint, token: "owned-watch-choice-layout"))
+        let sessionChoice = "Watch this session", everyLaunchChoice = "Watch on every launch"
+        for dark in [false, true] {
+            try render(RemovedAppsView(store: store), width: 569, height: 540, dark: dark, name: "left-behind-watch-choices-\(dark ? "dark" : "light")") { host in
+                let labels = try RenderedViewText.frames(in: host, labels: [sessionChoice, everyLaunchChoice])
+                let session = try XCTUnwrap(labels[sessionChoice]), everyLaunch = try XCTUnwrap(labels[everyLaunchChoice])
+                XCTAssertTrue(host.bounds.contains(session.union(everyLaunch)))
+                XCTAssertLessThan(session.maxX, everyLaunch.minX)
+                XCTAssertEqual(session.midY, everyLaunch.midY, accuracy: 3)
+            }
+        }
+    }
+
     func testStartupStatesKeepVisualAnchorsInPlaceAndShowCheckWhenReady() async throws {
         let backend = AppPresenceFixtureClient(holdFirstStart: true), feed = AppLibraryFeedFixture()
         let removed = RemovedAppsState(freshness: AppLibraryFreshnessState(open: { _ in feed.feed }))

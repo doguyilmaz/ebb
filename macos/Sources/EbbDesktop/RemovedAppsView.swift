@@ -15,9 +15,13 @@ struct RemovedAppsView: View {
             if !store.supportsAppObservation {
                 EmptyState(title: "A newer ebb engine is needed", message: "Connect to an engine that supports watching app changes. Your app library is still available.", symbol: "app.badge") { EmptyView() }
             } else if !store.watchesRemovedApps {
-                EmptyState(title: "Watch for leftover files", message: "Keep ebb open as you remove apps. Their remaining files get a separate check before you choose what to remove.", symbol: "app.dashed") {
-                    Button("Start watching") { store.setApplicationObservation(true) }
-                        .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(!store.canEnableApplicationObservation)
+                EmptyState(title: "Watch for leftover files", message: "While ebb is open, apps that disappear from checked locations appear here. You choose which leftover files to review.", symbol: "app.dashed") {
+                    HStack(spacing: 12) {
+                        Button("Watch this session") { store.setApplicationObservation(true) }
+                            .buttonStyle(EbbButtonStyle(tone: .primary))
+                        Button("Watch on every launch") { store.startApplicationObservationOnEveryLaunch() }
+                            .help("Start a fresh app watch each time ebb opens")
+                    }.disabled(!store.canEnableApplicationObservation)
                 }
             } else if state.count == 0 {
                 EmptyState(title: emptyTitle, message: emptyMessage, symbol: "app.dashed") {
@@ -76,7 +80,7 @@ struct RemovedAppsView: View {
             if state.session != nil || state.phase != .off {
                 Button { showsDetails = true } label: { Image(systemName: "info.circle") }
                     .buttonStyle(.borderless).help("Checked locations and watch status").accessibilityLabel("Checked locations and watch status")
-                    .popover(isPresented: $showsDetails) { RemovedAppsStatusPopover(state: state) }
+                    .popover(isPresented: $showsDetails) { RemovedAppsStatusPopover(state: state, startsOnLaunch: store.startsAppWatchOnLaunch) }
             }
             Spacer(minLength: 16)
             if store.watchesRemovedApps {

@@ -6,6 +6,20 @@ import XCTest
 
 @MainActor
 final class RemovedAppsStoreTests: XCTestCase {
+    func testSessionOnlyWatchDoesNotChangeLaunchPreference() async throws {
+        let name = "ebb-session-watch-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let store = EbbStore(appObservationDefaults: defaults)
+        store.startApplicationObservationOnEveryLaunch()
+        XCTAssertFalse(store.watchesRemovedApps, "A disconnected store cannot opt into a launch watch")
+        store.setApplicationObservation(true)
+        XCTAssertTrue(store.watchesRemovedApps)
+        XCTAssertNil(defaults.object(forKey: EbbStore.appWatchLaunchPreference))
+        XCTAssertFalse(EbbStore(appObservationDefaults: defaults).watchesRemovedApps)
+        await store.stop()
+    }
+
     func testForegroundWorkDoesNotBlockOptInAndCancellingItPreventsLaterStartup() async throws {
         let configuration = URLSessionConfiguration.ephemeral; configuration.protocolClasses = [ReviewURLProtocol.self]
         let transport = URLSession(configuration: configuration); defer { transport.invalidateAndCancel() }

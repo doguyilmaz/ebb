@@ -143,7 +143,9 @@ final class EbbStore: ObservableObject {
     let removedApps: RemovedAppsState
     let observationReadiness = AppObservationReadiness()
     var observationActivitySubscriptions: Set<AnyCancellable> = []
-    @Published var watchesRemovedApps = false
+    static let appWatchLaunchPreference = "watchRemovedAppsOnLaunch"
+    let appObservationDefaults: UserDefaults?
+    @Published var watchesRemovedApps: Bool
     let backgroundItemsState: BackgroundItemsState
     let maintenanceState: MaintenanceState
     let brewState: BrewState
@@ -225,8 +227,10 @@ final class EbbStore: ObservableObject {
     @Published var restoreNotice: RestoreNotice?
     @Published var showRestoreNotice = false
 
-    init(appsState: InstalledAppsState? = nil, maintenanceState: MaintenanceState? = nil, brewState: BrewState? = nil, backgroundItemsState: BackgroundItemsState? = nil, removedApps: RemovedAppsState? = nil, connectionProvider: (() async throws -> EbbClient)? = nil, imageSearch: ImageSearch? = nil) {
+    init(appsState: InstalledAppsState? = nil, maintenanceState: MaintenanceState? = nil, brewState: BrewState? = nil, backgroundItemsState: BackgroundItemsState? = nil, removedApps: RemovedAppsState? = nil, connectionProvider: (() async throws -> EbbClient)? = nil, imageSearch: ImageSearch? = nil, appObservationDefaults: UserDefaults? = nil) {
         self.imageSearch = imageSearch ?? ImageSearch()
+        self.appObservationDefaults = appObservationDefaults
+        watchesRemovedApps = appObservationDefaults?.bool(forKey: Self.appWatchLaunchPreference) == true
         self.backgroundItemsState = backgroundItemsState ?? BackgroundItemsState()
         self.appsState = appsState ?? InstalledAppsState()
         self.removedApps = removedApps ?? RemovedAppsState()

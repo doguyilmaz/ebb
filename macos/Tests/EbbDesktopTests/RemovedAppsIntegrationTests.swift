@@ -49,7 +49,10 @@ final class RemovedAppsIntegrationTests: XCTestCase {
             "ProgramArguments": [worker.path, "--private-fixture-argument"]], format: .binary, options: 0)
         try helperBytes.write(to: helperPlist)
 
-        let watch = RemovedAppsState(), store = EbbStore(removedApps: watch)
+        let suite = "ebb-observation-restart-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let watch = RemovedAppsState(), store = EbbStore(removedApps: watch, appObservationDefaults: defaults)
         store.engineCapabilities = Set(health.capabilities ?? [])
         store.supportsReviewLifecycle = store.engineCapabilities.contains("review-lifecycle-v1")
         store.connection = .ready(client)
@@ -58,7 +61,8 @@ final class RemovedAppsIntegrationTests: XCTestCase {
         let baseline = watch.$phase.sink { if $0 == .watching { started.fulfill() } }
         store.busyAction = "Owned foreground preparation"
         XCTAssertTrue(store.canEnableApplicationObservation)
-        store.setApplicationObservation(true)
+        store.startApplicationObservationOnEveryLaunch()
+        XCTAssertTrue(store.startsAppWatchOnLaunch)
         XCTAssertEqual(watch.phase, .off)
         XCTAssertNil(watch.session)
         // The published idle checkpoint precedes busyAction's stored update.
@@ -136,12 +140,34 @@ final class RemovedAppsIntegrationTests: XCTestCase {
         let operation = try XCTUnwrap(outcome.result.ops.first)
         _ = try await client.restoreOperation(operation)
         XCTAssertEqual(try Data(contentsOf: data), expected)
-        store.setApplicationObservation(false)
-        await watch.stop()
+        await store.stop()
         XCTAssertNil(watch.session)
+        XCTAssertTrue(store.startsAppWatchOnLaunch)
         do {
             _ = try await client.applicationPresence(id: session.id)
-            XCTFail("Stopped observation retained server authority")
+            XCTFail("The previous launch retained server authority")
+        } catch EbbClientError.http(let status, _, let code) {
+            XCTAssertEqual(status, 410); XCTAssertEqual(code, "app-observation-expired")
+        }
+        let reopenedStore = EbbStore(connectionProvider: { client }, appObservationDefaults: defaults)
+        addTeardownBlock { await reopenedStore.stop() }
+        XCTAssertTrue(reopenedStore.watchesRemovedApps)
+        XCTAssertNil(reopenedStore.removedApps.session)
+        let restarted = expectation(description: "Relaunch starts a fresh baseline off the Apps page")
+        let relaunch = reopenedStore.removedApps.$phase.sink { if $0 == .watching { restarted.fulfill() } }
+        await reopenedStore.connect()
+        await fulfillment(of: [restarted], timeout: 15); relaunch.cancel()
+        XCTAssertEqual(reopenedStore.section, .overview)
+        let fresh = try XCTUnwrap(reopenedStore.removedApps.session)
+        XCTAssertNotEqual(fresh.id, session.id)
+        XCTAssertTrue(fresh.candidates.isEmpty)
+        reopenedStore.setApplicationObservation(false)
+        await reopenedStore.removedApps.stop()
+        XCTAssertNil(defaults.object(forKey: EbbStore.appWatchLaunchPreference))
+        XCTAssertFalse(EbbStore(appObservationDefaults: defaults).watchesRemovedApps)
+        do {
+            _ = try await client.applicationPresence(id: fresh.id)
+            XCTFail("Stop & forget retained server authority")
         } catch EbbClientError.http(let status, _, let code) {
             XCTAssertEqual(status, 410); XCTAssertEqual(code, "app-observation-expired")
         }
@@ -149,7 +175,7 @@ final class RemovedAppsIntegrationTests: XCTestCase {
         XCTAssertNil(final.last); XCTAssertFalse(final.scan.running)
         XCTAssertEqual(try Data(contentsOf: data), expected)
         XCTAssertEqual(try Data(contentsOf: helperPlist), helperBytes)
-        await store.stop()
+        await reopenedStore.stop()
         print("ok    native FSEvents owner, foreground handoff, empty selection, reviewed data-only Trash/Undo and explicit stop")
     }
 }
