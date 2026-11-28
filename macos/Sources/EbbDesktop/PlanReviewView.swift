@@ -400,7 +400,7 @@ struct PlanReviewView: View {
                 Button(finished || reviewExpired || appReviewRejection != nil || finderRemoval != nil ? "Close" : "Review later") { dismiss() }.disabled(busy)
                 if let scope = plan.appReview, appReviewRejection != nil {
                     Button(scope.applicationMissing ? "Back to Left behind" : "Back to Apps") {
-                        store.showApplicationFromReview(scope)
+                        store.showApplicationFromReview(scope, earlierBundleId: applicationItem?.appContext?.identifier)
                         dismiss()
                     }.disabled(busy || store.working)
                 } else if !finished && (duplicatePreviewChanged || plan.folderLocation != nil && (locationIssue != nil || invalidReview)) {

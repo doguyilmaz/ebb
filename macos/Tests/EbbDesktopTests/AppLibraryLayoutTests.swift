@@ -6,6 +6,27 @@ import Testing
 
 @MainActor
 struct AppLibraryLayoutTests {
+    @Test func recoveryForAMissingReviewDoesNotOpenTheFirstSameNamedApp() throws {
+        let suite = "ebb.app-review-destination.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let state = InstalledAppsState(preferences: defaults)
+        let store = EbbStore(appsState: state)
+        let neighbor = AppLibraryFixture.app(2, name: "Harbor Studio")
+        let path = "/Volumes/Archive/Applications/Harbor Studio.app"
+        store.apps = [neighbor]
+        store.showApplicationFromReview(.init(name: neighbor.name, path: path, applicationMissing: false, complete: true))
+        let (host, window) = AppLibraryFixture.mount(InstalledAppsView(store: store, activity: AppActivity(runningPaths: [])))
+        defer { window.contentView = nil }
+        host.layoutSubtreeIfNeeded()
+
+        let frames = try RenderedViewText.frames(in: host, labels: ["Reviewed installation unavailable", path, "Review removal…"])
+        #expect(frames["Reviewed installation unavailable"] != nil)
+        #expect(frames[path] != nil)
+        #expect(frames["Review removal…"] == nil)
+        #expect(state.selectedPath == nil)
+    }
+
     @Test func nativeLibraryStatesRemainReadableAtTheWorkspaceMinimum() throws {
         let suite = "ebb.app-library-layout.\(UUID().uuidString)"
         let preferences = try #require(UserDefaults(suiteName: suite))

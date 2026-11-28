@@ -7,6 +7,7 @@ import "github.com/doguyilmaz/ebb/internal/apps"
 type AppReviewScope struct {
 	Name               string              `json:"name"`
 	Path               string              `json:"path"`
+	BundleID           string              `json:"bundleId,omitempty"`
 	ApplicationMissing bool                `json:"applicationMissing"`
 	Complete           bool                `json:"complete"`
 	Outside            []AppReviewLocation `json:"outside,omitempty"`

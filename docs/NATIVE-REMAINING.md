@@ -888,6 +888,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 4. Apps, removal and reference parity — open
 
+- [x] Build 820 keeps a rejected Apps review tied to its recorded installation through catalogue refresh. A same-name neighbour and a different bundle at the exact path remain unselected. The signed replay verifies a fresh data-only review after the original returns. An ended failed file check no longer blocks that fresh check. [Verification and comparison](qa/native-app-review-destination-820.md).
+
 - [x] Build 812 shows fresh and earlier readings in Left behind and rechecks from file details. Both signed appearances preserve an unchanged preference through an independent cache replacement, prepare its exact approval review and retire the open evidence after the app returns. Store and helper checks cover reviewed Trash/Undo and stale app-watch authority. [Verification and comparison](qa/native-left-behind-file-recheck-812.md).
 
 - [x] Build 811 moves the current check time and recheck into live app file details. An independently changed cache clears its earlier choice while the verified preference stays open. A same-path preference replacement ends its earlier evidence and the next review contains only the app bundle. Both signed foreground appearances preserve fixture contents. [Verification and comparison](qa/native-app-evidence-recheck-811.md).

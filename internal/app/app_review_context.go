@@ -43,7 +43,7 @@ func attachAppReviewContext(plan *clean.Plan, report apps.InspectionSummary) {
 
 func appReviewScope(plan *clean.Plan, report apps.InspectionSummary, links volume.Firmlinks) *clean.AppReviewScope {
 	scope := &clean.AppReviewScope{Name: report.Application.Name, Path: report.Application.Path,
-		ApplicationMissing: report.ApplicationMissing, Complete: report.Complete}
+		BundleID: report.Application.BundleID, ApplicationMissing: report.ApplicationMissing, Complete: report.Complete}
 	// Compare physical paths and conservatively treat case-only variants as
 	// the same. A selected ancestor can carry its contents with it.
 	key := func(path string) string { return strings.ToLower(filepath.Clean(links.Real(path))) }

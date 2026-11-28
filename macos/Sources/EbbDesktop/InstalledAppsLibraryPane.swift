@@ -14,7 +14,7 @@ struct InstalledAppsLibraryPane: View {
     var body: some View {
         let listing = state.listing
         let listed = listing.entries
-        let selected = state.entry(at: state.selectedPath) ?? listed.first
+        let selected = state.entry(at: state.selectedPath) ?? (state.reviewDestination == nil ? listed.first : nil)
         let outsideResults = selected.map { listing.row(for: $0.path) == nil } ?? false
         return HStack(spacing: 0) {
             VStack(spacing: 0) {
@@ -40,7 +40,7 @@ struct InstalledAppsLibraryPane: View {
                     }.font(.system(size: 13)).padding(.horizontal, 18)
                     InspectedAppsBrowser(inspection: store.appInspection, listing: listing, running: activity.runningPaths, selection: Binding(get: { selected?.path }, set: {
                         showsInstallerSearch = false
-                        state.selectedPath = $0
+                        state.selectApp($0)
                     }), context: state.listContext, isLive: state.usesLiveCatalogue, layout: state.layout)
                         .disabled(store.loading)
                 }.frame(maxHeight: .infinity)
@@ -54,6 +54,8 @@ struct InstalledAppsLibraryPane: View {
                     case .scanned(let app): InstalledAppDetail(store: store, activity: activity, app: app).id(app.path)
                     case .live(let app): LiveInstalledAppDetail(store: store, activity: activity, app: app).id(app.path)
                     }
+                } else if let destination = state.unavailableReviewDestination {
+                    reviewDestinationUnavailable(destination)
                 } else if state.filter.isEmpty && store.loading && !loadingGate.isVisible {
                     Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
@@ -91,6 +93,22 @@ struct InstalledAppsLibraryPane: View {
     }
 
     private var installerSearchVisible: Bool { showsInstallerSearch && canFindInstallerApps && state.page == .library }
+
+    private func reviewDestinationUnavailable(_ destination: InstalledAppsState.ReviewDestination) -> some View {
+        EmptyState(title: "Reviewed installation unavailable", message: "Choose an app in the library to open its own file check.",
+                   symbol: "app.dashed") {
+            VStack(spacing: 6) {
+                Text(destination.name).font(EbbTheme.heading).lineLimit(1).truncationMode(.middle)
+                Text(destination.path).font(EbbTheme.mono).foregroundStyle(EbbTheme.secondary)
+                    .lineLimit(3).truncationMode(.middle).textSelection(.enabled).help(destination.path)
+            }.frame(maxWidth: 450)
+            if state.usesLiveCatalogue {
+                Button(store.loading ? "Refreshing library…" : "Refresh library") {
+                    Task { await store.load(force: true) }
+                }.disabled(store.loading || store.working || store.client == nil)
+            }
+        }
+    }
 
     @ViewBuilder private var librarySource: some View {
         if store.supportsDirectAppInspection {

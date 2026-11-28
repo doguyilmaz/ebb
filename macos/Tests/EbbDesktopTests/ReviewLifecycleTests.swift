@@ -96,6 +96,42 @@ struct ReviewLifecycleTests {
         #expect(store.appsState.selectedPath == nil)
     }
 
+    @Test func appReviewRecoveryKeepsItsIdentityAcrossCatalogueChangesAndSearch() throws {
+        let suite = "ebb.review-installation.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let state = InstalledAppsState(preferences: defaults)
+        let store = EbbStore(appsState: state)
+        let path = "/Applications/Harbor Studio.app"
+        let original = ApplicationMetadata(name: "Harbor Studio", bundleId: "org.fixture.harbor", version: "1.0.0", path: path)
+        let replacement = ApplicationMetadata(name: original.name, bundleId: "org.fixture.other", version: "1.0.0", path: path)
+        let neighbor = ApplicationMetadata(name: original.name, bundleId: original.bundleId, path: "/Volumes/Archive" + path)
+        func publish(_ apps: [ApplicationMetadata]) {
+            store.acceptLiveAppCatalogue(ApplicationCatalogue(apps: apps, locations: ["/Applications"], complete: true))
+        }
+        publish([original, neighbor])
+        store.showApplicationFromReview(.init(name: original.name, path: path, bundleId: original.bundleId, applicationMissing: false, complete: true))
+        #expect(state.selectedPath == path)
+
+        publish([replacement, neighbor])
+        #expect(state.selectedPath == nil)
+        #expect(state.unavailableReviewDestination?.path == path)
+        state.filter = "No matching application"
+        state.filter = "Harbor Studio"
+        #expect(state.selectedPath == nil)
+        #expect(state.listing.entries.count == 2)
+
+        let updated = ApplicationMetadata(name: original.name, bundleId: original.bundleId, version: "2.0.0", path: path)
+        publish([updated, neighbor])
+        #expect(state.entry(at: state.selectedPath) == .live(updated))
+        #expect(state.unavailableReviewDestination == nil)
+
+        publish([replacement, neighbor])
+        state.selectApp(replacement.path)
+        #expect(state.reviewDestination == nil)
+        #expect(state.entry(at: state.selectedPath) == .live(replacement))
+    }
+
     @Test func runningOrUnknownReviewsNeverBecomeExecutable() async throws {
         for state in ["running", "future-state"] {
             try await fixture(state: state) { store, review, token in

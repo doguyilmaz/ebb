@@ -56,7 +56,7 @@ struct InstalledAppsView: View {
                 }
             }
         }
-        .onAppear { chooseInitialApp() }
+        .onAppear { state.reconcileSelection() }
         .task(id: state.page) { if store.client != nil { await store.load() } }
         .task(id: libraryWatchKey) { await observeLibrary() }
         .onReceive(Just(canRefreshQuietly)) { freshness.setEligible($0) }
@@ -83,10 +83,6 @@ struct InstalledAppsView: View {
         InstalledAppsLibraryPane(store: store, state: state, activity: activity, freshness: freshness, exporting: exporting) { format, entries, fromScan in
             Task { await export(format, entries: entries, fromScan: fromScan) }
         }
-    }
-
-    private func chooseInitialApp() {
-        if state.selectedPath == nil { state.selectedPath = state.listing.entries.first?.path }
     }
 
     private var canRefreshQuietly: Bool { !store.loading && !store.working && store.reviewPlan == nil && !state.choosingApplication }

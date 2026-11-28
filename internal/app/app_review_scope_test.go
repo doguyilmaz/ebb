@@ -76,7 +76,7 @@ func TestAppReviewScopeKeepsRecordedEvidenceInExclusions(t *testing.T) {
 	const preferences = "/Users/studio/Library/Preferences/org.example.harbor.plist"
 	const service = "/Library/LaunchDaemons/Harbor.plist"
 	bytes := uint64(4096)
-	report := apps.InspectionSummary{Locations: []apps.InspectedLocation{
+	report := apps.InspectionSummary{Application: apps.Bundle{Path: "/Applications/Harbor Studio.app", BundleID: "org.example.harbor"}, Locations: []apps.InspectedLocation{
 		{State: "measured", Bytes: &bytes, Alloc: &bytes, RelatedLocation: apps.RelatedLocation{Path: preferences, OtherApplication: match}},
 		{State: "kept", RelatedLocation: apps.RelatedLocation{Path: service, KeptBecause: "System service stays kept.", LaunchAgent: agent}},
 	}}
@@ -91,6 +91,10 @@ func TestAppReviewScopeKeepsRecordedEvidenceInExclusions(t *testing.T) {
 	}
 	if len(plan.Items) != 1 || plan.Items[0].Path != "/Applications/Harbor Studio.app" {
 		t.Fatalf("the outside evidence altered the proposed items: %+v", plan.Items)
+	}
+	plan.Items = []clean.Item{{Path: "/Users/studio/Library/Caches/org.example.harbor", Action: finding.Action{Kind: "trash"}}}
+	if scope := appReviewScope(plan, report, volume.Firmlinks{}); scope.BundleID != "org.example.harbor" || scope.Path != report.Application.Path {
+		t.Fatalf("the data-only review lost the application identity: %+v", scope)
 	}
 }
 

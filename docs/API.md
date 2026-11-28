@@ -71,6 +71,7 @@ returns ignored findings, flagged.
 
 An app inspection's review items and operation records may include `appContext`. A verified
 background helper can carry `serviceLabel` and its recorded executable path in `program`.
+`appReview.bundleId` carries the recorded application identifier independently of the selected items, including for data-only reviews.
 The private inspection proof and the reviewed action still determine what can run.
 
 Duplicate removal uses `duplicates: {resultTime, keepPaths}` with the exact saved search time and one copy to

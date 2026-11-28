@@ -39,14 +39,19 @@ final class AppInspectionRetirementTests: XCTestCase {
         let client = AppInspectionFixtureClient()
         let job = AppInspectionJob(client: client, app: app, paths: [])
         job.started = true
-        for (id, phase) in [("another-owner", "cancelled"), (job.request.id, "running")] {
+        for (id, phase) in [("another-owner", "cancelled"), ("another-owner", "failed"),
+                            (job.request.id, "running"), (job.request.id, "ready")] {
             await client.replyToCancellation(.init(id: id, path: app.path, state: phase, created: "", expires: ""))
             let released = await job.release()
             XCTAssertFalse(released, "Unrelated or unfinished acknowledgement cannot release ownership")
         }
-        await client.replyToCancellation(.init(id: job.request.id, path: app.path, state: "cancelled", created: "", expires: ""))
-        let released = await job.release()
-        XCTAssertTrue(released)
+        for phase in ["cancelled", "failed"] {
+            let retiring = AppInspectionJob(client: client, app: app, paths: [])
+            retiring.started = true
+            await client.replyToCancellation(.init(id: retiring.request.id, path: app.path, state: phase, created: "", expires: ""))
+            let released = await retiring.release()
+            XCTAssertTrue(released, "The matching terminal response has no retained inspection")
+        }
     }
 
     func testQueuedMissingAppSelectionIsVisibleWhilePriorOwnerRetires() async {

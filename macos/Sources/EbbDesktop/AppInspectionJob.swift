@@ -26,7 +26,8 @@ final class AppInspectionJob {
             task = Task { [client, request] in
                 do {
                     let state = try await client.cancelApplicationInspection(id: request.id)
-                    return state.id == request.id && ["cancelled", "expired"].contains(state.state)
+                    // A failed worker has already exited and retained no removal proof.
+                    return state.id == request.id && state.report == nil && ["cancelled", "expired", "failed"].contains(state.state)
                 }
                 catch EbbClientError.http(410, _, let code) where code == "app-inspection-expired" { return true }
                 catch { return false }

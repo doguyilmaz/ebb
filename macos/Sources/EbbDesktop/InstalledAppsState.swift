@@ -4,10 +4,21 @@ import SwiftUI
 
 @MainActor
 final class InstalledAppsState: ObservableObject {
+    struct ReviewDestination {
+        let name: String
+        let path: String
+        let bundleId: String?
+
+        func matches(path: String, bundleId: String) -> Bool {
+            self.path.utf8.elementsEqual(path.utf8) && (self.bundleId == nil || self.bundleId == bundleId)
+        }
+    }
+
     @Published var page: AppsPage = .library
     @Published var choosingApplication = false
     @Published var layout: AppLibraryLayout { didSet { preferences.set(layout.rawValue, forKey: "apps.layout") } }
     @Published var selectedPath: String?
+    @Published private(set) var reviewDestination: ReviewDestination?
     @Published var filter: String {
         didSet {
             guard filter != oldValue else { return }
@@ -30,7 +41,7 @@ final class InstalledAppsState: ObservableObject {
             guard showsDiskScan != oldValue else { return }
             listContext = UUID()
             rebuild()
-            if entry(at: selectedPath) == nil { selectedPath = listing.paths.first }
+            reconcileSelection()
         }
     }
     @Published private(set) var chosenPaths: [String] = []
@@ -46,6 +57,7 @@ final class InstalledAppsState: ObservableObject {
     private var removalChoices: [String: Set<String>] = [:]
     private let preferences: UserDefaults
     var usesLiveCatalogue: Bool { catalogue != nil && !showsDiskScan }
+    var unavailableReviewDestination: ReviewDestination? { selectedPath == nil ? reviewDestination : nil }
 
     init(preferences: UserDefaults = .standard) {
         self.preferences = preferences
@@ -61,6 +73,28 @@ final class InstalledAppsState: ObservableObject {
         if usesLiveCatalogue { return catalogueRows[path].map(ApplicationLibraryEntry.live) }
         return inventoryRows[path].map { .scanned(inventory[$0]) }
     }
+
+    func selectApp(_ path: String?) {
+        guard let entry = entry(at: path) else { return }
+        reviewDestination = nil
+        selectedPath = entry.path
+    }
+
+    func returnToReviewedApp(_ destination: ReviewDestination) {
+        reviewDestination = destination
+        reconcileSelection()
+    }
+
+    func reconcileSelection() {
+        if let destination = reviewDestination {
+            let match = entry(at: destination.path).flatMap { entry in
+                destination.matches(path: entry.path, bundleId: entry.bundleId) ? entry.path : nil
+            }
+            if selectedPath != match { selectedPath = match }
+        } else if entry(at: selectedPath) == nil {
+            selectedPath = listing.paths.first
+        }
+    }
     func rememberRemovalChoice(_ paths: Set<String>, for app: String) {
         guard inventoryRows[app] != nil else { return }
         removalChoices[app] = paths
@@ -74,7 +108,7 @@ final class InstalledAppsState: ObservableObject {
         removalChoices = removalChoices.filter { inventoryRows[$0.key] != nil }
         guard !usesLiveCatalogue else { return }
         rebuild()
-        if entry(at: selectedPath) == nil { selectedPath = listing.paths.first }
+        reconcileSelection()
     }
 
     func includeChosenPaths(_ paths: [String]) -> Bool {
@@ -94,14 +128,14 @@ final class InstalledAppsState: ObservableObject {
         catalogueRows = catalogue.apps.reduce(into: [:]) { if $0[$1.path] == nil { $0[$1.path] = $1 } }
         guard !showsDiskScan else { return }
         rebuild()
-        if entry(at: selectedPath) == nil { selectedPath = listing.paths.first }
+        reconcileSelection()
     }
 
     func resetConnection() {
         if pendingInstallerIdentity != nil { pendingURL = nil }
         installerDiscovery.reset()
         catalogue = nil; catalogueRows = [:]; chosenPaths = []; inventory = []; inventoryRows = [:]; showsDiskScan = false
-        removalChoices = [:]; selectedPath = nil
+        removalChoices = [:]; reviewDestination = nil; selectedPath = nil
         orderedListing = InstalledAppsListing(apps: []); listing = orderedListing
         sourceRequest = UUID()
     }
@@ -120,6 +154,6 @@ final class InstalledAppsState: ObservableObject {
         guard listing !== matches else { return }
         listContext = UUID()
         listing = matches
-        if selectedPath == nil { selectedPath = matches.paths.first }
+        reconcileSelection()
     }
 }

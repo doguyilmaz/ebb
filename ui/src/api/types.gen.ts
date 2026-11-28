@@ -536,6 +536,7 @@ export interface AppReviewLocation {
 export interface AppReviewScope {
   name: string;
   path: string;
+  bundleId?: string;
   applicationMissing: boolean;
   complete: boolean;
   outside?: AppReviewLocation[] | null;

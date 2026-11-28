@@ -34,8 +34,11 @@ extension EbbStore {
             appsState.entry(at: entry.path) == entry
     }
 
-    func showApplicationFromReview(_ scope: AppReviewScope) {
-        if let checked = appInspection.phase.ready, checked.report.application.path.utf8.elementsEqual(scope.path.utf8) {
+    func showApplicationFromReview(_ scope: AppReviewScope, earlierBundleId: String? = nil) {
+        let bundleId = [scope.bundleId, earlierBundleId].compactMap { $0 }.first { !$0.isEmpty }
+        let destination = InstalledAppsState.ReviewDestination(name: scope.name, path: scope.path, bundleId: bundleId)
+        if let checked = appInspection.phase.ready,
+           destination.matches(path: checked.report.application.path, bundleId: checked.report.application.bundleId) {
             appInspection.needsRecheck(id: checked.id)
         }
         if scope.applicationMissing {
@@ -43,8 +46,7 @@ extension EbbStore {
             removedApps.selectedID = removedApps.earlierApp(at: scope.path)?.id
         } else {
             showAppsPage(.library)
-            let entry = appsState.entry(at: scope.path)
-            appsState.selectedPath = entry.flatMap { $0.path.utf8.elementsEqual(scope.path.utf8) ? $0.path : nil }
+            appsState.returnToReviewedApp(destination)
         }
     }
 
