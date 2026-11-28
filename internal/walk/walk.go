@@ -175,11 +175,19 @@ func (q *queue) pop() (job, bool) {
 	return j, true
 }
 
-func (q *queue) close() {
+// close returns the number of jobs it discarded. Popped jobs still belong to
+// their readers, which release those references before reporting completion.
+func (q *queue) close() int {
 	q.mu.Lock()
+	jobs := q.jobs
+	q.jobs = nil
 	q.closed = true
 	q.mu.Unlock()
 	q.cond.Broadcast()
+	for i := range jobs {
+		jobs[i].parent.release()
+	}
+	return len(jobs)
 }
 
 type Session struct {
@@ -376,16 +384,27 @@ func (s *Session) keep(fd int) (*dirFD, bool) {
 }
 
 func (s *Session) build() {
-	for b := range s.batches {
-		s.apply(b)
-		b.fd.release()
-		b.fd = nil
-		if cap(b.entries) <= maxPooledEntries {
-			s.pool.Put(b)
-		}
-		s.pending--
-		if s.pending == 0 {
-			s.q.close()
+	canceled := s.ctx.Done()
+	for batches := s.batches; batches != nil; {
+		select {
+		case <-canceled:
+			s.pending -= s.q.close()
+			canceled = nil
+		case b, ok := <-batches:
+			if !ok {
+				batches = nil
+				continue
+			}
+			s.apply(b)
+			b.fd.release()
+			b.fd = nil
+			if cap(b.entries) <= maxPooledEntries {
+				s.pool.Put(b)
+			}
+			s.pending--
+			if s.pending == 0 {
+				s.q.close()
+			}
 		}
 	}
 	if s.update {
@@ -711,6 +730,9 @@ func (s *Session) ownTrash(b *batch) bool {
 
 // push queues a subfolder of b's folder; refresh lists one already in the tree again, with everything below.
 func (s *Session) push(b *batch, name []byte, id tree.ID, refresh bool) {
+	if s.ctx.Err() != nil {
+		return
+	}
 	s.pending++
 	s.dirs.Add(1)
 	if b.fd != nil {

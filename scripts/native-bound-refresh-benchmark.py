@@ -60,11 +60,11 @@ def helper(stack, binary, home, physical_home=False, scan_timing=False):
           lambda value: value.get("pid") == process.pid and value.get("port") == port, "owned helper did not start")
     token = record.with_name("ui-token").read_text().strip()
 
-    def call(route, payload=None):
+    def call(route, payload=None, *, method=None):
         url = f"http://127.0.0.1:{port}/api/v1/{route}"
         headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
         body = None if payload is None else json.dumps(payload).encode()
-        with urlopen(Request(url, headers=headers, data=body), timeout=30) as response:
+        with urlopen(Request(url, headers=headers, data=body, method=method), timeout=30) as response:
             return json.load(response)
 
     status = call("status")
