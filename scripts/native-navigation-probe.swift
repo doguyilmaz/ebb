@@ -78,6 +78,18 @@ enum NativeNavigationProbe {
                       requiredLabels: [rootName])
             ]
         }
+
+        static func duplicateSteps(cycle: Int) -> [Self] {
+            let restoringPreviews = cycle > 0
+            let duplicates = Self(section: "Duplicates", heading: "4 identical copies",
+                                  additionalLabels: restoringPreviews ? [keptPreview, comparedPreview] : [])
+            let compare = Self(comparisonForward: cycle.isMultiple(of: 2), expectsCachedPreview: restoringPreviews)
+            let storage = Self(section: "Storage", heading: "What is taking up space")
+            if restoringPreviews { return [duplicates, compare, storage] }
+            return [duplicates, .init(preview: "Read kept preview", opensKeeperPreview: true),
+                    .init(preview: "Read comparison preview", opensKeeperPreview: false), compare,
+                    .init(preview: "Read alternate preview", opensKeeperPreview: false), storage]
+        }
     }
 
     private static let keptPreview = "Loaded preview · Kept copy"
@@ -109,7 +121,36 @@ enum NativeNavigationProbe {
         case inactiveWindow(String, phase: String, frontmost: String?)
     }
 
-    static func measure(pid: pid_t, cycles: Int, route: Route) async throws -> [Observation] {
+    static func walkDuplicatePreviews(pid: pid_t, cycles: Int,
+                                      cycleCompleted: (Int) throws -> Void) async throws -> [String] {
+        let accessibility = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(accessibility, 0.25)
+        var completedSteps: [String] = []
+        for cycle in 0..<cycles {
+            for step in Step.duplicateSteps(cycle: cycle) {
+                try input(for: step, in: accessibility).perform(step.destination)
+                // Give real view updates and the first preview reads time to settle before querying AX.
+                try await Task.sleep(for: .milliseconds(400))
+                let deadline = ContinuousClock.now + .seconds(2)
+                while true {
+                    let labels = NativeLaunchProbe.windowLabels(accessibility, deadline: ProcessInfo.processInfo.systemUptime + 0.25)
+                    do {
+                        try verify(step, labels: labels, in: accessibility)
+                        break
+                    } catch {
+                        guard ContinuousClock.now < deadline else { throw error }
+                        try await Task.sleep(for: .milliseconds(100))
+                    }
+                }
+                completedSteps.append(step.destination)
+            }
+            try cycleCompleted(cycle + 1)
+        }
+        return completedSteps
+    }
+
+    static func measure(pid: pid_t, cycles: Int, route: Route,
+                        cycleCompleted: (Int) throws -> Void) async throws -> [Observation] {
         guard CGPreflightScreenCaptureAccess() else { throw Failure.permission }
         guard let app = NSRunningApplication(processIdentifier: pid) else { throw Failure.window }
         let accessibility = AXUIElementCreateApplication(pid)
@@ -163,18 +204,7 @@ enum NativeNavigationProbe {
                         Step.pointerSteps(mode: "Blocks", root: root) +
                         Step.pointerSteps(mode: "Columns", root: root) + [storage]
                 case .duplicates:
-                    let restoringPreviews = cycle > 0
-                    let duplicates = Step(section: "Duplicates", heading: "4 identical copies",
-                                          additionalLabels: restoringPreviews ? [keptPreview, comparedPreview] : [])
-                    let compare = Step(comparisonForward: cycle.isMultiple(of: 2), expectsCachedPreview: restoringPreviews)
-                    steps = restoringPreviews ? [duplicates, compare, storage] : [
-                        duplicates,
-                        .init(preview: "Read kept preview", opensKeeperPreview: true),
-                        .init(preview: "Read comparison preview", opensKeeperPreview: false),
-                        compare,
-                        .init(preview: "Read alternate preview", opensKeeperPreview: false),
-                        storage,
-                    ]
+                    steps = Step.duplicateSteps(cycle: cycle)
                 }
                 for step in steps {
                     let destination = step.destination
@@ -205,19 +235,7 @@ enum NativeNavigationProbe {
                         else { throw Failure.pointerEvent(destination) }
                     }
                     let labels = NativeLaunchProbe.windowLabels(accessibility, deadline: ProcessInfo.processInfo.systemUptime + 0.25)
-                    if step.checksSelection {
-                        let selected = try button(step.action, in: accessibility)
-                        guard attribute(selected, kAXValueAttribute) as? String == "Selected"
-                        else { throw Failure.destination(destination, "sidebar selection") }
-                    }
-                    if step.input == .buttonClick {
-                        let parent = try button(step.action, in: accessibility)
-                        guard attribute(parent, kAXEnabledAttribute) as? Bool == false
-                        else { throw Failure.destination(destination, "At the saved root") }
-                    }
-                    for label in step.requiredLabels where !labels.contains(label) {
-                        throw Failure.destination(destination, label)
-                    }
+                    try verify(step, labels: labels, in: accessibility)
                     var verifiedLabels = step.requiredLabels
                     var targetReached = true
                     if let branch = step.hoverBranch {
@@ -250,6 +268,7 @@ enum NativeNavigationProbe {
                         foregroundBefore: true, foregroundAfter: true,
                         uncoveredByOtherAppsBefore: true, uncoveredByOtherAppsAfter: true))
                 }
+                try cycleCompleted(cycle + 1)
             }
         } catch {
             try? await stream.stopCapture()
@@ -257,6 +276,22 @@ enum NativeNavigationProbe {
         }
         try await stream.stopCapture()
         return observations
+    }
+
+    private static func verify(_ step: Step, labels: Set<String>, in accessibility: AXUIElement) throws {
+        if step.checksSelection {
+            let selected = try button(step.action, in: accessibility)
+            guard attribute(selected, kAXValueAttribute) as? String == "Selected"
+            else { throw Failure.destination(step.destination, "sidebar selection") }
+        }
+        if step.input == .buttonClick {
+            let parent = try button(step.action, in: accessibility)
+            guard attribute(parent, kAXEnabledAttribute) as? Bool == false
+            else { throw Failure.destination(step.destination, "At the saved root") }
+        }
+        if let missing = step.requiredLabels.first(where: { !labels.contains($0) }) {
+            throw Failure.destination(step.destination, missing)
+        }
     }
 
     private static func hoverCaption(for branch: String, in labels: Set<String>) -> String? {
@@ -329,13 +364,13 @@ enum NativeNavigationProbe {
         }
     }
 
-    private static func input(for step: Step, in accessibility: AXUIElement, window: AXUIElement) throws -> Input {
+    private static func input(for step: Step, in accessibility: AXUIElement, window: AXUIElement? = nil) throws -> Input {
         switch step.input {
         case .accessibility:
             return .accessibility(try button(step.action, in: accessibility, preferLeftmost: step.opensKeeperPreview))
         case .mapHover, .mapClick, .buttonClick:
             let target = try button(step.action, in: accessibility, startsWith: step.input != .buttonClick)
-            guard let rect = geometry(target), let windowBounds = geometry(window), windowBounds.contains(rect)
+            guard let window, let rect = geometry(target), let windowBounds = geometry(window), windowBounds.contains(rect)
             else { throw Failure.pointerTarget(step.destination) }
             // A Blocks branch encloses its children, leaving the top edge
             // beside the label as the branch's own pointer target.

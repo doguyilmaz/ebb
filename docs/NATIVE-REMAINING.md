@@ -771,6 +771,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Builds 798 and 799 each complete two fresh 20-cycle Exact copies preview routes with per-cycle desktop/helper CPU, memory and descriptor data. The first preview cycle raises footprint, and later checkpoints fluctuate without a sustained climb in this fixture. All four helpers exit and the saved files retain their fingerprints. Physical frame timing, cache churn and allocation ownership remain open. [Measurements and raw observations](qa/native-duplicate-preview-resources-799.md).
+
 - [x] Builds 791 and 792 have paired desktop/helper idle observations with the window open, minimized and closed and the menu bar enabled. All six measured launches reopen the saved workspace with the original process identities and release five descriptors in each process on close. [Measurements, raw observations and remaining scope](qa/native-window-idle-792.md).
 
 - [x] Builds 782 and 783 replay 120 foreground Duplicates actions across image previews and repeated Storage round trips. Endpoint geometry and fixture fingerprints match. Desktop CPU and physical-footprint ranges overlap. The first-window readings are later on 783 in this series and startup attribution remains open. [Measurements and limits](qa/native-app-file-draft-783.md#repeated-exact-copy-image-previews).

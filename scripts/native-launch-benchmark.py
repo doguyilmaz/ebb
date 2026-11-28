@@ -20,6 +20,7 @@ import zlib
 
 SCENARIOS = {"empty": 0, "small": 4, "wide": 2400}
 STATE = Path(".local/state/ebb")
+DUPLICATE_ROUTES = ("duplicates", "duplicates-resources")
 MILESTONES = ("windowMS", "openingAccessibilityMS", "helperRecordMS",
               "workspaceAccessibilityMS", "folderMapAccessibilityMS")
 
@@ -78,7 +79,7 @@ def seed_fixture(home, leaves, helper, scratch, navigation_route="browse"):
             files.append(file)
 
     growth_file = files[-1]
-    photos = seed_duplicate_photos(source) if navigation_route == "duplicates" else []
+    photos = seed_duplicate_photos(source) if navigation_route in DUPLICATE_ROUTES else []
     files.extend(photos)
     environment = dict(os.environ, EBB_HOME=str(home), EBB_SANDBOX="1", TMPDIR=str(scratch))
 
@@ -157,6 +158,11 @@ def app_timing_summary(samples):
 
 def resource_summary(samples, phase):
     observations = [sample[phase] for sample in samples]
+    if phase == "navigationResources":
+        observations = [
+            [points[0], *(checkpoint["processes"] for checkpoint in sample["navigationCheckpoints"]), points[-1]]
+            for sample, points in zip(samples, observations)
+        ]
     timebases = [sample["cpuTimebase"] for sample in samples]
     summary = {"elapsedSeconds": distribution([(run[-1]["ms"] - run[0]["ms"]) / 1000 for run in observations])}
     for process in ("desktop", "helper"):
@@ -213,7 +219,7 @@ def stage_app(app, scratch, bundle_id, scenarios):
 def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_cycles=0, timed_apps=0,
             without_accessibility=False, navigation_route="browse", observe_window=False, window_idle=False):
     expected_navigation = ["Browse", "Storage"] * navigation_cycles
-    if navigation_cycles and navigation_route == "duplicates":
+    if navigation_cycles and navigation_route in DUPLICATE_ROUTES:
         expected_navigation = ["Duplicates", "Read kept preview", "Read comparison preview",
                                "Compare copy", "Read alternate preview", "Storage"]
         expected_navigation += ["Duplicates", "Compare copy", "Storage"] * (navigation_cycles - 1)
@@ -242,7 +248,7 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
         baseline = {}
         for scenario in scenarios:
             baseline.update(fingerprint(seed_fixture(homes[scenario], SCENARIOS[scenario], helper, scratch, navigation_route)))
-            if navigation_route == "duplicates":
+            if navigation_route in DUPLICATE_ROUTES:
                 for _, build in staged:
                     build["scenarios"][scenario]["files"] += 4
 
@@ -255,7 +261,7 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
                     order = staged if index % 2 == 0 else reversed(staged)
                     for fixture_app, build in order:
                         probe_options = (timing_mode,) if fixture_app in timed_copies else ()
-                        if navigation_route in ("duplicates", "browse-pointer"):
+                        if navigation_route in (*DUPLICATE_ROUTES, "browse-pointer"):
                             probe_options = (navigation_route,)
                         if window_idle:
                             probe_options = ("window-idle",)
@@ -267,10 +273,16 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
                                                for phase in ("minimizedIdle", "closedIdle"))
                                             or "reopenedWorkspaceMS" not in sample or "reopenedResources" not in sample):
                             raise RuntimeError("incomplete minimized, closed or reopened workspace observations")
-                        if [point["destination"] for point in sample.get("navigation", [])] != expected_navigation:
+                        if navigation_route == "duplicates-resources":
+                            completed_navigation = sample.get("backgroundNavigation", [])
+                        else:
+                            completed_navigation = [point["destination"] for point in sample.get("navigation", [])]
+                        if completed_navigation != expected_navigation:
                             raise RuntimeError("incomplete navigation observations")
                         if navigation_cycles and len(sample.get("navigationResources", [])) != 2:
                             raise RuntimeError("incomplete resource observations during navigation")
+                        if [point["cyclesCompleted"] for point in sample.get("navigationCheckpoints", [])] != list(range(1, navigation_cycles + 1)):
+                            raise RuntimeError("missing or out-of-order navigation resource checkpoints")
                         if idle_seconds and navigation_cycles and len(sample.get("afterNavigationIdle", [])) != idle_seconds + 1:
                             raise RuntimeError("incomplete idle observations after navigation")
                         result = build["scenarios"][scenario]
@@ -280,6 +292,8 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
                             result["samples"].append(sample)
                         if without_accessibility:
                             milestone = f"workspace mounted {sample['appTimingMS']['workspaceAppeared']:.1f} ms"
+                        elif navigation_route == "duplicates-resources":
+                            milestone = f"workspace {sample['workspaceAccessibilityMS']:.1f} ms"
                         else:
                             milestone = (f"window {sample['windowMS']:.1f} ms, "
                                          f"workspace {sample['workspaceAccessibilityMS']:.1f} ms")
@@ -340,9 +354,9 @@ if __name__ == "__main__":
                         help="sample both processes after startup and again after any requested navigation")
     parser.add_argument("--window-idle", action="store_true",
                         help="sample minimized and closed idle, then reopen the saved workspace in the same process")
-    parser.add_argument("--navigation-cycles", type=int, default=0, help="capture visible round trips from Storage per launch")
-    parser.add_argument("--navigation-route", choices=("browse", "browse-pointer", "duplicates"), default="browse",
-                        help="visit Browse, point at and open Browse regions, or revisit Duplicates photo previews")
+    parser.add_argument("--navigation-cycles", type=int, default=0, help="verified round trips from Storage per launch")
+    parser.add_argument("--navigation-route", choices=("browse", "browse-pointer", *DUPLICATE_ROUTES), default="browse",
+                        help="visit Browse or Duplicates with frame capture, or use duplicates-resources without capture or activation")
     timing = parser.add_mutually_exclusive_group()
     timing.add_argument("--app-timing", action="store_const", const=1, dest="timed_apps",
                         help="record in-process startup phases for the first app")
@@ -364,7 +378,7 @@ if __name__ == "__main__":
     if not 0 <= args.navigation_cycles <= 20:
         parser.error("--navigation-cycles must be between zero and 20")
     if args.navigation_cycles and "empty" in scenarios:
-        parser.error("foreground navigation requires saved --scenario small or wide")
+        parser.error("navigation requires saved --scenario small or wide")
     if args.navigation_route != "browse" and not args.navigation_cycles:
         parser.error("the selected route requires --navigation-cycles")
     timed_apps = args.timed_apps or 0

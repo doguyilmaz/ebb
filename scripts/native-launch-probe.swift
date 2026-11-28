@@ -21,7 +21,9 @@ struct NativeLaunchProbe {
         var afterNavigationIdle: [ProcessObservation]?
         var cpuTimebase: CPUTimebase?
         var navigation: [NativeNavigationProbe.Observation]?
+        var backgroundNavigation: [String]?
         var navigationResources: [ProcessObservation]?
+        var navigationCheckpoints: [NavigationCheckpoint]?
         var appTimingMS: [String: Double]?
 
         mutating func recordWindow(bounds: [Int], at milliseconds: Double) {
@@ -35,6 +37,11 @@ struct NativeLaunchProbe {
     private struct WindowObservation: Encodable {
         var ms: Double
         var bounds: [Int]
+    }
+
+    private struct NavigationCheckpoint: Encodable {
+        let cyclesCompleted: Int
+        let processes: ProcessObservation
     }
 
     private struct ProcessObservation: Encodable {
@@ -115,19 +122,19 @@ struct NativeLaunchProbe {
 
     private enum DesktopProcess {
         case direct(Process)
-        case foreground(NSRunningApplication)
+        case workspace(NSRunningApplication)
 
         var pid: pid_t {
             switch self {
             case .direct(let process): process.processIdentifier
-            case .foreground(let app): app.processIdentifier
+            case .workspace(let app): app.processIdentifier
             }
         }
 
         var isRunning: Bool {
             switch self {
             case .direct(let process): process.isRunning
-            case .foreground(let app): !app.isTerminated
+            case .workspace(let app): !app.isTerminated
             }
         }
     }
@@ -158,13 +165,14 @@ struct NativeLaunchProbe {
         let timingOnly = observeWindow || (args.count == 9 && args[8] == "app-timing-only")
         let recordAppTiming = timingOnly || (args.count == 9 && args[8] == "app-timing")
         let duplicateNavigation = args.count == 9 && args[8] == "duplicates"
+        let backgroundNavigation = args.count == 9 && args[8] == "duplicates-resources"
         let pointerNavigation = args.count == 9 && args[8] == "browse-pointer"
         let windowIdle = args.count == 9 && args[8] == "window-idle"
-        guard ((6...8).contains(args.count) || recordAppTiming || duplicateNavigation || pointerNavigation || windowIdle),
+        guard ((6...8).contains(args.count) || recordAppTiming || duplicateNavigation || backgroundNavigation || pointerNavigation || windowIdle),
               let port = Int(args[3]), (1...65535).contains(port), ["empty", "saved"].contains(args[4]),
               let idleSeconds = args.count >= 7 ? Int(args[6]) : 0, idleSeconds >= 0,
               let navigationCycles = args.count >= 8 ? Int(args[7]) : 0, (0...20).contains(navigationCycles),
-              !(duplicateNavigation || pointerNavigation) || navigationCycles > 0,
+              !(duplicateNavigation || backgroundNavigation || pointerNavigation) || navigationCycles > 0,
               !windowIdle || (idleSeconds > 0 && navigationCycles == 0 && args[4] == "saved"),
               navigationCycles == 0 || (!recordAppTiming && args[4] == "saved")
         else { throw Failure.usage }
@@ -192,8 +200,9 @@ struct NativeLaunchProbe {
             configuration.environment = environment
             configuration.createsNewApplicationInstance = true
             configuration.addsToRecentItems = false
-            let foreground = try await NSWorkspace.shared.openApplication(at: app, configuration: configuration)
-            process = .foreground(foreground)
+            configuration.activates = !backgroundNavigation
+            let runningApp = try await NSWorkspace.shared.openApplication(at: app, configuration: configuration)
+            process = .workspace(runningApp)
         } else {
             let direct = Process()
             direct.executableURL = app.appendingPathComponent("Contents/MacOS/EbbDesktop")
@@ -247,7 +256,8 @@ struct NativeLaunchProbe {
             }
             let beforeRead = ProcessInfo.processInfo.systemUptime
             if let completeAt, beforeRead >= completeAt + 0.16 { break }
-            if completeAt == nil, sample.windowMS != nil, helperPID != nil, beforeRead >= nextAccessibilityRead {
+            if completeAt == nil, (backgroundNavigation || sample.windowMS != nil),
+               helperPID != nil, beforeRead >= nextAccessibilityRead {
                 let labels = windowLabels(accessibility, deadline: beforeRead + 0.12)
                 let observed = elapsed(since: start)
                 sample.accessibilityReads += 1
@@ -285,7 +295,8 @@ struct NativeLaunchProbe {
                 try await expectWorkspace(.visible, process: process, accessibility: accessibility)
             }
             sample.idle = try sampleIdle(process, helperPID: helperPID, startAt: completeAt + 3,
-                                         seconds: idleSeconds, launchAt: start, includeLifetimeCounts: windowIdle)
+                                         seconds: idleSeconds, launchAt: start,
+                                         includeLifetimeCounts: windowIdle || navigationCycles > 0)
         }
         if windowIdle, let accessibility, let visible = sample.idle?.first {
             try await expectWorkspace(.visible, process: process, accessibility: accessibility)
@@ -321,15 +332,31 @@ struct NativeLaunchProbe {
                 route = duplicateNavigation ? .duplicates : .browse
             }
             if sample.cpuTimebase == nil { sample.cpuTimebase = try CPUTimebase() }
-            let beforeNavigation = try observeProcesses(process, helperPID: helperPID, launchAt: start)
-            sample.navigation = try await NativeNavigationProbe.measure(pid: process.pid, cycles: navigationCycles, route: route)
-            let afterNavigation = try observeProcesses(process, helperPID: helperPID, launchAt: start)
+            let beforeNavigation = try observeProcesses(process, helperPID: helperPID, launchAt: start, includeLifetimeCounts: true)
+            if let idle = sample.idle?.first, !beforeNavigation.matchesProcesses(in: idle) {
+                throw Failure.processChangedDuringSampling
+            }
+            var checkpoints: [NavigationCheckpoint] = []
+            func recordCheckpoint(_ cycle: Int) throws {
+                let processes = try observeProcesses(process, helperPID: helperPID, launchAt: start, includeLifetimeCounts: true)
+                guard processes.matchesProcesses(in: beforeNavigation) else { throw Failure.processChangedDuringSampling }
+                checkpoints.append(NavigationCheckpoint(cyclesCompleted: cycle, processes: processes))
+            }
+            if backgroundNavigation {
+                sample.backgroundNavigation = try await NativeNavigationProbe.walkDuplicatePreviews(
+                    pid: process.pid, cycles: navigationCycles, cycleCompleted: recordCheckpoint)
+            } else {
+                sample.navigation = try await NativeNavigationProbe.measure(
+                    pid: process.pid, cycles: navigationCycles, route: route, cycleCompleted: recordCheckpoint)
+            }
+            let afterNavigation = try observeProcesses(process, helperPID: helperPID, launchAt: start, includeLifetimeCounts: true)
             guard afterNavigation.matchesProcesses(in: beforeNavigation) else { throw Failure.processChangedDuringSampling }
             sample.navigationResources = [beforeNavigation, afterNavigation]
+            sample.navigationCheckpoints = checkpoints
             if let before = sample.idle?.first {
                 let after = try sampleIdle(process, helperPID: helperPID,
                                            startAt: ProcessInfo.processInfo.systemUptime + 3,
-                                           seconds: idleSeconds, launchAt: start)
+                                           seconds: idleSeconds, launchAt: start, includeLifetimeCounts: true)
                 guard let first = after.first, first.matchesProcesses(in: before)
                 else { throw Failure.processChangedDuringSampling }
                 sample.afterNavigationIdle = after
