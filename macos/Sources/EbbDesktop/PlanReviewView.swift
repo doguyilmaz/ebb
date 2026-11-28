@@ -16,6 +16,7 @@ struct PlanReviewView: View {
     private let expiration: Date?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @StateObject private var input = WindowKeyboardInput.State()
     @State private var confirmed = false
     @State private var running = false
     @State private var discarding = false
@@ -169,6 +170,7 @@ struct PlanReviewView: View {
         ScrollViewReader { scroll in review(using: scroll) }
             .frame(width: 820, height: reviewHeight).font(.system(size: 14)).foregroundStyle(EbbTheme.ink)
             .background(EbbTheme.paper).buttonStyle(EbbButtonStyle())
+            .background(WindowKeyboardInput(state: input).frame(width: 0, height: 0).accessibilityHidden(true))
             .interactiveDismissDisabled(busy || readingDetails || readingKeptLocations || showingExecutionIssue)
             .task(id: expirationCheck) { await observeExpiration() }
             .onReceive(store.liveScan.$savedLocationIssue) { issue in
@@ -599,16 +601,15 @@ struct PlanReviewView: View {
         let detailsLabel = location.map { "\(detailAction) for \(title), \($0)" } ?? "\(detailAction) for \(title)"
         return PlanReviewItemRow(item: item, showsSafety: showsSafety, showsEffect: actions.tallies.count > 1,
                                  unprocessed: unprocessed, shortLocation: location) {
-            Button(detailAction) { EbbMotion.disclose(reduceMotion: reduceMotion) { details = .item(index) } }
-                .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
-                .focused($focusedDetailButton, equals: index).modifier(QuietFocusStyle())
-                .overlay {
-                    RoundedRectangle(cornerRadius: 4)
-                        .stroke(EbbTheme.tide.opacity(focusedDetailButton == index ? 1 : 0), lineWidth: 1)
-                        .padding(-3).allowsHitTesting(false).accessibilityHidden(true)
-                }
-                .accessibilityLabel(detailsLabel)
-                .accessibilityHint(item.path)
+            Button {
+                EbbMotion.disclose(reduceMotion: reduceMotion) { details = .item(index) }
+            } label: {
+                Text(detailAction).padding(.horizontal, 3).foregroundStyle(EbbTheme.tide)
+            }
+            .buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 4, focused: input.usesKeyboard && focusedDetailButton == index))
+            .focused($focusedDetailButton, equals: index).modifier(QuietFocusStyle())
+            .accessibilityLabel(detailsLabel)
+            .accessibilityHint(item.path)
         }
     }
 

@@ -1111,6 +1111,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 7. Distribution and final verification — open
 
+- [x] Build 826 repeats the signed local first-scan, Browse selection, exact Trash, occupied-destination refusal, byte-for-byte Put back, and restart receipt journey in both appearances. A changed file is kept and the exact result is recorded. The Details button’s keyboard focus is verified with pointer and keyboard inputs. [Release fixture evidence and limits](qa/native-release-file-journey-826.md).
+
 - [x] Source `c48fba2`, prepared388: deterministic native/generic regression exposed stale directory ages after removing the newest file. Fresh directory metadata and bottom-up affected-ancestor recomputation now match full scans; stronger per-path mutation checks, four full race suites, all Go packages and exact packaged-helper incremental/full comparison pass. Immediate tests accept the existing safe fallback while the separate native-journal gate still requires incrementality. [Evidence and the recorded concurrent journal failure](qa/native-image-candidates.md). This does not establish all mutation/provider or contention cases.
 
 - [ ] End-to-end functional/correctness/security/reliability audit, cancellation/race/failure recovery and user-visible truthful outcomes. Use fixtures; no blanket safety guarantee.
