@@ -100,7 +100,7 @@ final class DuplicateChoices: ObservableObject {
             collapsedGroups.formIntersection(groupIDs)
             expandedGroups.formIntersection(groupIDs)
         }
-        previews.clear()
+        previews.replaceExactResult(previous, with: result)
         resultProjection.clear()
     }
 

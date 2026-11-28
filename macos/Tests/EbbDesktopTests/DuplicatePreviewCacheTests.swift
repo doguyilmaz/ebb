@@ -44,6 +44,78 @@ final class DuplicatePreviewCacheTests: XCTestCase {
         XCTAssertNil(cache.preview(for: original), "Showing a new result must evict the preceding result even when the page was closed during refresh")
     }
 
+    func testExactResultRetainsTheOpenedPDFPageAcrossReferenceAndBack() throws {
+        let choices = DuplicateChoices(), cache = choices.previews
+        let kept = request("report.pdf", result: "all-1")
+        let compared = request("copy.pdf", result: "all-1", inode: 2)
+        let opened = kept.selectingPage(2).selectingResolution(.inspection)
+        let keptImage = try image(), comparedImage = try image()
+        let broad = exactResult("all-1", copies: [kept, compared])
+        choices.resetResultChoices(for: broad)
+        cache.insert(keptImage, detail: "page two", pageCount: 2, for: opened)
+        cache.insert(comparedImage, detail: "page one", pageCount: 2, for: compared)
+        let initialBytes = cache.decodedBytes
+
+        let reference = exactResult("one", copies: [kept, compared], reference: kept.path)
+        choices.resetResultChoices(for: reference, replacing: broad)
+        XCTAssertNil(cache.preview(for: opened), "The old result cannot address a carried bitmap")
+        cache.insert(try image(), detail: "late old response", pageCount: 2, for: opened)
+        let newKept = request("report.pdf", result: "one")
+        let restored = DuplicatePreviewState(load: { _ in
+            XCTFail("The verified page should reopen without reading again")
+            throw DuplicatePreviewError.unavailable
+        }, cache: cache, request: newKept)
+        guard case .ready(let bitmap, _) = restored.phase else { return XCTFail("The open page disappeared") }
+        XCTAssertTrue(bitmap === keptImage)
+        XCTAssertEqual(restored.pageNumber, 2)
+        XCTAssertEqual(cache.decodedBytes, initialBytes)
+
+        let allAgain = exactResult("all-2", copies: [kept, compared])
+        choices.resetResultChoices(for: allAgain, replacing: reference)
+        let other = request("copy.pdf", result: "all-2", inode: 2)
+        XCTAssertTrue(cache.preview(for: other)?.image === comparedImage)
+        XCTAssertEqual(cache.decodedBytes, initialBytes)
+    }
+
+    func testExactResultDropsUnprovedCopiesAndRejectsRetiredReads() throws {
+        let cache = DuplicatePreviewCache()
+        let kept = request("image.png", result: "old"), compared = request("copy.png", result: "old", inode: 2)
+        let previous = exactResult("old", copies: [kept, compared])
+        let bitmap = try image()
+        let newKept = request("image.png", result: "new")
+        let newCompared = request("copy.png", result: "new", inode: 2)
+        let changed = request("copy.png", result: "new", inode: 3)
+        for (replacement, keepsFirst) in [
+            (exactResult("new", copies: [kept, changed]), true),
+            (exactResult("new", copies: [kept, compared], digest: "different"), false),
+            (exactResult("new", copies: [kept, compared], verification: nil), false),
+            (exactResult("new", copies: [kept, compared], root: "/other"), false),
+            (exactResult("new", copies: []), false)
+        ] {
+            cache.replaceExactResult(nil, with: previous)
+            cache.insert(bitmap, detail: "kept", for: kept)
+            cache.insert(bitmap, detail: "compared", for: compared)
+            cache.replaceExactResult(previous, with: replacement)
+            cache.insert(bitmap, detail: "late", for: compared)
+            XCTAssertEqual(cache.preview(for: newKept) != nil, keepsFirst)
+            XCTAssertNil(cache.preview(for: newCompared))
+            XCTAssertNil(cache.preview(for: changed))
+        }
+        cache.replaceExactResult(previous, with: nil)
+        cache.insert(bitmap, detail: "retired", for: kept)
+        XCTAssertEqual(cache.decodedBytes, 0)
+        XCTAssertNil(cache.preview(for: kept))
+    }
+
+    private func exactResult(_ time: String, copies: [DuplicatePreviewRequest], reference: String? = nil,
+                             digest: String? = "sha256", verification: String? = "stable-files-v1",
+                             root: String = "/fixture") -> DuplicateResult {
+        let group = DuplicateGroup(size: 32, copies: copies.map {
+            DuplicateCopy(path: $0.path, mtime: $0.modified, stamp: $0.stamp)
+        }, contentHash: digest)
+        return DuplicateResult(root: root, time: time, groups: [group], verification: verification, referencePath: reference)
+    }
+
     func testPhotoDimensionsBelongToTheExactPreviewObservation() throws {
         let cache = DuplicatePreviewCache(), original = request("image.png")
         cache.insert(try image(), detail: "6048 × 4024", for: original.selectingResolution(.inspection))

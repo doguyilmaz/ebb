@@ -1,15 +1,28 @@
 import AppKit
+import EbbCore
 import EbbRuntime
 
 /// Keeps only previews the user has already opened. No file reads occur here.
 /// Each workspace retains at most eight images and 32 MiB of decoded bitmap
-/// storage. Detail upgrades replace their thumbnail. Exact engine result and
-/// file stamp remain part of every key; a new result clears the cache.
+/// storage. Detail upgrades replace their thumbnail. Exact searches can carry
+/// an opened bitmap when both results prove the same file and content.
 @MainActor
 final class DuplicatePreviewCache {
+    private enum ResultScope {
+        case request(String?)
+        case exact(String?)
+    }
+
+    private struct CopyProof: Equatable {
+        let digest: String
+        let bytes: UInt64
+        let modified: Int64
+        let stamp: DuplicateFileStamp
+    }
+
     private var previews: [DuplicatePreviewRequest: (image: NSImage, detail: String, pageCount: Int?, cost: Int)] = [:]
     private var order: [DuplicatePreviewRequest] = []
-    private var resultTime: String?
+    private var scope: ResultScope = .request(nil)
     private let capacity: Int
     private let byteLimit: Int
     private(set) var decodedBytes = 0
@@ -20,21 +33,20 @@ final class DuplicatePreviewCache {
     }
 
     func preview(for request: DuplicatePreviewRequest) -> (image: NSImage, detail: String, pageCount: Int?)? {
-        prepare(for: request)
-        guard let preview = previews[request] else { return nil }
+        guard accepts(request), let preview = previews[request] else { return nil }
         touch(request)
         return (preview.image, preview.detail, preview.pageCount)
     }
 
     func bestRequest(for request: DuplicatePreviewRequest) -> DuplicatePreviewRequest? {
-        prepare(for: request)
+        guard accepts(request) else { return nil }
         let detailed = request.selectingResolution(.inspection)
         if previews[detailed] != nil { return detailed }
         return previews[request] == nil ? nil : request
     }
 
     func mostRecentPage(for request: DuplicatePreviewRequest) -> DuplicatePreviewRequest? {
-        prepare(for: request)
+        guard accepts(request) else { return nil }
         let first = request.selectingPage(1).selectingResolution(.thumbnail)
         return order.last { $0.selectingPage(1).selectingResolution(.thumbnail) == first }
     }
@@ -48,8 +60,7 @@ final class DuplicatePreviewCache {
         let (allocated, overflow) = bitmap.bytesPerRow.multipliedReportingOverflow(by: bitmap.pixelsHigh)
         guard !overflow, allocated > 0 else { return }
         let cost = max(allocated, bitmap.pixelsWide * bitmap.pixelsHigh * 4)
-        guard cost <= byteLimit else { return }
-        prepare(for: request)
+        guard cost <= byteLimit, accepts(request) else { return }
         if request.resolution == .thumbnail, previews[request.selectingResolution(.inspection)] != nil { return }
         // There is never a reason to keep two resolutions of the same page.
         remove(request.selectingResolution(.thumbnail))
@@ -62,7 +73,54 @@ final class DuplicatePreviewCache {
         touch(request)
     }
 
-    func clear() { previews.removeAll(); order.removeAll(); resultTime = nil; decodedBytes = 0 }
+    func clear() { previews.removeAll(); order.removeAll(); scope = .request(nil); decodedBytes = 0 }
+
+    func replaceExactResult(_ previous: DuplicateResult?, with result: DuplicateResult?) {
+        defer { scope = .exact(result?.time) }
+        guard !order.isEmpty, let previous, let result, previous.root == result.root,
+              let verification = result.verification, verification == previous.verification,
+              verification == "stable-files-v1" || verification == "owned-folder-v1" else {
+            clear()
+            return
+        }
+        let paths = Set(order.lazy.map(\.path))
+        let previousIsSmaller = previous.groups.count <= result.groups.count
+        let smaller = previousIsSmaller ? previous : result
+        let larger = previousIsSmaller ? result : previous
+        let candidates = proofs(for: paths, in: smaller)
+        // Skip the copies under unrelated digests in a larger search result.
+        let digests = Set(candidates.values.map(\.digest))
+        let confirmed = proofs(for: Set(candidates.keys), in: larger, matching: digests)
+        let oldPreviews = previews
+        let oldOrder = order
+        clear()
+        for request in oldOrder where request.resultTime == previous.time {
+            guard let proof = candidates[request.path], proof == confirmed[request.path],
+                  proof.stamp == request.stamp, proof.bytes == request.logicalBytes,
+                  proof.modified == request.modified, let preview = oldPreviews[request] else { continue }
+            let updated = DuplicatePreviewRequest(path: request.path, logicalBytes: request.logicalBytes,
+                modified: request.modified, resultTime: result.time, stamp: request.stamp,
+                page: request.page, resolution: request.resolution)
+            previews[updated] = preview
+            order.append(updated)
+            decodedBytes += preview.cost
+        }
+    }
+
+    private func proofs(for paths: Set<String>, in result: DuplicateResult, matching digests: Set<String>? = nil) -> [String: CopyProof] {
+        guard !paths.isEmpty else { return [:] }
+        var proofs: [String: CopyProof] = [:]
+        for group in result.groups {
+            guard let digest = group.contentHash, !digest.isEmpty,
+                  digests?.contains(digest) != false else { continue }
+            for copy in group.copies where paths.contains(copy.path) {
+                guard let stamp = copy.stamp else { continue }
+                proofs[copy.path] = CopyProof(digest: digest, bytes: group.size, modified: copy.mtime, stamp: stamp)
+                if proofs.count == paths.count { return proofs }
+            }
+        }
+        return proofs
+    }
 
     func discardFile(for request: DuplicatePreviewRequest) {
         let identity = request.selectingPage(1).selectingResolution(.thumbnail)
@@ -75,8 +133,17 @@ final class DuplicatePreviewCache {
         order.removeAll { $0 == request }
     }
 
-    private func prepare(for request: DuplicatePreviewRequest) {
-        if resultTime != request.resultTime { clear(); resultTime = request.resultTime }
+    private func accepts(_ request: DuplicatePreviewRequest) -> Bool {
+        switch scope {
+        case .exact(let time):
+            return request.resultTime == time
+        case .request(let time):
+            if time != request.resultTime {
+                clear()
+                scope = .request(request.resultTime)
+            }
+            return true
+        }
     }
 
     private func touch(_ request: DuplicatePreviewRequest) {
