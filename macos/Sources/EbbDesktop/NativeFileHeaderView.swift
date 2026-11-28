@@ -80,7 +80,7 @@ final class NativeFileHeaderView: NSView {
         guard let table, table.isEnabled else { return }
         let x = table.convert(event.locationInWindow, from: nil).x
         let index = table.column(at: NSPoint(x: x, y: 0))
-        guard table.tableColumns.indices.contains(index), table.tableColumns[index].identifier.rawValue != "finder" else { return }
+        guard table.tableColumns.indices.contains(index), !table.tableColumns[index].title.isEmpty else { return }
         onSort(table.tableColumns[index])
     }
 

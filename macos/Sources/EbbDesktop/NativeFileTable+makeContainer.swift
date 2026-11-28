@@ -22,10 +22,14 @@ extension NativeFileTable {
         table.allowsColumnReordering = false
         table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
         table.autoresizingMask = [.width]
-        for (key, title, width) in [("name", "Name", CGFloat(420)), ("size", "Size", 120), ("files", "Files", 100), ("modified", "Modified", 145), ("finder", "", 40)] {
+        let columns: [(String, String, CGFloat)] = [
+            ("name", "Name", 420), ("size", "Size", 120), ("files", "Files", 100),
+            ("modified", "Modified", 145), ("open", "", 34), ("finder", "", 40),
+        ]
+        for (key, title, width) in columns {
             let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(key))
             column.title = title
-            if key != "finder" { column.sortDescriptorPrototype = NSSortDescriptor(key: key, ascending: key == "name") }
+            if !title.isEmpty { column.sortDescriptorPrototype = NSSortDescriptor(key: key, ascending: key == "name") }
             column.width = width
             column.minWidth = key == "name" ? 220 : width
             column.maxWidth = key == "name" ? 2000 : width

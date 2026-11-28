@@ -87,6 +87,68 @@ final class NativeTableInteractionTests: XCTestCase {
         withExtendedLifetime(container) {}
     }
 
+    func testDirectRowActionsUseExactPathsAndRespectRecordedAndUpdatingResults() throws {
+        let archive = item("Archive", kind: "dir")
+        let first = FileItem(path: "/scan/Archive/Preview.mov", name: "Preview.mov",
+                             kind: "file", alloc: 2, bytes: 2, files: 1, modified: 1)
+        let second = FileItem(path: "/scan/Delivery/Preview.mov", name: "Preview.mov",
+                              kind: "file", alloc: 3, bytes: 3, files: 1, modified: 1)
+        var selected = Set([second.path])
+        var opened: [String] = []
+        var inspected: [String] = []
+        var live = true
+        let state = ExploreState()
+        state.tableSortColumn = "size"
+        state.tableSortAscending = false
+        let coordinator = NativeFileTableCoordinator(state: state, selection: Binding(get: { selected }, set: { selected = $0 }))
+        let container = NativeFileTable.makeContainer(coordinator: coordinator)
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 900, height: 540),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = container
+        defer { window.contentView = nil }
+        let table = try XCTUnwrap(coordinator.table)
+        let actionColumn = table.column(withIdentifier: NSUserInterfaceItemIdentifier("open"))
+        coordinator.open = { opened.append($0) }
+        coordinator.inspect = { inspected.append($0) }
+        coordinator.allowsLiveFileActions = { live }
+        let items = [archive, first, second]
+        coordinator.update(items: items, key: "/scan|list")
+        window.layoutIfNeeded()
+        container.layoutSubtreeIfNeeded()
+
+        func button(at row: Int) throws -> NativeFileActionButton {
+            try XCTUnwrap(table.view(atColumn: actionColumn, row: row, makeIfNecessary: true) as? NativeFileActionButton)
+        }
+        let firstDetails = try button(at: 1)
+        let secondDetails = try button(at: 0)
+        let folder = try button(at: 2)
+        XCTAssertEqual(firstDetails.accessibilityLabel(), "Details for Preview.mov")
+        XCTAssertEqual(firstDetails.accessibilityHelp(), first.path)
+        XCTAssertEqual(secondDetails.accessibilityHelp(), second.path)
+        XCTAssertEqual(folder.accessibilityLabel(), "Open folder Archive")
+        firstDetails.performClick(nil)
+        secondDetails.performClick(nil)
+        folder.performClick(nil)
+        XCTAssertEqual(inspected, [first.path, second.path])
+        XCTAssertEqual(opened, [archive.path])
+        XCTAssertEqual(selected, [second.path])
+
+        let finder = try XCTUnwrap(table.view(atColumn: table.numberOfColumns - 1, row: 1,
+                                              makeIfNecessary: true) as? NativeFileActionButton)
+        live = false
+        coordinator.update(items: items, key: "/scan|list")
+        XCTAssertFalse(finder.isEnabled)
+        XCTAssertTrue(firstDetails.isEnabled)
+        firstDetails.performClick(nil)
+        XCTAssertEqual(inspected.last, first.path)
+        coordinator.setInteractive(false)
+        XCTAssertFalse(firstDetails.isEnabled)
+        firstDetails.performClick(nil)
+        XCTAssertEqual(inspected.count, 3)
+        coordinator.setInteractive(true)
+        XCTAssertTrue(firstDetails.isEnabled)
+    }
+
     func testRuleProtectionUpdateRetiresAnOpenAddMenuAndKeepsOtherRowsSelectable() throws {
         var selected: Set<String> = []
         let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))

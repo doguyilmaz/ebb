@@ -96,6 +96,12 @@ final class PathDetailLayoutTests: XCTestCase {
             let copy = try XCTUnwrap(initial["Copy location"])
             XCTAssertLessThan(location.maxX, copy.minX)
             XCTAssertEqual(location.midY, copy.midY, accuracy: 3)
+            let modified = try XCTUnwrap(initial["Last modified"])
+            let initialAction = try XCTUnwrap(initial["Add to cleanup"])
+            let direction: CGFloat = host.isFlipped ? 1 : -1
+            XCTAssertGreaterThan(direction * (modified.midY - location.midY), 20)
+            XCTAssertGreaterThan(direction * (initialAction.midY - modified.midY), 20,
+                                 "A cleanup decision should follow the file identity and disk information")
             for phase in [PathDetailPhase.loading, .failed("The scan changed. Read these details again."), .unavailable, .loaded(PathExplanation(item: item))] {
                 state.phase = phase
                 host.layoutSubtreeIfNeeded()
@@ -266,6 +272,23 @@ final class PathDetailLayoutTests: XCTestCase {
             XCTAssertNil(positions["Review 1 selected"])
             XCTAssertEqual(host.fittingSize, PathDetailLayout.standard.size)
         }
+    }
+
+    func testRootFolderShowsItsNameInTheHeaderAndKeepsTheExactPathInLocation() throws {
+        let path = "/private/tmp/Studio Archive"
+        let physicalPath = "/System/Volumes/Data" + path
+        let item = FileItem(path: path, name: physicalPath, kind: "dir", alloc: 4096, bytes: 4096, files: 2, modified: 0)
+        let state = PathDetailState()
+        state.phase = .loaded(PathExplanation(item: item))
+        let panel = PathDetailPanel(store: EbbStore(), state: state, path: path, dismiss: {}, retry: {})
+        let (host, window) = AppLibraryFixture.mount(panel, size: PathDetailLayout.standard.size)
+        defer { window.contentView = nil }
+        let headerY = host.isFlipped ? host.bounds.minY : host.bounds.maxY - 94
+        let header = CGRect(x: host.bounds.minX, y: headerY, width: host.bounds.width, height: 94)
+        let title = try RenderedViewText.frames(in: host, labels: ["Studio Archive"], region: header, exact: true)
+        XCTAssertNotNil(title["Studio Archive"])
+        let location = try RenderedViewText.frames(in: host, labels: [path], exact: true)
+        XCTAssertNotNil(location[path])
     }
 
     private func pixels(in host: NSView, rect: CGRect) throws -> Data {

@@ -18,6 +18,8 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
 
     private static var symbolCache: [String: NSImage] = [:]
     private static let finderImage = NSImage(systemSymbolName: "arrow.up.forward.square", accessibilityDescription: nil)
+    private static let openImage = NSImage(systemSymbolName: "chevron.right", accessibilityDescription: nil)
+    private static let detailsImage = NSImage(systemSymbolName: "info.circle", accessibilityDescription: nil)
 
     private static func symbolImage(named name: String, accessibilityDescription: String) -> NSImage? {
         if let cached = symbolCache[name] { return cached }
@@ -168,7 +170,8 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             if isNew || hadDetail != !cell.detail.stringValue.isEmpty { cell.needsLayout = true }
             return cell
         }
-        if id.rawValue == "finder" {
+        if id.rawValue == "open" || id.rawValue == "finder" {
+            let isFinder = id.rawValue == "finder"
             let button: NativeFileActionButton
             if let reused = tableView.makeView(withIdentifier: id, owner: self) as? NativeFileActionButton {
                 button = reused
@@ -176,16 +179,26 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
                 button = NativeFileActionButton()
                 button.identifier = id
                 button.isBordered = false
-                button.image = Self.finderImage
-                button.contentTintColor = .secondaryLabelColor
                 button.imagePosition = .imageOnly
                 button.target = self
-                button.action = #selector(revealRow(_:))
-                button.toolTip = "Show in Finder"
+                button.action = isFinder ? #selector(revealRow(_:)) : #selector(openItemFromRow(_:))
             }
             button.filePath = item.path
-            button.isEnabled = isInteractive && allowsLiveFileActions()
-            button.setAccessibilityLabel("Show \(item.name) in Finder")
+            if isFinder {
+                button.image = Self.finderImage
+                button.contentTintColor = .secondaryLabelColor
+                button.isEnabled = isInteractive && allowsLiveFileActions()
+                button.toolTip = "Show in Finder"
+                button.setAccessibilityLabel("Show \(item.name) in Finder")
+            } else {
+                let isFolder = item.kind == "dir"
+                button.image = isFolder ? Self.openImage : Self.detailsImage
+                button.contentTintColor = isFolder ? EbbTheme.nativeTide : .secondaryLabelColor
+                button.isEnabled = isInteractive
+                button.toolTip = isFolder ? "Open folder" : "Show file details"
+                button.setAccessibilityLabel(isFolder ? "Open folder \(item.name)" : "Details for \(item.name)")
+                button.setAccessibilityHelp(item.path)
+            }
             return button
         }
         let cell = tableView.makeView(withIdentifier: id, owner: self) as? NativeFileValueCell ?? NativeFileValueCell()
@@ -225,15 +238,19 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         guard force || displayedCleanupSelection != picked || displayedLiveActions != canAdd else { return }
         displayedCleanupSelection = picked
         displayedLiveActions = canAdd
-        let finderColumn = table.numberOfColumns - 1
-        guard finderColumn >= 0 else { return }
+        let openColumn = table.column(withIdentifier: NSUserInterfaceItemIdentifier("open"))
+        let finderColumn = table.column(withIdentifier: NSUserInterfaceItemIdentifier("finder"))
         table.enumerateAvailableRowViews { _, row in
             guard rows.indices.contains(row) else { return }
             let item = rows[row]
             if let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? NativeFileCell {
                 updateCheck(cell, item: item, selected: picked.contains(item.path), canAdd: canAdd)
             }
-            if let finder = table.view(atColumn: finderColumn, row: row, makeIfNecessary: false) as? NativeFileActionButton,
+            if openColumn >= 0, let open = table.view(atColumn: openColumn, row: row, makeIfNecessary: false) as? NativeFileActionButton,
+               open.isEnabled != isInteractive {
+                open.isEnabled = isInteractive
+            }
+            if finderColumn >= 0, let finder = table.view(atColumn: finderColumn, row: row, makeIfNecessary: false) as? NativeFileActionButton,
                finder.isEnabled != canAdd {
                 finder.isEnabled = canAdd
             }
@@ -251,9 +268,8 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     }
 
     func tableView(_ tableView: NSTableView, didClick tableColumn: NSTableColumn) {
-        guard isInteractive else { return }
+        guard isInteractive, !tableColumn.title.isEmpty else { return }
         let column = tableColumn.identifier.rawValue
-        guard column != "finder" else { return }
         state.tableSortAscending = column == state.tableSortColumn ? !state.tableSortAscending : column == "name"
         state.tableSortColumn = column
         updating = true
@@ -285,7 +301,15 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
 
     @objc func openRow(_ sender: NSTableView) {
         guard isInteractive, rows.indices.contains(sender.clickedRow) else { return }
-        let item = rows[sender.clickedRow]
+        openItem(rows[sender.clickedRow])
+    }
+    @objc private func openItemFromRow(_ sender: NativeFileActionButton) {
+        guard isInteractive, let table else { return }
+        let row = table.row(for: sender)
+        guard rows.indices.contains(row), rows[row].path == sender.filePath else { return }
+        openItem(rows[row])
+    }
+    private func openItem(_ item: FileItem) {
         item.kind == "dir" ? open(item.path) : inspect(item.path)
     }
     @objc private func revealRow(_ sender: NativeFileActionButton) {
@@ -303,8 +327,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         }
         if event.keyCode == 36 || event.keyCode == 76 {
             guard let row = table?.selectedRow, rows.indices.contains(row) else { return false }
-            let item = rows[row]
-            item.kind == "dir" ? open(item.path) : inspect(item.path)
+            openItem(rows[row])
             return true
         }
         return false

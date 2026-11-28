@@ -3,24 +3,13 @@ import SwiftUI
 
 struct PathDetailSummary: View {
     let item: FileItem
-    var stacked = false
 
     var body: some View {
-        Group {
-            if stacked {
-                VStack(alignment: .leading, spacing: 18) {
-                    amount
-                    if item.kind == "dir" { fileCount }
-                    VStack(alignment: .leading, spacing: 18) { metadata }
-                }
-            } else {
-                HStack(alignment: .center, spacing: 32) {
-                    amount
-                    Spacer(minLength: 16)
-                    metadata
-                    if item.kind == "dir" { fileCount }
-                }
-            }
+        HStack(alignment: .center, spacing: 32) {
+            amount
+            Spacer(minLength: 16)
+            metadata
+            if item.kind == "dir" { fileCount }
         }.accessibilityElement(children: .contain)
     }
 

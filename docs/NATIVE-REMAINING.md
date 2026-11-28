@@ -586,6 +586,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 1. UI and UX — open
 
+- [x] Build 832 opens folders and file details from visible native Browse row actions. The detail places the exact location and size before the cleanup action and keeps the file's evidence panel visible while notes and folder ages scroll. Live light and dark fixtures open two same-named files separately and verify the one-path review and return without an operation. [Verification and comparison](qa/native-browse-direct-details-832.md).
+
 - [x] Build 816 connects Clean up result counts to the exact recorded outcome rows. The signed same-name fixture verifies the kept and trashed paths, retained search, stable sheet geometry and exact Undo. The result list reclaims the empty approval slot. [Verification and comparison](qa/native-cleanup-outcome-scopes-816.md).
 - [x] Build 819 opens the recorded Cleanup result and its exact history links while the workspace rereads disk status. The mounted test holds the read and verifies continued operation admission. The signed two-file walkthrough covers selection, approval, Trash, scoped history, a refused restore and the exact retry. [Verification and comparison](qa/native-cleanup-receipt-before-refresh-819.md).
 

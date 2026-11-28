@@ -29,7 +29,10 @@ struct PathDetailPanel: View {
 
     private var item: FileItem? { state.phase.details?.item }
     private var protection: CleanupProtection? { item?.cleanupProtection }
-    private var name: String { item?.name ?? DiskFormat.locationName(path) }
+    private var name: String {
+        if let name = item?.name, !name.isEmpty, !name.contains("/") { return name }
+        return DiskFormat.locationName(path)
+    }
     private var selected: Bool { store.selectedPaths.contains(path) }
     private var selectionCount: Int { store.selectedPaths.count + store.selectedFindings.count }
     private var showingSavedData: Bool {
@@ -67,9 +70,9 @@ struct PathDetailPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            WorkspaceDivider().padding(.horizontal, 24)
-            selectionBar
-            WorkspaceDivider().padding(.horizontal, 24)
+            if let item {
+                evidence(item).padding(.horizontal, 24)
+            }
             WorkspaceScrollView {
                 VStack(alignment: .leading, spacing: layout == .file ? 12 : 16) {
                     if let details = state.phase.details {
@@ -109,19 +112,11 @@ struct PathDetailPanel: View {
     }
 
     @ViewBuilder private func contents(_ details: PathExplanation) -> some View {
-        if let protection {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: CleanupProtection.symbol).foregroundStyle(EbbTheme.tide).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(protection.title).font(EbbTheme.heading)
-                    Text(protection.explanation).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .padding(.vertical, 5)
-        }
-        evidence(details.item)
         if details.item.kind == "dir" {
+            if !recordedOnly {
+                PathFolderAnalysis(state: state, client: store.client, path: path, resultsRevision: store.resultsRevision)
+                    .padding(16).modifier(StorageWorkspacePanel())
+            }
             if !details.biggest.isEmpty { largestItems(details.biggest) }
         }
         if !details.findings.isEmpty {
@@ -177,19 +172,22 @@ struct PathDetailPanel: View {
                 canReveal: allowsLiveActions, canBrowse: canBrowseFolder)
                 .padding(.horizontal, 16).padding(.vertical, 12)
             WorkspaceDivider().padding(.horizontal, 16)
-            if item.kind == "dir" && !recordedOnly {
-                let summaryWidth: CGFloat = 230
-                HStack(alignment: .top, spacing: 0) {
-                    PathDetailSummary(item: item, stacked: true).padding(16)
-                        .frame(width: summaryWidth, alignment: .leading)
-                    PathFolderAnalysis(state: state, client: store.client, path: path, resultsRevision: store.resultsRevision)
-                        .padding(16)
+            PathDetailSummary(item: item).padding(.horizontal, 16).padding(.vertical, 14)
+            if let protection {
+                WorkspaceDivider().padding(.horizontal, 16)
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: CleanupProtection.symbol).foregroundStyle(EbbTheme.tide).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(protection.title).font(EbbTheme.heading)
+                        Text(protection.explanation).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                .overlay(alignment: .leading) {
-                    WorkspaceDivider(axis: .vertical).offset(x: summaryWidth)
-                }
-            } else {
-                PathDetailSummary(item: item).padding(.horizontal, 16).padding(.vertical, 14)
+                .padding(.horizontal, 16).padding(.vertical, 12)
+            }
+            if protection == nil || selectionCount > 0 {
+                WorkspaceDivider().padding(.horizontal, 16)
+                selectionBar
             }
         }.modifier(StorageWorkspacePanel())
     }
@@ -261,7 +259,7 @@ struct PathDetailPanel: View {
                 }
                 .buttonStyle(EbbButtonStyle(tone: .primary)).fixedSize()
             }
-        }.padding(.horizontal, 24).frame(height: 60).background(EbbTheme.panel)
+        }.padding(.horizontal, 16).frame(height: 60)
     }
 
     private func addToCleanup() {
