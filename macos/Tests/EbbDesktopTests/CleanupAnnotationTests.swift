@@ -142,6 +142,33 @@ struct CleanupAnnotationTests {
         }
     }
 
+    @Test func currentDraftCannotBeEditedOrSubmittedDuringARequestedReread() async throws {
+        try await fixture { store, _, token, _ in
+            let transport = ReviewFixtureTransport.shared
+            await store.load(force: true)
+            let client = try #require(store.client)
+            let reviewable = store.findings.first(where: \.canReview)
+            let finding = try #require(reviewable)
+            let key = "finding:" + finding.id
+            store.findingsState.inspect(key)
+            store.selectedFindings = [finding.id]
+            let scope = store.cleanupReviewScope
+            let gate = await transport.hold(token, endpoint: "findings")
+            let refresh = Task { await store.load(force: true) }
+            await gate.waitUntilHeld()
+
+            #expect(store.loading && store.canReviewCleanupFindings)
+            store.setCleanupFinding(finding.id, selected: false, inspection: key, scope: scope, client: client)
+            await store.prepareCleanupReview(.init([finding]), scope: scope, inspectionKey: key, on: client)
+            #expect(store.selectedFindings == [finding.id] && store.reviewPlan == nil)
+            #expect(await transport.requests(token).allSatisfy { $0.method == "GET" && $0.path == "/api/v1/findings" })
+            await gate.release()
+            await refresh.value
+            #expect(!store.loading && store.findingsState.inspectedKey == key)
+            #expect(store.selectedFindings == [finding.id] && store.canReviewCleanupFindings)
+        }
+    }
+
     @Test func failedRefreshRetainsTheRowsAndChecksUntilAReadSucceeds() async throws {
         try await fixture { store, _, token, _ in
             await store.load(force: true)

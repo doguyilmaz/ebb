@@ -6,6 +6,64 @@ import Testing
 
 @MainActor
 struct CleanupWorkspaceLayoutTests {
+    @Test func retainedDraftKeepsOneDecisionAreaThroughRecheckAndBusyWork() throws {
+        for (width, appearance) in [(1112.0, NSAppearance.Name.aqua), (1340.0, .darkAqua)] {
+            let store = CleanupWorkspaceFixture.store(long: true)
+            let client = try EbbClient(baseURL: URL(string: "http://127.0.0.1:47439/api/v1")!, token: "owned-cleanup-draft")
+            store.connection = .ready(client)
+            store.status = Status(version: "0.8.515", scan: .init(running: false),
+                last: Meta(id: "owned", time: "", root: "/scan"), defaultRoot: "/scan", fullDiskAccess: true,
+                access: .init(kind: "app"), askAvailable: false, sandboxed: true)
+            store.section = .findings
+            let findings = store.findingsState.all
+            store.acceptCleanupFindings(.init(findings: findings, scanId: "owned"), includesIgnored: false)
+            let draft = Set(["cache-previews", "installers"])
+            store.selectedFindings = draft
+            store.findingsState.filter = "Archive"
+            let (host, window) = AppLibraryFixture.mount(FindingsView(store: store)
+                .environment(\.colorScheme, appearance == .darkAqua ? .dark : .light)
+                .buttonStyle(EbbButtonStyle()).background(EbbTheme.paper), size: .init(width: width, height: 704),
+                appearance: NSAppearance(named: appearance))
+            defer { window.contentView = nil }
+            let outline = try #require(nativeViews(in: host).compactMap { $0 as? CleanupOutlineView }.first)
+            let scroll = try #require(outline.enclosingScrollView)
+            let initialFrame = scroll.convert(scroll.bounds, to: host)
+            let footer = CGRect(x: 24, y: host.isFlipped ? host.bounds.height - 94 : 14, width: 420, height: 80)
+
+            for phase in ["ready", "failed", "reading", "busy", "recovered"] {
+                store.findingsState.read.error = phase == "failed" || phase == "reading" ? "Owned read failed" : nil
+                store.loading = phase == "reading"
+                store.busyAction = phase == "busy" ? "Preparing an operation…" : nil
+                if phase == "recovered" {
+                    store.acceptCleanupFindings(.init(findings: findings, scanId: "owned"), includesIgnored: false)
+                }
+                host.layoutSubtreeIfNeeded()
+                #expect(scroll.convert(scroll.bounds, to: host) == initialFrame, "\(phase) · \(appearance)")
+                #expect(store.selectedFindings == draft && store.findingsState.filter == "Archive")
+                let action = switch phase {
+                case "failed": "Read again"
+                case "reading": "Reading items"
+                case "busy": "Review paused"
+                default: "Review all 2"
+                }
+                let footerText = try RenderedViewText.frames(in: host, labels: [action, "1 outside filter"], region: footer)
+                #expect(footerText[action] != nil, "\(phase) · \(appearance) · \(action)")
+                #expect(footerText["1 outside filter"] != nil)
+                let isAvailable = phase == "ready" || phase == "recovered"
+                let availability = try RenderedViewText.frames(in: host, labels: ["Available to review"])
+                #expect((availability["Available to review"] != nil) == isAvailable, "\(phase) · \(appearance)")
+                let checkbox = try #require(nativeViews(in: outline).compactMap { $0 as? CleanupNameCell }.first?.check)
+                #expect(checkbox.isEnabled == isAvailable, "\(phase) · \(appearance)")
+                if phase == "failed", let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                    let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                    host.cacheDisplay(in: host.bounds, to: bitmap)
+                    let image = try #require(bitmap.representation(using: .png, properties: [:]))
+                    try image.write(to: URL(fileURLWithPath: directory).appendingPathComponent("cleanup-review-recheck-\(appearance.rawValue).png"))
+                }
+            }
+        }
+    }
+
     @Test func pathSearchOpensTheMatchedLocationsAndKeepsTheFullReviewSelection() async throws {
         for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
             let store = CleanupWorkspaceFixture.store()
@@ -116,7 +174,7 @@ struct CleanupWorkspaceLayoutTests {
                 case "empty-scan": labels = ["No cleanup items in this scan", "Browse this scan"]
                 case "filtered": labels = ["No matching cleanup items", "Clear filters"]
                 case "failed": labels = ["read cleanup items", "Try again"]
-                default: labels = ["Showing the previous list", "Try again", "Cleanup summary"]
+                default: labels = ["Showing the previous list", "Read again", "Cleanup summary"]
                 }
                 let (host, window) = AppLibraryFixture.mount(FindingsView(store: store).environment(\.colorScheme, scheme)
                     .background(EbbTheme.paper), appearance: NSAppearance(named: name == "dark" ? .darkAqua : .aqua))
@@ -136,6 +194,7 @@ struct CleanupWorkspaceLayoutTests {
     @Test func openingCleanupLeavesInspectionToTheUserAndPreservesTheirReviewToggles() async throws {
         for appearance in [NSAppearance.Name.aqua, .darkAqua] {
             let store = CleanupWorkspaceFixture.store(ignored: true)
+            store.connection = .ready(try EbbClient(baseURL: URL(string: "http://127.0.0.1:47439/api/v1")!, token: "owned-cleanup-opening"))
             let build = FindingView(id: "build-output", ruleId: "build", title: "Old build output", category: "build-artifact",
                 safety: "regenerable", bytes: 8_589_934_592, alloc: 8_589_934_592,
                 targets: [Target(path: "/Users/sample/Projects/Archive/.build", bytes: 8_589_934_592, alloc: 8_589_934_592)],

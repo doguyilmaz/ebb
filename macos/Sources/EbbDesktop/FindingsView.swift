@@ -31,13 +31,10 @@ struct FindingsView: View {
         let groups = CleanupGroup.grouped(listed)
         let inspected = inspection(groups: groups, findings: listed)
         let client = store.client
+        let availability = CleanupReviewAvailability(store: store)
         VStack(spacing: 0) {
             HStack(spacing: 20) {
-                EbbPageHeading(title: "Clean up", subtitle: subtitle(hasRows: !summary.isEmpty))
-                if !listed.isEmpty, let error = state.read.error {
-                    Button("Try again", action: reload).buttonStyle(EbbButtonStyle())
-                        .disabled(store.loading || store.client == nil).help(error)
-                }
+                EbbPageHeading(title: "Clean up", subtitle: subtitle(hasRows: !all.isEmpty))
                 VStack(alignment: .trailing, spacing: 4) {
                     if pathRequest != nil {
                         Text(findingLocations ? "—" : listed.count.formatted()).font(EbbTheme.number)
@@ -56,7 +53,8 @@ struct FindingsView: View {
                     Text("Checked items across all filters").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                     Spacer(minLength: 0)
                 } else {
-                    filters(all: all, listed: listed, scope: scope, findingLocations: findingLocations)
+                    filters(all: all, listed: listed, scope: scope, findingLocations: findingLocations,
+                            canSelect: availability == .available)
                 }
             }.frame(height: 32).padding(.horizontal, 24).padding(.bottom, 18)
             HStack(spacing: 0) {
@@ -65,7 +63,8 @@ struct FindingsView: View {
                     ZStack {
                         CleanupOutline(groups: groups, highlightedKey: inspected?.key, scope: scope, selection: $store.selectedFindings, expanded: $state.expandedGroups,
                             canChangeSelection: {
-                                !findingLocations && scope == store.cleanupReviewScope && store.client === client && store.canReviewCleanupFindings
+                                !findingLocations && scope == store.cleanupReviewScope && store.client === client &&
+                                    store.canReviewCleanupFindings && !store.working && !store.loading
                             },
                             inspect: { key in
                                 if let pathRequest {
@@ -81,7 +80,7 @@ struct FindingsView: View {
                     }
                     WorkspaceDivider()
                     CleanupSelectionFooter(store: store, selected: selected, scope: scope, visibleIDs: Set(listed.map(\.id)),
-                        showsSelection: state.showsSelection, sourceUnavailable: sourceIssue != nil,
+                        showsSelection: state.showsSelection, availability: availability, hasRecordedSuggestions: !all.isEmpty,
                         toggleSelectionView: { state.showsSelection.toggle() })
                 }.frame(width: 420)
                 WorkspaceDivider(axis: .vertical)
@@ -104,7 +103,7 @@ struct FindingsView: View {
                         }
                     }
                 } else if !summary.isEmpty {
-                    CleanupFindingsSummary(findings: summary, showsSelection: state.showsSelection, sourceUnavailable: sourceIssue != nil,
+                    CleanupFindingsSummary(findings: summary, showsSelection: state.showsSelection, availability: availability,
                         selectedOutcome: scope.outcome) { outcome in
                         guard scope == store.cleanupReviewScope else { return }
                         state.outcome = scope.outcome == outcome ? nil : outcome
@@ -155,7 +154,9 @@ struct FindingsView: View {
             .padding(.leading, 18).padding(.trailing, 38)
     }
 
-    @ViewBuilder private func filters(all: [FindingView], listed: [FindingView], scope: CleanupReviewScope, findingLocations: Bool) -> some View {
+    @ViewBuilder private func filters(all: [FindingView], listed: [FindingView], scope: CleanupReviewScope,
+                                      findingLocations: Bool, canSelect: Bool) -> some View {
+        let client = store.client
         NativeSafetyPicker(selection: $state.safety).frame(width: 520, height: 24)
         Spacer(minLength: 0)
         EbbSearchField(prompt: "Find item or path", text: $state.filter).frame(width: 220)
@@ -173,13 +174,15 @@ struct FindingsView: View {
             Toggle("Show ignored", isOn: $state.showIgnored)
             Divider()
             Button(scope.locationQuery == nil ? "Select all shown" : "Select shown items") {
-                guard !findingLocations, scope == store.cleanupReviewScope, store.canReviewCleanupFindings else { return }
+                guard !findingLocations, scope == store.cleanupReviewScope, store.client === client,
+                      store.canReviewCleanupFindings, !store.working, !store.loading else { return }
                 store.selectedFindings.formUnion(listed.filter(\.canReview).map(\.id))
-            }.disabled(findingLocations || !store.canReviewCleanupFindings)
+            }.disabled(findingLocations || !canSelect)
             Button("Select all app-generated items") {
-                guard scope == store.cleanupReviewScope, store.canReviewCleanupFindings else { return }
+                guard scope == store.cleanupReviewScope, store.client === client,
+                      store.canReviewCleanupFindings, !store.working, !store.loading else { return }
                 store.selectedFindings.formUnion(store.findings.filter { $0.safety == "regenerable" && $0.canReview }.map(\.id))
-            }.disabled(!store.canReviewCleanupFindings)
+            }.disabled(!canSelect)
             Button("Clear cleanup selection") { store.selectedFindings.removeAll() }
         } label: { Text("Options") }
             .menuStyle(.borderlessButton).frame(width: 80).help("Selection and ignored-item options").accessibilityLabel("Cleanup options")
@@ -201,8 +204,10 @@ struct FindingsView: View {
             }
         } else if let error = state.read.error {
             EmptyState(title: "Couldn’t read cleanup items", message: "Try loading the findings from this scan again.", symbol: "exclamationmark.circle") {
-                Button("Try again", action: reload).buttonStyle(EbbButtonStyle(tone: .primary))
-                    .disabled(store.client == nil).help(error)
+                if !hasItems {
+                    Button("Try again", action: reload).buttonStyle(EbbButtonStyle(tone: .primary))
+                        .disabled(store.client == nil).help(error)
+                }
             }
         } else if store.status == nil && !hasItems && store.client == nil {
             EmptyState(title: "Cleanup is unavailable", message: "Connect to the background service to read your scans.", symbol: "externaldrive.badge.exclamationmark") {
@@ -216,7 +221,9 @@ struct FindingsView: View {
             }
         } else if !store.cleanupFindingsAreCurrent {
             EmptyState(title: "Load cleanup items", message: "Read the findings from your latest scan.", symbol: "doc.text.magnifyingglass") {
-                Button("Load findings", action: reload).buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.client == nil)
+                if !hasItems {
+                    Button("Load findings", action: reload).buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.client == nil)
+                }
             }
         } else if state.showsSelection {
             EmptyState(title: "Nothing selected for review", message: "Return to your filters to check cleanup items.", symbol: "checkmark.square") { EmptyView() }

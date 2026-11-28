@@ -7,7 +7,8 @@ struct CleanupSelectionFooter: View {
     let scope: CleanupReviewScope
     let visibleIDs: Set<String>
     let showsSelection: Bool
-    var sourceUnavailable = false
+    let availability: CleanupReviewAvailability
+    let hasRecordedSuggestions: Bool
     let toggleSelectionView: () -> Void
 
     var body: some View {
@@ -32,7 +33,7 @@ struct CleanupSelectionFooter: View {
                         Button(showsSelection ? "Back to filters" : "Show selected", action: toggleSelectionView)
                             .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).fixedSize()
                     } else {
-                        Text(sourceUnavailable ? "Items from the saved scan" : "Check items to review them together.")
+                        Text(availability == .locationUnavailable ? "Items from the saved scan" : "Check items to review them together.")
                             .foregroundStyle(EbbTheme.muted)
                     }
                 }.font(.system(size: 12)).lineLimit(2)
@@ -41,14 +42,24 @@ struct CleanupSelectionFooter: View {
                         .font(EbbTheme.caption).foregroundStyle(EbbTheme.warning).lineLimit(1)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
-            if sourceUnavailable {
+            if availability == .locationUnavailable {
                 Button("Choose location…") { store.showStoragePicker = true }
                     .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.client == nil || store.working)
+            } else if hasRecordedSuggestions && availability == .needsRead {
+                Button("Read again") {
+                    Task {
+                        guard store.section == .findings, !store.working,
+                              CleanupReviewAvailability(store: store) == .needsRead else { return }
+                        await store.load(force: true)
+                    }
+                }.buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.working)
+                    .accessibilityIdentifier("cleanup.review.read-again")
+                    .help(store.findingsState.read.error ?? "Read the current cleanup suggestions before preparing a review.")
             } else {
                 CleanupReviewButton(store: store, selection: CleanupReviewSelection(selected), scope: scope,
-                                    title: reviewTitle,
+                                    title: hasRecordedSuggestions ? availability.waitingTitle ?? reviewTitle : reviewTitle,
                                     checkedIDs: store.selectedFindings)
-                    .buttonStyle(EbbButtonStyle(tone: .primary))
+                    .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(availability != .available)
             }
         }.padding(.horizontal, 18).frame(height: CleanupWorkspaceMetrics.footerHeight)
     }

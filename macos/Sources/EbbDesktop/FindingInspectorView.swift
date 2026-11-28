@@ -95,7 +95,7 @@ struct FindingInspectorView: View {
                                 store.setCleanupFinding(finding.id, selected: selected, inspection: inspectionKey, scope: scope, client: client)
                             }))
                             .toggleStyle(.checkbox).font(EbbTheme.caption)
-                            .disabled(!store.canReviewCleanupFindings || store.working || sourceUnavailable || ignoring)
+                            .disabled(!store.canReviewCleanupFindings || store.working || store.loading || sourceUnavailable || ignoring)
                             .help(showsWholeItemScope ? "Include the whole item in the selection. Location filters change only the list." : "Include this item in the shared cleanup selection.")
                             .accessibilityIdentifier("cleanup.inspector.selection")
                     }

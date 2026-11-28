@@ -4,7 +4,7 @@ import SwiftUI
 struct CleanupFindingsSummary: View {
     let findings: [FindingView]
     var showsSelection = false
-    var sourceUnavailable = false
+    let availability: CleanupReviewAvailability
     let selectedOutcome: CleanupFindingOutcome?
     let toggleOutcome: (CleanupFindingOutcome) -> Void
     @FocusState private var focusedOutcome: CleanupFindingOutcome?
@@ -35,7 +35,7 @@ struct CleanupFindingsSummary: View {
                     ring(outcomes).padding(.top, 5)
                     VStack(alignment: .leading, spacing: 0) {
                         HStack {
-                            Text(showsSelection ? "Checked for review" : sourceUnavailable ? "Saved suggestions" : "Available to review")
+                            Text(showsSelection && availability == .available ? "Checked for review" : availability.summaryLabel)
                                 .font(EbbTheme.heading)
                             Spacer(minLength: 8)
                             Text(counts.reviewable.formatted()).font(EbbTheme.heading).monospacedDigit()
@@ -54,8 +54,7 @@ struct CleanupFindingsSummary: View {
                 }.padding(.horizontal, inset).padding(.vertical, 22)
             }
             WorkspaceDivider()
-            Label(sourceUnavailable ? "Choose a location and scan again to review these suggestions." :
-                  "A review lists the affected files and each proposed change.", systemImage: "lock.shield")
+            Label(availability.summaryHint, systemImage: "lock.shield")
                 .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                 .frame(maxWidth: .infinity, minHeight: CleanupWorkspaceMetrics.footerHeight,
                        maxHeight: CleanupWorkspaceMetrics.footerHeight, alignment: .leading)

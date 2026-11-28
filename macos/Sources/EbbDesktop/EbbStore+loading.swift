@@ -25,7 +25,7 @@ extension EbbStore {
 
     func setCleanupFinding(_ id: String, selected: Bool, inspection: String, scope: CleanupReviewScope, client: EbbClient) {
         guard section == .findings, findingsState.inspectedKey == inspection, self.client === client,
-              cleanupReviewScope == scope, canReviewCleanupFindings, !working,
+              cleanupReviewScope == scope, canReviewCleanupFindings, !working, !loading,
               findings.contains(where: { $0.id == id && $0.canReview }) else { return }
         if selected { selectedFindings.insert(id) }
         else { selectedFindings.remove(id) }
