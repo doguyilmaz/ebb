@@ -58,6 +58,55 @@ struct OperationHistoryStateTests {
             #expect(!state.canRestore(selected, client: client))
         }
     }
+
+    @Test func aScopedCleanupShowsOneRestoredItemWithBothEventsAvailable() async throws {
+        try await fixture { state, client, token in
+            let original = OperationHistoryFixture.operation("restored")
+            let restore = EbbCore.Operation(id: "undo-" + original.id, planId: original.planId, path: original.path,
+                action: "undo", time: "2026-11-14T12:15:00Z", bytes: original.bytes, result: "done")
+            await ReviewFixtureTransport.shared.setOperationPages(token, pages: [
+                "": .init(ops: [restore], nextCursor: "older", source: "log"),
+                "older": .init(ops: [original], source: "log")
+            ])
+            await state.load(client: client, paged: true)
+            #expect(state.showResult(.init(planId: original.planId, ops: [original]), client: client))
+            #expect(state.listing.map(\.id) == [restore.id])
+            state.selectReceipt(restore.id)
+            await state.load(client: client, paged: true, older: true)
+
+            #expect(state.operations == [restore, original])
+            #expect(state.listing.map(\.id) == [original.id])
+            let receipt = try #require(state.selection)
+            #expect(receipt.operation == original && receipt.restoredAt == restore.time && receipt.restored)
+            #expect(!state.canRestore(receipt, client: client))
+            state.query = "Put back"
+            state.filter = .restored
+            #expect(state.listing == [receipt])
+
+            state.showAllHistory()
+            #expect(state.listing.map(\.id) == [restore.id, original.id])
+            state.query = "Put back"
+            #expect(state.listing.map(\.id) == [restore.id])
+        }
+    }
+
+    @Test func scopedCleanupKeepsUnmatchedAndWarningReceiptsVisible() async throws {
+        try await fixture { state, client, token in
+            let original = OperationHistoryFixture.operation("warning")
+            let warning = OperationHistoryFixture.operation("undo-warning", action: "undo", logError: "History not saved")
+            let differentFile = OperationHistoryFixture.operation("different")
+            let unverified = EbbCore.Operation(id: "undo-" + differentFile.id, planId: differentFile.planId,
+                path: original.path, action: "undo", time: original.time, bytes: original.bytes, result: "done")
+            let records = [unverified, warning, original, differentFile]
+            await ReviewFixtureTransport.shared.setOperations(token, operations: records)
+            await state.load(client: client, paged: false)
+            #expect(state.showResult(.init(planId: original.planId, ops: [original, differentFile]), client: client))
+            #expect(state.listing.map(\.id) == records.map(\.id))
+            #expect(state.listing.allSatisfy { $0.restoredAt == nil })
+            state.filter = .attention
+            #expect(state.listing.map(\.id) == [warning.id])
+        }
+    }
     @Test func permanentCleanupOpensItsSavedRemainderAndKeepsUnrelatedHistoryOut() async throws {
         try await fixture { state, client, token in
             let unrelated = OperationHistoryFixture.operation("older", planID: "older-review")

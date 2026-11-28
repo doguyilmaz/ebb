@@ -57,17 +57,18 @@ final class OperationHistoryCoordinator: NSObject, NSTableViewDataSource, NSTabl
     func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
         guard rows.indices.contains(row), let column else { return nil }
         let receipt = rows[row], id = column.identifier
+        let groupedRestore = state.resultPlanID == nil ? nil : receipt.restoredAt
         if id.rawValue == "item" {
             let cell = tableView.makeView(withIdentifier: id, owner: self) as? OperationReceiptCell ?? OperationReceiptCell()
             cell.identifier = id; cell.configure(receipt); return cell
         }
         if id.rawValue == "outcome" {
             let cell = tableView.makeView(withIdentifier: id, owner: self) as? OperationOutcomeCell ?? OperationOutcomeCell()
-            cell.identifier = id; cell.configure(receipt); return cell
+            cell.identifier = id; cell.configure(receipt, groupedRestore: groupedRestore != nil); return cell
         }
         if id.rawValue == "when" {
             let cell = tableView.makeView(withIdentifier: id, owner: self) as? OperationDateCell ?? OperationDateCell()
-            cell.identifier = id; cell.configure(receipt.operation.time); return cell
+            cell.identifier = id; cell.configure(groupedRestore ?? receipt.operation.time); return cell
         }
         let cell = tableView.makeView(withIdentifier: id, owner: self) as? NativeFileValueCell ?? NativeFileValueCell()
         cell.identifier = id

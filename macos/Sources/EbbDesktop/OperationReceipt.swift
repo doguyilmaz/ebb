@@ -4,6 +4,14 @@ import Foundation
 struct OperationReceipt: Identifiable, Equatable {
     let operation: EbbCore.Operation
     let restored: Bool
+    let restoredAt: String?
+
+    init(operation: EbbCore.Operation, restored: Bool, restoredAt: String? = nil) {
+        self.operation = operation
+        self.restored = restored
+        self.restoredAt = restoredAt
+    }
+
     var id: String { operation.id }
     var name: String {
         if operation.path.isEmpty { return actionTitle }

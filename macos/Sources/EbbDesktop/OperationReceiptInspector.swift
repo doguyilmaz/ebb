@@ -47,9 +47,13 @@ struct OperationReceiptInspector: View {
                             }
                         }
                         HStack(alignment: .top, spacing: 16) {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("Recorded").foregroundStyle(EbbTheme.muted)
-                                Text(DiskFormat.date(receipt.operation.time)).lineLimit(1).help(receipt.operation.time)
+                            VStack(alignment: .leading, spacing: 10) {
+                                if history.resultPlanID != nil, let restoredAt = receipt.restoredAt {
+                                    recordedTime("Moved to Trash", time: receipt.operation.time)
+                                    recordedTime("Put back", time: restoredAt)
+                                } else {
+                                    recordedTime("Recorded", time: receipt.operation.time)
+                                }
                             }
                             Spacer(minLength: 4)
                             VStack(alignment: .trailing, spacing: 6) {
@@ -98,6 +102,13 @@ struct OperationReceiptInspector: View {
                     configurationCheck = nil
                 }
             }
+    }
+
+    private func recordedTime(_ title: String, time: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).foregroundStyle(EbbTheme.muted)
+            Text(DiskFormat.date(time)).lineLimit(1).help(time)
+        }
     }
 
     @ViewBuilder private func configurationReferences(_ receipt: OperationReceipt) -> some View {

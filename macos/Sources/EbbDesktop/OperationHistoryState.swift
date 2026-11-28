@@ -7,6 +7,10 @@ final class OperationHistoryState: ObservableObject {
     @Published var operations: [EbbCore.Operation] = [] {
         didSet {
             updateReceipts()
+            if resultPlanID != nil, let selectedID, let originalID = groupedRestoreIDs[selectedID] {
+                self.selectedID = originalID
+                selectionRevealRequest = UUID()
+            }
             selectResultReceiptIfLoaded()
         }
     }
@@ -31,14 +35,18 @@ final class OperationHistoryState: ObservableObject {
     private var fullHistory: (query: String, filter: OperationHistoryFilter, selectedID: String?, position: CGFloat, context: String)?
     private var acknowledgedRestores: [String: EbbCore.Operation] = [:]
     private var receipts: [OperationReceipt] = []
+    private var groupedRestoreIDs: [String: String] = [:]
     private var task: Task<Void, Never>?
 
     var listing: [OperationReceipt] {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if resultPlanID == nil, filter == .all, query.isEmpty { return receipts }
-        return receipts.filter {
-            (resultPlanID == nil || $0.operation.planId == resultPlanID) && filter.includes($0) &&
-                (query.isEmpty || $0.matches(query))
+        return receipts.filter { receipt in
+            if let resultPlanID {
+                guard receipt.operation.planId == resultPlanID, groupedRestoreIDs[receipt.id] == nil else { return false }
+            }
+            return filter.includes(receipt) && (query.isEmpty || receipt.matches(query) ||
+                (resultPlanID != nil && receipt.restoredAt != nil && "Put back".localizedStandardContains(query)))
         }
     }
     var selection: OperationReceipt? { listing.first { $0.id == selectedID } }
@@ -86,7 +94,7 @@ final class OperationHistoryState: ObservableObject {
             selectedID = nil
             return
         }
-        selectedID = record.id
+        selectedID = groupedRestoreIDs[record.id] ?? record.id
     }
 
     func showAllHistory() {
@@ -143,13 +151,19 @@ final class OperationHistoryState: ObservableObject {
         for operation in operations where operation.action == "undo" && operation.result == "done" && operation.id.hasPrefix("undo-") {
             undo[String(operation.id.dropFirst(5))] = operation
         }
+        var grouped: [String: String] = [:]
         receipts = operations.map { operation in
             let reversal = undo[operation.id]
             let matched = operation.action == "trash" && reversal?.path == operation.path &&
                 reversal?.planId == operation.planId && reversal?.bytes == operation.bytes
             let restored = operation.action == "undo" && operation.result == "done" || matched || acknowledgedRestores[operation.id] == operation
-            return OperationReceipt(operation: operation, restored: restored)
+            let receipt = OperationReceipt(operation: operation, restored: restored)
+            guard matched, let reversal, !receipt.needsAttention,
+                  !OperationReceipt(operation: reversal, restored: true).needsAttention else { return receipt }
+            grouped[reversal.id] = operation.id
+            return OperationReceipt(operation: operation, restored: restored, restoredAt: reversal.time)
         }
+        groupedRestoreIDs = grouped
     }
 
     private func use(_ client: EbbClient) {

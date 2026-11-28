@@ -10,13 +10,20 @@ final class OperationOutcomeCell: NSTableCellView {
         for field in [title, detail] { field.lineBreakMode = .byTruncatingTail; field.maximumNumberOfLines = 1; addSubview(field) }
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-    func configure(_ receipt: OperationReceipt) {
-        title.stringValue = receipt.statusTitle
+    func configure(_ receipt: OperationReceipt, groupedRestore: Bool = false) {
+        title.stringValue = receipt.restored && receipt.operation.action == "undo" ? receipt.actionTitle : receipt.statusTitle
         title.textColor = receipt.operation.result != "done" ? EbbTheme.nativeOrange : receipt.restored ? EbbTheme.nativeTide : .labelColor
-        detail.stringValue = receipt.hasReceiptWarning ? "History not saved" : receipt.restored && receipt.operation.action == "trash" ? "Earlier cleanup" : ""
+        if receipt.hasReceiptWarning {
+            detail.stringValue = "History not saved"
+        } else if receipt.restored && receipt.operation.action == "trash" && !groupedRestore {
+            detail.stringValue = receipt.actionTitle
+        } else {
+            detail.stringValue = ""
+        }
         detail.textColor = receipt.hasReceiptWarning ? EbbTheme.nativeOrange : .secondaryLabelColor
-        toolTip = [receipt.statusTitle, receipt.operation.logError ?? "", receipt.operation.error ?? ""].filter { !$0.isEmpty }.joined(separator: "\n")
-        setAccessibilityLabel(receipt.statusTitle + (receipt.hasReceiptWarning ? ", history not saved" : ""))
+        let labels = [title.stringValue, detail.stringValue].filter { !$0.isEmpty }
+        toolTip = (labels + [receipt.operation.logError ?? "", receipt.operation.error ?? ""]).filter { !$0.isEmpty }.joined(separator: "\n")
+        setAccessibilityLabel(labels.joined(separator: ", "))
     }
     override func layout() {
         super.layout()
