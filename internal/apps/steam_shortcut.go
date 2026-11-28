@@ -10,12 +10,12 @@ import (
 	"text/scanner"
 )
 
-// SteamShortcut is evidence from a launcher and, when available, the exact
-// matching manifest in the default library. It is never a removal target.
+// SteamShortcut is read-only evidence from a launcher and its Steam libraries.
 type SteamShortcut struct {
 	AppID        string `json:"appId"`
 	ManifestPath string `json:"manifestPath,omitempty"`
 	GamePath     string `json:"gamePath,omitempty"`
+	LibraryCheck string `json:"libraryCheck,omitempty"`
 }
 
 const steamLauncherLimit = 4096
@@ -54,7 +54,7 @@ func steamLauncherID(data []byte) string {
 	return appID
 }
 
-// Read only the two direct fields that bind the default library directory.
+// Read only the two direct fields that bind the library directory.
 // AppState may contain nested depot and update records with unrelated fields.
 func steamManifestDirectory(data []byte, appID string) string {
 	var tokens scanner.Scanner
@@ -140,26 +140,6 @@ func observeSteamShortcut(ctx context.Context, bundle Bundle, related RelatedCan
 	if err != nil || current != stamp || proof.Revalidate(ctx) != nil {
 		return nil
 	}
-	result := &SteamShortcut{AppID: appID}
-	steamapps := filepath.Join(related.resolvedHome, "Library", "Application Support", "Steam", "steamapps")
-	manifest := filepath.Join(steamapps, "appmanifest_"+appID+".acf")
-	remaining = relatedMetadataMaxBytes
-	data, _, err = readRelatedMetadataOnDevice(ctx, manifest, &remaining, &related.homeStamp.device)
-	if err != nil {
-		return result
-	}
-	directory := steamManifestDirectory(data, appID)
-	if directory == "" {
-		return result
-	}
-	result.ManifestPath = filepath.Join(related.home, "Library", "Application Support", "Steam", "steamapps", filepath.Base(manifest))
-	gamePath := filepath.Join(steamapps, "common", directory)
-	game, location, err := openRelatedObject(ctx, gamePath, true)
-	if err == nil {
-		game.Close()
-		if location.Device() == related.homeStamp.device {
-			result.GamePath = filepath.Join(filepath.Dir(result.ManifestPath), "common", directory)
-		}
-	}
-	return result
+	result := steamLibraryEvidence(ctx, related, appID)
+	return &result
 }

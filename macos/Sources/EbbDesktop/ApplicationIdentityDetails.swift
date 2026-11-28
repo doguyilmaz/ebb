@@ -83,10 +83,11 @@ struct ApplicationIdentityDetails: View {
                 if let gamePath = shortcut.gamePath { field("Game folder", gamePath) }
                 else if shortcut.manifestPath != nil {
                     Text("The manifest matched. Its game folder couldn’t be verified.").foregroundStyle(EbbTheme.secondary)
-                } else {
-                    Text("No matching manifest was verified in the default Steam library.").foregroundStyle(EbbTheme.secondary)
                 }
                 if let manifestPath = shortcut.manifestPath { field("Matching manifest", manifestPath) }
+                if let note = steamLibraryNote(shortcut) {
+                    Text(note).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
+                }
             }
             Divider()
         }
@@ -112,6 +113,17 @@ struct ApplicationIdentityDetails: View {
         field("Bundle ID", app.bundleId)
         field("Location", app.path)
     }
+
+    private func steamLibraryNote(_ shortcut: ApplicationSteamShortcut) -> String? {
+        switch shortcut.libraryCheck {
+        case "multiple": "Multiple Steam libraries match this app ID. Check Storage in Steam for the active installation."
+        case "partial": "Some Steam libraries couldn’t be verified."
+        case "checked" where shortcut.manifestPath == nil: "No installation was verified for this Steam app ID."
+        case nil where shortcut.manifestPath == nil: "No matching manifest was verified in the default Steam library."
+        default: nil
+        }
+    }
+
     @ViewBuilder private var groups: some View {
         if let signature, signature.state == "recorded" {
             Text("\(signature.groups.count) reported app group\(signature.groups.count == 1 ? "" : "s")").font(EbbTheme.heading)

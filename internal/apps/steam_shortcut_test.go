@@ -4,6 +4,8 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -25,6 +27,41 @@ func TestSteamShortcutRequiresASingleLiteralLaunchCommand(t *testing.T) {
 		if got := steamLauncherID([]byte("#!/bin/sh\n" + command)); got != "" {
 			t.Fatalf("unexpected launcher %q from %q", got, command)
 		}
+	}
+}
+
+func TestSteamIndexScopesModernLibrariesToTheExactApp(t *testing.T) {
+	valid := `"libraryfolders" {
+		"metadata" { "path" "/ignored" "apps" { "12345" "0" } }
+		"0" { "path" "/home/No match" "apps" { "123456" "2" } }
+		"1" { "path" "/home/Owned Games 東京" "apps" { "12345" "9" } }
+		"2" "/home/Legacy Games"
+	}`
+	want := []steamIndexLibrary{{path: "/home/Owned Games 東京", listed: true}, {path: "/home/Legacy Games"}}
+	if got, ok := steamIndexedLibraries([]byte(valid), "12345"); !ok || !reflect.DeepEqual(got, want) {
+		t.Fatalf("library index = %+v, valid=%v", got, ok)
+	}
+	for _, invalid := range []string{
+		`"libraryfolders" { "0" { "path" "/first" "path" "/second" "apps" {} } }`,
+		`"libraryfolders" { "1" "/first" "1" "/second" }`,
+		`"libraryfolders" { "0" { "path" "/first" "apps" { "12345" "0" "12345" "1" } } }`,
+		`"libraryfolders" { "0" { "path" "/first" "apps" { "12345" { "nested" "true" } } } }`,
+		`"libraryfolders" { "0" { "path" "/first" "apps" "0" } }`,
+		`"libraryfolders" { "0" "/first" } "unexpected"`,
+		`"libraryfolders" { "0" "/first"`,
+	} {
+		if _, ok := steamIndexedLibraries([]byte(invalid), "12345"); ok {
+			t.Fatalf("accepted malformed or conflicting library index %q", invalid)
+		}
+	}
+	var oversized strings.Builder
+	oversized.WriteString(`"libraryfolders" {`)
+	for i := 0; i <= steamLibraryLimit; i++ {
+		oversized.WriteString(strconv.Quote(strconv.Itoa(i)) + ` "/library" `)
+	}
+	oversized.WriteByte('}')
+	if _, ok := steamIndexedLibraries([]byte(oversized.String()), "12345"); ok {
+		t.Fatal("accepted an index over the library count limit")
 	}
 }
 
@@ -114,5 +151,94 @@ func TestSteamGameEvidenceDoesNotEnterRemovalSelection(t *testing.T) {
 	}
 	if observed := inspect().Summary().SteamShortcut; observed == nil || *observed != (SteamShortcut{AppID: "12345"}) {
 		t.Fatalf("linked manifest was attributed to the shortcut: %+v", observed)
+	}
+}
+
+func TestSteamCustomLibraryKeepsGameAndSavesOutOfTheReview(t *testing.T) {
+	ctx := context.Background()
+	home := t.TempDir()
+	applications := filepath.Join(home, "Applications")
+	shortcut := catalogueBundle(t, applications, "Example Game.app", "com.example.steam-shortcut")
+	executable := filepath.Join(shortcut, "Contents", "MacOS", "Example")
+	writeSteamFixture(t, executable, "#!/bin/sh\n/usr/bin/open 'steam://run/12345'\n")
+	if err := os.Chmod(executable, 0700); err != nil {
+		t.Fatal(err)
+	}
+	defaultRoot := filepath.Join(home, "Library", "Application Support", "Steam")
+	customRoot := filepath.Join(home, "Library", "Owned Games 東京")
+	index := filepath.Join(defaultRoot, "steamapps", "libraryfolders.vdf")
+	primary := filepath.Join(defaultRoot, "steamapps", "appmanifest_12345.acf")
+	manifest := filepath.Join(customRoot, "steamapps", "appmanifest_12345.acf")
+	game := filepath.Join(customRoot, "steamapps", "common", "Example Game")
+	save := filepath.Join(game, "save.bin")
+	wrapper := func(path, id string) string {
+		return `"libraryfolders" { "1" { "path" ` + strconv.Quote(path) + ` "apps" { ` + strconv.Quote(id) + ` "12" } } }`
+	}
+	data := `"AppState" { "appid" "12345" "installdir" "Example Game" }`
+	writeSteamFixture(t, index, wrapper(customRoot, "12345"))
+	writeSteamFixture(t, manifest, data)
+	writeSteamFixture(t, save, "fixture save")
+	inspect := func() *Inspection {
+		catalogue := relatedCatalogue(t, applications)
+		inspection, err := InspectApplication(ctx, InspectionOptions{Home: home, Threads: 1}, relatedBundle(t, catalogue, shortcut), catalogue, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return inspection
+	}
+	assertShortcut := func(check, manifestPath, gamePath string) {
+		t.Helper()
+		got := inspect().Summary().SteamShortcut
+		if got == nil || *got != (SteamShortcut{AppID: "12345", LibraryCheck: check, ManifestPath: manifestPath, GamePath: gamePath}) {
+			t.Fatalf("Steam observation = %+v", got)
+		}
+	}
+	assertShortcut("checked", manifest, game)
+	check := inspect()
+	for _, path := range []string{index, manifest, game, save} {
+		if _, _, err := check.Selection([]string{shortcut, path}); err == nil {
+			t.Fatalf("Steam location entered review: %s", path)
+		}
+	}
+	if _, _, err := check.Selection([]string{shortcut}); err != nil {
+		t.Fatal(err)
+	}
+	writeSteamFixture(t, primary, data)
+	assertShortcut("multiple", "", "")
+	if err := os.Remove(primary); err != nil {
+		t.Fatal(err)
+	}
+	writeSteamFixture(t, index, wrapper(customRoot, "123456"))
+	assertShortcut("checked", "", "")
+	legacyRoot := filepath.Join(home, "Legacy Games")
+	writeSteamFixture(t, index, `"libraryfolders" { "1" `+strconv.Quote(legacyRoot)+` }`)
+	assertShortcut("partial", "", "")
+	if err := os.MkdirAll(filepath.Join(legacyRoot, "steamapps"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	assertShortcut("checked", "", "")
+	linked := filepath.Join(home, "Linked Games")
+	if err := os.Symlink(customRoot, linked); err != nil {
+		t.Fatal(err)
+	}
+	writeSteamFixture(t, index, wrapper(linked, "12345"))
+	assertShortcut("partial", "", "")
+	writeSteamFixture(t, index, wrapper(filepath.Join(home, "Library", "CloudStorage", "Offline"), "12345"))
+	assertShortcut("partial", "", "")
+	writeSteamFixture(t, index, wrapper(customRoot, "12345"))
+	writeSteamFixture(t, manifest, strings.Replace(data, "12345", "98765", 1))
+	assertShortcut("partial", "", "")
+	if got, err := os.ReadFile(save); err != nil || string(got) != "fixture save" {
+		t.Fatalf("saved bytes changed: %q %v", got, err)
+	}
+}
+
+func writeSteamFixture(t *testing.T, path, data string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+		t.Fatal(err)
 	}
 }

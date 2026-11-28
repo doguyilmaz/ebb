@@ -75,6 +75,28 @@ final class ApplicationIdentityObservationTests: XCTestCase {
             for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label))) }
         }
     }
+
+    func testSteamShortcutDetailsDistinguishConflictAndIncompleteLibraryChecks() throws {
+        let cases = [
+            ("multiple", ["Multiple Steam libraries match", "active installation"]),
+            ("partial", ["Some Steam libraries", "be verified"]),
+            ("checked", ["No installation was verified", "Steam app ID"])
+        ]
+        for (check, notes) in cases {
+            let evidence = ApplicationSteamShortcut(appId: "12345", libraryCheck: check)
+            let report = ApplicationInspectionReport(application: old, locations: [], complete: true, steamShortcut: evidence)
+            let roundTrip = try JSONDecoder().decode(ApplicationInspectionReport.self, from: JSONEncoder().encode(report))
+            XCTAssertEqual(roundTrip.steamShortcut, evidence)
+            let view = ApplicationIdentityDetails(observation: .checked(roundTrip), isDemo: true)
+            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 450, height: 390))
+            defer { window.contentView = nil }
+            let frames = try RenderedViewText.frames(in: host, labels: notes + ["Game folder", "Matching manifest"])
+            for note in notes { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[note], check))) }
+            XCTAssertNil(frames["Game folder"])
+            XCTAssertNil(frames["Matching manifest"])
+        }
+    }
+
     func testIncompleteCatalogueAbsenceKeepsACheckAndAnObservedReplacementRetiresIt() async throws {
         let state = AppInspectionState()
         let client = AppInspectionFixtureClient(report: report(old, revision: "catalogue-before"))

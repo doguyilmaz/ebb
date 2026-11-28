@@ -432,6 +432,7 @@ export interface SteamShortcut {
   appId: string;
   manifestPath?: string;
   gamePath?: string;
+  libraryCheck?: string;
 }
 
 export interface InspectionSummary {
