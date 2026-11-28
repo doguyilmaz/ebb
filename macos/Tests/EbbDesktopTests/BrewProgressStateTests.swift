@@ -217,6 +217,49 @@ struct BrewProgressStateTests {
         #expect(state.review?.package == package)
     }
 
+    @Test func reviewRetriesRestoreOnlyThePreviousOutcomeAndRespectAcknowledgement() async throws {
+        let initial = try BrewFixture.inventory(count: 12)
+        let updated = try BrewFixture.inventory(count: 12, firstVersions: ["2.0.0"])
+        let packages = initial.packages.filter { $0.kind == .formula && $0.canUpgrade }
+        let first = try #require(packages.first)
+        let second = try #require(packages.first { $0.id != first.id })
+        let gate = ReviewResponseGate(endpoint: "retry")
+        var tries = 0
+        var commands: [String] = []
+        let state = BrewState(read: { initial }, prepare: { package in
+            if package?.id == second.id {
+                tries += 1
+                if tries == 2 { throw BrewError.invalidInventory }
+                if tries == 3 { await gate.pause("retry") }
+            }
+            return BrewReview(executable: initial.executable, package: package)
+        }, perform: { review in
+            if let id = review.package?.id { commands.append(id) }
+            return updated
+        })
+        await state.read(); await state.prepare(first); await state.perform(try #require(state.review))
+        let result = try #require(state.lastPackageChange)
+        #expect(state.hasUnreadResult && state.operationPackage?.id == first.id)
+
+        await state.prepare(second)
+        #expect(state.review?.package?.id == second.id && !state.isRunning)
+        #expect(state.hasUnreadResult && state.operationPackage?.id == first.id)
+        state.cancelReview()
+        await state.prepare(second)
+        #expect(state.review == nil && state.error != nil && state.operationPackage?.id == second.id)
+        #expect(state.lastPackageChange == result)
+
+        let retry = Task { await state.prepare(second) }
+        await gate.waitUntilHeld()
+        #expect(state.work == .preparing && state.packageActivity?.packageID == second.id)
+        state.acknowledgeResult()
+        await gate.release(); await retry.value
+        #expect(state.review?.package?.id == second.id && state.error == nil)
+        #expect(state.operationPackage?.id == first.id && state.packageActivity?.title == "Updated")
+        #expect(state.resultConfirmed == true && !state.hasUnreadResult)
+        #expect(state.lastPackageChange == result && commands == [first.id])
+    }
+
     @Test func interruptionAndInstallationChangesCannotClaimAnUpgradeSucceeded() throws {
         let before = try BrewFixture.inventory(count: 1)
         let after = try BrewFixture.inventory(count: 1, firstVersions: ["2.0.0"])

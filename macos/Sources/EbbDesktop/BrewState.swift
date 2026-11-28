@@ -16,6 +16,17 @@ final class BrewState: ObservableObject {
         }
     }
 
+    private struct FeedbackBeforePreparation {
+        let package: BrewPackage?
+        let heading: String?
+        let title: String
+        let detail: String
+        let error: String?
+        let upgrade: BrewUpgradeResult?
+        let confirmation: Bool?
+        var unread: Bool
+    }
+
     @Published private(set) var inventory: BrewInventory? {
         didSet { updateCounts = inventory.map { BrewUpdateCounts($0.packages) } }
     }
@@ -72,6 +83,7 @@ final class BrewState: ObservableObject {
     private var lastPackageChanges: [BrewInstallation: BrewLastPackageChange] = [:]
     private var lastAppPackageChanges: [BrewInstallation: BrewLastPackageChange] = [:]
     private var recoveredConfirmation: Bool?
+    private var feedbackBeforePreparation: FeedbackBeforePreparation?
     private var operationRevealPackageID: String?
     private var currentRecovery: InventoryRecovery? { inventoryExecutable.flatMap { inventoryRecovery[$0] } }
     var inventoryNeedsRefresh: Bool { currentRecovery != nil }
@@ -164,7 +176,10 @@ final class BrewState: ObservableObject {
         selectedInstallation = saved
         inventoryExecutable = saved?.executable
     }
-    func acknowledgeResult() { hasUnreadResult = false }
+    func acknowledgeResult() {
+        hasUnreadResult = false
+        feedbackBeforePreparation?.unread = false
+    }
     func loadInstallations() async {
         let available = await discoverInstallations()
         if !Task.isCancelled, installations != available { installations = available }
@@ -259,6 +274,15 @@ final class BrewState: ObservableObject {
                      operation: @escaping @MainActor () async throws -> BrewResponse) async {
         guard !isRunning, !Task.isCancelled else { return }
         cancelReview()
+        if work == .preparing {
+            // Retry preparation against the same settled status after a
+            // failed or cancelled attempt. Preparing a review changes no package.
+            feedbackBeforePreparation = feedbackBeforePreparation ?? FeedbackBeforePreparation(
+                package: operationPackage, heading: packageResultHeading, title: notice, detail: noticeDetail,
+                error: error, upgrade: upgradeResult, confirmation: recoveredConfirmation, unread: hasUnreadResult)
+        } else {
+            feedbackBeforePreparation = nil
+        }
         let id = UUID(); owner = id; phase = nil; error = nil; hasUnreadResult = false
         if operationRevealRequest != nil { operationRevealPackageID = nil; operationRevealRequest = nil }
         operationPackage = reviewed?.package ?? package
@@ -270,6 +294,7 @@ final class BrewState: ObservableObject {
         let task = Task { [weak self] in
             guard let self else { return }
             var verifiedResult = false
+            var prepared: BrewReview?
             do {
                 let result = try await operation(); try Task.checkCancellation()
                 guard owner == id else { return }
@@ -302,7 +327,7 @@ final class BrewState: ObservableObject {
                     }
                 case .review(let value):
                     if inventoryExecutable == nil { inventoryExecutable = value.executable }
-                    review = value
+                    prepared = value
                 }
             } catch {
                 guard owner == id else { return }
@@ -374,9 +399,22 @@ final class BrewState: ObservableObject {
             } else if verifiedResult, let verification = readingVerification, let executable = inventoryExecutable {
                 recordLastPackageChange(verification.package, executable: executable)
             }
-            hasUnreadResult = work.reportsResult || verifiedResult || (readingVerification != nil && needsResultVerification)
+            if prepared != nil, let feedback = feedbackBeforePreparation {
+                operationPackage = feedback.package
+                packageResultHeading = feedback.heading
+                notice = feedback.title
+                noticeDetail = feedback.detail
+                error = feedback.error
+                upgradeResult = feedback.upgrade
+                recoveredConfirmation = feedback.confirmation
+                hasUnreadResult = feedback.unread
+                feedbackBeforePreparation = nil
+            } else {
+                hasUnreadResult = work.reportsResult || verifiedResult || (readingVerification != nil && needsResultVerification)
+            }
             if readingVerification != nil { readingVerification = nil }
             owner = nil; phase = nil; activePackageName = nil; self.work = nil; owned = nil
+            if let prepared { review = prepared }
         }
         owned = task
         await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }

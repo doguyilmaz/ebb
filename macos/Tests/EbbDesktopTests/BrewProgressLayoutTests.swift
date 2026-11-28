@@ -146,6 +146,55 @@ final class BrewProgressLayoutTests: XCTestCase {
         XCTAssertNil(try RenderedViewText.frames(in: host, labels: ["Homebrew finished"], region: footer)["Homebrew finished"])
     }
 
+    func testCompletedPackageRemainsTheStatusTargetAfterClosingAnotherReview() async throws {
+        let initial = try BrewFixture.inventory(count: 12)
+        let updated = try BrewFixture.inventory(count: 12, firstVersions: ["2.0.0"])
+        let packages = initial.packages.filter { $0.kind == .formula && $0.canUpgrade }
+        let first = try XCTUnwrap(packages.first)
+        let second = try XCTUnwrap(packages.first { $0.id != first.id })
+        for scheme in [ColorScheme.light, .dark] {
+            var performed: [String] = []
+            let state = BrewState(read: { initial }, prepare: { BrewReview(executable: initial.executable, package: $0) },
+                                  perform: { value in
+                if let id = value.package?.id { performed.append(id) }
+                return updated
+            })
+            let store = BrewFixture.store(state)
+            await state.read()
+            await state.prepare(first)
+            await state.perform(try XCTUnwrap(state.review))
+            let initialOutcome = try XCTUnwrap(state.lastPackageChange)
+            state.selectedID = second.id
+            let (host, window) = AppLibraryFixture.mount(
+                BrewView(store: store).font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper),
+                size: CGSize(width: 900, height: 704), appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NativeFileScrollView }.first)
+            let viewport = host.convert(scroll.bounds, from: scroll)
+
+            await state.prepare(second)
+            XCTAssertEqual(state.review?.package?.id, second.id)
+            state.cancelReview()
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(state.selected?.id, second.id)
+            XCTAssertEqual(state.operationPackage?.id, first.id)
+            XCTAssertEqual(state.lastPackageChange, initialOutcome)
+            XCTAssertEqual(state.packageActivity?.title, "Updated")
+            XCTAssertEqual(performed, [first.id])
+            XCTAssertEqual(host.convert(scroll.bounds, from: scroll), viewport)
+            let y = host.isFlipped ? 78.0 : host.bounds.height - 140
+            let status = CGRect(x: 0, y: y, width: 900, height: 62)
+            let labels = ["Updated", first.name, "View package"]
+            let rendered = try RenderedViewText.frames(in: host, labels: labels, region: status)
+            for label in labels { XCTAssertNotNil(rendered[label], label) }
+            try capture(host, name: "brew-result-after-dismissing-review-\(scheme == .dark ? "dark" : "light")")
+            if let package = state.operationPackage { state.showOperationPackage(package.id) }
+            XCTAssertEqual(state.selected?.id, first.id)
+            XCTAssertEqual(state.selected?.installed, ["2.0.0"])
+            XCTAssertTrue(state.selectedOutsideResults)
+        }
+    }
+
     func testStoppingAnUpdateKeepsItsTargetAndExplainsWhatStopped() async throws {
         let inventory = try BrewFixture.inventory(count: 60)
         let updated = try BrewFixture.inventory(count: 60, firstVersions: ["2.0.0"])
