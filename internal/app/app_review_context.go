@@ -22,6 +22,9 @@ func attachAppReviewContext(plan *clean.Plan, report apps.InspectionSummary) {
 			continue
 		}
 		context := &clean.AppReviewContext{Name: report.Application.Name, Role: location.Role, Relation: location.Relation}
+		if location.Role == "application" && location.Path == report.Application.Path {
+			context.Identifier = report.Application.BundleID
+		}
 		if location.Relation == "container-metadata" && location.ContainerMetadata != nil {
 			context.Identifier = location.ContainerMetadata.Identifier
 		}

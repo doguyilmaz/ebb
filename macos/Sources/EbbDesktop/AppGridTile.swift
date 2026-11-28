@@ -5,6 +5,7 @@ final class AppGridTile: NSView {
     let icon = AppIconNSView()
     let name = NSTextField(labelWithString: "")
     let detail = NSTextField(labelWithString: "")
+    let detailStatus = NSTextField(labelWithString: "")
     var choose: (() -> Bool)?
     var selected = false { didSet { setAccessibilityValue(selected ? "Selected" : nil); needsDisplay = true } }
     var highlighted = false { didSet { needsDisplay = true } }
@@ -24,26 +25,43 @@ final class AppGridTile: NSView {
             label.lineBreakMode = .byWordWrapping; label.setAccessibilityElement(false)
             addSubview(label)
         }
+        detailStatus.alignment = .center
+        detailStatus.font = .systemFont(ofSize: 11); detailStatus.textColor = .secondaryLabelColor
+        detailStatus.maximumNumberOfLines = 1; detailStatus.lineBreakMode = .byTruncatingTail
+        detailStatus.setAccessibilityElement(false)
+        addSubview(detailStatus)
         addSubview(icon)
         setAccessibilityElement(true); setAccessibilityRole(.button)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    func configure(_ app: ApplicationLibraryEntry, running: Bool, caption: String?) {
+    func configure(_ app: ApplicationLibraryEntry, running: Bool, caption: String?, installationHint: String? = nil) {
         representedPath = app.path; self.running = running
         name.stringValue = app.name
         let parent = URL(fileURLWithPath: app.path).deletingLastPathComponent().lastPathComponent
-        detail.stringValue = caption ?? app.measuredBytes.map { DiskFormat.bytes($0) + " · " + parent } ?? parent
+        let size = app.measuredBytes.map(DiskFormat.bytes)
+        if let installationHint {
+            detail.stringValue = installationHint
+            detailStatus.stringValue = caption ?? size ?? "Not checked"
+        } else {
+            detail.stringValue = caption ?? size.map { $0 + " · " + parent } ?? parent
+            detailStatus.stringValue = ""
+        }
         icon.configure(path: app.path, name: app.name, revision: app.iconRevision, bundleID: app.bundleId)
         toolTip = app.name + "\n" + app.path
-        setAccessibilityLabel(app.name + ", " + detail.stringValue + ", " + app.path + (running ? ", Running" : ""))
+        let labels = [app.name, detail.stringValue, detailStatus.stringValue, app.path].filter { !$0.isEmpty }
+        setAccessibilityLabel(labels.joined(separator: ", ") + (running ? ", Running" : ""))
         needsDisplay = true; needsLayout = true
     }
     override func layout() {
         super.layout()
         icon.frame = NSRect(x: (bounds.width - 48) / 2, y: 12, width: 48, height: 48)
-        name.frame = NSRect(x: 8, y: 70, width: max(0, bounds.width - 16), height: 36)
-        detail.frame = NSRect(x: 8, y: 112, width: max(0, bounds.width - 16), height: 32)
+        let width = max(0, bounds.width - 16)
+        detailStatus.isHidden = detailStatus.stringValue.isEmpty
+        let hasInstallationHint = !detailStatus.isHidden
+        name.frame = NSRect(x: 8, y: hasInstallationHint ? 64 : 70, width: width, height: 36)
+        detail.frame = NSRect(x: 8, y: hasInstallationHint ? 101 : 112, width: width, height: 32)
+        detailStatus.frame = NSRect(x: 8, y: 133, width: width, height: 17)
     }
     override func draw(_ dirtyRect: NSRect) {
         if selected || highlighted || hovered {
@@ -71,7 +89,8 @@ final class AppGridTile: NSView {
     override func accessibilityPerformPress() -> Bool { choose?() ?? false }
     func clear() {
         icon.clear(); representedPath = nil; choose = nil; toolTip = nil
-        name.stringValue = ""; detail.stringValue = ""; running = false; hovered = false; selected = false; highlighted = false
+        name.stringValue = ""; detail.stringValue = ""; detailStatus.stringValue = ""
+        running = false; hovered = false; selected = false; highlighted = false
         setAccessibilityLabel(nil)
     }
     func detach() { clear(); icon.detach() }

@@ -5,6 +5,22 @@ import XCTest
 
 @MainActor
 final class InstalledAppsGridTests: XCTestCase {
+    func testSameNamedTilesShowInstallationBeforeChangingSelection() throws {
+        let apps = (0..<4).map { AppLibraryFixture.app($0, name: "Harbor Studio") }
+        let fixture = AppGridFixture(selection: .constant(apps[0].path))
+        defer { fixture.close() }
+        fixture.coordinator.update(listing: InstalledAppsListing(apps: apps), running: [], context: nil, captions: [:])
+        fixture.layout()
+        let first = try XCTUnwrap((fixture.grid.item(at: IndexPath(item: 0, section: 0)) as? AppGridItem)?.tile)
+        let second = try XCTUnwrap((fixture.grid.item(at: IndexPath(item: 1, section: 0)) as? AppGridItem)?.tile)
+        XCTAssertEqual(first.detail.stringValue, "App-0.app")
+        XCTAssertEqual(second.detail.stringValue, "App-1.app")
+        first.layoutSubtreeIfNeeded()
+        XCTAssertLessThanOrEqual(first.name.frame.maxY, first.detail.frame.minY)
+        XCTAssertLessThanOrEqual(first.detail.frame.maxY, first.detailStatus.frame.minY)
+        XCTAssertLessThanOrEqual(first.detailStatus.frame.maxY, first.bounds.height)
+    }
+
     func testSelectionUsesPathsAcrossReorderFilterAndAccessibility() throws {
         let apps = (0..<8).map { AppLibraryFixture.app($0, name: "Same title") }
         var selection: String? = apps[1].path

@@ -57,7 +57,9 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
         guard visible.location != NSNotFound else { return }
         for row in visible.location..<visible.upperBound where listing.entries.indices.contains(row) {
             let entry = listing.entries[row]
-            (table.view(atColumn: 0, row: row, makeIfNecessary: false) as? InstalledAppListCell)?.configure(entry: entry, running: running.contains(entry.path), caption: captions[entry.path])
+            if let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? InstalledAppListCell {
+                configure(cell, for: entry)
+            }
         }
     }
 
@@ -74,8 +76,13 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
         let id = NSUserInterfaceItemIdentifier("app")
         let cell = tableView.makeView(withIdentifier: id, owner: self) as? InstalledAppListCell ?? InstalledAppListCell()
         cell.identifier = id; cells.add(cell)
-        cell.configure(entry: listing.entries[row], running: running.contains(listing.entries[row].path), caption: captions[listing.entries[row].path])
+        configure(cell, for: listing.entries[row])
         return cell
+    }
+
+    private func configure(_ cell: InstalledAppListCell, for entry: ApplicationLibraryEntry) {
+        cell.configure(entry: entry, running: running.contains(entry.path), caption: captions[entry.path],
+                       installationHint: listing.installationHint(for: entry.path))
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {

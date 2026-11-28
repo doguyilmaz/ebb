@@ -36,7 +36,8 @@ struct InstalledAppDetail: View {
 
     private func fileWorkspace(covered: Bool, inspect: @escaping (AppFileEvidenceRoute) -> Void, openHelpers: @escaping () -> Void) -> some View {
         VStack(spacing: 0) {
-            AppDetailHeader(path: app.path, name: app.name, version: app.version, bundleID: app.bundleId, iconRevision: app.version) {
+            AppDetailHeader(path: app.path, name: app.name, version: app.version, bundleID: app.bundleId, iconRevision: app.version,
+                            installationHint: store.appsState.listing.installationHint(for: app.path)) {
                 VStack(alignment: .trailing, spacing: 5) {
                     Text(DiskFormat.bytes(app.bytes + app.leftoverBytes)).font(EbbTheme.number).fixedSize()
                     Text("App + files").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)

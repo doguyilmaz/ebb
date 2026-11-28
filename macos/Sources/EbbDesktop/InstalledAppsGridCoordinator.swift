@@ -86,7 +86,8 @@ final class InstalledAppsGridCoordinator: NSObject, NSCollectionViewDataSource, 
     private func configure(_ item: AppGridItem, at index: IndexPath) {
         guard !isDetached, listing.entries.indices.contains(index.item) else { item.tile.clear(); return }
         let entry = listing.entries[index.item], tile = item.tile
-        tile.configure(entry, running: running.contains(entry.path), caption: captions[entry.path])
+        tile.configure(entry, running: running.contains(entry.path), caption: captions[entry.path],
+                       installationHint: listing.installationHint(for: entry.path))
         tile.selected = item.isSelected; tile.setAccessibilityEnabled(interactive)
         tile.choose = { [weak self, weak tile] in
             guard let self, let tile, !self.isDetached, self.interactive, tile.representedPath == entry.path,

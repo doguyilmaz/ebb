@@ -79,7 +79,8 @@ struct LiveInstalledAppDetail: View {
 
     private func header(openHelpers: @escaping () -> Void) -> some View {
         AppDetailHeader(path: app.path, name: displayedApp.name, version: displayedApp.version, bundleID: displayedApp.bundleId,
-            iconRevision: app.metadataRevision ?? displayedApp.metadataRevision ?? app.version ?? displayedApp.version) {
+            iconRevision: app.metadataRevision ?? displayedApp.metadataRevision ?? app.version ?? displayedApp.version,
+            installationHint: store.appsState.listing.installationHint(for: app.path)) {
             let sizes = AppInspectionStorageSummary(report: phase.displayed?.report)
             VStack(spacing: 7) {
                 sizeLine(phase.displayed?.report.steamShortcut == nil ? "App" : "Shortcut", value: sizes.app, color: EbbTheme.tide)

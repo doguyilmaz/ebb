@@ -51,6 +51,43 @@ struct RestoreConnectionTests {
             #expect(store.error == nil && store.busyAction == nil)
         }
     }
+
+    @Test(arguments: ["matched", "different-identifier", "left-history"])
+    func restoringAnAppOnlySelectsItsVerifiedInstallationInTheOriginatingLibrary(_ change: String) async throws {
+        try await fixture { store, _, token, _ in
+            let client = try #require(store.client)
+            let original = ApplicationMetadata(name: "Harbor Studio", bundleId: "example.harbor.studio", path: "/Applications/Studio.app")
+            let preview = ApplicationMetadata(name: original.name, bundleId: "example.harbor.preview", path: "/Applications/Preview.app")
+            let observed = change == "different-identifier"
+                ? ApplicationMetadata(name: original.name, bundleId: "example.replacement", path: original.path) : original
+            let bundle = EbbCore.Operation(id: "app", planId: "review", path: original.path, action: "trash", time: operation.time,
+                result: "done", trashUrl: "/.Trash/Studio.app", trashIdentity: "fixture",
+                appContext: .init(name: original.name, role: "application", identifier: original.bundleId))
+            store.section = .apps
+            store.appsState.replaceCatalogue(.init(apps: [preview], complete: true))
+            store.appsState.selectedPath = preview.path
+            let transport = ReviewFixtureTransport.shared
+            await transport.setOperations(token, operations: [bundle])
+            let catalogue = ApplicationCatalogue(apps: [preview, observed], complete: true)
+            await transport.respondWith(token, method: "POST", path: "/apps/catalogue", data: try JSONEncoder().encode(catalogue))
+            #expect(store.openCleanupHistory(for: .init(planId: bundle.planId, ops: [bundle]), from: client))
+            await store.operationHistory.load(client: client, paged: false)
+            let receipt = try #require(store.operationHistory.selection)
+            if change == "left-history" {
+                let gate = await transport.hold(token, endpoint: "catalogue")
+                let task = Task { await store.restoreReceipt(receipt, from: client) }
+                await gate.waitUntilHeld()
+                store.section = .overview
+                await gate.release()
+                await task.value
+            } else {
+                await store.restoreReceipt(receipt, from: client)
+                store.section = .apps
+            }
+            #expect(store.appsState.selectedPath == (change == "matched" ? original.path : preview.path))
+            #expect(await transport.writes(token).contains("undo"))
+        }
+    }
     @Test func acceptedRestoreFollowsTheSelectedReceiptWhenHistoryReturnsFirst() async throws {
         try await fixture { store, _, token, _ in
             let client = try #require(store.client)

@@ -6,6 +6,52 @@ import XCTest
 
 @MainActor
 final class InstalledAppsListTests: XCTestCase {
+    func testSameNamedInstallationsRetainSearchableBundleAndLocationHints() {
+        let local = "/Applications/Harbor Studio.app"
+        let external = "/Volumes/Editing Disk/Applications/Harbor Studio.app"
+        let preview = "/Applications/Harbor Studio Preview.app"
+        let unique = "/Applications/Separate.app"
+        let apps = [local, external, preview, unique].enumerated().map { index, path in
+            ApplicationMetadata(name: index == 3 ? "Separate" : index == 2 ? "harbor studio" : "Harbor Studio",
+                                bundleId: "org.example.\(index)", path: path)
+        }
+        let listing = InstalledAppsListing(catalogue: apps)
+        XCTAssertEqual(listing.installationHint(for: local), "Harbor Studio.app · /Applications")
+        XCTAssertEqual(listing.installationHint(for: external), "Harbor Studio.app · Editing Disk / Applications")
+        XCTAssertEqual(listing.installationHint(for: preview), "Harbor Studio Preview.app")
+        XCTAssertNil(listing.installationHint(for: unique))
+        XCTAssertEqual(listing.matching("Harbor Studio Preview").paths, [preview])
+        let filtered = listing.matching("Editing Disk")
+        XCTAssertEqual(filtered.paths, [external])
+        XCTAssertEqual(filtered.installationHint(for: external), listing.installationHint(for: external))
+    }
+
+    func testSameNamedRowsKeepTheirIdentityAndCheckStatusInSeparateLines() throws {
+        let preview = ApplicationMetadata(name: "Harbor Studio", bundleId: "org.example.preview",
+                                          path: "/Applications/Harbor Studio Preview.app")
+        let stable = ApplicationMetadata(name: preview.name, bundleId: "org.example.stable", path: "/Applications/Harbor Studio.app")
+        let coordinator = InstalledAppsListCoordinator(selection: .constant(preview.path))
+        let scroll = InstalledAppsList.makeScroll(coordinator: coordinator)
+        defer { coordinator.detach() }
+        scroll.frame = CGRect(x: 0, y: 0, width: 330, height: 300)
+        let table = try XCTUnwrap(coordinator.table)
+        let listing = InstalledAppsListing(catalogue: [preview, stable])
+        coordinator.update(listing: listing, running: [])
+        scroll.layoutSubtreeIfNeeded()
+        let cell = try XCTUnwrap(table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? InstalledAppListCell)
+        cell.layoutSubtreeIfNeeded()
+        XCTAssertEqual(cell.detail.stringValue, "Harbor Studio Preview.app")
+        XCTAssertEqual(cell.detailStatus.stringValue, "Not checked")
+        let detailFrame = cell.detail.frame
+        XCTAssertLessThanOrEqual(cell.detailStatus.frame.maxY, detailFrame.minY)
+        XCTAssertLessThanOrEqual(detailFrame.maxY, cell.name.frame.minY)
+        coordinator.update(listing: listing, running: [], captions: [preview.path: "Ready to review"])
+        cell.layoutSubtreeIfNeeded()
+        XCTAssertEqual(cell.detailStatus.stringValue, "Ready to review")
+        XCTAssertEqual(cell.detail.frame, detailFrame)
+        XCTAssertTrue(cell.accessibilityLabel()?.contains(preview.path) == true)
+    }
+
     func testReorderingPreservesTheSelectedApplicationByPath() {
         let apps = (0..<3).map { index in
             InstalledApp(name: "App \(index)", bundleId: "com.example.\(index)", path: "/Applications/\(index).app", bytes: 1, alloc: 1, apple: false, rootOwned: false, executable: "App")

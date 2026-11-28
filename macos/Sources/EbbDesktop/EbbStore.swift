@@ -11,6 +11,7 @@ final class EbbStore: ObservableObject {
         didSet {
             capacityState.invalidate()
             if case .ready(let oldClient) = oldValue, oldClient !== client {
+                appRemovalHistoryPlanID = nil
                 previousDashboard = nil
                 paletteSearch.retireConnection()
                 unmountedScanVolumes.removeAll()
@@ -31,6 +32,7 @@ final class EbbStore: ObservableObject {
     @Published var section: SidebarSection = .overview {
         didSet {
             guard oldValue != section else { return }
+            if oldValue == .activity { appRemovalHistoryPlanID = nil }
             workspaceVisit = UUID()
             expandedChart = nil
             if exploreState.detailTarget != nil { exploreState.detailTarget = nil }
@@ -222,6 +224,7 @@ final class EbbStore: ObservableObject {
     private var stopping = false
     var maintenanceRequest: UUID?
     var restoreRequest: UUID?
+    var appRemovalHistoryPlanID: String?
     var settingsReadRequest = UUID()
     private var settingsSaveRequest = UUID()
     @Published var restoreNotice: RestoreNotice?

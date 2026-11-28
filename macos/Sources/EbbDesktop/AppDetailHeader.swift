@@ -6,6 +6,7 @@ struct AppDetailHeader<Storage: View, Actions: View, Status: View>: View {
     let version: String?
     let bundleID: String?
     let iconRevision: String?
+    var installationHint: String? = nil
     @ViewBuilder let storage: () -> Storage
     @ViewBuilder let actions: () -> Actions
     @ViewBuilder let status: () -> Status
@@ -17,7 +18,7 @@ struct AppDetailHeader<Storage: View, Actions: View, Status: View>: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(name).font(EbbTheme.title).lineLimit(2).truncationMode(.middle)
                         .fixedSize(horizontal: false, vertical: true).help(name).accessibilityAddTraits(.isHeader)
-                    let location = (URL(fileURLWithPath: path).deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath
+                    let location = installationHint ?? (URL(fileURLWithPath: path).deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath
                     Text((version.map { "Version " + $0 } ?? "Application") + " · " + location)
                         .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1).truncationMode(.middle)
                         .help(bundleID.map { path + "\n" + $0 } ?? path).textSelection(.enabled)

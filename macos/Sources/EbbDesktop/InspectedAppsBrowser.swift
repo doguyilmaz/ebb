@@ -29,6 +29,7 @@ struct InspectedAppsBrowser: View {
         case .failed, .refreshFailed: status = "Check unavailable"
         case .catalogueChanged: status = "Refresh library"
         }
+        if listing.installationHint(for: path) != nil { return [path: status] }
         let parent = URL(fileURLWithPath: path).deletingLastPathComponent().lastPathComponent
         return [path: status + " · " + parent]
     }
