@@ -20,6 +20,7 @@ struct PlanReviewView: View {
     @State private var discarding = false
     @State private var finished = false
     @State private var invalidReview = false
+    @State private var appReviewRejection: String?
     @State private var deadlineReached = false
     @State private var expirationCheck = 0
     @State private var sourceChanged = false
@@ -77,7 +78,8 @@ struct PlanReviewView: View {
     private var duplicatePreviewChanged: Bool { duplicateChoices.previewInvalidatedReview(plan) }
     private var canOfferConfirmation: Bool {
         !busy && !finished && !approvedElsewhere && !readingDetails && !readingKeptLocations && !store.cleaning && !invalidReview &&
-            !sourceChanged && locationIssue == nil && !duplicatePreviewChanged && !reviewExpired && !searchIsPending && actions.runnableCount > 0
+            appReviewRejection == nil && !sourceChanged && locationIssue == nil && !duplicatePreviewChanged && !reviewExpired &&
+            !searchIsPending && actions.runnableCount > 0
     }
     private func canConfirm(filter: PlanReviewFilter?) -> Bool {
         canOfferConfirmation && actions.actionsOutsideSearch(filter)?.blocksConfirmation != true && (!plan.needsApproval || confirmed)
@@ -192,7 +194,8 @@ struct PlanReviewView: View {
                             applicationItem: plan.items.first(where: { $0.path == scope.path }),
                             itemCount: plan.items.count, page: appReviewPage ?? .items,
                             unavailable: busy || readingDetails, focus: $appReviewFocused,
-                            select: selectAppReviewPage).accessibilityHidden(readingDetails)
+                            select: selectAppReviewPage, requiresFreshCheck: appReviewRejection != nil)
+                            .accessibilityHidden(readingDetails)
                     } else if !finished, let retainedApplication {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("The app stays installed. Review the selected data below.")
@@ -300,6 +303,10 @@ struct PlanReviewView: View {
                     Text("Discarding review…")
                 } else if let error {
                     Text(error).foregroundStyle(EbbTheme.orange).textSelection(.enabled).help(error)
+                } else if let reason = appReviewRejection {
+                    Label("This review is out of date. 0 files moved. Check this app’s files again.",
+                          systemImage: "exclamationmark.circle")
+                        .foregroundStyle(EbbTheme.warning).help(reason).accessibilityHint(reason)
                 } else if let message = execution?.attentionMessage {
                     HStack(spacing: 12) {
                         Text("Cleanup needs attention. Completed actions stay completed.")
@@ -344,7 +351,8 @@ struct PlanReviewView: View {
                     if !finished && !approvedElsewhere {
                         Toggle(actions.acknowledgement, isOn: $confirmed)
                             .toggleStyle(.checkbox).lineLimit(2)
-                            .disabled(busy || readingKeptLocations || reviewExpired || invalidReview || sourceChanged || locationIssue != nil || duplicatePreviewChanged || searchIsPending)
+                            .disabled(busy || readingKeptLocations || reviewExpired || invalidReview || appReviewRejection != nil ||
+                                      sourceChanged || locationIssue != nil || duplicatePreviewChanged || searchIsPending)
                     }
                     Spacer(minLength: 0)
                 }.frame(height: 36)
@@ -365,8 +373,13 @@ struct PlanReviewView: View {
                     clearItemSearch(requiredForConfirmation: hidden.blocksConfirmation)
                 }
                 Spacer()
-                Button(finished || reviewExpired ? "Close" : "Review later") { dismiss() }.disabled(busy)
-                if !finished && (duplicatePreviewChanged || plan.folderLocation != nil && (locationIssue != nil || invalidReview)) {
+                Button(finished || reviewExpired || appReviewRejection != nil ? "Close" : "Review later") { dismiss() }.disabled(busy)
+                if let scope = plan.appReview, appReviewRejection != nil {
+                    Button(scope.applicationMissing ? "Back to Left behind" : "Back to Apps") {
+                        store.showApplicationFromReview(scope)
+                        dismiss()
+                    }.disabled(busy || store.working)
+                } else if !finished && (duplicatePreviewChanged || plan.folderLocation != nil && (locationIssue != nil || invalidReview)) {
                     Button("Back to Duplicates") {
                         store.duplicateMode = .exact
                         store.section = .duplicates
@@ -644,6 +657,10 @@ struct PlanReviewView: View {
             execution = outcome
             resultClient = client
             finished = true
+        } catch EbbClientError.http(_, let message, let code) where code == "app-inspection-changed" || code == "app-inspection-expired" {
+            confirmed = false
+            appReviewRejection = message
+            await store.refreshReviews()
         } catch EbbClientError.http(_, let message, let code) {
             error = message
             sourceChanged = code == "scan-location-changed" || code == "scan-location-protected"

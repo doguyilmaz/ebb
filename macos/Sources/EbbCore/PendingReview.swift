@@ -6,7 +6,7 @@ public struct PendingReview: Codable, Sendable, Equatable, Identifiable {
 
     // Source selects presentation, never authorization. The engine still
     // requires explicit approval and rechecks every item before execution.
-    public var approvalOnly: Bool { !["ui", "native-apps", "native-app-reset"].contains(plan.source) }
+    public var approvalOnly: Bool { !["ui", "native-apps", "native-app-reset", "native-left-behind"].contains(plan.source) }
 
     public init(plan: Plan, state: String = "review") { self.plan = plan; self.state = state }
 }

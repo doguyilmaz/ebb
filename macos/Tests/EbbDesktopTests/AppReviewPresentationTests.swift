@@ -333,6 +333,50 @@ final class AppReviewPresentationTests: XCTestCase {
         }
     }
 
+    func testChangedAppReviewForbidsRetryAndKeepsItsExactLocation() async throws {
+        let app = "/Applications/Harbor Studio.app"
+        let scope = AppReviewScope(name: "Harbor Studio", path: app, applicationMissing: false, complete: true, outside: [])
+        let item = PlanItem(path: app, bytes: 4096, safety: "caution", action: .init(kind: "trash"))
+        let plan = Plan(id: "stale-app-review", created: "", expires: "2100-01-01T00:00:00Z",
+                        source: "native-apps", items: [item], bytes: 4096, appReview: scope)
+        for scheme in [ColorScheme.light, .dark] {
+            let token = "app-review-changed-" + UUID().uuidString
+            await ReviewFixtureTransport.shared.register(token, reviews: [PendingReview(plan: plan)])
+            addTeardownBlock { await ReviewFixtureTransport.shared.unregister(token) }
+            await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/plans/\(plan.id)/execute", status: 409,
+                data: Data(#"{"error":"application inspection changed; inspect the app again","code":"app-inspection-changed"}"#.utf8))
+            let config = URLSessionConfiguration.ephemeral
+            config.protocolClasses = [ReviewURLProtocol.self]
+            let session = URLSession(configuration: config)
+            defer { session.invalidateAndCancel() }
+            let store = EbbStore()
+            store.connection = .ready(try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: token, session: session))
+            store.supportsReviewLifecycle = true
+            let (host, window) = AppLibraryFixture.mount(
+                PlanReviewView(store: store, plan: plan, approveOnly: false).environment(\.colorScheme, scheme),
+                size: CGSize(width: 820, height: 502), appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let starting = try RenderedViewText.frames(in: host, labels: [app, "Move 1 item to Trash"])
+            XCTAssertNotNil(starting[app])
+            try sendKey("\r", code: 36, window: window)
+            for _ in 0..<80 {
+                if await ReviewFixtureTransport.shared.reads(token).contains("reviews"), !store.cleaning { break }
+                try await Task.sleep(for: .milliseconds(15))
+            }
+            host.layoutSubtreeIfNeeded()
+            try recordReview(host, name: "changed-app-review", scheme: scheme)
+            let labels = [app, "App check required", "This review is out of date", "files moved", "Back to Apps", "Move 1 item to Trash"]
+            let changed = try RenderedViewText.frames(in: host, labels: labels + ["The app moves to Trash"])
+            for label in labels { XCTAssertNotNil(changed[label], label) }
+            XCTAssertNil(changed["The app moves to Trash"])
+            XCTAssertEqual(try XCTUnwrap(changed[app]).midY, try XCTUnwrap(starting[app]).midY, accuracy: 2)
+            try sendKey("\r", code: 36, window: window)
+            try await Task.sleep(for: .milliseconds(50))
+            let writes = await ReviewFixtureTransport.shared.writes(token)
+            XCTAssertEqual(writes, ["approve", "execute"])
+        }
+    }
+
     private func recordReview(_ host: NSView, name: String, scheme: ColorScheme) throws {
         guard let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] else { return }
         let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))

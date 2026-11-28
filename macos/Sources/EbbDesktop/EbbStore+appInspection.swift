@@ -26,6 +26,20 @@ extension EbbStore {
         return true
     }
 
+    func showApplicationFromReview(_ scope: AppReviewScope) {
+        if let checked = appInspection.phase.ready, checked.report.application.path.utf8.elementsEqual(scope.path.utf8) {
+            appInspection.needsRecheck(id: checked.id)
+        }
+        if scope.applicationMissing {
+            showAppsPage(.leftovers)
+            removedApps.selectedID = removedApps.earlierApp(at: scope.path)?.id
+        } else {
+            showAppsPage(.library)
+            let entry = appsState.entry(at: scope.path)
+            appsState.selectedPath = entry.flatMap { $0.path.utf8.elementsEqual(scope.path.utf8) ? $0.path : nil }
+        }
+    }
+
     func showScannedAppInventory() async {
         guard let client, status?.last != nil, !working else { return }
         let request = UUID(); appsState.sourceRequest = request

@@ -51,6 +51,7 @@ final class RemovedAppsIntegrationTests: XCTestCase {
 
         let watch = RemovedAppsState(), store = EbbStore(removedApps: watch)
         store.engineCapabilities = Set(health.capabilities ?? [])
+        store.supportsReviewLifecycle = store.engineCapabilities.contains("review-lifecycle-v1")
         store.connection = .ready(client)
         addTeardownBlock { await store.stop() }
         let started = expectation(description: "Owned baseline accepted")
@@ -114,13 +115,20 @@ final class RemovedAppsIntegrationTests: XCTestCase {
         XCTAssertTrue(plan.needsApproval)
         XCTAssertEqual(plan.items.map(\.path), [data.path])
         XCTAssertTrue(plan.items.allSatisfy { $0.blocked == nil || $0.blocked == "" }, "Initial review unexpectedly kept the generated preference: \(plan.items.map { $0.blocked ?? "" })")
+        store.reviewPlan = nil
+        await store.refreshReviews()
+        let saved = try XCTUnwrap(store.reviews.first { $0.id == plan.id })
+        await store.openReview(saved)
+        let reopened = try XCTUnwrap(store.reviewPlan)
+        XCTAssertFalse(store.reviewOnly)
+        XCTAssertEqual(reopened.items.map(\.path), [data.path])
         do {
             let _: PlanResult = try await client.post("/plans/\(plan.id)/execute")
             XCTFail("An unapproved review executed")
         } catch EbbClientError.http(let status, _, let code) {
             XCTAssertEqual(status, 409); XCTAssertEqual(code, "needs-approval")
         }
-        let executed = try await store.execute(plan, approveOnly: false)
+        let executed = try await store.execute(reopened, approveOnly: store.reviewOnly)
         let outcome = try XCTUnwrap(executed)
         XCTAssertEqual(outcome.result.done, 1)
         XCTAssertFalse(FileManager.default.fileExists(atPath: data.path))

@@ -344,6 +344,8 @@ def run_owned(engine, scratch, owner, configuration_references=False):
             result["checks"].append("exact sfl2/sfl3/sfl4 history, changed-list rejection, history-only Trash and byte-for-byte Undo; documents and other lists unchanged")
             identifier = inspect()
             stale = review(identifier, [preferences])
+            code, baseline_ops = request(base, token, "GET", "/ops")
+            check(code == 200, "operation history is unavailable before the stale review")
             def observation(inspection_id, path):
                 code, checked = request(base, token, "GET", "/apps/inspections/" + inspection_id)
                 check(code == 200 and checked.get("state") == "ready", "owned observation was unavailable")
@@ -369,10 +371,21 @@ def run_owned(engine, scratch, owner, configuration_references=False):
             check(code == 409 and changed.get("code") == "app-inspection-changed", "changed owned data was not refused")
             check(app.exists() and preferences.read_bytes() == replacement and prior_preferences.read_bytes() == expected[preferences]
                   and unrelated.read_bytes() == b"unselected", "refused review changed fixture contents")
+            code, reviews = request(base, token, "GET", "/reviews")
+            check(code == 200 and all(row["plan"]["id"] != stale["id"] for row in reviews["reviews"]),
+                  "refused review remained available in the saved list")
+            for method, route in [("GET", "/reviews/" + stale["id"]), ("POST", "/plans/" + stale["id"] + "/approve")]:
+                code, unavailable = request(base, token, method, route)
+                check(code == 409 and unavailable.get("code") == "app-inspection-changed", "refused review could be reopened or approved")
+            prior_preferences.replace(preferences)
+            code, retired = request(base, token, "POST", "/plans/" + stale["id"] + "/execute")
+            check(code == 409 and retired.get("code") == "app-inspection-changed", "restoring the original file revived a refused review")
+            code, after_ops = request(base, token, "GET", "/ops")
+            check(code == 200 and after_ops == baseline_ops and preferences.read_bytes() == expected[preferences],
+                  "a refused or retired review wrote an operation or changed preferences")
             code, _ = request(base, token, "POST", "/plans/" + stale["id"] + "/discard")
             check(code == 204, "stale fixture review was not discarded")
-            prior_preferences.replace(preferences)
-            result["checks"].append("same-size replacement changes its observation and retires the old review; unchanged selections remain stable")
+            result["checks"].append("same-size replacement retires the saved review; reopening, approval and replay after restoration stay refused")
             signed_review = review(inspect(), [preferences])
             sign([declared_group, "group.org.example.ebbAddedAfterReview"])
             code, changed_signature = request(base, token, "POST", "/plans/" + signed_review["id"] + "/execute")

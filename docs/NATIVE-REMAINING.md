@@ -832,6 +832,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 4. Apps, removal and reference parity — open
 
+- [x] Build 756 retires changed application reviews and returns from the exact recorded installation to a fresh check. Reopened Left behind reviews retain local confirmation. The bundled helper refuses stale reopening, reapproval and replay after restoration. The native store reopens a separate review and restores its exact preference through the receipt. [Comparison and evidence](qa/native-app-review-retirement-756.md).
+
 - [x] Build 747 identifies the exact installation and app outcome above both review scopes. Data-only reviews for the same name on two disks show distinct bundle paths. Blocked removal and earlier installations have their own status. [Verification and comparison](qa/native-app-review-installation-747.md).
 
 - [x] Build 718 keeps both removal-review lists in the same native sheet. The protected-location view makes the effect and pending approval visible with confirmation disabled. Compact and long light/dark comparisons verify the decision layout and list continuity. [Verification and limits](qa/native-app-review-scopes-718.md).

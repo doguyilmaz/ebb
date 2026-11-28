@@ -93,6 +93,29 @@ func TestAppReviewContextPreservesExactAssociationsWithoutGrantingAuthority(t *t
 	if _, err := a.Execute(context.Background(), plan.ID, nil); !errors.Is(err, ErrAppInspectionChanged) {
 		t.Fatalf("changed observation was not refused: %v", err)
 	}
+	for _, review := range a.Reviews() {
+		if review.Plan.ID == plan.ID {
+			t.Error("the refused application review stayed in the saved list")
+		}
+	}
+	if _, err := a.Review(plan.ID); !errors.Is(err, ErrAppInspectionChanged) {
+		t.Errorf("saved review reopened after its proof changed: %v", err)
+	}
+	if _, err := a.GetPlan(plan.ID); !errors.Is(err, ErrAppInspectionChanged) {
+		t.Errorf("legacy lookup reopened the changed review: %v", err)
+	}
+	if _, err := a.Approve(plan.ID); !errors.Is(err, ErrAppInspectionChanged) {
+		t.Errorf("review accepted another approval after its proof changed: %v", err)
+	}
+	if err := os.WriteFile(metadata, metadataBytes, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if result, err := a.Execute(context.Background(), plan.ID, nil); !errors.Is(err, ErrAppInspectionChanged) || len(result.Ops) != 0 {
+		t.Errorf("retired review accepted another execution: %+v %v", result, err)
+	}
+	if err := a.DiscardPlan(plan.ID); err != nil {
+		t.Errorf("open sheet could not discard the retired review: %v", err)
+	}
 	for _, path := range []string{application, preferences, registration, document, program} {
 		if _, err := os.Lstat(path); err != nil {
 			t.Fatalf("refused review changed %s: %v", path, err)

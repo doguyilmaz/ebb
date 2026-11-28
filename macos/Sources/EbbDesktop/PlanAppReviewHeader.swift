@@ -16,8 +16,12 @@ struct PlanAppReviewHeader: View {
     let unavailable: Bool
     let focus: FocusState<PlanAppReviewPage?>.Binding
     let select: (PlanAppReviewPage) -> Void
+    var requiresFreshCheck = false
 
     private var outcome: (title: String, symbol: String, tint: Color) {
+        if requiresFreshCheck {
+            return ("App check required", "exclamationmark.circle", EbbTheme.warning)
+        }
         if scope.applicationMissing {
             return ("Earlier installation", "clock.arrow.circlepath", EbbTheme.ink)
         }
@@ -69,7 +73,7 @@ struct PlanAppReviewHeader: View {
                     .font(EbbTheme.caption.weight(.semibold))
                     .foregroundStyle(outcome.tint)
                     .fixedSize()
-                    .help(applicationItem?.blocked ?? outcome.title)
+                    .help(requiresFreshCheck ? outcome.title : applicationItem?.blocked ?? outcome.title)
                 if !scope.outside.isEmpty {
                     HStack(spacing: 4) {
                         pageButton(.items, title: "Review items", count: itemCount)

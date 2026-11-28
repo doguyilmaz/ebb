@@ -30,6 +30,9 @@ func (a *App) Reviews() []api.PlanReview {
 	defer a.mu.Unlock()
 	out := []api.PlanReview{}
 	for _, entry := range a.plans {
+		if entry.appInspectionChanged {
+			continue
+		}
 		if !entry.running && entry.folderOwner != nil && a.folderReviewOwnerLocked(entry.folderOwner.state.ID, entry.folderOwner) != nil {
 			continue
 		}
@@ -66,6 +69,9 @@ func (a *App) Review(id string) (api.PlanReview, error) {
 	}
 	if !a.Env.Now().Before(entry.plan.Expires) {
 		return api.PlanReview{}, clean.ErrExpired
+	}
+	if entry.appInspectionChanged {
+		return api.PlanReview{}, ErrAppInspectionChanged
 	}
 	return reviewOf(entry), nil
 }

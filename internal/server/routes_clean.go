@@ -224,6 +224,9 @@ func (s *Server) execute(_ http.ResponseWriter, r *http.Request) (any, error) {
 		s.Notify(api.EventPlanProgress, e)
 	})
 	if err != nil && (res.PlanID == "" || errors.Is(err, clean.ErrNeedsApproval) || errors.Is(err, clean.ErrExpired)) {
+		if errors.Is(err, app.ErrAppInspectionChanged) && r.Context().Err() == nil {
+			s.Notify(api.EventPlansChanged, nil)
+		}
 		return nil, planError(err)
 	}
 	s.Notify(api.EventPlanDone, planDoneNotice(res))

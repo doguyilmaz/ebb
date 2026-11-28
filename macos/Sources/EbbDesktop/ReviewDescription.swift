@@ -9,11 +9,13 @@ struct ReviewDescription {
         switch review.plan.source {
         case "native-apps": return appSubject + " · removal"
         case "native-app-reset": return appSubject + " · app data"
+        case "native-left-behind": return appSubject + " · files left behind"
         default: return review.plan.items.first.flatMap { $0.title ?? URL(fileURLWithPath: $0.path).lastPathComponent } ?? "Cleanup review"
         }
     }
 
     private var appSubject: String {
+        if let name = review.plan.appReview?.name, !name.isEmpty { return name }
         if let name = review.plan.items.compactMap(\.appContext?.name).first(where: { !$0.isEmpty }) { return name }
         if let bundle = review.plan.items.first(where: { URL(fileURLWithPath: $0.path).pathExtension == "app" }) {
             return URL(fileURLWithPath: bundle.path).deletingPathExtension().lastPathComponent
@@ -23,7 +25,7 @@ struct ReviewDescription {
 
     var source: String {
         switch review.plan.source {
-        case "ui", "native-apps", "native-app-reset": "Prepared in ebb"
+        case "ui", "native-apps", "native-app-reset", "native-left-behind": "Prepared in ebb"
         case "mcp": "Assistant request"
         case "cli": "Terminal request"
         default: "Another client"

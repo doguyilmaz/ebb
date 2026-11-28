@@ -72,6 +72,30 @@ struct ReviewLifecycleTests {
         }
     }
 
+    @Test func earlierAppReviewReopensForLocalConfirmation() async throws {
+        try await fixture(source: "native-left-behind") { store, review, token in
+            await store.refreshReviews()
+            await store.openReview(review)
+            #expect(store.reviewPlan?.id == review.id)
+            #expect(!store.reviewOnly)
+            #expect(ReviewDescription(review: review).source == "Prepared in ebb")
+            #expect(await ReviewFixtureTransport.shared.writes(token).isEmpty)
+        }
+    }
+
+    @Test func appReviewRecoveryTargetsTheRecordedInstallationAmongSameNamedCopies() {
+        let store = EbbStore()
+        let exact = AppLibraryFixture.app(1, name: "Harbor Studio")
+        let other = AppLibraryFixture.app(2, name: exact.name)
+        store.appsState.replaceInventory([other, exact])
+        store.appsState.selectedPath = other.path
+        store.showApplicationFromReview(.init(name: exact.name, path: exact.path, applicationMissing: false, complete: true, outside: []))
+        #expect(store.section == .apps)
+        #expect(store.appsState.selectedPath == exact.path)
+        store.showApplicationFromReview(.init(name: exact.name, path: "/Volumes/Unavailable/Harbor Studio.app", applicationMissing: false, complete: true, outside: []))
+        #expect(store.appsState.selectedPath == nil)
+    }
+
     @Test func runningOrUnknownReviewsNeverBecomeExecutable() async throws {
         for state in ["running", "future-state"] {
             try await fixture(state: state) { store, review, token in

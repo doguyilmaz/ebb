@@ -21,18 +21,19 @@ import (
 )
 
 type planEntry struct {
-	plan                *clean.Plan
-	scanSource          reviewScanSource
-	ran                 bool
-	running             bool
-	appInspection       *apps.InspectionProof
-	folderDuplicates    *dupes.FolderSelection
-	folderOwner         *folderSearchEntry
-	appPresence         *appPresenceSession
-	appCandidate        string
-	appInspectionConfig [32]byte
-	localOnly           bool
-	privateProofExpiry  *time.Timer
+	plan                 *clean.Plan
+	scanSource           reviewScanSource
+	ran                  bool
+	running              bool
+	appInspection        *apps.InspectionProof
+	folderDuplicates     *dupes.FolderSelection
+	folderOwner          *folderSearchEntry
+	appPresence          *appPresenceSession
+	appCandidate         string
+	appInspectionConfig  [32]byte
+	appInspectionChanged bool
+	localOnly            bool
+	privateProofExpiry   *time.Timer
 }
 
 // Ordinary reviews carry the selected location and any filesystem identity from the scan
@@ -152,6 +153,9 @@ func (a *App) GetPlan(id string) (*clean.Plan, error) {
 	if !ok {
 		return nil, ErrNoPlan
 	}
+	if e.appInspectionChanged {
+		return nil, ErrAppInspectionChanged
+	}
 	p := *e.plan
 	return &p, nil
 }
@@ -231,6 +235,9 @@ func (a *App) ApproveContext(ctx context.Context, id string) (*clean.Plan, error
 	if !a.Env.Now().Before(e.plan.Expires) {
 		return nil, clean.ErrExpired
 	}
+	if e.appInspectionChanged {
+		return nil, ErrAppInspectionChanged
+	}
 	if e.localOnly && e.appInspection == nil && e.folderDuplicates == nil {
 		return nil, clean.ErrExpired
 	}
@@ -274,6 +281,9 @@ func (a *App) Execute(ctx context.Context, id string, fn func(clean.Event)) (cle
 	case e.ran:
 		a.mu.Unlock()
 		return clean.Result{}, ErrPlanFinished
+	case e.appInspectionChanged:
+		a.mu.Unlock()
+		return clean.Result{}, ErrAppInspectionChanged
 	case a.running:
 		a.mu.Unlock()
 		return clean.Result{}, fmt.Errorf("%w: clean when it is done", ErrScanRunning)
@@ -316,7 +326,15 @@ func (a *App) Execute(ctx context.Context, id string, fn func(clean.Event)) (cle
 		if e.appInspection == nil {
 			return clean.Result{}, clean.ErrExpired
 		}
-		return a.executeAppInspection(ctx, e, &plan, fn)
+		result, err := a.executeAppInspection(ctx, e, &plan, fn)
+		if errors.Is(err, ErrAppInspectionChanged) && ctx.Err() == nil {
+			a.mu.Lock()
+			e.appInspectionChanged = true
+			e.plan.Approved = false
+			e.retirePrivateProofs()
+			a.mu.Unlock()
+		}
+		return result, err
 	}
 	r, err := a.refreshWorkSnapshot()
 	if err != nil {
