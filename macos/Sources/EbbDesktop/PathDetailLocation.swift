@@ -10,7 +10,9 @@ struct PathDetailLocation: View {
     var openFolder: (() -> Void)? = nil
     var canReveal = true
     var canBrowse = true
+    var showsKeyboardFocus: Bool? = nil
     @State private var expanded = false
+    @FocusState private var copyFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -25,9 +27,7 @@ struct PathDetailLocation: View {
                 if let showInFinder {
                     Button("Show in Finder", action: showInFinder).disabled(!canReveal).padding(.top, 3)
                 }
-                Button("Copy location") { copy(to: .general) }
-                    .foregroundStyle(EbbTheme.tide).padding(.top, 3).help("Copy the full recorded path")
-                    .accessibilityHint(path)
+                copyButton.padding(.top, 3)
             }
             .font(EbbTheme.caption).buttonStyle(.borderless)
             if showsFullPath { fullPath }
@@ -35,6 +35,18 @@ struct PathDetailLocation: View {
                 Text(path).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                     .lineLimit(1).truncationMode(.middle).help(path)
             }
+        }
+    }
+
+    @ViewBuilder private var copyButton: some View {
+        let button = Button("Copy location") { copy(to: .general) }
+            .foregroundStyle(EbbTheme.tide).help("Copy the full recorded path").accessibilityHint(path)
+        if let showsKeyboardFocus {
+            button
+                .buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 4, focused: showsKeyboardFocus && copyFocused))
+                .focused($copyFocused).modifier(QuietFocusStyle())
+        } else {
+            button
         }
     }
 

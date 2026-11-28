@@ -988,6 +988,9 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 5. Duplicate discovery and comparison — partial
 
+- [x] Build 836 compares both full paths, exact local modification times and review roles in one sheet. The signed PNG, PDF and data-file replays retain the current workspace and verify the exact kept and reviewed paths, including a keeper swap. [Light and dark captures and review checks](qa/native-duplicate-file-details-836.md).
+- [ ] Verify Escape dismissal of exact-copy Details with physical keyboard input and spoken VoiceOver. Done works in both appearances. Injected Escape was intermittent in 836. [Replay limits](qa/native-duplicate-file-details-836.md#verification).
+
 - [x] Build 821 retires a folder duplicate search when the helper refuses a review prepared from that search. Earlier comparisons stay available for reading and the recorded search can be repeated. A later search at the same path keeps its own authority. [Verification and comparison](qa/native-duplicate-review-recheck-821.md).
 
 - [x] Build 814 locates the exact compared copy when it is outside the active list. The signed replay preserves the open previews and exclusion. The 2,000-copy toolbar stays inside its pane at both tested widths, and a bounded active-match index removes repeated comparison work in the 12,000-copy source probe. [Verification, measurements and limits](qa/native-duplicate-comparison-navigation-814.md).

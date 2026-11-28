@@ -390,19 +390,19 @@ final class DuplicateComparisonDeckTests: XCTestCase {
             defer { window.contentView = nil }
             let detailX: CGFloat = 340
             let middleX: CGFloat = 682
-            let labels = ["Kept copy", "Compare with", "Location"]
+            let labels = ["Kept copy", "Compare with", "Details"]
             let left = try RenderedViewText.frames(in: host, labels: labels, region: CGRect(x: detailX, y: 0, width: middleX - detailX, height: 150))
             let right = try RenderedViewText.frames(in: host, labels: labels, region: CGRect(x: middleX, y: 0, width: 1064 - middleX, height: 150))
-            XCTAssertNotNil(left["Location"])
-            XCTAssertNotNil(right["Location"])
+            XCTAssertNotNil(left["Details"])
+            XCTAssertNotNil(right["Details"])
             XCTAssertNotNil(left["Kept copy"])
             XCTAssertNotNil(right["Compare with"])
-            func firstLocationPixel(_ frame: CGRect) throws -> CGFloat {
+            func firstDetailsPixel(_ frame: CGRect) throws -> CGFloat {
                 try RenderedViewPixels.firstInkRow(in: host,
                     topRect: CGRect(x: frame.minX, y: 49, width: frame.width, height: 28))
             }
-            XCTAssertEqual(try firstLocationPixel(XCTUnwrap(left["Location"])),
-                           try firstLocationPixel(XCTUnwrap(right["Location"])))
+            XCTAssertEqual(try firstDetailsPixel(XCTUnwrap(left["Details"])),
+                           try firstDetailsPixel(XCTUnwrap(right["Details"])))
 
             let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
             let frame = table.convert(table.visibleRect, to: host)
@@ -476,7 +476,7 @@ final class DuplicateComparisonDeckTests: XCTestCase {
                     .environment(\.colorScheme, dark ? .dark : .light), size: CGSize(width: width, height: 454),
                     appearance: NSAppearance(named: dark ? .darkAqua : .aqua))
                 defer { window.contentView = nil }
-                let labels = ["Review copy", "Keep this", "Location"]
+                let labels = ["Review copy", "Keep this", "Details"]
                 let comparisonHeading = CGRect(x: (width + (expanded ? 0 : 301)) / 2, y: host.isFlipped ? 49 : 454 - 77,
                                                width: (width - (expanded ? 0 : 301)) / 2, height: 28)
                 if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
@@ -491,7 +491,7 @@ final class DuplicateComparisonDeckTests: XCTestCase {
                 XCTAssertLessThan(try XCTUnwrap(before["Review copy"]).maxX, beforeKeep.minX)
                 let trailingActions = CGRect(x: width - 196, y: comparisonHeading.minY, width: 176, height: comparisonHeading.height)
                 XCTAssertTrue(trailingActions.contains(beforeKeep))
-                XCTAssertTrue(trailingActions.contains(try XCTUnwrap(before["Location"])))
+                XCTAssertTrue(trailingActions.contains(try XCTUnwrap(before["Details"])))
                 let actionPixels = try RenderedViewPixels.bytes(in: host, region: trailingActions)
                 let caption = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateCaptionView }
                     .first { $0.path == compared.path })

@@ -14,7 +14,7 @@ struct DuplicateComparisonWorkspace: View {
     @ObservedObject var scanDetails = ScanDetailsPresentation()
     var supportsCopyReview = false
     var reviewMatch: (DuplicateGroup) -> Void = { _ in }
-    @State private var location: DuplicateLocationSheet.Selection?
+    @State private var fileDetails: DuplicateFileDetailsSheet.Selection?
     private var enlarged: Bool { choices.comparisonExpanded }
     private let railWidth: CGFloat = 300
     private let headingHeight = DuplicateMatchReadoutView.height
@@ -44,6 +44,8 @@ struct DuplicateComparisonWorkspace: View {
                 let left = choices.leftCopies[group.id] ?? []
                 let matchSkipped = choices.skippedGroups.contains(group.id)
                 let needsSearch = choices.previewChangedMatches.contains(group.id)
+                let comparedDisposition = DuplicateCopyDisposition(isKeeper: false, leftInPlace: left.contains(other.path),
+                                                                   matchSkipped: matchSkipped)
                 let copyList = DuplicateCopyListFilter(scope: choices.comparisonCopyScope, keeper: keeper.path,
                                                        leftInPlace: left, matchSkipped: matchSkipped)
                 let reviewCount = copyList.reviewCount(total: group.copies.count)
@@ -104,15 +106,14 @@ struct DuplicateComparisonWorkspace: View {
                     HStack(alignment: .top, spacing: 41) {
                         ForEach(copies) { copy in
                             let kept = copy.path == keeper.path
-                            let disposition = DuplicateCopyDisposition(isKeeper: kept, leftInPlace: left.contains(copy.path),
-                                                                       matchSkipped: matchSkipped)
-                            DuplicateComparisonCopy(copy: copy, root: result.root, disposition: disposition,
+                            DuplicateComparisonCopy(copy: copy, root: result.root, disposition: kept ? .keeper : comparedDisposition,
                                 comparedWith: copy.path == keeper.path ? other.path : keeper.path,
                                 showsFullLocation: showLocations, compactActions: previewWidth < 260,
                                 review: supportsCopyReview && !kept && !matchSkipped ? reviewBinding(copy.path, in: group, revision: revision) : nil,
-                                canChangeReview: canChangeReviewScope && !needsSearch, reveal: reveal, showLocation: {
+                                canChangeReview: canChangeReviewScope && !needsSearch, reveal: reveal, showDetails: {
                                     if revision == choices.resultRevision {
-                                        location = .init(path: copy.path, title: kept ? "Kept copy" : "Comparison copy")
+                                        fileDetails = .init(id: group.id, kept: keeper, compared: other, bytes: group.size,
+                                                            disposition: comparedDisposition)
                                     }
                                 }) {
                                     if revision == choices.resultRevision { choices.keep(copy.path, in: group, filterHit: filterHit) }
@@ -176,8 +177,12 @@ struct DuplicateComparisonWorkspace: View {
             }
         }.frame(width: geometry.size.width, height: geometry.size.height, alignment: .leading)
             .modifier(StorageWorkspacePanel())
-        }.sheet(item: $location) { value in
-            DuplicateLocationSheet(selection: value) { location = nil }
+        }.sheet(item: $fileDetails) { selection in
+            DuplicateFileDetailsSheet(selection: selection) { fileDetails = nil }
+        }
+        .onChange(of: choices.resultRevision) { _ in fileDetails = nil }
+        .onChange(of: choices.previewChangedMatches) { changed in
+            if let fileDetails, changed.contains(fileDetails.id) { self.fileDetails = nil }
         }
     }
 
@@ -288,7 +293,7 @@ struct DuplicateComparisonWorkspace: View {
     }
 
     @ViewBuilder private func comparisonSizeButton(closesCopiesFirst: Bool) -> some View {
-        if enlarged && !closesCopiesFirst && location == nil && !scanDetails.isShown { resizeButton.keyboardShortcut(.cancelAction) }
+        if enlarged && !closesCopiesFirst && fileDetails == nil && !scanDetails.isShown { resizeButton.keyboardShortcut(.cancelAction) }
         else { resizeButton }
     }
 
@@ -301,7 +306,7 @@ struct DuplicateComparisonWorkspace: View {
         }
         .buttonStyle(.borderless).font(EbbTheme.caption.weight(.medium)).foregroundStyle(EbbTheme.tide)
         .accessibilityIdentifier("duplicates.expanded-copies")
-        if showing && location == nil && !scanDetails.isShown { button.keyboardShortcut(.cancelAction) }
+        if showing && fileDetails == nil && !scanDetails.isShown { button.keyboardShortcut(.cancelAction) }
         else { button }
     }
 

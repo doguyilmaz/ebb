@@ -11,7 +11,7 @@ struct DuplicateComparisonCopy: View {
     var review: Binding<Bool>?
     var canChangeReview = false
     let reveal: ((String) -> Void)?
-    let showLocation: () -> Void
+    let showDetails: () -> Void
     let keep: () -> Void
     private var kept: Bool { disposition == .keeper }
 
@@ -31,17 +31,18 @@ struct DuplicateComparisonCopy: View {
                             .accessibilityLabel("Keep previewed copy: \(copy.path)")
                             .accessibilityIdentifier("duplicates.keep-previewed-copy")
                     }
-                    Button(action: showLocation) {
+                    Button(action: showDetails) {
                         if compactActions {
-                            Image(systemName: "folder").frame(width: 20, height: 20)
+                            Image(systemName: "info.circle").frame(width: 20, height: 20)
                         } else {
-                            Text("Location")
+                            Text("Details")
                         }
                     }
                     .font(EbbTheme.caption).buttonStyle(.borderless).fixedSize()
                     .foregroundStyle(EbbTheme.secondary)
-                    .accessibilityLabel(kept ? "Show exact location of kept copy" : "Show exact location of comparison copy")
-                    .help("Show the full recorded path")
+                    .accessibilityLabel(kept ? "Compare details of the kept copy" : "Compare details of the other copy")
+                    .accessibilityIdentifier(kept ? "duplicates.details.kept" : "duplicates.details.compared")
+                    .help("Compare both locations and modification times")
                     Button { reveal?(copy.path) } label: {
                         Image(systemName: "arrow.up.forward.square").frame(width: 20, height: 20)
                     }

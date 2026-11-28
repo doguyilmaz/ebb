@@ -6,6 +6,48 @@ import XCTest
 
 @MainActor
 final class DuplicateMetadataLayoutTests: XCTestCase {
+    func testFileDetailsAlignBothRolesAndShowDifferentTimesOnTheSameDay() throws {
+        let file = "Studio archive — İstanbul 東京.pdf"
+        let kept = DuplicateCopy(path: "/SampleDisk/Final deliverables/2026/Camera library/Approved files/\(file)",
+                                 mtime: 1_700_000_000)
+        let compared = DuplicateCopy(path: "/SampleDisk/Backup archives/2026/Camera library/Approved files/\(file)",
+                                     mtime: kept.mtime + 86)
+        func displayedTime(_ copy: DuplicateCopy) -> String {
+            Date(timeIntervalSince1970: Double(copy.mtime)).formatted(
+                .dateTime.year().month(.abbreviated).day().hour().minute().second())
+        }
+        let keptTime = displayedTime(kept), comparedTime = displayedTime(compared)
+        XCTAssertEqual(DiskFormat.fileDate(kept.mtime), DiskFormat.fileDate(compared.mtime))
+        XCTAssertNotEqual(keptTime, comparedTime)
+        for dark in [false, true] {
+            let selection = DuplicateFileDetailsSheet.Selection(id: kept.path, kept: kept, compared: compared,
+                                                                 bytes: 4_000_000, disposition: .retained)
+            let view = DuplicateFileDetailsSheet(selection: selection, close: { XCTFail("The sheet closed during layout") })
+                .buttonStyle(EbbButtonStyle()).environment(\.colorScheme, dark ? .dark : .light)
+            let size = CGSize(width: 760, height: 414)
+            let (host, window) = AppLibraryFixture.mount(view, size: size,
+                appearance: NSAppearance(named: dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let left = CGRect(origin: .zero, size: CGSize(width: size.width / 2, height: size.height))
+            let right = left.offsetBy(dx: left.width, dy: 0)
+            let lhs = try RenderedViewText.frames(in: host, labels: ["Kept copy", keptTime, "Final deliverables", "Copy location"], region: left)
+            let rhs = try RenderedViewText.frames(in: host, labels: ["Stays in place", comparedTime, "Backup", "Copy location"], region: right)
+            for label in ["Kept copy", keptTime, "Final deliverables", "Copy location"] {
+                XCTAssertTrue(left.contains(try XCTUnwrap(lhs[label], label)))
+            }
+            for label in ["Stays in place", comparedTime, "Backup", "Copy location"] {
+                XCTAssertTrue(right.contains(try XCTUnwrap(rhs[label], label)))
+            }
+            XCTAssertEqual(try XCTUnwrap(lhs[keptTime]).midY, try XCTUnwrap(rhs[comparedTime]).midY, accuracy: 2)
+            if let directory = ProcessInfo.processInfo.environment["EBB_DUPLICATE_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to:
+                    URL(fileURLWithPath: directory).appendingPathComponent("duplicate-file-details-\(dark ? "dark" : "light").png"))
+            }
+        }
+    }
+
     func testOnlyTheExtraCopyPaintsACompleteSavingsLabelInsideItsPane() throws {
         for dark in [false, true] {
             for width in [1112.0, 1292.0] {
