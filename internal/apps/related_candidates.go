@@ -181,7 +181,7 @@ func discoverRelated(ctx context.Context, roots relatedRoots, bundle Bundle, cat
 	pendingHistorical := make(map[string]historicalLaunchAgent)
 	var launchAgentProofBytes uint64
 	seen := map[string]bool{}
-	add := func(relative, relation string, shared bool) error {
+	add := func(relative, relation string, shared bool, screen func(context.Context, string, *int64) (launchAgentDefinition, error)) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -196,7 +196,7 @@ func discoverRelated(ctx context.Context, roots relatedRoots, bundle Bundle, cat
 		if seen[path] {
 			return nil
 		}
-		additionalAgent := relation == "launch-agent-reference"
+		additionalAgent := screen != nil
 		info, err := root.Lstat(relative)
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
@@ -209,7 +209,7 @@ func discoverRelated(ctx context.Context, roots relatedRoots, bundle Bundle, cat
 		var agent launchAgentDefinition
 		var agentErr error
 		if isLaunchAgent {
-			budget := &launchAgentReadBudget
+			agentPath := filepath.Join(resolved, relative)
 			if additionalAgent {
 				if !info.Mode().IsRegular() {
 					return nil
@@ -218,9 +218,10 @@ func discoverRelated(ctx context.Context, roots relatedRoots, bundle Bundle, cat
 					return errRelatedBudget
 				}
 				additionalAgents--
-				budget = &additionalAgentReadBudget
+				agent, agentErr = screen(ctx, agentPath, &additionalAgentReadBudget)
+			} else {
+				agent, agentErr = readLaunchAgent(ctx, agentPath, &launchAgentReadBudget)
 			}
-			agent, agentErr = readLaunchAgent(ctx, filepath.Join(resolved, relative), budget)
 			if err := ctx.Err(); err != nil {
 				return err
 			}
@@ -380,7 +381,7 @@ func discoverRelated(ctx context.Context, roots relatedRoots, bundle Bundle, cat
 				issue(filepath.Join(path, entry.Name), "This matching entry could not be read; it is kept.")
 				return nil
 			}
-			return add(filepath.Join(relative, entry.Name), relation, shared)
+			return add(filepath.Join(relative, entry.Name), relation, shared, nil)
 		})
 		if err != nil {
 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, errRelatedBudget) {
@@ -428,7 +429,7 @@ func discoverRelated(ctx context.Context, roots relatedRoots, bundle Bundle, cat
 			if known.contents {
 				err = list(known.path, func(string) (string, bool) { return "documented", true }, known.shared)
 			} else {
-				err = add(known.path, "documented", known.shared)
+				err = add(known.path, "documented", known.shared, nil)
 			}
 			if errors.Is(err, errRelatedBudget) {
 				break
@@ -461,13 +462,41 @@ func discoverRelated(ctx context.Context, roots relatedRoots, bundle Bundle, cat
 	// A matching program may live in a differently named plist even if
 	// none of the first pass's filenames matched this application.
 	if !limited {
-		err := list(launchAgentDirectory, func(name string) (string, bool) {
-			return "launch-agent-reference", strings.EqualFold(filepath.Ext(name), ".plist")
-		}, false)
+		err := func() error {
+			folder, proof, err := openRelatedObject(ctx, filepath.Join(resolved, launchAgentDirectory), true)
+			if errors.Is(err, os.ErrNotExist) {
+				return nil
+			}
+			if err != nil {
+				issue(launchAgentRoot, "The LaunchAgent folder could not be verified.")
+				return ctx.Err()
+			}
+			defer folder.Close()
+			screen := func(ctx context.Context, path string, budget *int64) (launchAgentDefinition, error) {
+				return screenLaunchAgent(ctx, folder, proof.Device(), path, budget, bundle)
+			}
+			err = visitLaunchAgentNames(ctx, folder, &remaining, func(name string) error {
+				if !utf8.ValidString(name) {
+					issue(launchAgentRoot, "A LaunchAgent has a name the application cannot represent safely.")
+					return nil
+				}
+				return add(filepath.Join(launchAgentDirectory, name), "launch-agent-reference", false, screen)
+			})
+			if bindingErr := proof.Revalidate(ctx); bindingErr != nil {
+				issue(launchAgentRoot, "The LaunchAgent folder changed during its check. Its configurations stay kept.")
+			}
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			return err
+		}()
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return RelatedCandidates{}, ctxErr
+		}
 		if errors.Is(err, errRelatedBudget) {
 			issue(launchAgentRoot, "The file check only covered some LaunchAgent program references and service labels.")
 		} else if err != nil {
-			return RelatedCandidates{}, err
+			issue(launchAgentRoot, "The LaunchAgent folder was only partly read.")
 		}
 	}
 	if !limited && roots.sharedLaunchAgents != "" {

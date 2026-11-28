@@ -7,6 +7,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"io"
+	"os"
 	"path/filepath"
 	"strings"
 	"unicode"
@@ -109,7 +110,63 @@ func readLaunchAgent(ctx context.Context, path string, readBudget *int64) (launc
 	if err != nil {
 		return launchAgentDefinition{}, err
 	}
+	definition, err := decodeLaunchAgent(ctx, data)
+	definition.configuration = configuration
+	return definition, err
+}
+
+func screenLaunchAgent(ctx context.Context, directory *os.File, directoryDevice uint64, path string, readBudget *int64, bundle Bundle) (launchAgentDefinition, error) {
+	data, err := readRelatedMetadataAt(ctx, directory, directoryDevice, path, readBudget)
+	if err != nil {
+		return launchAgentDefinition{}, err
+	}
+	observation, err := decodeLaunchAgent(ctx, data)
+	if err != nil {
+		return launchAgentDefinition{}, err
+	}
+	if _, inside := relatedProgramPath(bundle, observation.referencedProgram); !inside {
+		return observation, nil
+	}
+	// Positives get their own full provenance. The discovery budget has
+	// already paid for these bytes; the reread must match all of them.
+	confirmationBudget := int64(len(data))
+	confirmed, err := readLaunchAgent(ctx, path, &confirmationBudget)
+	if err != nil || confirmed.digest != observation.digest {
+		return launchAgentDefinition{}, errors.New("LaunchAgent changed before its program could be confirmed")
+	}
+	return confirmed, nil
+}
+
+func visitLaunchAgentNames(ctx context.Context, folder *os.File, remaining *int, visit func(string) error) error {
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		entries, err := folder.ReadDir(64)
+		for _, entry := range entries {
+			*remaining -= 1
+			if *remaining < 0 {
+				return errRelatedBudget
+			}
+			if entry.IsDir() || !strings.EqualFold(filepath.Ext(entry.Name()), ".plist") {
+				continue
+			}
+			if err := visit(entry.Name()); err != nil {
+				return err
+			}
+		}
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
+}
+
+func decodeLaunchAgent(ctx context.Context, data []byte) (launchAgentDefinition, error) {
 	binary := bytes.HasPrefix(data, []byte("bplist00"))
+	var err error
 	var fields map[string]string
 	var simpleSession bool
 	var uncertainLabels bool
@@ -154,7 +211,7 @@ func readLaunchAgent(ctx context.Context, path string, readBudget *int64) (launc
 	} else if program := fields["Program"]; relatedPlainPath(program) {
 		reference.Target, reference.TargetKind = program, "program"
 	}
-	definition := launchAgentDefinition{referencedProgram: program, uncertainLabels: uncertainLabels, invocation: invocation, simpleSession: simpleSession, configuration: configuration, digest: sha256.Sum256(data)}
+	definition := launchAgentDefinition{referencedProgram: program, uncertainLabels: uncertainLabels, invocation: invocation, simpleSession: simpleSession, digest: sha256.Sum256(data)}
 	if reference.Target != "" || reference.Label != "" {
 		definition.reference = &reference
 	}

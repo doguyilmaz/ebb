@@ -916,7 +916,7 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 ## 4. Apps, removal and reference parity — open
 
 - [x] Build 850 finds differently named per-user LaunchAgents by their configured program during a live app check. Verified configurations start unchecked; an independently labelled job stays in Kept with its exact program and reason. Signed replays verify the one-file review, changed-program and competing-label refusal, Trash and Undo. [Source comparison and evidence](qa/native-app-program-reference-850.md).
-- [ ] Reduce the live LaunchAgent program-search overhead measured in 850. With 128 unrelated definitions, the signed private inspection medians were 17.66 and 149.46 ms. Keep bounded coverage, label-conflict detection, exact file evidence and runtime verification. [Paired measurements](qa/native-app-program-reference-850.md#cost-of-the-additional-search).
+- [x] Build 851 reads unrelated LaunchAgent metadata through one verified directory and reopens matching files through the full evidence check. With 128 unrelated definitions, the paired signed inspection median fell from 143.18 to 35.29 ms while returning the same verified and kept records. [Paired resource measurements and scope](qa/native-app-launch-agent-discovery-851.md).
 
 - [x] Build 843 distinguishes the selected installation from other bundles recorded with the same identifier, even when the check finds no related files. The removal review shows exact outside paths without adding them to the draft. [Verification and limits](qa/native-app-other-installations-843.md).
 
@@ -1167,5 +1167,7 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 ## Working rules
 
 The completed 403 Swift build scratch, isolated launch copy and intermediate renders were removed after their last verification. Preserve the prepared comparison apps and reuse owned build scratch during each active verification pass.
+
+Work through complete journeys before preparing the next comparison bundle. For related UI changes, use focused checks while iterating, then test the combined journey in light and dark at minimum and default sizes on the signed candidate. Run targeted identity, review, mutation and Undo tests as soon as their behavior changes. Record progress against the remaining journey and release checks above.
 
 No worktrees; use the current redesign branch. Preserve earlier checkpoints and comparison .app bundles; do not reconstruct missing old packages unnecessarily. Remove only completed owned build/QA artifacts after checking they are unused. Existing source, user files and unrelated tools remain intact. Keep evidence linked per change; mark only verified scope complete. Disk/application/system maintenance is the reference scope; paid Mole fan/camera/microphone tools are excluded by the user's choice.

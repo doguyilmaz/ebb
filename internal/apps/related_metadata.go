@@ -3,14 +3,15 @@ package apps
 import (
 	"context"
 	"errors"
-	"github.com/doguyilmaz/ebb/internal/walk"
-	"golang.org/x/sys/unix"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/doguyilmaz/ebb/internal/walk"
+	"golang.org/x/sys/unix"
 )
 
 const relatedMetadataMaxBytes = 64 << 10
@@ -88,32 +89,71 @@ func readRelatedMetadataOnDevice(ctx context.Context, path string, remaining *in
 	if device != nil && proof.Device() != *device {
 		return nil, proof, errors.New("related metadata is on a different volume")
 	}
-	before, err := f.Stat()
+	data, err := readRelatedMetadataFile(f, proof.MatchesObject, remaining)
 	if err != nil {
 		return nil, proof, err
-	}
-	stamp, err := identity(before)
-	if err != nil || stamp.links != 1 || stamp.size > relatedMetadataMaxBytes || stamp.size < 0 {
-		return nil, proof, errors.New("related metadata must be a single-link regular file no larger than 64 KiB")
-	}
-	if stamp.size > *remaining {
-		return nil, proof, errRelatedBudget
-	}
-	*remaining -= stamp.size
-	data, err := io.ReadAll(io.LimitReader(f, stamp.size+1))
-	if err != nil {
-		return nil, proof, err
-	}
-	after, err := f.Stat()
-	if err != nil {
-		return nil, proof, err
-	}
-	current, err := identity(after)
-	if err != nil || current != stamp || int64(len(data)) != stamp.size {
-		return nil, proof, errors.New("related metadata changed during its read")
 	}
 	if err := proof.Revalidate(ctx); err != nil {
 		return nil, proof, err
 	}
 	return data, proof, nil
+}
+
+// readRelatedMetadataAt screens an immediate child of the already verified
+// directory. Its bytes are evidence for discovery, never a removal proof.
+func readRelatedMetadataAt(ctx context.Context, directory *os.File, directoryDevice uint64, path string, remaining *int64) ([]byte, error) {
+	if !relatedPlainPath(path) || filepath.Dir(path) != directory.Name() {
+		return nil, os.ErrInvalid
+	}
+	name := filepath.Base(path)
+	var leaf unix.Stat_t
+	if err := unix.Fstatat(int(directory.Fd()), name, &leaf, unix.AT_SYMLINK_NOFOLLOW); err != nil {
+		return nil, err
+	}
+	device, inode := uint64(leaf.Dev), uint64(leaf.Ino)
+	if device != directoryDevice {
+		return nil, errors.New("related metadata is on a different volume")
+	}
+	if leaf.Mode&unix.S_IFMT != unix.S_IFREG || leaf.Nlink != 1 || leaf.Size < 0 || leaf.Size > relatedMetadataMaxBytes {
+		return nil, errors.New("related metadata must be a single-link regular file no larger than 64 KiB")
+	}
+	if err := walk.VerifyInspectionFileLeaf(ctx, path, device, inode); err != nil {
+		return nil, err
+	}
+	fd, err := unix.Openat(int(directory.Fd()), name, unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	f := os.NewFile(uintptr(fd), path)
+	defer f.Close()
+	return readRelatedMetadataFile(f, func(dev, ino uint64) bool { return dev == device && ino == inode }, remaining)
+}
+
+func readRelatedMetadataFile(f *os.File, matches func(uint64, uint64) bool, remaining *int64) ([]byte, error) {
+	before, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	stamp, err := identity(before)
+	if err != nil || !before.Mode().IsRegular() || bundleDataless(before) ||
+		!matches(stamp.device, stamp.inode) || stamp.links != 1 || stamp.size > relatedMetadataMaxBytes || stamp.size < 0 {
+		return nil, errors.New("related metadata changed or is not a local single-link file no larger than 64 KiB")
+	}
+	if stamp.size > *remaining {
+		return nil, errRelatedBudget
+	}
+	*remaining -= stamp.size
+	data, err := io.ReadAll(io.LimitReader(f, stamp.size+1))
+	if err != nil {
+		return nil, err
+	}
+	after, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	current, err := identity(after)
+	if err != nil || current != stamp || bundleDataless(after) || int64(len(data)) != stamp.size {
+		return nil, errors.New("related metadata changed during its read")
+	}
+	return data, nil
 }

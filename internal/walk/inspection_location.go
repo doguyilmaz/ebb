@@ -54,6 +54,24 @@ func inspectionLocationStat(path string) (inspectionLocationStamp, error) {
 	return inspectionLocationProofStat(path, false)
 }
 
+// VerifyInspectionFileLeaf checks native metadata for a file about to be read
+// relative to an already verified directory. The caller owns the directory
+// proof and must verify that the opened file still has this identity.
+func VerifyInspectionFileLeaf(ctx context.Context, path string, device, inode uint64) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	stamp, err := inspectionLocationStat(path)
+	if err != nil {
+		return err
+	}
+	if stamp.device != device || stamp.inode != inode || stamp.mode&syscall.S_IFMT != syscall.S_IFREG ||
+		stamp.flags&sfDataless != 0 || stamp.extended&efIsSyncRoot != 0 {
+		return errors.New("metadata file changed or is not local")
+	}
+	return ctx.Err()
+}
+
 func readInspectionLocation(ctx context.Context, path string, stat func(string, bool) (inspectionLocationStamp, error)) (InspectionLocation, error) {
 	return readInspectionLocationWithPurpose(ctx, path, stat, false)
 }
