@@ -17,6 +17,7 @@ struct DuplicateComparisonNavigation: View {
     let position: Int
     let count: Int
     var isAvailable = true
+    var compactCounter = false
     let move: (Bool) -> Void
     @FocusState private var focusedDirection: Bool?
 
@@ -24,8 +25,8 @@ struct DuplicateComparisonNavigation: View {
         HStack(spacing: 4) {
             stepButton(forward: false, available: isAvailable && position > 1)
             ZStack {
-                Text(countLabel(count)).hidden().accessibilityHidden(true)
-                Text(countLabel(position))
+                Text(counter(count)).hidden().accessibilityHidden(true)
+                Text(counter(position)).accessibilityLabel(countLabel(position))
             }
                 .font(EbbTheme.caption.weight(.medium)).monospacedDigit()
                 .foregroundStyle(EbbTheme.secondary).fixedSize()
@@ -39,6 +40,10 @@ struct DuplicateComparisonNavigation: View {
 
     private func countLabel(_ index: Int) -> String {
         "\(subject.title) \(index.formatted()) of \(count.formatted())"
+    }
+
+    private func counter(_ index: Int) -> String {
+        compactCounter ? "\(index.formatted()) / \(count.formatted())" : countLabel(index)
     }
 
     private func stepButton(forward: Bool, available: Bool) -> some View {

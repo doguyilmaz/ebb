@@ -115,7 +115,7 @@ final class DuplicateComparisonDeckTests: XCTestCase {
             XCTAssertEqual(choices.comparison(in: match)?.path, excluded)
             XCTAssertEqual(table.selectedRow, -1)
             XCTAssertEqual(scroll.convert(scroll.bounds, to: host), outlineFrame)
-            let reviewLabels = ["All 32", "In review 30", "Staying 2", "Review 30 extra copies", "Extra copy 1 of 31"]
+            let reviewLabels = ["All 32", "In review 30", "Staying 2", "Review 30 extra copies", "Extra copy 1 of 31", "Locate"]
             let review = try RenderedViewText.frames(in: host, labels: reviewLabels)
             for label in reviewLabels { XCTAssertNotNil(review[label], label) }
             try captureScope(host, name: "comparison-review-\(dark ? "dark" : "light")")
@@ -175,6 +175,47 @@ final class DuplicateComparisonDeckTests: XCTestCase {
         let fourth = table.rect(ofRow: 3)
         XCTAssertGreaterThan(fourth.height, 0)
         XCTAssertGreaterThanOrEqual(table.visibleRect.maxY, fourth.maxY, "The compact file comparison should make room for four complete copy rows")
+    }
+
+    func testLocateFitsInTheCompactToolbarWithThousandsOfCopies() async throws {
+        let match = group("Uzun dosya adı — İstanbul 東京", extension: "dat", count: 2_000)
+        let compared = match.copies[1_998].path
+        let filterHit = DuplicateFilterHit(first: match.copies[1_999].path, second: nil)
+        let result = DuplicateResult(root: "/SampleDisk", time: "2026-11-28T12:00:00Z", groups: [match])
+        for (width, dark) in [(952.0, false), (852.0, true)] {
+            let choices = DuplicateChoices()
+            choices.focus(match, copy: compared)
+            choices.includeCopy(false, path: compared, in: match, revision: choices.resultRevision)
+            choices.comparisonCopyScope = .inReview
+            let (host, window) = AppLibraryFixture.mount(
+                DuplicateComparisonWorkspace(result: result, matches: [match], choices: choices, reveal: { _ in },
+                    filterHits: [match.id: filterHit]), size: CGSize(width: width, height: 454),
+                appearance: NSAppearance(named: dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            try captureScope(host, name: "comparison-locate-\(dark ? "dark" : "light")")
+            let inReview = "In review \(1_998.formatted())"
+            let locate = width < 900 ? "Locate copy" : "Locate"
+            let counter = "\(1_998.formatted()) / \(1_999.formatted())"
+            let names = [inReview, "Staying 2", locate, "Include match", counter]
+            let labels = try RenderedViewText.frames(in: host, labels: names)
+            let frames = try names.map { try XCTUnwrap(labels[$0], $0) }
+            XCTAssertTrue(frames.allSatisfy(host.bounds.contains))
+            let toolbarRows = width < 900 ? [Array(frames.prefix(3)), Array(frames.suffix(2))] : [frames]
+            for row in toolbarRows {
+                for (left, right) in zip(row, row.dropFirst()) {
+                    XCTAssertLessThan(left.maxX, right.minX)
+                    XCTAssertEqual(left.midY, right.midY, accuracy: 3)
+                }
+            }
+            if width < 900 {
+                XCTAssertGreaterThan(abs(frames[2].midY - frames[3].midY), 18)
+                let heading = "\(2_000.formatted()) copies"
+                let review = "Review \(1_998.formatted()) copies"
+                let top = try RenderedViewText.frames(in: host, labels: [heading, review],
+                    region: CGRect(x: 300, y: host.isFlipped ? 0 : 410, width: width - 300, height: 44))
+                XCTAssertLessThan(try XCTUnwrap(top[heading]).maxX, try XCTUnwrap(top[review]).minX)
+            }
+        }
     }
 
     func testExpandedPhotoListKeepsItsNarrowScopeAndTitle() async throws {

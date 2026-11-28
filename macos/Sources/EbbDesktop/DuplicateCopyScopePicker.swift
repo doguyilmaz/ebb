@@ -22,12 +22,13 @@ struct DuplicateCopyScopePicker: View {
         let selected = selection == scope
         return Button { selection = scope } label: {
             HStack(spacing: 4) {
-                Text(scope == .all ? "All" : scope.title).lineLimit(1)
+                Text(scope == .all ? "All" : scope.title)
                 Text(count.formatted()).monospacedDigit().foregroundStyle(selected ? EbbTheme.tide : EbbTheme.secondary)
             }
             .font(.system(size: 12, weight: .medium))
-            .padding(.horizontal, 4)
-            .frame(maxWidth: .infinity)
+            .fixedSize()
+            .padding(.horizontal, 7)
+            .frame(minWidth: 54)
             .frame(height: 20)
         }
         .buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 5, selected: selected, showsBorder: true, focused: focusedScope == scope))

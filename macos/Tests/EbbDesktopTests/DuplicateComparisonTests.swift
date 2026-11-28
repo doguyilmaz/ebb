@@ -226,6 +226,81 @@ final class DuplicateComparisonTests: XCTestCase {
         XCTAssertEqual(choices.comparison(in: refreshed)?.path, refreshed.copies[1].path)
     }
 
+    func testLargeComparisonUsesExactOffsetsAndSavingsAcrossDraftAndResultChanges() throws {
+        let match = group(2, count: 4096, stamped: true)
+        let choices = DuplicateChoices()
+        let middle = match.copies[2048].path
+        let last = try XCTUnwrap(match.copies.last?.path)
+        let excluded = match.copies[4000].path
+        let revision = choices.resultRevision
+
+        choices.keep(middle, in: match)
+        choices.focus(match, copy: last)
+        let initial = match.extraBytes(keeping: middle)
+        XCTAssertEqual(choices.comparisonSavings(in: match), initial)
+        XCTAssertEqual(choices.copyOffset(of: last, in: match), 4095)
+        choices.stepComparison(in: match, forward: false, revision: revision)
+        XCTAssertEqual(choices.comparisonPair(in: match)?.compared, match.copies[4094])
+        XCTAssertEqual(choices.comparisonSavings(in: match), initial)
+        choices.includeCopy(false, path: excluded, in: match, revision: revision)
+        XCTAssertEqual(choices.comparisonSavings(in: match), initial - match.copies[4000].bytes)
+
+        var reordered = match.copies
+        reordered.swapAt(1, 4094)
+        reordered[2] = .init(path: reordered[2].path, bytes: 0)
+        let replacement = DuplicateGroup(size: match.size, copies: reordered)
+        XCTAssertEqual(replacement.id, match.id)
+        XCTAssertEqual(choices.comparisonPair(in: replacement)?.position, 2)
+        XCTAssertEqual(choices.copyOffset(of: reordered[1].path, in: replacement), 1)
+        XCTAssertEqual(choices.comparisonSavings(in: replacement),
+                       replacement.extraBytes(keeping: middle, leaving: [excluded]))
+
+        choices.resetResultChoices(for: .init(root: "/SampleDisk", time: "new", groups: [replacement]))
+        XCTAssertEqual(choices.comparisonPair(in: replacement)?.kept, reordered[0])
+        XCTAssertEqual(choices.comparisonPair(in: replacement)?.compared, reordered[1])
+        XCTAssertEqual(choices.comparisonSavings(in: replacement), replacement.extraBytes())
+    }
+
+    func testLocatingAComparedCopySwitchesScopeAndRevealsTheExactOffscreenCopy() throws {
+        let choices = DuplicateChoices(), match = group(1, count: 1024)
+        let compared = match.copies[880].path
+        let revision = choices.resultRevision
+        choices.focus(match, copy: compared)
+        choices.includeCopy(false, path: compared, in: match, revision: revision)
+        choices.comparisonCopyScope = .inReview
+        let coordinator = DuplicateOutlineCoordinator(choices: choices)
+        coordinator.showsGroups = false
+        let scroll = DuplicateFilesOutline.makeScrollView(coordinator: coordinator)
+        let table = try XCTUnwrap(coordinator.table)
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 620, height: 280),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = scroll
+        defer { window.contentView = nil }
+        let filter = DuplicateCopyListFilter(scope: .inReview, keeper: match.copies[0].path,
+                                             leftInPlace: [compared], matchSkipped: false)
+        coordinator.update([match], comparisonCardPath: compared, copyListFilter: filter)
+        scroll.layoutSubtreeIfNeeded()
+        XCTAssertEqual(table.numberOfRows, 1022)
+        XCTAssertEqual(table.selectedRow, -1)
+
+        choices.locateComparisonInAllCopies(in: match, revision: revision, filterHit: nil)
+        coordinator.update([match], comparisonCardPath: compared)
+        scroll.layoutSubtreeIfNeeded()
+        XCTAssertEqual(choices.comparisonCopyScope, .all)
+        XCTAssertEqual(table.selectedRow, 880)
+        XCTAssertTrue(table.visibleRect.contains(table.rect(ofRow: 880)))
+        XCTAssertEqual((table.item(atRow: 880) as? DuplicateOutlineNode)?.rowIdentity,
+                       .copy(group: match.id, path: compared))
+        XCTAssertEqual(choices.leftCopies[match.id], [compared])
+        XCTAssertTrue(choices.kept.isEmpty)
+
+        choices.resetResultChoices()
+        choices.comparisonCopyScope = .staying
+        choices.locateComparisonInAllCopies(in: match, revision: revision, filterHit: nil)
+        XCTAssertEqual(choices.comparisonCopyScope, .staying)
+        XCTAssertNil(choices.takeComparisonReveal(for: match.id))
+    }
+
     func testComparisonStepsOverTheKeeperWithoutChangingTheReviewAndRejectsAnOldResult() throws {
         let choices = DuplicateChoices(), match = group(1, count: 5)
         let originals = match.copies.map(\.path)

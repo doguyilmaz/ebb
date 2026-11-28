@@ -966,6 +966,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 5. Duplicate discovery and comparison — partial
 
+- [x] Build 814 locates the exact compared copy when it is outside the active list. The signed replay preserves the open previews and exclusion. The 2,000-copy toolbar stays inside its pane at both tested widths, and a bounded active-match index removes repeated comparison work in the 12,000-copy source probe. [Verification, measurements and limits](qa/native-duplicate-comparison-navigation-814.md).
+
 - [x] Build 795 opens a scoped Exact copies search from Similar images and Similar PDFs after verifying the selected file twice. Native checks cover the exact photo pair, a zero-match visually identical PDF, refusal of a changed file and cancellation preserving an earlier draft. [Verification and captures](qa/native-visual-exact-handoff-795.md).
 
 - [x] Build 794 finds exact copies of a nonempty sub-MiB reference in a selected local folder. A paired signed replay rejects a same-size edit and preserves the broad minimum. The native flow verifies chooser guidance, previews and an exact unapproved review. [Verification and measured inventory cost](qa/native-small-reference-794.md).

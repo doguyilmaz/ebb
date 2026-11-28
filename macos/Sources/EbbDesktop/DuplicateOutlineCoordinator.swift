@@ -24,6 +24,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     private var presentedCollapsedDefault = false
     private var presentedRevision: Int?
     private var copyListFilter: DuplicateCopyListFilter?
+    private var filteredCopyRows: [String: Int] = [:]
     private var keptPaths: [String: String] = [:]
     private var comparisonRow: DuplicateOutlineNode.RowIdentity?
     private var handoffExpansion: String?
@@ -98,11 +99,19 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
                 ? "Expand a group to see its files. Return opens the selected match in Compare. Space keeps the selected copy."
                 : "Select a copy to compare it. Press Space to keep the selected copy instead.")
             if showsGroups {
+                filteredCopyRows = [:]
                 roots = groups.enumerated().map { DuplicateOutlineNode(group: $0.element, index: $0.offset + 1) }
             } else {
                 roots = groups.flatMap { group in
                     group.copies.lazy.filter { copyListFilter?.contains($0.path) != false }.map {
                         DuplicateOutlineNode(copy: $0, groupID: group.id)
+                    }
+                }
+                filteredCopyRows = [:]
+                if copyListFilter != nil, let group = groups.first {
+                    for (row, node) in roots.enumerated() {
+                        guard case let .copy(groupID, copy) = node.content, groupID == group.id else { continue }
+                        if filteredCopyRows[copy.path] == nil { filteredCopyRows[copy.path] = row }
                     }
                 }
             }
@@ -226,8 +235,8 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     private func row(for id: DuplicateOutlineNode.RowIdentity) -> Int? {
         guard let table else { return nil }
         if !presentedGroups, case let .copy(groupID, path) = id, let group = groups.first, group.id == groupID {
-            if copyListFilter != nil { return roots.firstIndex { $0.rowIdentity == id } }
-            return group.copies.firstIndex { $0.path == path }
+            if copyListFilter != nil { return filteredCopyRows[path] }
+            return choices.copyOffset(of: path, in: group)
         }
         let groupID: String
         switch id {

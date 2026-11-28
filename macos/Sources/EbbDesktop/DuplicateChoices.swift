@@ -45,6 +45,7 @@ final class DuplicateChoices: ObservableObject {
     var comparisonScrollPositions: [String: [DuplicateCopyListScope: CGFloat]] = [:]
     private var groupHandoff: GroupHandoff?
     private var comparisonReveal: (groupID: String, copyPath: String)?
+    private var activeComparison: DuplicateComparisonIndex?
     private var previewChangedGroupPaths: Set<String> = []
     private(set) var resultRevision = 0
     let previews = DuplicatePreviewCache()
@@ -78,6 +79,7 @@ final class DuplicateChoices: ObservableObject {
         resultRevision &+= 1
         groupHandoff = nil
         comparisonReveal = nil
+        activeComparison = nil
         let kept = kept.filter { carry.unchanged.contains($0.key) }
         if self.kept != kept { self.kept = kept }
         let skipped = skippedGroups.intersection(carry.unchanged).union(carry.changed)
@@ -171,6 +173,12 @@ final class DuplicateChoices: ObservableObject {
         return comparisonReveal.copyPath
     }
 
+    func locateComparisonInAllCopies(in group: DuplicateGroup, revision: Int, filterHit: DuplicateFilterHit?) {
+        guard revision == resultRevision else { return }
+        requestComparisonReveal(in: group, revision: revision, filterHit: filterHit)
+        comparisonCopyScope = .all
+    }
+
     func include(_ included: Bool, group: DuplicateGroup, revision: Int) {
         let wasIncluded = !skippedGroups.contains(group.id)
         guard resultRevision == revision, wasIncluded != included, !previewChangedMatches.contains(group.id) else { return }
@@ -220,22 +228,32 @@ final class DuplicateChoices: ObservableObject {
     }
 
     func compare(_ path: String, in group: DuplicateGroup) {
-        guard path != group.copyToKeep(preferred: kept[group.id])?.path,
-              group.copies.contains(where: { $0.path == path }), compared[group.id] != path else { return }
+        guard compared[group.id] != path else { return }
+        let index = comparisonIndex(for: group)
+        guard let offset = index.offset(of: path), offset != index.keeperOffset(preferred: kept[group.id]) else { return }
         compared[group.id] = path
+    }
+
+    func copyOffset(of path: String, in group: DuplicateGroup) -> Int? {
+        comparisonIndex(for: group).offset(of: path)
+    }
+
+    func comparisonSavings(in group: DuplicateGroup) -> UInt64 {
+        comparisonIndex(for: group).recoverableBytes(keeping: kept[group.id], leaving: leftCopies[group.id] ?? [])
     }
 
     func comparison(in group: DuplicateGroup, keeping currentKeeper: String? = nil,
                     comparing currentComparisons: [String: String]? = nil, filterHit: DuplicateFilterHit? = nil) -> DuplicateCopy? {
-        let keeper = currentKeeper ?? group.copyToKeep(preferred: kept[group.id])?.path
-        return comparisonIndex(in: group, keeping: keeper,
+        let index = comparisonIndex(for: group)
+        let keeper = currentKeeper ?? index.keeperOffset(preferred: kept[group.id]).map { group.copies[$0].path }
+        return comparisonOffset(in: index, keeping: keeper,
             preferred: (currentComparisons ?? compared)[group.id], filterHit: filterHit).map { group.copies[$0] }
     }
 
     func comparisonPair(in group: DuplicateGroup, filterHit: DuplicateFilterHit? = nil) -> DuplicateComparisonPair? {
-        guard let keeper = group.copyToKeep(preferred: kept[group.id]),
-              let keptIndex = group.copies.firstIndex(where: { $0.path == keeper.path }),
-              let comparedIndex = comparisonIndex(in: group, keeping: keeper.path,
+        let index = comparisonIndex(for: group)
+        guard let keptIndex = index.keeperOffset(preferred: kept[group.id]),
+              let comparedIndex = comparisonOffset(in: index, keeping: group.copies[keptIndex].path,
                   preferred: compared[group.id], filterHit: filterHit) else { return nil }
         return DuplicateComparisonPair(copies: group.copies, keptIndex: keptIndex, comparedIndex: comparedIndex)
     }
@@ -254,15 +272,22 @@ final class DuplicateChoices: ObservableObject {
         requestComparisonReveal(in: group, revision: revision, filterHit: filterHit)
     }
 
-    private func comparisonIndex(in group: DuplicateGroup, keeping keeper: String?, preferred: String?, filterHit: DuplicateFilterHit?) -> Int? {
-        if let path = preferred, path != keeper,
-           let index = group.copies.firstIndex(where: { $0.path == path }) {
-            return index
+    private func comparisonIndex(for group: DuplicateGroup) -> DuplicateComparisonIndex {
+        if let activeComparison, activeComparison.group == group { return activeComparison }
+        let index = DuplicateComparisonIndex(group)
+        activeComparison = index
+        return index
+    }
+
+    private func comparisonOffset(in index: DuplicateComparisonIndex, keeping keeper: String?, preferred: String?,
+                                  filterHit: DuplicateFilterHit?) -> Int? {
+        if let path = preferred, path != keeper, let offset = index.offset(of: path) {
+            return offset
         }
         if let matchingPath = filterHit?.comparisonPath(keeping: keeper),
-           let index = group.copies.firstIndex(where: { $0.path == matchingPath }) {
-            return index
+           let offset = index.offset(of: matchingPath) {
+            return offset
         }
-        return group.copies.firstIndex { $0.path != keeper }
+        return index.group.copies.firstIndex { $0.path != keeper }
     }
 }
