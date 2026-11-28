@@ -704,6 +704,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 2. Stable layout and interaction — active
 
+- [x] Build 771 shows the branch just left when Browse List returns to an ancestor several levels up. Mounted live and recorded responses retain the prior table while loading, reveal the exact branch on arrival and keep the cleanup draft separate from row navigation. [Verification and comparison](qa/native-browse-list-ancestor-771.md).
+
 - [x] Build 749 uses the inactive search area for the failed folder name and recovery actions. At 1050 points **Archive Studio** fits in live, recorded and Large files. The mounted table and selection remain in place and the earlier rows return without a new read. [Evidence and comparison](qa/native-browse-failure-toolbar-749.md).
 
 - [x] Build 669 verifies both Browse response orders. The three mounted file sources keep the earlier document in place and disable its actions while the destination’s files are held. The live List replay verifies the Rings-to-List entry, held directory, and parent return. [Evidence](qa/native-browse-file-handoff-669.md).

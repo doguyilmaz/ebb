@@ -40,4 +40,13 @@ import XCTest
             ["/private/tmp/Scan", "/private/tmp/Scan/Work", "/private/tmp/Scan/Work/Final"])
         XCTAssertTrue(FolderBreadcrumb.trail(path: "/Scan/../../Scan", root: "/Scan").isEmpty)
     }
+
+    func testBranchIdentifiesOnlyTheDirectFolderInsideTheRecordedAncestor() {
+        XCTAssertEqual(FolderBreadcrumb.branch(containing: "/Scan/München — 東京/Final/2026", under: "/Scan/"), "/Scan/München — 東京")
+        XCTAssertEqual(FolderBreadcrumb.branch(containing: "/Users/東京/Final #1", under: "/"), "/Users")
+        XCTAssertEqual(FolderBreadcrumb.branch(containing: "/Scan/Work/Drafts/../Final/", under: "/Scan/Work"), "/Scan/Work/Final")
+        XCTAssertNil(FolderBreadcrumb.branch(containing: "/Scan/Work", under: "/Scan/Work"))
+        XCTAssertNil(FolderBreadcrumb.branch(containing: "/Scan/Work-backup/Final", under: "/Scan/Work"))
+        XCTAssertNil(FolderBreadcrumb.branch(containing: "/private/tmp/Scan/Work", under: "/tmp/Scan"))
+    }
 }

@@ -140,7 +140,7 @@ final class DiskMapNSView: NSView {
             returnBranch = keyboardNavigation?.returnBranch
         } else if changedFolder, let previous = renderedLayout,
                   renderedInteractionRevision == configuration.interactionRevision {
-            returnBranch = FolderBreadcrumb.trail(path: previous.base, root: configuration.base).dropFirst().first?.path
+            returnBranch = FolderBreadcrumb.branch(containing: previous.base, under: configuration.base)
         } else {
             returnBranch = nil
         }

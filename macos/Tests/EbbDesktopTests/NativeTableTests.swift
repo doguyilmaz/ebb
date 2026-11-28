@@ -119,8 +119,8 @@ final class NativeTableTests: XCTestCase {
         window.contentView = container
         defer { window.contentView = nil }
         let client = NSObject()
-        func query(_ path: String, scan: String = "saved") -> DirectoryQuery {
-            DirectoryQuery(path: path, scanID: scan, revision: 0, client: ObjectIdentifier(client), source: .scanned)
+        func query(_ path: String, scan: String = "saved", revision: Int = 0, source: DirectoryQuery.Source = .scanned) -> DirectoryQuery {
+            DirectoryQuery(path: path, scanID: scan, revision: revision, client: ObjectIdentifier(client), source: source)
         }
         let folder = FileItem(path: "/scan/child", name: "child", kind: "dir", alloc: 39, bytes: 39, files: 1, modified: 1)
         let siblings = (0..<100).map { item("item-\($0)", size: UInt64($0)) }
@@ -149,13 +149,16 @@ final class NativeTableTests: XCTestCase {
         XCTAssertTrue(coordinator.handleKey(enter))
         XCTAssertEqual(opened, folder.path)
 
-        coordinator.update(items: [], key: "/scan/child|list", directory: child)
-        container.layoutSubtreeIfNeeded()
-        coordinator.update(items: siblings + [folder], key: "/scan|list", directory: query("/scan", scan: "replacement"))
-        container.layoutSubtreeIfNeeded()
-        XCTAssertEqual(table.selectedRow, -1)
-        XCTAssertEqual(container.scroll.contentView.bounds.minY, viewport.minY, accuracy: 1)
-        XCTAssertEqual(selected, ["/other/keep"])
+        for changed in [query("/scan", scan: "replacement"), query("/scan", revision: 1),
+                        query("/scan", source: .live(filter: "", limit: 2000))] {
+            coordinator.update(items: [], key: "/scan/child|list", directory: child)
+            container.layoutSubtreeIfNeeded()
+            coordinator.update(items: siblings + [folder], key: "/scan|list", directory: changed)
+            container.layoutSubtreeIfNeeded()
+            XCTAssertEqual(table.selectedRow, -1)
+            XCTAssertEqual(container.scroll.contentView.bounds.minY, viewport.minY, accuracy: 1)
+            XCTAssertEqual(selected, ["/other/keep"])
+        }
     }
 
     func testShortenedDataClampsThePositionWithoutDroppingCleanupSelections() throws {

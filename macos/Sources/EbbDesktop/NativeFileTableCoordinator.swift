@@ -50,7 +50,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     private var displayedBasePath = ""
     private var displayedDirectory: DirectoryQuery?
     private var displayedFilter = ""
-    private var pendingParentHighlight: String?
+    private var pendingReturnBranch: String?
     private var listedBytes = 0.0
     private var showsCountColumn = false
     private var updating = false
@@ -70,19 +70,22 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             state.tableSortAscending = false
         }
         let columnsChanged = showsCountColumn != countsVisible
-        let sameDirectoryOwner = displayedDirectory?.scanID == directory?.scanID && displayedDirectory?.client == directory?.client
-        let sameContext = self.key == key && sameDirectoryOwner
+        let sameDirectoryScope = switch (displayedDirectory, directory) {
+        case (nil, nil): true
+        case (let previous?, let incoming?): incoming.sharesScope(with: previous)
+        default: false
+        }
+        let sameContext = self.key == key && sameDirectoryScope
         let filterChanged = displayedFilter != filter
         displayedFilter = filter
-        if filterChanged { pendingParentHighlight = nil }
+        if filterChanged { pendingReturnBranch = nil }
         if !sameContext || displayedBasePath != basePath || columnsChanged || source != items {
             let position = self.key == key && !filterChanged ? (scroll?.retainedPosition ?? 0)
                 : state.tablePosition(for: key, path: basePath, filter: filter)
             if !sameContext {
-                pendingParentHighlight = nil
-                if sameDirectoryOwner, let previous = displayedDirectory, let directory,
-                   FolderBreadcrumb.parent(path: previous.path, root: directory.path) == directory.path {
-                    pendingParentHighlight = previous.path
+                pendingReturnBranch = nil
+                if sameDirectoryScope, let previous = displayedDirectory, let directory {
+                    pendingReturnBranch = FolderBreadcrumb.branch(containing: previous.path, under: directory.path)
                 }
             }
             menuRevision &+= 1
@@ -98,7 +101,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             self.key = key
             rows = sorted(items)
             table?.reloadData()
-            let departedRow = pendingParentHighlight.flatMap { path in rows.firstIndex { $0.path == path && $0.kind == "dir" } }
+            let departedRow = pendingReturnBranch.flatMap { path in rows.firstIndex { $0.path == path && $0.kind == "dir" } }
             if let departedRow { highlightedPaths = [rows[departedRow].path] }
             scroll?.restore(to: position, revealing: departedRow.flatMap { table?.rect(ofRow: $0) })
             updating = false
@@ -114,7 +117,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
 
     func didScroll(_ y: CGFloat) {
         guard !updating, !key.isEmpty else { return }
-        pendingParentHighlight = nil
+        pendingReturnBranch = nil
         state.rememberTablePosition(y, for: key, path: displayedBasePath, filter: displayedFilter)
     }
     func numberOfRows(in tableView: NSTableView) -> Int { rows.count }

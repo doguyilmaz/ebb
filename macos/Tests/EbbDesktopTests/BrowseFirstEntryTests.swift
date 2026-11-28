@@ -1480,6 +1480,70 @@ final class BrowseFirstEntryTests: XCTestCase {
         await store.stop()
     }
 
+    func testListReturningToAnAncestorRevealsTheContainingBranchAfterTheListArrives() async throws {
+        let root = "/scan"
+        let name = "Client work — 東京 — \(String(repeating: "Årsrapport", count: 8)) — final"
+        let branch = root + "/" + name
+        let descendant = branch + "/Deliveries/2026"
+        let folder = FileItem(path: branch, name: name, kind: "dir", alloc: 1, bytes: 1, files: 1, modified: 1)
+        let siblings = (0..<100).map { index in
+            FileItem(path: root + "/Delivery-\(index).bin", name: "Delivery-\(index).bin", kind: "file",
+                     alloc: UInt64(index + 2), bytes: UInt64(index + 2), files: 1, modified: 1)
+        }
+        for (live, width) in [(true, 1200.0), (false, 1380.0)] {
+            await DesktopTransport.shared.reset()
+            await DesktopTransport.shared.listDirectory(root, items: siblings + [folder])
+            let store = try fixture(path: root)
+            if !live { store.engineCapabilities = [] }
+            let suite = "ebb.browse-ancestor-return." + UUID().uuidString
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defaults.set(ExplorerMode.list.rawValue, forKey: "explore.mode")
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults),
+                size: CGSize(width: width, height: 740))
+            window.appearance = NSAppearance(named: live ? .darkAqua : .aqua)
+            defer { window.contentView = nil }
+            await store.openFolder(descendant)
+            await waitForLayout(in: host) { store.browsePath == descendant && self.table(in: host)?.numberOfRows == 1 }
+            let table = try XCTUnwrap(table(in: host))
+            let scroll = try XCTUnwrap(table.enclosingScrollView)
+            let viewport = scroll.convert(scroll.bounds, to: host)
+            let draft = [descendant + (live ? "/small" : "/item")]
+            store.selectedPaths = Set(draft)
+
+            await DesktopTransport.shared.holdOverviewRead(live ? "directory" : "children")
+            await store.openFolder(root)
+            await DesktopTransport.shared.waitUntilHeld()
+            await waitForLayout(in: host) { !table.isEnabled }
+            XCTAssertFalse(table.isEnabled)
+            XCTAssertFalse(table.isHiddenOrHasHiddenAncestor)
+            XCTAssertEqual(table.numberOfRows, 1)
+            XCTAssertEqual(scroll.convert(scroll.bounds, to: host), viewport)
+            await DesktopTransport.shared.release()
+
+            await waitForLayout(in: host) { table.isEnabled && table.numberOfRows == siblings.count + 1 }
+            host.layoutSubtreeIfNeeded()
+            XCTAssertTrue(table === self.table(in: host))
+            XCTAssertEqual(scroll.convert(scroll.bounds, to: host), viewport)
+            XCTAssertEqual(store.selectedPaths, Set(draft))
+            try render(host, stage: "browse-ancestor-return-\(live ? "live-dark" : "recorded-light")")
+            let row = table.selectedRow
+            if row < 0 {
+                XCTFail("The returned ancestor did not highlight the branch containing the departed folder.")
+            } else {
+                XCTAssertTrue(table.visibleRect.contains(table.rect(ofRow: row)))
+                XCTAssertEqual((table.view(atColumn: 0, row: row, makeIfNecessary: true) as? NativeFileCell)?.check.filePath, branch)
+                let enter = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                    windowNumber: window.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+                XCTAssertEqual(table.keyHandler?(enter), true)
+                await waitForLayout(in: host) { store.browsePath == branch && table.numberOfRows == 1 }
+                XCTAssertEqual(store.browsePath, branch)
+                XCTAssertEqual(store.selectedPaths, Set(draft))
+            }
+            await store.stop()
+        }
+    }
+
     func testClearingAFileFilterReturnsToTheSameViewportAndDraft() async throws {
         let path = "/scan"
         let longName = "Board — Đặng Thị Ngọc Hân — \(String(repeating: "版本", count: 28)) — approved v12.pdf"

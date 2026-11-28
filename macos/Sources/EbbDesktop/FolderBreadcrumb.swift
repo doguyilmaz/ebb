@@ -28,6 +28,13 @@ struct FolderBreadcrumb: Identifiable, Equatable {
         trail(path: path, root: root).dropLast().last?.path
     }
 
+    static func branch(containing path: String, under root: String) -> String? {
+        guard let root = lexicalPath(root), let path = lexicalPath(path), path != root else { return nil }
+        let prefix = root == "/" ? "/" : root + "/"
+        guard path.hasPrefix(prefix), let first = path.dropFirst(prefix.count).split(separator: "/", maxSplits: 1).first else { return nil }
+        return prefix + first
+    }
+
     @MainActor static func trail(path: String, root: String) -> [Self] {
         guard let rootPath = lexicalPath(root), let current = lexicalPath(path) else { return [] }
         let prefix = rootPath == "/" ? "/" : rootPath + "/"
