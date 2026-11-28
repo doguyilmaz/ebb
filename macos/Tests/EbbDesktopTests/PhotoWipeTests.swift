@@ -8,9 +8,11 @@ import XCTest
 final class PhotoWipeTests: XCTestCase {
     func testPairReplacesLoadingInPlaceAndCanBeDraggedInBothAppearances() async throws {
         let time = "2026-11-27T10:00:00Z"
+        let common = "/SampleDisk/Client Archive for Coastal Documentary"
+        let suffix = "/International Production Files/Quarterly Print and Digital Delivery/Coast Final.png"
         let request = PhotoWipeRequest(resultID: "fixture",
-            reference: ImageSearchLayoutFixture.preview("/SampleDisk/Coast — original.png", index: 0, time: time),
-            candidate: ImageSearchLayoutFixture.preview("/SampleDisk/Coast — edit.png", index: 2, time: time))
+            reference: ImageSearchLayoutFixture.preview(common + "/Archive North" + suffix, index: 0, time: time),
+            candidate: ImageSearchLayoutFixture.preview(common + "/Archive South" + suffix, index: 2, time: time))
         let pair = try [0, 2].map { index in
             let image = try ImageSearchLayoutFixture.image(index)
             let bitmap = try XCTUnwrap(image.representations.first as? NSBitmapImageRep)
@@ -32,9 +34,13 @@ final class PhotoWipeTests: XCTestCase {
             defer { window.contentView = nil }
             await fulfillment(of: [entered], timeout: 3)
             defer { finish?.resume() }
-            let labels = ["Reference", "Comparison", "Divider"]
+            let labels = ["Reference", "Comparison", "Divider", "Archive North", "Archive South"]
             let before = try RenderedViewText.frames(in: host, labels: labels)
             XCTAssertEqual(before.count, labels.count)
+            if let north = before["Archive North"], let south = before["Archive South"] {
+                XCTAssertEqual(north.midY, south.midY, accuracy: 2)
+                XCTAssertLessThan(north.maxX, south.minX)
+            }
             XCTAssertFalse(AppLibraryFixture.views(host).contains { $0 is PhotoWipeCanvasView })
             finish?.resume()
             finish = nil
@@ -53,10 +59,12 @@ final class PhotoWipeTests: XCTestCase {
             XCTAssertEqual(clipped.frame.minX, view.bounds.width / 2, accuracy: 0.5)
             let ready = try RenderedViewText.frames(in: host, labels: labels)
             for label in labels {
-                let initialFrame = try XCTUnwrap(before[label]), readyFrame = try XCTUnwrap(ready[label])
+                guard let initialFrame = before[label] else { continue }
+                let readyFrame = try XCTUnwrap(ready[label])
                 XCTAssertEqual(initialFrame.midX, readyFrame.midX, accuracy: 2)
                 XCTAssertEqual(initialFrame.midY, readyFrame.midY, accuracy: 2)
             }
+            XCTAssertEqual(ready.count, labels.count)
             XCTAssertTrue(clipped.masksToBounds)
             XCTAssertEqual(clipped.backgroundColor, view.layer?.backgroundColor)
             XCTAssertEqual(candidate.contentsGravity, .resizeAspect)

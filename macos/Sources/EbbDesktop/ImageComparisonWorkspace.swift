@@ -88,10 +88,11 @@ struct ImageComparisonWorkspace: View {
                     HStack(spacing: 16) {
                         previewCard(reference, role: "Reference", comparedWith: candidate?.path, width: cardWidth,
                                     pdfFrame: displayed?.frames.first ?? retainedReference,
-                                    pdfLoading: pdfLoading, canInspectPDF: canInspectPDF)
+                                    pdfLoading: pdfLoading, canInspectPDF: canInspectPDF, photoPreviewActive: photoWipe == nil)
                         if let candidate {
                             previewCard(candidate, role: "Comparison", comparedWith: reference.path, width: cardWidth,
-                                        pdfFrame: displayed?.frames.dropFirst().first, pdfLoading: pdfLoading, canInspectPDF: canInspectPDF)
+                                        pdfFrame: displayed?.frames.dropFirst().first, pdfLoading: pdfLoading, canInspectPDF: canInspectPDF,
+                                        photoPreviewActive: photoWipe == nil)
                         } else {
                             VStack(spacing: 10) {
                                 Image(systemName: isPDF ? "doc.on.doc" : "photo.on.rectangle").font(.system(size: 28, weight: .light))
@@ -106,7 +107,8 @@ struct ImageComparisonWorkspace: View {
                         .disabled(photoWipe != nil)
                         .overlay {
                             if let photoWipe {
-                                PhotoWipeComparison(request: photoWipe, available: canLoad, load: owner.loadPhotoPair)
+                                PhotoWipeComparison(request: photoWipe, available: canLoad, root: result.summary.root,
+                                    showLocation: { path, role in location = .init(path: path, title: role + " file") }, load: owner.loadPhotoPair)
                                     .id(photoWipe)
                             }
                         }
@@ -135,19 +137,15 @@ struct ImageComparisonWorkspace: View {
     }
 
     private func previewCard(_ request: DuplicatePreviewRequest, role: String, comparedWith: String?, width: CGFloat,
-                             pdfFrame: PDFComparisonPreviewFrame?, pdfLoading: Bool, canInspectPDF: Bool) -> some View {
-        let folder: String
-        if let comparedWith, let distinct = DiskFormat.comparisonFolder(for: request.path, comparedWith: comparedWith) {
-            let summaryWidth = (distinct.summary as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12)]).width
-            folder = ceil(summaryWidth) <= width ? distinct.summary : distinct.branch
-        } else {
-            folder = DiskFormat.parentLocation(request.path, relativeTo: result.summary.root)
-        }
+                             pdfFrame: PDFComparisonPreviewFrame?, pdfLoading: Bool, canInspectPDF: Bool,
+                             photoPreviewActive: Bool) -> some View {
+        let folder = ImageComparisonFileDetails.folder(for: request.path, comparedWith: comparedWith, root: result.summary.root, width: width)
         return ImageSearchPreviewCard(request: request, role: role, folder: folder, cache: choices.previews, owner: owner,
             resultID: result.id, reveal: reveal, showLocation: {
                 location = .init(path: request.path, title: role + " file")
             }, viewportLink: !isPDF && comparedWith != nil ? inspection : nil,
-            pdfFrame: pdfFrame, pdfLoading: pdfLoading, canInspectPDF: canInspectPDF, invalidatePDF: { [weak pdfPreview] request, message in
+            pdfFrame: pdfFrame, pdfLoading: pdfLoading, canInspectPDF: canInspectPDF, photoPreviewActive: photoPreviewActive,
+            invalidatePDF: { [weak pdfPreview] request, message in
                 pdfPreview?.invalidate(request, resultID: result.id, message: message)
             })
             .frame(width: width).id(result.id + request.path)

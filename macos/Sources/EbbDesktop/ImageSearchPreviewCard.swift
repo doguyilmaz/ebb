@@ -11,16 +11,18 @@ struct ImageSearchPreviewCard: View {
     let pdfFrame: PDFComparisonPreviewFrame?
     let pdfLoading: Bool
     let canInspectPDF: Bool
+    let photoPreviewActive: Bool
     @StateObject private var preview: DuplicatePreviewState
     init(request: DuplicatePreviewRequest, role: String, folder: String, cache: DuplicatePreviewCache, owner: ImageSearch,
          resultID: String, reveal: @escaping (String) -> Void, showLocation: @escaping () -> Void,
          viewportLink: DuplicateImageViewportLink? = nil, pdfFrame: PDFComparisonPreviewFrame? = nil,
-         pdfLoading: Bool = false, canInspectPDF: Bool = false,
+         pdfLoading: Bool = false, canInspectPDF: Bool = false, photoPreviewActive: Bool = true,
          invalidatePDF: (@MainActor (DuplicatePreviewRequest, String) -> Void)? = nil) {
         self.request = request; self.role = role; self.folder = folder; self.reveal = reveal
         self.showLocation = showLocation
         self.viewportLink = viewportLink
         self.pdfFrame = pdfFrame; self.pdfLoading = pdfLoading; self.canInspectPDF = canInspectPDF
+        self.photoPreviewActive = photoPreviewActive
         _preview = StateObject(wrappedValue: DuplicatePreviewState(load: { [weak owner] request in
             guard let owner else { throw CancellationError() }
             do { return try await owner.loadPreview(request, resultID: resultID) }
@@ -79,25 +81,22 @@ struct ImageSearchPreviewCard: View {
                         Button { preview.retryDetail() } label: { Image(systemName: "exclamationmark.circle") }.buttonStyle(.borderless).padding(10).help(failure)
                     }
                 }
-            VStack(alignment: .leading, spacing: 5) {
-                Text(URL(fileURLWithPath: request.path).lastPathComponent).font(.system(size: 14, weight: .medium)).lineLimit(1).truncationMode(.middle)
-                Text(folder).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1).truncationMode(.middle)
-                    .accessibilityLabel((request.path as NSString).deletingLastPathComponent)
-                HStack {
-                    Text(DiskFormat.bytes(request.logicalBytes)).monospacedDigit()
-                    Spacer(minLength: 8)
-                    Text(DiskFormat.fileDate(request.modified)).lineLimit(1)
-                }.font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
-            }.frame(height: 64, alignment: .topLeading).help(request.path)
-                .accessibilityElement(children: .contain).accessibilityLabel(role + " file details")
+            ImageComparisonFileDetails(request: request, role: role, folder: folder).frame(height: 64, alignment: .topLeading)
         }.frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
             .onAppear {
                 if request.isPDF { preview.acceptVerifiedPDFFrame(pdfFrame) }
-                else { preview.start(request) }
+                else { updatePhotoPreview() }
             }
-            .onChange(of: request) { if !$0.isPDF { preview.start($0) } }
+            .onChange(of: request) { _ in updatePhotoPreview() }
+            .onChange(of: photoPreviewActive) { _ in updatePhotoPreview() }
             .onChange(of: pdfFrame?.id) { _ in preview.acceptVerifiedPDFFrame(pdfFrame) }
             .onDisappear { preview.cancel() }
+    }
+
+    private func updatePhotoPreview() {
+        guard !request.isPDF else { return }
+        if photoPreviewActive { preview.start(request) }
+        else { preview.stopIndependentRead() }
     }
 
     private func pdfImage(for frame: PDFComparisonPreviewFrame) -> NSImage {

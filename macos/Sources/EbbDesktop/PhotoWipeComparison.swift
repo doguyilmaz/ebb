@@ -11,6 +11,8 @@ struct PhotoWipeRequest: Hashable, Sendable {
 struct PhotoWipeComparison: View {
     let request: PhotoWipeRequest
     let available: Bool
+    var root = "/"
+    var showLocation: ((String, String) -> Void)? = nil
     let load: (PhotoWipeRequest) async throws -> [DuplicatePreview]
 
     private struct LoadID: Equatable {
@@ -30,10 +32,13 @@ struct PhotoWipeComparison: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            HStack(spacing: 16) {
-                file(request.reference.path, role: "Reference", ink: EbbTheme.tide, alignment: .leading)
-                file(request.candidate.path, role: "Comparison", ink: EbbTheme.ink, alignment: .trailing)
-            }.frame(height: 44)
+            GeometryReader { geometry in
+                let width = max(0, floor((geometry.size.width - 16) / 2))
+                HStack(alignment: .top, spacing: 16) {
+                    file(request.reference, comparedWith: request.candidate.path, role: "Reference", ink: EbbTheme.tide, width: width)
+                    file(request.candidate, comparedWith: request.reference.path, role: "Comparison", ink: EbbTheme.ink, width: width)
+                }
+            }.frame(height: 82)
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(EbbTheme.paper, in: RoundedRectangle(cornerRadius: 12))
                 .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -41,10 +46,10 @@ struct PhotoWipeComparison: View {
                 Text("Divider").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                 Slider(value: $fraction, in: 0...1).labelsHidden().tint(EbbTheme.tide)
                     .accessibilityLabel("Photo comparison divider")
-                    .accessibilityValue(fraction.formatted(.percent))
+                    .accessibilityValue("Reference share " + fraction.formatted(.percent))
                     .disabled(!canMove)
-                Text(fraction.formatted(.percent)).font(EbbTheme.caption).monospacedDigit()
-                    .foregroundStyle(EbbTheme.secondary).frame(width: 52, alignment: .trailing)
+                Text("Reference \(fraction.formatted(.percent))").font(EbbTheme.caption).monospacedDigit()
+                    .foregroundStyle(EbbTheme.secondary).frame(width: 106, alignment: .trailing)
                     .accessibilityHidden(true)
             }.frame(height: 30)
         }
@@ -76,13 +81,22 @@ struct PhotoWipeComparison: View {
         }
     }
 
-    private func file(_ path: String, role: String, ink: Color, alignment: HorizontalAlignment) -> some View {
-        VStack(alignment: alignment, spacing: 4) {
-            Text(role).font(EbbTheme.caption.weight(.semibold)).foregroundStyle(ink)
-            Text((path as NSString).lastPathComponent).font(EbbTheme.body)
-                .lineLimit(1).truncationMode(.middle).help(path)
-        }.frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
-            .accessibilityElement(children: .ignore).accessibilityLabel(role + " photo, " + path)
+    private func file(_ file: DuplicatePreviewRequest, comparedWith other: String, role: String, ink: Color, width: CGFloat) -> some View {
+        let folder = ImageComparisonFileDetails.folder(for: file.path, comparedWith: other, root: root, width: width)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Text(role).font(.system(size: 14, weight: .semibold)).foregroundStyle(ink)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 4)
+                if let showLocation {
+                    Button("Location") { showLocation(file.path, role) }
+                        .font(EbbTheme.caption).buttonStyle(.borderless).foregroundStyle(EbbTheme.secondary)
+                        .help("Show the full recorded path")
+                        .accessibilityLabel("Show recorded location of \(role.lowercased()) file")
+                }
+            }.frame(height: 24)
+            ImageComparisonFileDetails(request: file, role: role, folder: folder)
+        }.frame(width: width, alignment: .leading)
     }
 
     private func read() async {

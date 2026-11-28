@@ -7,6 +7,32 @@ import XCTest
 
 @MainActor
 final class ImageSearchLayoutTests: XCTestCase {
+    func testAnInactiveComparisonCardWaitsBeforeReadingItsPhoto() async throws {
+        let (store, client) = try await ImageSearchLayoutFixture.store(count: 6)
+        let result = try XCTUnwrap(store.imageSearch.phase.displayed)
+        let request = result.comparison.ranked[4].candidate
+        func card(active: Bool) -> some View {
+            ImageSearchPreviewCard(request: request, role: "Comparison", folder: "Archive",
+                cache: store.imageChoices.previews, owner: store.imageSearch, resultID: result.id,
+                reveal: { _ in }, showLocation: {}, photoPreviewActive: active)
+                .frame(width: 280, height: 380)
+        }
+        let (host, window) = AppLibraryFixture.mount(card(active: false), size: CGSize(width: 280, height: 380))
+        defer { window.contentView = nil }
+        for _ in 0..<6 { await Task.yield(); host.layoutSubtreeIfNeeded() }
+        let inactiveReads = await client.checkCount()
+        XCTAssertEqual(inactiveReads, 0)
+        host.rootView = AnyView(card(active: true))
+        for _ in 0..<40 {
+            host.layoutSubtreeIfNeeded()
+            if await client.checkCount() > 0 { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let activeReads = await client.checkedPaths()
+        XCTAssertEqual(activeReads, [[request.path]])
+        await store.stop()
+    }
+
     func testSameNamedVisualFilesKeepTheirFolderIdentityWhenOnePreviewIsUnavailable() async throws {
         let request = ImageCatalogRequest(id: "paired-locations", path: ImageSearchLayoutFixture.folder)
         let initial = ImageSearchLayoutFixture.result(request, count: 1)
