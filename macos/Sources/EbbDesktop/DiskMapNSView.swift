@@ -337,6 +337,7 @@ final class DiskMapNSView: NSView {
         }
         super.updateTrackingAreas()
     }
+    override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
     override func mouseMoved(with event: NSEvent) { highlight(region(at: convert(event.locationInWindow, from: nil))) }
     override func mouseExited(with event: NSEvent) { highlight(nil) }
     override func mouseDown(with event: NSEvent) { handleMouseDown(event) }

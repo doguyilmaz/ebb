@@ -5,15 +5,25 @@ import ScreenCaptureKit
 @MainActor
 enum NativeNavigationProbe {
     enum Route {
-        case browse, duplicates
+        case browse, browsePointer(root: String), duplicates
     }
 
     @MainActor private struct Step {
+        enum Input {
+            case accessibility
+            case mapHover
+            case mapClick
+            case buttonClick
+        }
+
         let destination: String
         let action: String
         let requiredLabels: [String]
         let checksSelection: Bool
         let opensKeeperPreview: Bool
+        var input: Input = .accessibility
+        var hoverBranch: String?
+        var usesBranchHeader = false
 
         init(section: String, heading: String, additionalLabels: [String] = []) {
             destination = section
@@ -41,6 +51,33 @@ enum NativeNavigationProbe {
             checksSelection = false
             self.opensKeeperPreview = opensKeeperPreview
         }
+
+        init(destination: String, action: String, input: Input, requiredLabels: [String] = [],
+             hoverBranch: String? = nil, usesBranchHeader: Bool = false) {
+            self.destination = destination
+            self.action = action
+            self.input = input
+            self.requiredLabels = requiredLabels
+            self.hoverBranch = hoverBranch
+            self.usesBranchHeader = usesBranchHeader
+            checksSelection = false
+            opensKeeperPreview = false
+        }
+
+        static func pointerSteps(mode: String, root: String) -> [Self] {
+            let branch = "Fixture branch 6"
+            let rootName = URL(fileURLWithPath: root).lastPathComponent
+            let usesBranchHeader = mode == "Blocks"
+            return [
+                .init(destination: mode + " mode", action: mode, input: .accessibility, requiredLabels: [rootName]),
+                .init(destination: mode + " hover", action: branch, input: .mapHover,
+                      hoverBranch: branch, usesBranchHeader: usesBranchHeader),
+                .init(destination: mode + " enter folder", action: branch, input: .mapClick,
+                      requiredLabels: ["Current folder " + root + "/" + branch], usesBranchHeader: usesBranchHeader),
+                .init(destination: mode + " parent", action: "Parent folder", input: .buttonClick,
+                      requiredLabels: [rootName])
+            ]
+        }
     }
 
     private static let keptPreview = "Loaded preview · Kept copy"
@@ -48,11 +85,13 @@ enum NativeNavigationProbe {
 
     struct Observation: Encodable {
         let destination: String
+        let inputSource: String
         let verifiedLabels: [String]
+        let targetReached: Bool
         let pressReturnedMS: Double
-        let inputToContentMS: Double
+        let inputToContentMS: Double?
         let changedFrameIntervalsMS: [Double]
-        let lastContentChangeMS: Double
+        let lastContentChangeMS: Double?
         let completeFrames: Int
         let windowBefore: [Double]
         let windowAfter: [Double]
@@ -64,6 +103,7 @@ enum NativeNavigationProbe {
 
     private enum Failure: Error {
         case permission, window, clock, press(String, AXError), missingButton(String), destination(String, String)
+        case pointerTarget(String), pointerEvent(String)
         case movingBeforeInput, missingFrame(String)
         case coveredWindow(String, phase: String, owner: String?, layer: Int?, bounds: CGRect?)
         case inactiveWindow(String, phase: String, frontmost: String?)
@@ -75,6 +115,19 @@ enum NativeNavigationProbe {
         let accessibility = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(accessibility, 0.25)
         try await bringToFront(app, accessibility: accessibility, destination: "Storage")
+        var initialPointer: CGPoint?
+        var lastInjectedPointer: CGPoint?
+        if case .browsePointer = route {
+            guard CGPreflightPostEventAccess() else { throw Failure.permission }
+            try positionPointerFixture(accessibility)
+            initialPointer = CGEvent(source: nil)?.location
+        }
+        defer {
+            if let initialPointer, let lastInjectedPointer, let current = CGEvent(source: nil)?.location,
+               hypot(current.x - lastInjectedPointer.x, current.y - lastInjectedPointer.y) <= 2 {
+                CGWarpMouseCursorPosition(initialPointer)
+            }
+        }
 
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         guard let window = content.windows.first(where: {
@@ -104,6 +157,10 @@ enum NativeNavigationProbe {
                 switch route {
                 case .browse:
                     steps = [.init(section: "Browse", heading: "Rings"), storage]
+                case .browsePointer(let root):
+                    steps = [.init(section: "Browse", heading: "Rings")] +
+                        Step.pointerSteps(mode: "Blocks", root: root) +
+                        Step.pointerSteps(mode: "Columns", root: root) + [storage]
                 case .duplicates:
                     let restoringPreviews = cycle > 0
                     let duplicates = Step(section: "Duplicates", heading: "4 identical copies",
@@ -121,8 +178,12 @@ enum NativeNavigationProbe {
                 for step in steps {
                     let destination = step.destination
                     guard let mainWindow = mainWindow(accessibility) else { throw Failure.window }
-                    let target = try button(step.action, in: accessibility, preferLeftmost: step.opensKeeperPreview)
+                    let input = try input(for: step, in: accessibility, window: mainWindow)
                     guard let before = frame(mainWindow) else { throw Failure.window }
+                    if let branch = step.hoverBranch {
+                        try checkVisibility(window, pid: pid, destination: destination, phase: "before pointer parking")
+                        lastInjectedPointer = try await parkPointer(awayFrom: branch, in: accessibility, window: mainWindow)
+                    }
                     let settlingDeadline = ProcessInfo.processInfo.systemUptime + 3
                     while !collector.isQuiet(since: mach_absolute_time() - quietTicks) {
                         guard ProcessInfo.processInfo.systemUptime < settlingDeadline else { throw Failure.movingBeforeInput }
@@ -130,21 +191,40 @@ enum NativeNavigationProbe {
                     }
                     try checkVisibility(window, pid: pid, destination: destination, phase: "before input")
                     let tick = mach_absolute_time()
-                    let result = AXUIElementPerformAction(target, kAXPressAction as CFString)
+                    try input.perform(destination)
                     let pressReturned = mach_absolute_time()
-                    guard result == .success else { throw Failure.press(destination, result) }
+                    if let point = input.pointerLocation { lastInjectedPointer = point }
                     try await Task.sleep(for: .milliseconds(650))
                     let end = mach_absolute_time()
                     try checkVisibility(window, pid: pid, destination: destination, phase: "after input")
                     guard let after = frame(mainWindow) else { throw Failure.window }
+                    if let point = input.pointerLocation {
+                        guard let current = CGEvent(source: nil)?.location,
+                              hypot(current.x - point.x, current.y - point.y) <= 2
+                        else { throw Failure.pointerEvent(destination) }
+                    }
                     let labels = NativeLaunchProbe.windowLabels(accessibility, deadline: ProcessInfo.processInfo.systemUptime + 0.25)
                     if step.checksSelection {
                         let selected = try button(step.action, in: accessibility)
                         guard attribute(selected, kAXValueAttribute) as? String == "Selected"
                         else { throw Failure.destination(destination, "sidebar selection") }
                     }
+                    if step.input == .buttonClick {
+                        let parent = try button(step.action, in: accessibility)
+                        guard attribute(parent, kAXEnabledAttribute) as? Bool == false
+                        else { throw Failure.destination(destination, "At the saved root") }
+                    }
                     for label in step.requiredLabels where !labels.contains(label) {
                         throw Failure.destination(destination, label)
+                    }
+                    var verifiedLabels = step.requiredLabels
+                    var targetReached = true
+                    if let branch = step.hoverBranch {
+                        if let caption = hoverCaption(for: branch, in: labels) {
+                            verifiedLabels.append(caption)
+                        } else {
+                            targetReached = false
+                        }
                     }
                     let frames = collector.drain()
                     let quietStart = tick - quietTicks
@@ -157,13 +237,14 @@ enum NativeNavigationProbe {
                         defer { signature = frame.signature }
                         return frame.signature != signature
                     }.map(\.tick)
-                    guard let first = changes.first, let last = changes.last else { throw Failure.missingFrame(destination) }
-                    observations.append(Observation(destination: destination,
-                        verifiedLabels: step.requiredLabels,
+                    guard !targetReached || !changes.isEmpty else { throw Failure.missingFrame(destination) }
+                    let latency: (UInt64) -> Double = { Double($0 - tick) * millisecondsPerTick }
+                    observations.append(Observation(destination: destination, inputSource: input.source,
+                        verifiedLabels: verifiedLabels, targetReached: targetReached,
                         pressReturnedMS: Double(pressReturned - tick) * millisecondsPerTick,
-                        inputToContentMS: Double(first - tick) * millisecondsPerTick,
+                        inputToContentMS: targetReached ? changes.first.map(latency) : nil,
                         changedFrameIntervalsMS: zip(changes, changes.dropFirst()).map { Double($1 - $0) * millisecondsPerTick },
-                        lastContentChangeMS: Double(last - tick) * millisecondsPerTick,
+                        lastContentChangeMS: targetReached ? changes.last.map(latency) : nil,
                         completeFrames: afterInput.count, windowBefore: before, windowAfter: after,
                         foregroundBefore: true, foregroundAfter: true,
                         uncoveredByOtherAppsBefore: true, uncoveredByOtherAppsAfter: true))
@@ -175,6 +256,101 @@ enum NativeNavigationProbe {
         }
         try await stream.stopCapture()
         return observations
+    }
+
+    private static func hoverCaption(for branch: String, in labels: Set<String>) -> String? {
+        labels.first { $0.hasPrefix(branch + ", ") && $0.hasSuffix(" of this folder") }
+    }
+
+    private static func parkPointer(awayFrom branch: String, in accessibility: AXUIElement,
+                                    window: AXUIElement) async throws -> CGPoint {
+        guard let frame = geometry(window) else { throw Failure.window }
+        let point = CGPoint(x: frame.minX + 12, y: frame.minY + 90)
+        guard let event = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point,
+                                  mouseButton: .left) else { throw Failure.pointerEvent("parking") }
+        event.post(tap: .cghidEventTap)
+        let deadline = ContinuousClock.now + .seconds(2)
+        repeat {
+            try await Task.sleep(for: .milliseconds(30))
+            let labels = NativeLaunchProbe.windowLabels(accessibility, deadline: ProcessInfo.processInfo.systemUptime + 0.25)
+            if let current = CGEvent(source: nil)?.location, hypot(current.x - point.x, current.y - point.y) <= 2,
+               hoverCaption(for: branch, in: labels) == nil { return point }
+        } while ContinuousClock.now < deadline
+        throw Failure.destination("Pointer parking", "The branch did not clear before input")
+    }
+
+    private static func positionPointerFixture(_ accessibility: AXUIElement) throws {
+        guard let window = mainWindow(accessibility), let rect = geometry(window) else { throw Failure.window }
+        let screen = CGDisplayBounds(CGMainDisplayID())
+        // Keep the owned window left of the notification stack without
+        // changing system settings or dismissing the owner's notifications.
+        guard screen.width >= rect.width, screen.height >= rect.height else { throw Failure.window }
+        var point = CGPoint(x: screen.minX + min(24, (screen.width - rect.width) / 2),
+                            y: screen.minY + min(64, (screen.height - rect.height) / 2))
+        guard let position = AXValueCreate(.cgPoint, &point),
+              AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, position) == .success
+        else { throw Failure.window }
+    }
+
+    private enum Input {
+        case accessibility(AXUIElement)
+        case pointerMove(CGEvent)
+        case pointerClick(down: CGEvent, up: CGEvent)
+
+        var source: String {
+            switch self {
+            case .accessibility: "accessibility"
+            case .pointerMove: "synthetic-pointer-move"
+            case .pointerClick: "synthetic-pointer-click"
+            }
+        }
+
+        var pointerLocation: CGPoint? {
+            switch self {
+            case .accessibility: nil
+            case .pointerMove(let event), .pointerClick(let event, _): event.location
+            }
+        }
+
+        func perform(_ destination: String) throws {
+            switch self {
+            case .accessibility(let element):
+                let result = AXUIElementPerformAction(element, kAXPressAction as CFString)
+                guard result == .success else { throw Failure.press(destination, result) }
+            case .pointerMove(let event):
+                event.post(tap: .cghidEventTap)
+            case .pointerClick(let down, let up):
+                down.setIntegerValueField(.mouseEventClickState, value: 1)
+                up.setIntegerValueField(.mouseEventClickState, value: 1)
+                down.post(tap: .cghidEventTap)
+                up.post(tap: .cghidEventTap)
+            }
+        }
+    }
+
+    private static func input(for step: Step, in accessibility: AXUIElement, window: AXUIElement) throws -> Input {
+        switch step.input {
+        case .accessibility:
+            return .accessibility(try button(step.action, in: accessibility, preferLeftmost: step.opensKeeperPreview))
+        case .mapHover, .mapClick, .buttonClick:
+            let target = try button(step.action, in: accessibility, startsWith: step.input != .buttonClick)
+            guard let rect = geometry(target), let windowBounds = geometry(window), windowBounds.contains(rect)
+            else { throw Failure.pointerTarget(step.destination) }
+            // A Blocks branch encloses its children, leaving the top edge
+            // beside the label as the branch's own pointer target.
+            let y = step.usesBranchHeader ? rect.minY + min(12, rect.height / 2) : rect.midY
+            let point = CGPoint(x: rect.midX, y: y)
+            if step.input == .mapHover, let move = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved,
+                                                           mouseCursorPosition: point, mouseButton: .left) {
+                return .pointerMove(move)
+            }
+            if step.input != .mapHover,
+               let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left),
+               let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left) {
+                return .pointerClick(down: down, up: up)
+            }
+            throw Failure.pointerEvent(step.destination)
+        }
     }
 
     private static func bringToFront(_ app: NSRunningApplication, accessibility: AXUIElement, destination: String) async throws {
@@ -233,7 +409,8 @@ enum NativeNavigationProbe {
         return value
     }
 
-    private static func button(_ name: String, in accessibility: AXUIElement, preferLeftmost: Bool = false) throws -> AXUIElement {
+    private static func button(_ name: String, in accessibility: AXUIElement, preferLeftmost: Bool = false,
+                               startsWith: Bool = false) throws -> AXUIElement {
         var nodes = attribute(accessibility, kAXWindowsAttribute) as? [AXUIElement] ?? []
         var index = 0
         var leftmost: (element: AXUIElement, x: CGFloat)?
@@ -245,7 +422,11 @@ enum NativeNavigationProbe {
             var response: CFArray?
             guard AXUIElementCopyMultipleAttributeValues(element, properties, [], &response) == .success,
                   let values = response as? [Any], values.count == 4 else { continue }
-            if values[0] as? String == kAXButtonRole, values[1] as? String == name || values[2] as? String == name {
+            let matches = [values[1] as? String, values[2] as? String].compactMap { $0 }.contains {
+                startsWith ? $0.hasPrefix(name + ", ") : $0 == name
+            }
+            if values[0] as? String == kAXButtonRole, matches,
+               !startsWith || (attribute(element, kAXHelpAttribute) as? String)?.isEmpty != false {
                 if !preferLeftmost { return element }
                 if let x = geometry(element)?.midX, x < (leftmost?.x ?? .infinity) {
                     leftmost = (element, x)

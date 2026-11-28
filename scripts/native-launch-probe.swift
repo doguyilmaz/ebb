@@ -121,11 +121,12 @@ struct NativeLaunchProbe {
         let timingOnly = args.count == 9 && args[8] == "app-timing-only"
         let recordAppTiming = timingOnly || (args.count == 9 && args[8] == "app-timing")
         let duplicateNavigation = args.count == 9 && args[8] == "duplicates"
-        guard ((6...8).contains(args.count) || recordAppTiming || duplicateNavigation),
+        let pointerNavigation = args.count == 9 && args[8] == "browse-pointer"
+        guard ((6...8).contains(args.count) || recordAppTiming || duplicateNavigation || pointerNavigation),
               let port = Int(args[3]), (1...65535).contains(port), ["empty", "saved"].contains(args[4]),
               let idleSeconds = args.count >= 7 ? Int(args[6]) : 0, idleSeconds >= 0,
               let navigationCycles = args.count >= 8 ? Int(args[7]) : 0, (0...20).contains(navigationCycles),
-              !duplicateNavigation || navigationCycles > 0,
+              !(duplicateNavigation || pointerNavigation) || navigationCycles > 0,
               navigationCycles == 0 || (!recordAppTiming && args[4] == "saved")
         else { throw Failure.usage }
         if !timingOnly { try checkForeground() }
@@ -236,7 +237,12 @@ struct NativeLaunchProbe {
                                          seconds: idleSeconds, launchAt: start)
         }
         if navigationCycles > 0 {
-            let route: NativeNavigationProbe.Route = duplicateNavigation ? .duplicates : .browse
+            let route: NativeNavigationProbe.Route
+            if pointerNavigation {
+                route = .browsePointer(root: home.appendingPathComponent("Launch fixture").path)
+            } else {
+                route = duplicateNavigation ? .duplicates : .browse
+            }
             sample.navigation = try await NativeNavigationProbe.measure(pid: process.pid, cycles: navigationCycles, route: route)
             if let before = sample.idle?.first {
                 let after = try sampleIdle(process, helperPID: helperPID,

@@ -213,6 +213,10 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
         expected_navigation = ["Duplicates", "Read kept preview", "Read comparison preview",
                                "Compare copy", "Read alternate preview", "Storage"]
         expected_navigation += ["Duplicates", "Compare copy", "Storage"] * (navigation_cycles - 1)
+    elif navigation_cycles and navigation_route == "browse-pointer":
+        rectangle_actions = [f"{mode} {action}" for mode in ("Blocks", "Columns")
+                             for action in ("mode", "hover", "enter folder", "parent")]
+        expected_navigation = ["Browse", *rectangle_actions, "Storage"] * navigation_cycles
     with tempfile.TemporaryDirectory(prefix="ebb-launch-benchmark-") as directory:
         scratch = Path(directory).resolve()
         bundle_ids = [f"com.doguyilmaz.ebb.launchqa.{uuid.uuid4().hex}" for _ in apps]
@@ -245,7 +249,7 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
                     order = staged if index % 2 == 0 else reversed(staged)
                     for fixture_app, build in order:
                         probe_options = (timing_mode,) if fixture_app in timed_copies else ()
-                        if navigation_route == "duplicates":
+                        if navigation_route in ("duplicates", "browse-pointer"):
                             probe_options = (navigation_route,)
                         sample = json.loads(run_command(probe, fixture_app, home, available_port(), mode, scratch,
                                                         str(idle_seconds), str(navigation_cycles), *probe_options))
@@ -311,8 +315,8 @@ if __name__ == "__main__":
     parser.add_argument("--idle-seconds", type=int, default=0,
                         help="sample both processes after startup and again after any requested navigation")
     parser.add_argument("--navigation-cycles", type=int, default=0, help="capture visible round trips from Storage per launch")
-    parser.add_argument("--navigation-route", choices=("browse", "duplicates"), default="browse",
-                        help="visit Browse or load and revisit verified Duplicates photo previews between Storage visits")
+    parser.add_argument("--navigation-route", choices=("browse", "browse-pointer", "duplicates"), default="browse",
+                        help="visit Browse, point at and open Browse regions, or revisit Duplicates photo previews")
     timing = parser.add_mutually_exclusive_group()
     timing.add_argument("--app-timing", action="store_const", const=1, dest="timed_apps",
                         help="record in-process startup phases for the first app")
@@ -333,8 +337,8 @@ if __name__ == "__main__":
         parser.error("--navigation-cycles must be between zero and 20")
     if args.navigation_cycles and "empty" in scenarios:
         parser.error("foreground navigation requires saved --scenario small or wide")
-    if args.navigation_route == "duplicates" and not args.navigation_cycles:
-        parser.error("the duplicates route requires --navigation-cycles")
+    if args.navigation_route != "browse" and not args.navigation_cycles:
+        parser.error("the selected route requires --navigation-cycles")
     timed_apps = args.timed_apps or 0
     if timed_apps > len(apps):
         parser.error("--app-timing-both requires --against")

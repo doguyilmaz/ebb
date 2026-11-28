@@ -6,6 +6,51 @@ import XCTest
 
 @MainActor
 final class NativeMapHoverTests: XCTestCase {
+    func testEnteringRegionUpdatesTheMapAndCaptionWithoutWaitingForAnotherMove() throws {
+        let slice = try DiskMapHoverTestFixture.slice(), root = try XCTUnwrap(slice.root)
+        for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
+            let state = DiskMapHoverState()
+            state.configure(slice)
+            let configuration = DiskMapConfiguration(root: root, base: slice.path, mode: mode, unique: false,
+                age: false, now: 0, canGoUp: false, reduceMotion: true)
+            let map = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+            let window = NSWindow(contentRect: map.bounds, styleMask: .borderless, backing: .buffered, defer: false)
+            window.contentView = map
+            let caption = DiskMapCaptionView()
+            defer { caption.detach(); map.detach(); window.contentView = nil }
+            map.configure(configuration); map.connectHover(state); map.layoutSubtreeIfNeeded()
+            caption.configure(configuration, state: state, enabled: true)
+            let index = try XCTUnwrap(map.regions.firstIndex { $0.part.path == "/SampleDisk/Shared.dat" })
+            let rect = map.regions[index].shapeBounds
+            // A Rings sector's bounding-box center can fall in the empty hole.
+            var inside: CGPoint?
+            search: for x in 1..<16 {
+                let pointX = rect.minX + CGFloat(x) * rect.width / 16
+                for y in 1..<16 {
+                    let pointY = rect.minY + CGFloat(y) * rect.height / 16
+                    let point = CGPoint(x: pointX, y: pointY)
+                    if map.region(at: point) == index {
+                        inside = point
+                        break search
+                    }
+                }
+            }
+            let location = map.convert(try XCTUnwrap(inside), to: nil)
+            let entry = try XCTUnwrap(NSEvent.enterExitEvent(with: .mouseEntered, location: location,
+                modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                eventNumber: 0, trackingNumber: 0, userData: nil))
+            let geometryBefore = map.geometryBuilds
+
+            map.mouseEntered(with: entry)
+
+            XCTAssertEqual(map.hovered, index, mode.title)
+            XCTAssertEqual(caption.title.stringValue, "Shared.dat", mode.title)
+            XCTAssertEqual(map.geometryBuilds, geometryBefore)
+            map.mouseExited(with: entry)
+            XCTAssertNil(state.current)
+        }
+    }
+
     func testContentsKeyboardFocusSurvivesPointerExitAndKeepsReviewSelectionIndependent() throws {
         let slice = try DiskMapHoverTestFixture.slice(), root = try XCTUnwrap(slice.root)
         let node = try XCTUnwrap(root.children?.first { $0.name == "Work" })
