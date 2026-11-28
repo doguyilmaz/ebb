@@ -153,6 +153,42 @@ final class NativeMapHoverTests: XCTestCase {
             map.detach(); row.detach(); XCTAssertNil(state.current); XCTAssertEqual(state.retainedReceiverCount(), 0)
         }
     }
+
+    func testChangingMapModeClearsThePreviousChartFocusAndRetainsContentsFocus() throws {
+        let slice = try DiskMapHoverTestFixture.slice(), root = try XCTUnwrap(slice.root)
+        let work = try XCTUnwrap(root.children?.first { $0.name == "Work" })
+        let item = DiskMapHoverItem(node: work, path: "/SampleDisk/Work")
+        let state = DiskMapHoverState()
+        state.configure(slice)
+        let context = try XCTUnwrap(state.contextID(root: root, base: slice.path))
+        let map = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+        let row = DiskMapRowHighlightView()
+        defer { row.detach(); map.detach() }
+        func display(_ mode: ExplorerMode) {
+            map.configure(.init(root: root, base: slice.path, mode: mode, unique: false, age: false,
+                                now: 0, canGoUp: false, reduceMotion: true))
+            map.connectHover(state)
+            map.layoutSubtreeIfNeeded()
+        }
+
+        display(.treemap)
+        let index = try XCTUnwrap(map.hoverIndices[item])
+        // Returning to the parent can highlight its former child even with
+        // the pointer in the toolbar. Switching modes invalidates that hover.
+        map.highlight(index, animated: false, controlsCursor: false)
+        XCTAssertEqual(state.current?.lease.source, .chart)
+        display(.icicle)
+        XCTAssertNil(state.current)
+        XCTAssertNil(map.hovered)
+
+        row.configure(item: item, state: state, context: context, selected: false,
+                      color: .systemBlue, enabled: true, keyboardFocused: true)
+        display(.sunburst)
+        XCTAssertEqual(state.current?.lease.source, .row)
+        XCTAssertTrue(state.current?.fromKeyboard == true)
+        XCTAssertEqual(map.hovered.map { map.regions[$0].part.hoverItem }, item)
+    }
+
     func testNativeCenterIsAccessibleAndLeavesTheHoleAvailableForParentNavigation() throws {
         let configuration = try DiskMapRefinementFixture.configuration()
         let map = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))

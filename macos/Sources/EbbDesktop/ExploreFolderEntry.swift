@@ -1,7 +1,7 @@
 import EbbCore
 import Foundation
 
-struct ExploreFolderEntry: Identifiable {
+struct ExploreFolderEntry: Identifiable, Equatable {
     let node: DiskNode
     let path: String
     let paletteIndex: Int

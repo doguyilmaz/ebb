@@ -94,8 +94,8 @@ final class ExploreFolderListLayoutTests: XCTestCase {
         let store = try OverviewFixture.store()
         let parent = "/SampleDisk", child = "/SampleDisk/Work"
         func folder(_ path: String) throws -> DiskSlice {
-            let entries = (0..<28).map { ["id": $0 + 1, "name": "File \($0 + 1).bin", "kind": 1, "alloc": 1000, "unique": 1000, "files": 1] as [String: Any] }
-            let node: [String: Any] = ["id": 0, "name": path, "kind": 0, "alloc": 28000, "unique": 28000, "files": 28, "children": entries]
+            let entries = (0..<249).map { ["id": $0 + 1, "name": "File \($0 + 1).bin", "kind": 1, "alloc": 1000, "unique": 1000, "files": 1] as [String: Any] }
+            let node: [String: Any] = ["id": 0, "name": path, "kind": 0, "alloc": 249000, "unique": 249000, "files": 249, "children": entries]
             return try JSONDecoder().decode(DiskSlice.self, from: JSONSerialization.data(withJSONObject: ["path": path, "root": node]))
         }
         let parentTree = try folder(parent), childTree = try folder(child)
@@ -115,6 +115,12 @@ final class ExploreFolderListLayoutTests: XCTestCase {
         await settle()
         let contents = try scroll()
         let clip = contents.contentView
+        let table = try XCTUnwrap(contents.documentView as? NSTableView)
+        XCTAssertEqual(table.numberOfRows, 249)
+        var mountedRows = 0
+        table.enumerateAvailableRowViews { _, _ in mountedRows += 1 }
+        XCTAssertGreaterThan(mountedRows, 0)
+        XCTAssertLessThan(mountedRows, 20, "The viewport should not host the offscreen rows")
         XCTAssertGreaterThan(try XCTUnwrap(contents.documentView).bounds.height, clip.bounds.height + 420)
         clip.scroll(to: CGPoint(x: 0, y: 370)); contents.reflectScrolledClipView(clip)
         XCTAssertEqual(clip.bounds.minY, 370, accuracy: 1)

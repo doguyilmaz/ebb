@@ -40,7 +40,7 @@ struct ExploreFolderList: View {
                     .menuStyle(.borderlessButton).fixedSize()
                     .accessibilityLabel("Sort contents · " + state.folderOrder.title)
                     .help(state.folderOrder.title).disabled(root == nil)
-            }.frame(height: 24)
+            }.frame(maxWidth: .infinity, minHeight: 24, maxHeight: 24, alignment: .leading)
             EbbSearchField(prompt: "Filter map contents", text: Binding(
                 get: { state.contentsFilter(at: base) },
                 set: { value in
@@ -49,33 +49,27 @@ struct ExploreFolderList: View {
                 }))
                 // Retire the AppKit field editor when a new folder arrives.
                 .id(base).disabled(root == nil)
-            ExploreContentsScroll {
-                LazyVStack(spacing: 4) {
-                    ForEach(rows) { entry in
-                        let node = entry.node, path = entry.path
-                        let value = unique ? node.unique : node.alloc
-                        let fraction = Double(value) / Double(max(1, total))
-                        let color = age ? EbbTheme.ageColor(modified: node.modified, now: now) : Color(nsColor: EbbTheme.nativeMapBranchColor(entry.paletteIndex, mode: mode))
-                        ExploreFolderListRow(node: node, path: path, value: value, fraction: fraction, color: node.isMapSummary || value == 0 ? EbbTheme.muted : color, hoverState: state.mapHover, hoverContext: hoverContext, selected: Binding(get: { store.selectedPaths.contains(path) }, set: { _ in
-                            guard store.canUseBrowseChart(at: base, revision: revision) else { return }
-                            store.togglePath(path, isProtected: node.cleanupProtection != nil)
-                        }), allowsLiveFileActions: allowsLiveFileActions) {
-                            guard store.canUseBrowseChart(at: base, revision: revision) else { return }
-                            if node.isMapSummary {
-                                Task { if store.canUseBrowseChart(at: base, revision: revision) { await store.showFolderContents(base) } }
-                            }
-                            else if node.kind == 0 { open(path) }
-                            else { state.detailTarget = PathDetailTarget(path: path, layout: node.kind == 1 || node.kind == 2 ? .file : .standard) }
-                        }
+            ExploreContentsScroll(store: store, rows: rows,
+                reading: .init(path: base, filter: filter, sort: sort, revision: revision,
+                    emptyMessage: root == nil ? nil : filter.isEmpty ? "No entries on this map" : "No matches on this map"),
+                appearance: .init(mode: mode, unique: unique, age: age, now: now, total: total,
+                    hoverContext: hoverContext, selectedPaths: store.selectedPaths,
+                    allowsLiveFileActions: allowsLiveFileActions)) { entry in
+                let node = entry.node, path = entry.path
+                let value = unique ? node.unique : node.alloc
+                let fraction = Double(value) / Double(max(1, total))
+                let color = age ? EbbTheme.ageColor(modified: node.modified, now: now) : Color(nsColor: EbbTheme.nativeMapBranchColor(entry.paletteIndex, mode: mode))
+                return ExploreFolderListRow(node: node, path: path, value: value, fraction: fraction, color: node.isMapSummary || value == 0 ? EbbTheme.muted : color, hoverState: state.mapHover, hoverContext: hoverContext, selected: Binding(get: { store.selectedPaths.contains(path) }, set: { _ in
+                    guard store.canUseBrowseChart(at: base, revision: revision) else { return }
+                    store.togglePath(path, isProtected: node.cleanupProtection != nil)
+                }), allowsLiveFileActions: allowsLiveFileActions) {
+                    guard store.canUseBrowseChart(at: base, revision: revision) else { return }
+                    if node.isMapSummary {
+                        Task { if store.canUseBrowseChart(at: base, revision: revision) { await store.showFolderContents(base) } }
                     }
-                    if rows.isEmpty, root != nil {
-                        Text(filter.isEmpty ? "No entries on this map" : "No matches on this map")
-                            .font(EbbTheme.body).foregroundStyle(EbbTheme.muted)
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8).padding(.vertical, 20)
-                    }
-                }.padding(.trailing, 12).padding(.bottom, 24)
-                    .background(ScrollBottomFadeAnchor(color: EbbTheme.nativePanel, bottomPadding: 24))
-                    .background(ContentsScrollAnchor(store: store, path: base, filter: filter, sort: sort).frame(width: 0, height: 0))
+                    else if node.kind == 0 { open(path) }
+                    else { state.detailTarget = PathDetailTarget(path: path, layout: node.kind == 1 || node.kind == 2 ? .file : .standard) }
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

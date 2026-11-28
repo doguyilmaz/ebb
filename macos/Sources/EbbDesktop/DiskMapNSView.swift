@@ -133,6 +133,11 @@ final class DiskMapNSView: NSView {
 
     private func rebuild() -> String? {
         guard let configuration, let layer else { return nil }
+        if let previousMode = renderedLayout?.mode, previousMode != configuration.mode, let hoverBinding {
+            // A chart hover belongs to the old layout. A focused Contents row
+            // still identifies the same item and can follow it to the new map.
+            hoverBinding.state.clear(from: hoverBinding.lease)
+        }
         let changedFolder = renderedLayout?.base != configuration.base
         let isKeyboardDestination = keyboardNavigation?.destination == configuration.base
         let returnBranch: String?

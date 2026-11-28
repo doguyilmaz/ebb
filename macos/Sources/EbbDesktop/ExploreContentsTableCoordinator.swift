@@ -1,0 +1,139 @@
+import AppKit
+import SwiftUI
+
+@MainActor
+final class ExploreContentsTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate {
+    private static let reuseIdentifier = NSUserInterfaceItemIdentifier("browse-contents-cell")
+    private weak var table: NSTableView?
+    private weak var scroll: NativeFileScrollView?
+    private var contents: ExploreContentsScroll?
+    private var colorScheme: ColorScheme = .light
+    private var enabled = true
+    private var replacingRows = false
+
+    func mount(_ table: NSTableView, in scroll: NativeFileScrollView) {
+        self.table = table
+        self.scroll = scroll
+        scroll.didScroll = { [weak self] position in self?.remember(position) }
+    }
+
+    func update(_ next: ExploreContentsScroll, colorScheme: ColorScheme, enabled: Bool) {
+        guard let table, let scroll else { return }
+        let previous = contents
+        let viewportChanged = previous?.reading.path != next.reading.path ||
+            previous?.reading.filter != next.reading.filter || previous?.reading.sort != next.reading.sort
+        let rowsChanged = viewportChanged || previous?.rows != next.rows ||
+            previous?.reading.emptyMessage != next.reading.emptyMessage
+        let presentationChanged = previous?.reading != next.reading || previous?.appearance != next.appearance ||
+            self.colorScheme != colorScheme || self.enabled != enabled
+        contents = next
+        self.colorScheme = colorScheme
+        self.enabled = enabled
+        if rowsChanged {
+            replacingRows = true
+            let position = viewportChanged ? savedPosition(for: next) : scroll.retainedPosition
+            table.reloadData()
+            scroll.restore(to: position)
+            if scroll.window != nil {
+                scroll.layoutSubtreeIfNeeded()
+                let visible = table.rows(in: scroll.documentVisibleRect)
+                if visible.length > 0, visible.location != NSNotFound {
+                    for index in visible.location..<NSMaxRange(visible) {
+                        table.view(atColumn: 0, row: index, makeIfNecessary: true)?.layoutSubtreeIfNeeded()
+                    }
+                }
+            }
+            replacingRows = false
+        } else if presentationChanged {
+            table.enumerateAvailableRowViews { _, index in
+                guard let cell = table.view(atColumn: 0, row: index, makeIfNecessary: false) as? ContentsCell else { return }
+                self.configure(cell, at: index, with: next)
+            }
+        }
+    }
+
+    private func savedPosition(for contents: ExploreContentsScroll) -> CGFloat {
+        let reading = contents.reading
+        guard reading.filter.isEmpty else { return 0 }
+        return contents.store.exploreState.contentsPosition(for: reading.path, sort: reading.sort)
+    }
+
+    private func remember(_ position: CGFloat) {
+        guard !replacingRows, let contents else { return }
+        let reading = contents.reading
+        let store = contents.store
+        guard reading.filter.isEmpty, store.browsePath == reading.path, store.resultsRevision == reading.revision,
+              store.exploreState.contentsFilter(at: reading.path).isEmpty,
+              store.exploreState.folderOrder == reading.sort.order else { return }
+        store.exploreState.rememberContentsPosition(position, at: reading.path, sort: reading.sort)
+    }
+
+    func numberOfRows(in tableView: NSTableView) -> Int {
+        guard let contents else { return 0 }
+        return contents.rows.isEmpty && contents.reading.emptyMessage != nil ? 1 : contents.rows.count
+    }
+
+    func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { false }
+
+    func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
+        guard let contents, contents.rows.indices.contains(row) else { return 62 }
+        let node = contents.rows[row].node
+        // The row shares its width with the icon, size and cleanup control.
+        // Reserve a second title line only when it cannot fit in the first one.
+        let width = max(1, (tableView.tableColumns.first?.width ?? 300) - 110)
+        let title = node.mapTitle as NSString
+        let titleWidth = title.size(withAttributes: [.font: NSFont.systemFont(ofSize: 15, weight: .medium)]).width
+        return titleWidth > width ? 84 : 64
+    }
+
+    func tableViewColumnDidResize(_ notification: Notification) {
+        guard let table, let contents, !contents.rows.isEmpty else { return }
+        table.noteHeightOfRows(withIndexesChanged: IndexSet(integersIn: contents.rows.indices))
+    }
+
+    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        guard let contents else { return nil }
+        let id = Self.reuseIdentifier
+        let cell = tableView.makeView(withIdentifier: id, owner: self) as? ContentsCell ?? ContentsCell()
+        cell.identifier = id
+        configure(cell, at: row, with: contents)
+        return cell
+    }
+
+    private func configure(_ cell: ContentsCell, at index: Int, with contents: ExploreContentsScroll) {
+        if contents.rows.indices.contains(index) {
+            let entry = contents.rows[index]
+            cell.host.rootView = AnyView(contents.row(entry)
+                .padding(.trailing, 12)
+                .environment(\.colorScheme, colorScheme)
+                .disabled(!enabled)
+                .id(entry.id))
+        } else {
+            cell.host.rootView = AnyView(Text(contents.reading.emptyMessage ?? "")
+                .font(EbbTheme.body).foregroundStyle(EbbTheme.muted)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .padding(.horizontal, 8).environment(\.colorScheme, colorScheme))
+        }
+    }
+
+    func detach() {
+        scroll?.didScroll = nil
+        table?.delegate = nil
+        table?.dataSource = nil
+        contents = nil
+    }
+
+    private final class ContentsCell: NSTableCellView {
+        let host = NSHostingView(rootView: AnyView(EmptyView()))
+
+        override init(frame frameRect: NSRect) {
+            super.init(frame: frameRect)
+            if #available(macOS 13.0, *) { host.sizingOptions = [] }
+            host.frame = bounds
+            host.autoresizingMask = [.width, .height]
+            addSubview(host)
+        }
+
+        required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+    }
+}

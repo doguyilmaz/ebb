@@ -73,6 +73,9 @@ final class ScrollBottomFadeView: NSView {
         let colors = [0, 0.38, 0.86, 1, 1].map { resolved.withAlphaComponent($0).cgColor } as CFArray
         let locations: [CGFloat] = [0, 0.45, 0.8, 0.95, 1]
         guard let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors, locations: locations) else { return }
+        context.saveGState()
+        defer { context.restoreGState() }
+        context.clip(to: bounds)
         context.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: bounds.height), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
     }
 }

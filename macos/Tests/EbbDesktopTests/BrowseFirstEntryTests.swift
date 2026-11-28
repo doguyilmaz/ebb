@@ -33,17 +33,31 @@ final class BrowseFirstEntryTests: XCTestCase {
         defer { window.contentView = nil }
         try render(host, stage: "storage")
         let storageEdges = try workspaceEdges(in: host)
+        // The heading occupies a fixed part of this 1200-point fixture.
+        // Vision's word box can shift when the panel gains another label.
+        let contentsHeading = CGRect(x: 810, y: 131, width: 90, height: 24)
+        func headingPixels() throws -> Data {
+            let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            return try RenderedViewPixels.bytes(in: bitmap, pointSize: host.bounds.size, topRect: contentsHeading)
+        }
 
         store.section = .explore
         host.layoutSubtreeIfNeeded()
         let entering = try read(host, stage: "entered")
+        _ = try RenderedViewPixels.firstInkRow(in: host, topRect: contentsHeading, contrast: 0.25)
+        let enteredHeading = try headingPixels()
         XCTAssertEqual(try workspaceEdges(in: host), storageEdges)
         let readTask = Task { await store.load() }
         await DesktopTransport.shared.waitUntilHeld()
         XCTAssertTrue(store.loading)
         host.layoutSubtreeIfNeeded()
         let loading: [String: CGRect]
-        do { loading = try read(host, stage: "loading") }
+        let loadingHeading: Data
+        do {
+            loading = try read(host, stage: "loading")
+            loadingHeading = try headingPixels()
+        }
         catch {
             await DesktopTransport.shared.release()
             await readTask.value
@@ -55,6 +69,7 @@ final class BrowseFirstEntryTests: XCTestCase {
         await readTask.value
         host.layoutSubtreeIfNeeded()
         let ready = try read(host, stage: "ready")
+        let readyHeading = try headingPixels()
         XCTAssertEqual(try workspaceEdges(in: host), storageEdges)
         XCTAssertEqual(store.slice?.path, root)
         XCTAssertFalse(store.loading)
@@ -65,7 +80,10 @@ final class BrowseFirstEntryTests: XCTestCase {
         let scroll = try XCTUnwrap(listWhileLoading, "Contents must be mounted while the graph is loading")
         XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === scroll })
         XCTAssertEqual(scroll.convert(scroll.bounds, to: host), viewport)
-        for label in ["slow", "Rings", "Contents", "Folder details"] {
+        XCTAssertEqual(enteredHeading, readyHeading, "Contents heading while entering")
+        XCTAssertEqual(loadingHeading, readyHeading, "Contents heading during the held read")
+        for words in [entering, loading, ready] { XCTAssertNotNil(words["Contents"]) }
+        for label in ["slow", "Rings", "Folder details"] {
             let loaded = try XCTUnwrap(ready[label], label)
             for words in [entering, loading] {
                 let waiting = try XCTUnwrap(words[label], label)
@@ -1641,13 +1659,6 @@ final class BrowseFirstEntryTests: XCTestCase {
         let pane = CGRect(x: 88, y: 114, width: 1112, height: 590)
         let header = try RenderedViewText.frames(in: host, labels: ["slow", "Rings"], region: head)
         var content = try RenderedViewText.frames(in: host, labels: ["Contents", "Folder details", "Reading folder", "No scan yet"], region: pane)
-        if let title = content["Contents"] {
-            // Vision identifies the title; the signature uses the painted
-            // edges because nearby counts can change the recognized word box.
-            let left = try XCTUnwrap(RenderedHeadingPixels.leadingEdges(in: host, headings: [title]).first)
-            let top = try XCTUnwrap(RenderedHeadingPixels.topEdges(in: host, headings: [title]).first)
-            content["Contents"] = CGRect(origin: CGPoint(x: left, y: top), size: title.size)
-        }
         if let details = content["Folder details"] {
             // The color change from disabled to ready changes Vision's leading
             // box by a few points. Compare the text's painted trailing edge.
