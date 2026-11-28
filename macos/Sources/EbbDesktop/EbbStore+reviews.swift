@@ -9,7 +9,24 @@ extension EbbStore {
               checkedIDs == nil || checkedIDs == selectedFindings,
               inspectionKey == nil || inspectionKey == findingsState.inspectedKey else { return }
         let draft = CleanupReviewDraft(store: self, client: client, scope: scope, checkedIDs: checkedIDs, inspectionKey: inspectionKey)
+        let itemTitle = selection.findingIDs.count == 1 ? findings.first { $0.id == selection.findingIDs[0] }?.title : nil
+        cleanupReviewPreparation = CleanupReviewPreparation(draft: draft, itemCount: selection.findingIDs.count, itemTitle: itemTitle)
+        defer { if cleanupReviewPreparation?.draft.id == draft.id { cleanupReviewPreparation = nil } }
         await plan(selection.request(scanID: scope.scanID), cleanupReviewDraft: draft)
+    }
+
+    var currentCleanupReviewPreparation: CleanupReviewPreparation? {
+        guard let preparation = cleanupReviewPreparation, preparation.draft.isInWorkspace(self) else { return nil }
+        return preparation
+    }
+
+    func cancelCleanupReviewPreparation(_ id: UUID) {
+        guard var preparation = currentCleanupReviewPreparation, preparation.draft.id == id,
+              !preparation.isCancelling else { return }
+        // Receive and discard the plan if the service has already prepared it.
+        // A transport cancellation could lose its ID while it enters the queue.
+        preparation.isCancelling = true
+        cleanupReviewPreparation = preparation
     }
 
     func reviewLocationIssue(for plan: Plan, observedIssue: SavedLocationIssue?) -> SavedLocationIssue? {

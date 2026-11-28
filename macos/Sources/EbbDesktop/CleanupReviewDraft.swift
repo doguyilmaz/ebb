@@ -3,6 +3,7 @@ import Foundation
 
 @MainActor
 struct CleanupReviewDraft {
+    let id = UUID()
     private let client: EbbClient
     private let visit: UUID
     private let scope: CleanupReviewScope
@@ -34,5 +35,18 @@ struct CleanupReviewDraft {
         guard current == scope else { return false }
         guard let inspectionKey else { return true }
         return store.findingsState.inspectedKey == inspectionKey && store.findingsState.inspectionID == inspectionID
+    }
+}
+
+struct CleanupReviewPreparation {
+    let draft: CleanupReviewDraft
+    let itemCount: Int
+    let itemTitle: String?
+    var isCancelling = false
+
+    var title: String {
+        if isCancelling { return "Cancelling review…" }
+        let count = itemCount.formatted()
+        return itemCount == 1 ? "Checking 1 cleanup item…" : "Checking \(count) cleanup items…"
     }
 }

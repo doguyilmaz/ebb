@@ -1,5 +1,6 @@
 enum CleanupReviewAvailability: Equatable {
     case available
+    case preparing
     case busy
     case reading
     case needsRead
@@ -17,6 +18,8 @@ enum CleanupReviewAvailability: Equatable {
             self = .reading
         } else if !store.canReviewCleanupFindings {
             self = .needsRead
+        } else if store.currentCleanupReviewPreparation != nil {
+            self = .preparing
         } else {
             self = store.working ? .busy : .available
         }
@@ -33,6 +36,7 @@ enum CleanupReviewAvailability: Equatable {
     var summaryLabel: String {
         switch self {
         case .available: "Available to review"
+        case .preparing: "Reviewable items"
         case .busy: "Review is paused"
         case .reading, .needsRead: "Previous suggestions"
         case .unconnected, .locationUnavailable: "Saved suggestions"
@@ -42,6 +46,7 @@ enum CleanupReviewAvailability: Equatable {
     var summaryHint: String {
         switch self {
         case .available: "A review lists the affected files and each proposed change."
+        case .preparing: "The review will show each location and its action."
         case .busy: "You can inspect items while the current operation finishes."
         case .reading, .needsRead: "Ebb needs the current list before it can check the affected files."
         case .unconnected: "Connect to check the affected files."

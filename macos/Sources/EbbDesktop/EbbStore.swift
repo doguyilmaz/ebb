@@ -135,6 +135,7 @@ final class EbbStore: ObservableObject {
         didSet { if selectedPaths != oldValue { cleanupSelectionRevision &+= 1 } }
     }
     @Published var busyAction: String?
+    @Published var cleanupReviewPreparation: CleanupReviewPreparation?
     let exploreState = ExploreState()
     let findingsState = FindingsState()
     let appsState: InstalledAppsState
@@ -352,6 +353,7 @@ final class EbbStore: ObservableObject {
         defer { stopping = false }
         connection = .opening
         busyAction = nil
+        cleanupReviewPreparation = nil
         maintenanceRequest = nil
         liveScan.command = .idle
         liveScan.stopRequested = false
@@ -529,8 +531,11 @@ final class EbbStore: ObservableObject {
               duplicateExpectation: DuplicateReviewExpectation? = nil, browseDetailReview: BrowseDetailReview? = nil,
               cleanupReviewDraft: CleanupReviewDraft? = nil, workspaceSelection: WorkspaceSelectionReview? = nil) async {
         func ownsSelection() -> Bool {
-            browseDetailReview?.owns(in: self) != false && cleanupReviewDraft?.owns(in: self) != false &&
-                workspaceSelection?.owns(in: self) != false
+            if let draft = cleanupReviewDraft {
+                guard cleanupReviewPreparation?.draft.id == draft.id,
+                      cleanupReviewPreparation?.isCancelling == false, draft.owns(in: self) else { return false }
+            }
+            return browseDetailReview?.owns(in: self) != false && workspaceSelection?.owns(in: self) != false
         }
         guard !Task.isCancelled, let client, !working, ownsAppReview(request, entry: appEntry),
               ownsSelection() else { return }

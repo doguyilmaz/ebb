@@ -1,5 +1,7 @@
+import AppKit
 import EbbCore
 import Foundation
+import SwiftUI
 import Testing
 @testable import EbbDesktop
 
@@ -240,6 +242,79 @@ struct CleanupAnnotationTests {
             #expect(store.reviewPlan == prepared && store.selectedFindings == checked)
             #expect(await transport.writes(token) == ["plans"])
         }
+    }
+
+    @Test(arguments: [false, true]) func cancelledPreparationRetainsTheDraftAndItsList(dark: Bool) async throws {
+        try await fixture { store, _, token, _ in
+            let transport = ReviewFixtureTransport.shared
+            let reviewable = store.findings.first(where: \.canReview)
+            let finding = try #require(reviewable)
+            let client = try #require(store.client)
+            store.acceptCleanupFindings(.init(findings: store.findings, scanId: store.status?.last?.id), includesIgnored: false)
+            store.selectedFindings = [finding.id]
+            store.supportsReviewLifecycle = true
+            let prepared = Plan(id: "cancelled-cleanup", created: "", expires: "2099-01-01T00:00:00Z", source: "ui")
+            await transport.respondWith(token, method: "POST", path: "/plans", data: try JSONEncoder().encode(prepared))
+            let scope = store.cleanupReviewScope
+            let (host, window) = AppLibraryFixture.mount(FindingsView(store: store).environment(\.colorScheme, dark ? .dark : .light)
+                .buttonStyle(EbbButtonStyle()).background(EbbTheme.paper), size: CGSize(width: 1000, height: 704),
+                appearance: NSAppearance(named: dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let outline = try #require(AppLibraryFixture.views(host).compactMap { $0 as? CleanupOutlineView }.first)
+            let scroll = try #require(outline.enclosingScrollView)
+            let frame = scroll.convert(scroll.bounds, to: host)
+            let gate = await transport.hold(token, endpoint: "plans")
+            let request = Task {
+                await store.prepareCleanupReview(.init([finding]), scope: scope, checkedIDs: [finding.id], on: client)
+            }
+            await gate.waitUntilHeld()
+            do {
+                let progress = try #require(store.currentCleanupReviewPreparation)
+                #expect(progress.itemCount == 1 && progress.itemTitle == finding.title)
+                store.cancelCleanupReviewPreparation(UUID())
+                #expect(store.currentCleanupReviewPreparation?.isCancelling == false)
+                host.layoutSubtreeIfNeeded()
+                let checking = ["Checking 1 cleanup item", "Cancel", "All files", "Options"]
+                let ready = try RenderedViewText.frames(in: host, labels: checking)
+                for label in checking { #expect(ready[label] != nil) }
+                let categories = try #require(AppLibraryFixture.views(host).compactMap { $0 as? NSSegmentedControl }.first { $0.segmentCount == 4 })
+                #expect(categories.convert(categories.bounds, to: host).minX >= 20)
+                if let options = ready["Options"] { #expect(options.maxX <= host.bounds.maxX - 24) }
+                #expect(scroll.convert(scroll.bounds, to: host) == frame)
+                try captureCleanupPreparation(host, dark: dark, state: "checking")
+
+                store.cancelCleanupReviewPreparation(progress.draft.id)
+                host.layoutSubtreeIfNeeded()
+                #expect(store.currentCleanupReviewPreparation?.isCancelling == true && store.working)
+                let cancelled = try RenderedViewText.frames(in: host, labels: ["Cancelling review"])
+                #expect(cancelled["Cancelling review"] != nil)
+                #expect(scroll.convert(scroll.bounds, to: host) == frame)
+                try captureCleanupPreparation(host, dark: dark, state: "cancelling")
+            } catch {
+                await gate.release()
+                await request.value
+                throw error
+            }
+            store.reviews = [.init(plan: prepared)]
+            await gate.release()
+            await request.value
+            host.layoutSubtreeIfNeeded()
+            #expect(store.currentCleanupReviewPreparation == nil && !store.working)
+            #expect(store.selectedFindings == [finding.id] && store.reviewPlan == nil && store.reviews.isEmpty && store.error == nil)
+            #expect(await transport.requests(token).filter { $0.method == "POST" }.map(\.path) ==
+                ["/api/v1/plans", "/api/v1/plans/cancelled-cleanup/discard"])
+            #expect(AppLibraryFixture.views(host).contains { $0 === outline } && scroll.convert(scroll.bounds, to: host) == frame)
+        }
+    }
+
+    private func captureCleanupPreparation(_ host: NSView, dark: Bool, state: String) throws {
+        guard let directory = ProcessInfo.processInfo.environment["EBB_CLEANUP_PREPARATION_RENDER_DIR"] else { return }
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        let bytes = try #require(bitmap.representation(using: .png, properties: [:]))
+        let file = URL(fileURLWithPath: directory).appendingPathComponent("cleanup-\(state)-\(dark ? "dark" : "light").png")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try bytes.write(to: file)
     }
 
     @Test func failedRefreshRetainsTheRowsAndChecksUntilAReadSucceeds() async throws {

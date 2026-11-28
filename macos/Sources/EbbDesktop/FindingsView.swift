@@ -35,6 +35,11 @@ struct FindingsView: View {
         VStack(spacing: 0) {
             HStack(spacing: 20) {
                 EbbPageHeading(title: "Clean up", subtitle: subtitle(hasRows: !all.isEmpty))
+                if let preparation = store.currentCleanupReviewPreparation {
+                    CleanupReviewProgress(preparation: preparation) {
+                        store.cancelCleanupReviewPreparation(preparation.draft.id)
+                    }.frame(width: 298)
+                }
                 VStack(alignment: .trailing, spacing: 4) {
                     if pathRequest != nil {
                         Text(findingLocations ? "—" : listed.count.formatted()).font(EbbTheme.number)
@@ -157,7 +162,7 @@ struct FindingsView: View {
     @ViewBuilder private func filters(all: [FindingView], listed: [FindingView], scope: CleanupReviewScope,
                                       findingLocations: Bool, canSelect: Bool) -> some View {
         let client = store.client
-        NativeSafetyPicker(selection: $state.safety).frame(width: 520, height: 24)
+        NativeSafetyPicker(selection: $state.safety).frame(minWidth: 360, maxWidth: 520).frame(height: 24)
         Spacer(minLength: 0)
         EbbSearchField(prompt: "Find item or path", text: $state.filter).frame(width: 220)
             .help("Search item names or enter a path such as Caches/Archive.")
@@ -253,5 +258,28 @@ struct FindingsView: View {
             if let finding = findings.first(where: { "finding:" + $0.id == key }) { return (key, .finding(finding)) }
         }
         return nil
+    }
+}
+
+private struct CleanupReviewProgress: View {
+    let preparation: CleanupReviewPreparation
+    let cancel: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ProgressView().controlSize(.small).frame(width: 16).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(preparation.title).font(EbbTheme.caption.weight(.semibold))
+                if let title = preparation.itemTitle {
+                    Text(title).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                        .lineLimit(1).truncationMode(.middle).help(title)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            Button("Cancel", action: cancel).controlSize(.small).fixedSize()
+                .disabled(preparation.isCancelling).accessibilityLabel("Cancel cleanup review")
+                .help("Close this request. Your selection stays checked.")
+        }
     }
 }
