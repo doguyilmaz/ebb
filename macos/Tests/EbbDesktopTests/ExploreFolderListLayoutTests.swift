@@ -114,6 +114,54 @@ final class ExploreFolderListLayoutTests: XCTestCase {
         XCTAssertEqual(restored, wide)
     }
 
+    func testResizingContentsKeepsTheFileAtTheTopOfTheViewport() async throws {
+        let entries = (1...249).map { index in
+            ["id": index, "name": "Render asset with original camera footage \(index).mov", "kind": 1,
+             "alloc": 1000, "unique": 1000, "files": 1] as [String: Any]
+        }
+        let data = try JSONSerialization.data(withJSONObject: ["path": "/SampleDisk", "root": [
+            "id": 0, "name": "SampleDisk", "kind": 0, "alloc": 249000, "unique": 249000,
+            "files": 249, "children": entries
+        ] as [String: Any]])
+        let slice = try JSONDecoder().decode(DiskSlice.self, from: data)
+        let store = try OverviewFixture.store(slice: slice)
+        store.slice = slice
+        let frame = CGRect(x: 0, y: 0, width: 520, height: 440)
+        let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        let host = NSHostingView(rootView: ScrollHarness(store: store))
+        host.frame = frame
+        window.contentView = host
+        defer { window.contentView = nil }
+
+        func resize(to width: CGFloat) async {
+            window.setContentSize(CGSize(width: width, height: 440))
+            window.layoutIfNeeded()
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            host.layoutSubtreeIfNeeded()
+        }
+
+        let row = 120
+        await resize(to: 520)
+        let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first)
+        let scroll = try XCTUnwrap(table.enclosingScrollView)
+        XCTAssertEqual(table.numberOfRows, entries.count)
+        let original = table.rect(ofRow: row)
+        let offset: CGFloat = 12
+        scroll.contentView.scroll(to: CGPoint(x: 0, y: original.minY + offset))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        XCTAssertEqual(scroll.documentVisibleRect.minY, original.minY + offset, accuracy: 1)
+
+        await resize(to: 292)
+        let wrapped = table.rect(ofRow: row)
+        XCTAssertGreaterThan(wrapped.height, original.height)
+        XCTAssertEqual(scroll.documentVisibleRect.minY, wrapped.minY + offset, accuracy: 1)
+
+        await resize(to: 520)
+        XCTAssertEqual(table.rect(ofRow: row), original)
+        XCTAssertEqual(scroll.documentVisibleRect.minY, original.minY + offset, accuracy: 1)
+    }
+
     func testOpeningAnotherMapKeepsEachFoldersOwnContentsSearch() async throws {
         let parent = try OverviewFixture.map(), path = parent.path + "/Projects"
         let child = try JSONDecoder().decode(DiskSlice.self, from: Data(#"""

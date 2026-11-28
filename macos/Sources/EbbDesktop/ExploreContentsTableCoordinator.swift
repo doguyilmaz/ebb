@@ -118,6 +118,7 @@ final class ExploreContentsTableCoordinator: NSObject, NSTableViewDataSource, NS
             }
         }
         guard !changed.isEmpty else { return }
+        if !replacingRows { scroll?.preserveTopTableRow() }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0
             table.noteHeightOfRows(withIndexesChanged: changed)
