@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct AppFileFilterBar: View {
@@ -5,6 +6,10 @@ struct AppFileFilterBar: View {
     @Binding var selection: Set<String>
     let inventory: AppFileInventory?
     let canSelect: Bool
+    @State private var showsSelection = false
+    @StateObject private var selectionInput = WindowKeyboardInput.State()
+
+    private var canChoose: Bool { canSelect && inventory?.removablePaths.isEmpty == false }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -13,29 +18,26 @@ struct AppFileFilterBar: View {
             Picker("Show app files", selection: $filter.scope) {
                 ForEach(AppFileScope.allCases) { Text($0.rawValue).tag($0) }
             }.labelsHidden().pickerStyle(.segmented).frame(width: 208)
-            Menu("Select…") {
-                if let inventory {
-                    if !inventory.applicationPaths.isEmpty {
-                        Button("App only") { selection = inventory.applicationPaths }
-                        if !inventory.resetPaths.isEmpty {
-                            Button("App and data") { selection = inventory.ordinarySelection }
+            Button {
+                guard canChoose else { return }
+                selectionInput.usesKeyboard = NSApp.currentEvent?.type == .keyDown || NSApp.currentEvent?.type == .keyUp
+                showsSelection.toggle()
+            } label: {
+                Label("Select…", systemImage: "checklist")
+            }.buttonStyle(EbbButtonStyle()).fixedSize().disabled(!canChoose)
+                .help("Choose files to check together before reviewing.")
+                .accessibilityIdentifier("apps.selection.open")
+                .popover(isPresented: $showsSelection, arrowEdge: .bottom) {
+                    if canChoose, let inventory {
+                        AppSelectionPanel(inventory: inventory, selection: selection, input: selectionInput) { preset in
+                            guard showsSelection, canChoose else { return }
+                            selection = preset?.paths(in: inventory) ?? []
+                            showsSelection = false
                         }
                     }
-                    if !inventory.resetPaths.isEmpty {
-                        Button("App data only") { selection = inventory.resetPaths }
-                    }
-                    if !inventory.cachePaths.isEmpty {
-                        Button("Caches only") { selection = inventory.cachePaths }
-                    }
-                    if !inventory.personalHistoryPaths.isEmpty {
-                        Button("Recent document history only") { selection = inventory.personalHistoryPaths }
-                    }
-                    Divider()
-                    Button("Deselect all") { selection = [] }.disabled(selection.isEmpty)
                 }
-            }.fixedSize().disabled(!canSelect || inventory?.removablePaths.isEmpty != false)
-                .help("Replace the selection across all file views. Choose helpers and browser connections in the list.")
         }.padding(.horizontal, AppWorkspaceMetrics.inset)
             .frame(height: AppWorkspaceMetrics.fileControlsHeight)
+            .onChange(of: canChoose) { if !$0 { showsSelection = false } }
     }
 }
