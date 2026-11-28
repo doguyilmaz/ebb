@@ -31,6 +31,9 @@ struct PlanAppReviewHeader: View {
         if applicationItem.blocked != nil {
             return ("App stays · removal blocked", "lock", EbbTheme.warning)
         }
+        if applicationItem.action.kind == "manual" {
+            return ("Finder removal required", "folder", EbbTheme.warning)
+        }
         if applicationItem.action.kind == "trash" {
             return ("The app moves to Trash", "trash", EbbTheme.warning)
         }
@@ -73,7 +76,7 @@ struct PlanAppReviewHeader: View {
                     .font(EbbTheme.caption.weight(.semibold))
                     .foregroundStyle(outcome.tint)
                     .fixedSize()
-                    .help(requiresFreshCheck ? outcome.title : applicationItem?.blocked ?? outcome.title)
+                    .help(requiresFreshCheck ? outcome.title : applicationItem?.blocked ?? applicationItem?.action.hint ?? outcome.title)
                 if !scope.outside.isEmpty {
                     HStack(spacing: 4) {
                         pageButton(.items, title: "Review items", count: itemCount)

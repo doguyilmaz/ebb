@@ -27,7 +27,7 @@ struct PlanItemPresentation {
         case "delete": return "Delete permanently"
         case "command": return "Run cleanup tool"
         case "empty-trash": return "Empty Trash permanently"
-        case "manual": return "Handle in its app"
+        case "manual": return "Manual action"
         default: return "Other action"
         }
     }

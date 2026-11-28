@@ -106,6 +106,7 @@ final class EbbStore: ObservableObject {
         set { operationHistory.operations = newValue }
     }
     @Published var reviews: [PendingReview] = []
+    var rejectedAppReviews: [String: Date] = [:]
     @Published var supportsReviewLifecycle = false
     @Published var showReviews = false
     @Published var reviewQueuePhase: ReviewQueuePhase = .unloaded
@@ -549,7 +550,7 @@ final class EbbStore: ObservableObject {
             showStoragePicker = true
             return
         }
-        busyAction = "Preparing cleanup…"
+        busyAction = request.appPaths == nil ? "Preparing cleanup…" : "Preparing app review…"
         defer { if self.client === client { busyAction = nil } }
         var allowsMissingRetainedPaths = false
         do {
@@ -594,12 +595,17 @@ final class EbbStore: ObservableObject {
             let ownsDuplicates = request.duplicates == nil || ownsDuplicateSelection()
             let agreesWithCopies = duplicateExpectation?.matches(prepared, allowsMissingRetainedPaths: allowsMissingRetainedPaths)
                 ?? (request.duplicates?.copyGroups == nil)
+            let agreesWithAppFiles = request.matchesSelectedApplicationFiles(in: prepared)
+            if !agreesWithAppFiles, self.client === client {
+                rejectPreparedAppReview(prepared)
+            }
             let locationAvailable = !usesSavedFiles || currentSavedLocationIssue == nil
             let ownsBrowseDetail = browseDetailReview?.owns(in: self) != false
             guard self.client === client, !Task.isCancelled, ownsBrowseScan, ownsFindingScan, ownsFolder, ownsDuplicates, agreesWithCopies, locationAvailable,
-                  ownsBrowseDetail, ownsAppReview(request, entry: appEntry) else {
-                if request.pathScanId != nil || request.findingScanId != nil || request.duplicates != nil || request.folderSearch != nil ||
-                    appEntry != nil || request.appInspection != nil || !locationAvailable {
+                  ownsBrowseDetail, agreesWithAppFiles, ownsAppReview(request, entry: appEntry) else {
+                let retire = request.pathScanId != nil || request.findingScanId != nil || request.duplicates != nil || request.folderSearch != nil ||
+                    appEntry != nil || request.appInspection != nil || !agreesWithAppFiles || !locationAvailable
+                if retire, agreesWithAppFiles || PlanRequest.isAddressableReviewID(prepared.id) {
                     // Retire a received review even if its presenter or
                     // connection was cancelled while the plan was being prepared.
                     await Task {
@@ -611,6 +617,9 @@ final class EbbStore: ObservableObject {
                 else if !ownsFindingScan, self.client === client, !Task.isCancelled { error = refreshFindingSelection }
                 else if !agreesWithCopies, self.client === client, !Task.isCancelled {
                     error = "The cleanup review didn’t match the selected copies. Select them again before reviewing."
+                }
+                else if !agreesWithAppFiles, self.client === client, !Task.isCancelled, ownsAppReview(request, entry: appEntry) {
+                    error = "The review returned different files or actions. Check your app selection and try again."
                 }
                 return
             }

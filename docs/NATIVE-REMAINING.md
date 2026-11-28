@@ -832,6 +832,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 4. Apps, removal and reference parity — open
 
+- [x] Build 759 verifies a prepared app review against the exact selected paths and Trash effect. A mismatching review is suppressed in the current desktop process even when discard fails. A manual-only bundle review identifies Finder permission and offers the exact location. Native tests and the signed helper verify current review and Left behind Trash/Undo. [Verification and captures](qa/native-app-selection-review-759.md).
+
 - [x] Build 756 retires changed application reviews and returns from the exact recorded installation to a fresh check. Reopened Left behind reviews retain local confirmation. The bundled helper refuses stale reopening, reapproval and replay after restoration. The native store reopens a separate review and restores its exact preference through the receipt. [Comparison and evidence](qa/native-app-review-retirement-756.md).
 
 - [x] Build 747 identifies the exact installation and app outcome above both review scopes. Data-only reviews for the same name on two disks show distinct bundle paths. Blocked removal and earlier installations have their own status. [Verification and comparison](qa/native-app-review-installation-747.md).

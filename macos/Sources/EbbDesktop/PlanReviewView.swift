@@ -8,6 +8,7 @@ struct PlanReviewView: View {
     let plan: Plan
     let approveOnly: Bool
     private let actions: PlanActionSummary
+    private let applicationItem: PlanItem?
     private let retainedApplication: String?
     private let locations: [Int: String]
     private let keeperLocation: String?
@@ -54,6 +55,9 @@ struct PlanReviewView: View {
         _savedLocationIssue = State(initialValue: store.currentSavedLocationIssue)
         expiration = plan.expirationDate
         actions = PlanActionSummary(plan: plan)
+        applicationItem = plan.appReview.flatMap { scope in
+            plan.items.first { $0.path.utf8.elementsEqual(scope.path.utf8) }
+        }
         retainedApplication = approveOnly ? nil : plan.retainedApplicationName
         locations = PlanReviewLocations.labels(for: plan.items, keeping: plan.duplicateKeepPaths)
         duplicateKeepers = plan.recordedDuplicateKeepers
@@ -66,6 +70,11 @@ struct PlanReviewView: View {
 
     private var appRemoval: Bool { plan.source == "native-apps" }
     private var appReset: Bool { plan.source == "native-app-reset" }
+    private var finderRemoval: PlanItem? {
+        guard !approveOnly, actions.runnableCount == 0, let applicationItem,
+              applicationItem.blocked == nil, applicationItem.action.kind == "manual" else { return nil }
+        return applicationItem
+    }
     private var approvedElsewhere: Bool { approveOnly && plan.approved }
     private var busy: Bool { running || discarding }
     private var reviewExpired: Bool { deadlineReached || (expiration ?? .distantPast) <= Date() }
@@ -191,7 +200,7 @@ struct PlanReviewView: View {
                 Group {
                     if !finished, !approveOnly, let scope = plan.appReview {
                         PlanAppReviewHeader(scope: scope,
-                            applicationItem: plan.items.first(where: { $0.path == scope.path }),
+                            applicationItem: applicationItem,
                             itemCount: plan.items.count, page: appReviewPage ?? .items,
                             unavailable: busy || readingDetails, focus: $appReviewFocused,
                             select: selectAppReviewPage, requiresFreshCheck: appReviewRejection != nil)
@@ -337,7 +346,10 @@ struct PlanReviewView: View {
                     Text(onlyTrash ? "These copies stay where they are. Open To Trash to review the copies that will move." :
                             "These copies stay where they are. Open In review to check the proposed actions.")
                 } else if readingAppLocations {
-                    Text("These locations stay in place. Return to Review items to confirm the proposed actions.")
+                    Text(actions.runnableCount == 0 ? "These locations stay in place. Return to Review items to see the app outcome." :
+                         "These locations stay in place. Return to Review items to confirm the proposed actions.")
+                } else if finderRemoval != nil {
+                    Text("The app stays installed. Finder can ask for the permission needed to remove it.")
                 } else if let note = actions.recoveryNote {
                     Text(note).foregroundStyle(actions.needsCaution ? EbbTheme.warning : EbbTheme.secondary)
                 } else {
@@ -346,7 +358,7 @@ struct PlanReviewView: View {
             }.font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                 .lineLimit(2).frame(height: 36, alignment: .leading)
 
-            if plan.needsApproval {
+            if plan.needsApproval && actions.runnableCount > 0 {
                 HStack(spacing: 10) {
                     if !finished && !approvedElsewhere {
                         Toggle(actions.acknowledgement, isOn: $confirmed)
@@ -373,7 +385,7 @@ struct PlanReviewView: View {
                     clearItemSearch(requiredForConfirmation: hidden.blocksConfirmation)
                 }
                 Spacer()
-                Button(finished || reviewExpired || appReviewRejection != nil ? "Close" : "Review later") { dismiss() }.disabled(busy)
+                Button(finished || reviewExpired || appReviewRejection != nil || finderRemoval != nil ? "Close" : "Review later") { dismiss() }.disabled(busy)
                 if let scope = plan.appReview, appReviewRejection != nil {
                     Button(scope.applicationMissing ? "Back to Left behind" : "Back to Apps") {
                         store.showApplicationFromReview(scope)
@@ -404,7 +416,13 @@ struct PlanReviewView: View {
                     }.buttonStyle(EbbButtonStyle(tone: .primary))
                         .disabled(store.client !== resultClient)
                 }
-                if !finished && !approvedElsewhere {
+                if let finderRemoval, !finished, !readingKeptLocations, appReviewRejection == nil, locationIssue == nil,
+                   !sourceChanged, !invalidReview, !reviewExpired {
+                    Button("Show app in Finder") { store.reveal(finderRemoval.path) }
+                        .buttonStyle(EbbButtonStyle(tone: .primary))
+                        .disabled(busy)
+                }
+                if !finished && !approvedElsewhere && actions.runnableCount > 0 {
                     if actions.movesToTrash && !approveOnly && !searchIsActive && !readingKeptLocations {
                         confirmButton(filter: filter).keyboardShortcut(.defaultAction)
                     } else {

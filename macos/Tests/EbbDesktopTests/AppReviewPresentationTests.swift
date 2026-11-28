@@ -158,9 +158,11 @@ final class AppReviewPresentationTests: XCTestCase {
                             appContext: .init(name: name, role: "data", relation: "container-metadata"))
         let bundle = PlanItem(path: app, bytes: 4096, safety: "caution", action: .init(kind: "trash"))
         let protected = PlanItem(path: app, safety: "caution", action: .init(kind: "trash"), blocked: "This app is protected.")
+        let manual = PlanItem(path: app, safety: "caution", action: .init(kind: "manual", hint: "macOS requires authorization."))
         for scheme in [ColorScheme.light, .dark] {
             for (item, outcome, missing) in [(data, "The app stays installed", false), (bundle, "The app moves to Trash", false),
-                                              (protected, "removal blocked", false), (data, "Earlier installation", true)] {
+                                              (protected, "removal blocked", false), (manual, "Finder removal required", false),
+                                              (data, "Earlier installation", true)] {
                 let scope = AppReviewScope(name: name, path: app, applicationMissing: missing, complete: false, outside: [kept])
                 let size = CGSize(width: 820, height: 502)
                 let plan = Plan(id: "scoped", created: "", expires: "2100-01-01T00:00:00Z", source: "native-apps",
@@ -169,9 +171,14 @@ final class AppReviewPresentationTests: XCTestCase {
                 let (host, window) = AppLibraryFixture.mount(view, size: size,
                     appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
                 defer { window.contentView = nil }
-                let labels = [outcome, "Partial check", "Review items", "Outside this review", "File and location"]
+                var labels = [outcome, "Partial check", "Review items", "Outside this review", "File and location"]
+                if item == manual { labels += ["Manual action", "The app stays installed.", "Show app in Finder", "Close"] }
                 let frames = try RenderedViewText.frames(in: host, labels: labels)
                 for label in labels { XCTAssertNotNil(frames[label], label) }
+                if item == manual {
+                    let inactive = ["I reviewed these items", "No actions to run", "Handle in its app"]
+                    XCTAssertTrue(try RenderedViewText.frames(in: host, labels: inactive).isEmpty)
+                }
                 if missing {
                     XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: ["Review files left behind"]).values.first)
                 }
@@ -181,11 +188,11 @@ final class AppReviewPresentationTests: XCTestCase {
                 XCTAssertTrue(host.isFlipped ? decision.maxY < outside.minY : decision.minY > outside.maxY)
                 let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.first)
                 XCTAssertLessThanOrEqual(try XCTUnwrap(scroll.documentView).bounds.height, scroll.contentView.bounds.height + 1)
-                if item == data, !missing, let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                if (item == data && !missing || item == manual), let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                     let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                     host.cacheDisplay(in: host.bounds, to: bitmap)
                     try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory)
-                        .appendingPathComponent("app-review-outside-\(scheme == .dark ? "dark" : "light").png"))
+                        .appendingPathComponent("app-review-\(item == manual ? "manual" : "outside")-\(scheme == .dark ? "dark" : "light").png"))
                 }
             }
         }

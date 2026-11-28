@@ -58,6 +58,12 @@ extension EbbStore {
         reviewQueuePhase = .unloaded
     }
 
+    func rejectPreparedAppReview(_ plan: Plan) {
+        rejectedAppReviews = rejectedAppReviews.filter { $0.value > Date() }
+        rejectedAppReviews[plan.id] = plan.expirationDate ?? Date().addingTimeInterval(600)
+        reviews.removeAll { $0.id == plan.id }
+    }
+
     func refreshReviews(clearActionError: Bool = false) async {
         guard !Task.isCancelled, let client else { return }
         let request = UUID(); reviewQueueReadID = request
@@ -70,8 +76,9 @@ extension EbbStore {
             }
         }
         do {
-            let current = try await fetchReviews(client)
+            let fetched = try await fetchReviews(client)
             guard !Task.isCancelled, self.client === client, reviewQueueReadID == request else { return }
+            let current = fetched.filter { rejectedAppReviews[$0.id] == nil }
             if reviews != current { reviews = current }
             reviewQueuePhase = .ready
         } catch {
@@ -82,7 +89,8 @@ extension EbbStore {
     }
 
     func openReview(_ review: PendingReview, owner: NSWindow? = nil) async {
-        guard !Task.isCancelled, let client, !working, owner == nil || reviewQueueOwner === owner else { return }
+        guard !Task.isCancelled, let client, !working, rejectedAppReviews[review.id] == nil,
+              owner == nil || reviewQueueOwner === owner else { return }
         busyAction = "Opening review…"
         reviewQueueError = nil
         defer { if self.client === client { busyAction = nil } }
@@ -90,7 +98,8 @@ extension EbbStore {
             let current: PendingReview
             if supportsReviewLifecycle { current = try await client.get("/reviews/\(review.id)") }
             else { current = PendingReview(plan: try await client.get("/plans/\(review.id)")) }
-            guard !Task.isCancelled, self.client === client, owner == nil || reviewQueueOwner === owner else { return }
+            guard !Task.isCancelled, self.client === client, rejectedAppReviews[current.id] == nil,
+                  owner == nil || reviewQueueOwner === owner else { return }
             guard current.canOpen else { throw PlanReviewError.busy }
             guard current.plan.isUnexpired else { throw PlanReviewError.unavailable }
             reviewOnly = current.approvalOnly
