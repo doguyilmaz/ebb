@@ -1006,6 +1006,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 5. Duplicate discovery and comparison — partial
 
+- [x] Build 854 makes the exact-copy details sheet editable as a review draft. The two paths and dates keep their columns during a keeper swap. The highlighted folder names distinguish copies with a common filename and directory suffix, and the footer counts the whole match. Signed photo and data replays leave the two visible paths in place and review only the third. [Verification and comparison](qa/native-duplicate-details-draft-854.md).
+
 - [x] Build 847 holds the current visual pair while filtering photo or PDF results. The results list can reveal the exact comparison again, and exact-copy search uses the file shown in the preview. [Comparison and verification](qa/native-visual-filter-847.md).
 
 - [x] Build 836 compares both full paths, exact local modification times and review roles in one sheet. The signed PNG, PDF and data-file replays retain the current workspace and verify the exact kept and reviewed paths, including a keeper swap. [Light and dark captures and review checks](qa/native-duplicate-file-details-836.md).

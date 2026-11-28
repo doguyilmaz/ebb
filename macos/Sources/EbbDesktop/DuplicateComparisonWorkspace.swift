@@ -112,8 +112,9 @@ struct DuplicateComparisonWorkspace: View {
                                 review: supportsCopyReview && !kept && !matchSkipped ? reviewBinding(copy.path, in: group, revision: revision) : nil,
                                 canChangeReview: canChangeReviewScope && !needsSearch, reveal: reveal, showDetails: {
                                     if revision == choices.resultRevision {
-                                        fileDetails = .init(id: group.id, kept: keeper, compared: other, bytes: group.size,
-                                                            disposition: comparedDisposition)
+                                        choices.focus(group)
+                                        fileDetails = .init(group: group, left: keeper, right: other, revision: revision,
+                                                            filter: choices.resultFilter, filterHit: filterHit)
                                     }
                                 }) {
                                     if revision == choices.resultRevision { choices.keep(copy.path, in: group, filterHit: filterHit) }
@@ -178,7 +179,9 @@ struct DuplicateComparisonWorkspace: View {
         }.frame(width: geometry.size.width, height: geometry.size.height, alignment: .leading)
             .modifier(StorageWorkspacePanel())
         }.sheet(item: $fileDetails) { selection in
-            DuplicateFileDetailsSheet(selection: selection) { fileDetails = nil }
+            DuplicateFileDetailsSheet(selection: selection, choices: choices,
+                                      canEditDraft: canChangeReviewScope && !updatingMatches,
+                                      supportsCopyReview: supportsCopyReview) { fileDetails = nil }
         }
         .onChange(of: choices.resultRevision) { _ in fileDetails = nil }
         .onChange(of: choices.previewChangedMatches) { changed in

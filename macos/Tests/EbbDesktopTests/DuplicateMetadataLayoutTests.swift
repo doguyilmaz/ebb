@@ -20,25 +20,45 @@ final class DuplicateMetadataLayoutTests: XCTestCase {
         XCTAssertEqual(DiskFormat.fileDate(kept.mtime), DiskFormat.fileDate(compared.mtime))
         XCTAssertNotEqual(keptTime, comparedTime)
         for dark in [false, true] {
-            let selection = DuplicateFileDetailsSheet.Selection(id: kept.path, kept: kept, compared: compared,
-                                                                 bytes: 4_000_000, disposition: .retained)
-            let view = DuplicateFileDetailsSheet(selection: selection, close: { XCTFail("The sheet closed during layout") })
+            let group = DuplicateGroup(size: 4_000_000, copies: [kept, compared])
+            let choices = DuplicateChoices()
+            choices.keep(kept.path, in: group)
+            choices.includeCopy(false, path: compared.path, in: group, revision: choices.resultRevision)
+            let selection = DuplicateFileDetailsSheet.Selection(group: group, left: kept, right: compared,
+                revision: choices.resultRevision, filter: choices.resultFilter, filterHit: nil)
+            let view = DuplicateFileDetailsSheet(selection: selection, choices: choices, canEditDraft: true,
+                                                 supportsCopyReview: true, close: { XCTFail("The sheet closed during layout") })
                 .buttonStyle(EbbButtonStyle()).environment(\.colorScheme, dark ? .dark : .light)
-            let size = CGSize(width: 760, height: 414)
+            let size = CGSize(width: 760, height: 446)
             let (host, window) = AppLibraryFixture.mount(view, size: size,
                 appearance: NSAppearance(named: dark ? .darkAqua : .aqua))
             defer { window.contentView = nil }
             let left = CGRect(origin: .zero, size: CGSize(width: size.width / 2, height: size.height))
             let right = left.offsetBy(dx: left.width, dy: 0)
             let lhs = try RenderedViewText.frames(in: host, labels: ["Kept copy", keptTime, "Final deliverables", "Copy location"], region: left)
-            let rhs = try RenderedViewText.frames(in: host, labels: ["Stays in place", comparedTime, "Backup", "Copy location"], region: right)
+            let rhs = try RenderedViewText.frames(in: host, labels: ["Stays in place", comparedTime, "Backup", "Copy location", "Keep this copy", "Review this copy"], region: right)
             for label in ["Kept copy", keptTime, "Final deliverables", "Copy location"] {
                 XCTAssertTrue(left.contains(try XCTUnwrap(lhs[label], label)))
             }
-            for label in ["Stays in place", comparedTime, "Backup", "Copy location"] {
+            for label in ["Stays in place", comparedTime, "Backup", "Copy location", "Keep this copy", "Review this copy"] {
                 XCTAssertTrue(right.contains(try XCTUnwrap(rhs[label], label)))
             }
-            XCTAssertEqual(try XCTUnwrap(lhs[keptTime]).midY, try XCTUnwrap(rhs[comparedTime]).midY, accuracy: 2)
+            XCTAssertEqual(try XCTUnwrap(lhs[keptTime]).midY, try XCTUnwrap(rhs[comparedTime]).midY, accuracy: 3)
+            selection.keep(compared, in: choices)
+            host.layoutSubtreeIfNeeded()
+            let updatedLeft = try RenderedViewText.frames(in: host, labels: [keptTime, "Selected for review", "Keep this copy"], region: left)
+            let updatedRight = try RenderedViewText.frames(in: host, labels: [comparedTime, "Kept copy", "Keep this copy"], region: right)
+            for (before, after) in [(lhs[keptTime], updatedLeft[keptTime]), (rhs[comparedTime], updatedRight[comparedTime])] {
+                let original = try XCTUnwrap(before)
+                let updated = try XCTUnwrap(after)
+                // OCR can vary by a few pixels when nearby controls change.
+                XCTAssertEqual(original.minX, updated.minX, accuracy: 2)
+                XCTAssertEqual(original.midY, updated.midY, accuracy: 3)
+            }
+            XCTAssertNotNil(updatedLeft["Selected for review"])
+            XCTAssertNotNil(updatedLeft["Keep this copy"])
+            XCTAssertNotNil(updatedRight["Kept copy"])
+            XCTAssertNil(updatedRight["Keep this copy"])
             if let directory = ProcessInfo.processInfo.environment["EBB_DUPLICATE_RENDER_DIR"] {
                 let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                 host.cacheDisplay(in: host.bounds, to: bitmap)
@@ -46,6 +66,33 @@ final class DuplicateMetadataLayoutTests: XCTestCase {
                     URL(fileURLWithPath: directory).appendingPathComponent("duplicate-file-details-\(dark ? "dark" : "light").png"))
             }
         }
+    }
+
+    func testDetailsDraftOnlyAcceptsThePairAndSearchThatOpenedIt() {
+        let left = DuplicateCopy(path: "/scan/North/Frame.dat", mtime: 3)
+        let right = DuplicateCopy(path: "/scan/South/Frame.dat", mtime: 2)
+        let third = DuplicateCopy(path: "/scan/Reserve/Frame.dat", mtime: 1)
+        let group = DuplicateGroup(size: 4096, copies: [left, right, third])
+        let choices = DuplicateChoices()
+        choices.keep(left.path, in: group)
+        choices.compare(right.path, in: group)
+        let selection = DuplicateFileDetailsSheet.Selection(group: group, left: left, right: right,
+            revision: choices.resultRevision, filter: choices.resultFilter, filterHit: nil)
+        selection.keep(third, in: choices)
+        XCTAssertEqual(choices.kept[group.id], left.path)
+        selection.keep(right, in: choices)
+        XCTAssertEqual(selection.currentPair(in: choices)?.kept.path, right.path)
+        selection.include(left, false, in: choices)
+        XCTAssertEqual(choices.leftCopies[group.id], [left.path])
+        choices.compare(third.path, in: group)
+        selection.keep(left, in: choices)
+        selection.include(left, true, in: choices)
+        XCTAssertNil(selection.currentPair(in: choices))
+        XCTAssertEqual(choices.kept[group.id], right.path)
+        XCTAssertEqual(choices.leftCopies[group.id], [left.path])
+        choices.compare(left.path, in: group)
+        choices.markPreviewChanged(in: group, revision: choices.resultRevision)
+        XCTAssertNil(selection.currentPair(in: choices))
     }
 
     func testOnlyTheExtraCopyPaintsACompleteSavingsLabelInsideItsPane() throws {
