@@ -19,7 +19,11 @@ func TestCleanupDirectoryReadsOnlyLocalMetadata(t *testing.T) {
 	if err := os.Symlink(t.TempDir(), filepath.Join(root, "External shortcut")); err != nil {
 		t.Fatal(err)
 	}
-	stamp, err := inspectionLocationStat(root)
+	physical, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stamp, err := inspectionLocationStat(physical)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +60,10 @@ func TestCleanupDirectoryReadsOnlyLocalMetadata(t *testing.T) {
 }
 
 func TestCleanupDirectoryRejectsReplacedReviewedFolder(t *testing.T) {
-	parent := t.TempDir()
+	parent, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	root := filepath.Join(parent, "reviewed")
 	if err := os.Mkdir(root, 0700); err != nil {
 		t.Fatal(err)
@@ -73,5 +80,69 @@ func TestCleanupDirectoryRejectsReplacedReviewedFolder(t *testing.T) {
 	})
 	if !errors.Is(err, syscall.ESTALE) {
 		t.Fatalf("a replaced folder was accepted: %v", err)
+	}
+}
+
+func TestCleanupDirectoryAcceptsMacOSPathSpellings(t *testing.T) {
+	fixture, err := os.MkdirTemp("/private/tmp", "ebb-review-alias-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(fixture) })
+	local := filepath.Join(fixture, "Checked folder")
+	if err := os.MkdirAll(filepath.Join(local, "Child"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	stamp, err := inspectionLocationStat(local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	short := filepath.Join("/tmp", filepath.Base(fixture), "Checked folder")
+	for _, path := range []string{local, short} {
+		if err := CheckCleanupDirectory(t.Context(), path, stamp.device, stamp.inode); err != nil {
+			t.Errorf("the same local folder was refused through %q: %v", path, err)
+		}
+	}
+}
+
+func TestCleanupDirectoryKeepsAliasesBoundToTheReviewedFolder(t *testing.T) {
+	parent, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := filepath.Join(parent, "original")
+	other := filepath.Join(parent, "other")
+	for _, folder := range []string{first, other} {
+		if err := os.MkdirAll(filepath.Join(folder, "Checked folder"), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	alias := filepath.Join(parent, "alias")
+	if err := os.Symlink(first, alias); err != nil {
+		t.Fatal(err)
+	}
+	stamp, err := inspectionLocationStat(filepath.Join(first, "Checked folder"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(alias, "Checked folder")
+	if err := CheckCleanupDirectory(t.Context(), root, stamp.device, stamp.inode); err != nil {
+		t.Errorf("unchanged parent alias was refused: %v", err)
+	}
+	err = checkCleanupDirectory(t.Context(), root, stamp.device, stamp.inode, func(context.Context, *os.File, *scratch, bool, func(DirectoryEntry) error) error {
+		if err := os.Remove(alias); err != nil {
+			return err
+		}
+		return os.Symlink(other, alias)
+	})
+	if !errors.Is(err, syscall.ESTALE) {
+		t.Fatalf("a changed parent location wasn't reported as stale: %v", err)
+	}
+	leaf := filepath.Join(parent, "Linked folder")
+	if err := os.Symlink(filepath.Join(first, "Checked folder"), leaf); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckCleanupDirectory(t.Context(), leaf, stamp.device, stamp.inode); err == nil {
+		t.Fatal("a linked leaf was accepted as a reviewed folder")
 	}
 }

@@ -29,12 +29,14 @@ func checkCleanupDirectory(ctx context.Context, path string, device, inode uint6
 	}
 	// Resolve mount aliases in the parent. The reviewed leaf and all child
 	// opens must remain directories and contain no symlink components.
-	parent, err := filepath.EvalSymlinks(filepath.Dir(path))
+	displayParent := filepath.Dir(path)
+	parent, err := filepath.EvalSymlinks(displayParent)
 	if err != nil {
 		return err
 	}
+	resolved := filepath.Join(parent, filepath.Base(path))
 	flags := openFlags | syscall.O_NONBLOCK
-	fd, err := unix.Open(filepath.Join(parent, filepath.Base(path)), flags, 0)
+	fd, err := unix.Open(resolved, flags, 0)
 	if err != nil {
 		return err
 	}
@@ -111,7 +113,7 @@ func checkCleanupDirectory(ctx context.Context, path string, device, inode uint6
 			return err
 		}
 	}
-	current, err := inspectionLocationStat(path)
+	current, err := inspectionLocationStat(resolved)
 	if err != nil {
 		return err
 	}
@@ -120,6 +122,17 @@ func checkCleanupDirectory(ctx context.Context, path string, device, inode uint6
 	}
 	if current.flags&sfDataless != 0 || current.extended&efIsSyncRoot != 0 {
 		return &os.PathError{Op: "check folder", Path: path, Err: ErrCleanupDirectorySynced}
+	}
+	// The metadata read must use the same no-follow path as the traversal.
+	// If the displayed parent was an alias, confirm it still leads there.
+	if parent != displayParent {
+		currentParent, err := filepath.EvalSymlinks(displayParent)
+		if err != nil {
+			return err
+		}
+		if currentParent != parent {
+			return syscall.ESTALE
+		}
 	}
 	return ctx.Err()
 }
