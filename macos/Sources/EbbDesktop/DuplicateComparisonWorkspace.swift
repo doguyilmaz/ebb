@@ -54,6 +54,8 @@ struct DuplicateComparisonWorkspace: View {
                 let showsOutline = !enlarged || !hasPreview
                 let canOpenExpandedCopies = enlarged && hasPreview
                 let showsExpandedCopies = canOpenExpandedCopies && choices.showingExpandedCopies
+                let compactTools = contentWidth < 680
+                let scopeWidth = min(290, contentWidth * 0.43)
                 let identityHeight: CGFloat = showLocations ? 158 : 99
                 let fixedHeight = 2 * inset + headingHeight + spacing + identityHeight + spacing + 20 + (showsOutline ? 8 : 0)
                 let rowHeight = DuplicateFilesOutline.comparisonRowHeight
@@ -119,17 +121,27 @@ struct DuplicateComparisonWorkspace: View {
                         if !showsOutline && canOpenExpandedCopies {
                             expandedCopiesButton(showing: showsExpandedCopies)
                         }
-                        if showsOutline || showsExpandedCopies {
-                            copyScopeMenu(total: group.copies.count, inReview: reviewCount)
+                        if showsOutline {
+                            copyScopePicker(total: group.copies.count, inReview: reviewCount)
+                                .frame(width: scopeWidth)
                         }
-                        Spacer()
+                        Spacer(minLength: 0)
                         if let filterPath = filterHit?.comparisonPath(keeping: keeper.path), filterPath != other.path {
-                            Button("Compare filter match") { choices.followFilter(in: group, revision: revision, filterHit: filterHit) }
+                            Button {
+                                choices.followFilter(in: group, revision: revision, filterHit: filterHit)
+                            } label: {
+                                if compactTools {
+                                    Image(systemName: "line.3.horizontal.decrease.circle").frame(width: 22, height: 22)
+                                } else {
+                                    Text("Compare filter match")
+                                }
+                            }
                                 .buttonStyle(.borderless).font(EbbTheme.caption).foregroundStyle(EbbTheme.tide)
-                                .fixedSize().disabled(updatingMatches).help(filterPath)
+                                .fixedSize().disabled(updatingMatches).help("Compare filter match · " + filterPath)
+                                .accessibilityLabel("Compare filter match")
                                 .accessibilityIdentifier("duplicates.compare-filter-match")
                         }
-                        DuplicateReviewToggle(choices: choices, group: group, enabled: canChangeReviewScope)
+                        DuplicateReviewToggle(choices: choices, group: group, enabled: canChangeReviewScope, compact: compactTools)
                         if extraCount > 1 {
                             DuplicateComparisonNavigation(subject: .extraCopy, position: pair.position, count: pair.extraCount) { forward in
                                 choices.stepComparison(in: group, forward: forward, revision: revision, filterHit: filterHit)
@@ -151,8 +163,11 @@ struct DuplicateComparisonWorkspace: View {
                                 .disabled(showsExpandedCopies)
                                 .accessibilityHidden(showsExpandedCopies)
                             if showsExpandedCopies {
-                                copiesOutline(group, compared: other.path, filter: copyList, reviewCount: reviewCount, revealOnMount: true)
-                                    .frame(width: contentWidth, height: previewHeight)
+                                VStack(alignment: .leading, spacing: 6) {
+                                    copyScopePicker(total: group.copies.count, inReview: reviewCount)
+                                        .frame(width: scopeWidth)
+                                    copiesOutline(group, compared: other.path, filter: copyList, reviewCount: reviewCount, revealOnMount: true)
+                                }.frame(width: contentWidth, height: previewHeight)
                             }
                         }.frame(width: contentWidth, height: previewHeight).padding(.top, spacing)
                     }
@@ -185,32 +200,8 @@ struct DuplicateComparisonWorkspace: View {
         })
     }
 
-    private func copyScopeMenu(total: Int, inReview: Int) -> some View {
-        let selected = choices.comparisonCopyScope
-        func count(for scope: DuplicateCopyListScope) -> Int {
-            switch scope {
-            case .all: total
-            case .inReview: inReview
-            case .staying: total - inReview
-            }
-        }
-        return Menu {
-            ForEach(DuplicateCopyListScope.allCases, id: \.self) { scope in
-                Button { choices.comparisonCopyScope = scope } label: {
-                    let title = "\(scope.title) · \(count(for: scope).formatted())"
-                    if selected == scope { Label(title, systemImage: "checkmark") }
-                    else { Text(title) }
-                }
-            }
-        } label: {
-            Text(selected == .all ? selected.title : "\(selected.title) · \(count(for: selected).formatted())")
-                .font(EbbTheme.body.weight(.semibold)).monospacedDigit()
-        }
-        .menuStyle(.borderlessButton).fixedSize()
-        .help("Show all copies, the copies included in review, or the copies staying in place.")
-        .accessibilityLabel("Copies shown")
-        .accessibilityValue("\(selected.title), \(count(for: selected).formatted())")
-        .accessibilityIdentifier("duplicates.copy-scope")
+    private func copyScopePicker(total: Int, inReview: Int) -> some View {
+        DuplicateCopyScopePicker(selection: $choices.comparisonCopyScope, total: total, inReview: inReview)
     }
 
     private func copiesOutline(_ group: DuplicateGroup, compared: String, filter: DuplicateCopyListFilter,

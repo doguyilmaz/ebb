@@ -378,7 +378,7 @@ final class DuplicateResultContinuityTests: XCTestCase {
                             XCTAssertTrue(host.bounds.contains(button.convert(button.bounds, to: host)))
                         }
                     }
-                    let labels = ["Kept copy", "Compare with", "Keep this", "All copies",
+                    let labels = ["Kept copy", "Compare with", "Keep this", "In review",
                                   reference ? "2 MB recoverable" : "4 MB recoverable"]
                     let painted = try RenderedViewText.frames(in: host, labels: labels)
                     for label in labels {
