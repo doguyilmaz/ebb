@@ -8,6 +8,7 @@ struct PlanReviewSummary: View {
     var jumpDisabled = false
     var unavailableActions: Set<PlanReviewAction> = []
     @FocusState private var focusedAction: PlanReviewAction?
+    @StateObject private var input = WindowKeyboardInput.State()
 
     var body: some View {
         HStack(spacing: 18) {
@@ -39,6 +40,9 @@ struct PlanReviewSummary: View {
         .padding(.horizontal, 16)
         .frame(height: 66)
         .modifier(StorageWorkspacePanel())
+        .background {
+            if jump != nil { WindowKeyboardInput(state: input).frame(width: 0, height: 0).accessibilityHidden(true) }
+        }
     }
 
     @ViewBuilder private func tallyView(_ tally: PlanReviewTally) -> some View {
@@ -48,8 +52,9 @@ struct PlanReviewSummary: View {
                 tallyLabel(tally, navigates: true)
                     .padding(.horizontal, 7).padding(.vertical, 3)
             }
-            .buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 6, focused: focusedAction == action))
+            .buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 6, focused: input.usesKeyboard && focusedAction == action))
             .focused($focusedAction, equals: action)
+            .modifier(QuietFocusStyle())
             .disabled(jumpDisabled || unavailableActions.contains(action))
             .accessibilityLabel(label)
             .accessibilityHint(unavailableActions.contains(action) ? "No matches in this group." : "Show these items in the list below.")

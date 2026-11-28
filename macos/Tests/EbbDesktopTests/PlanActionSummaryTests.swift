@@ -14,10 +14,10 @@ final class PlanActionSummaryTests: XCTestCase {
         let summary = PlanActionSummary(plan: plan)
         XCTAssertEqual(summary.runnableCount, 5)
         XCTAssertEqual(summary.tallies, [
-            .init(title: "To Trash", count: 1, action: .trash),
             .init(title: "Permanent deletion", count: 2, tone: .caution, action: .permanent),
             .init(title: "Cleanup tools", count: 1, tone: .caution, action: .tool),
             .init(title: "Other actions", count: 1, tone: .caution, action: .other),
+            .init(title: "To Trash", count: 1, action: .trash),
             .init(title: "Kept", count: 2, tone: .kept, action: .kept)
         ])
         XCTAssertEqual(summary.itemIndices, [.trash: [0], .permanent: [1, 2], .tool: [4], .other: [6], .kept: [3, 5]])

@@ -586,6 +586,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 1. UI and UX — open
 
+- [x] Build 810 shows permanent deletion and other actions without Undo first in mixed Cleanup reviews. The foreground pair verifies that the exact permanent path appears before scrolling, Tab draws the action shortcut focus, search still gates hidden permanent targets, and discard preserves the fixture. [Verification and comparison](qa/native-cleanup-review-priority-810.md).
+
 - [x] Build 809 shows the bulk selection scope before checking Cleanup findings. The native panel names the new checks, findings outside the current view and permanent or tool proposals. In both appearances the signed app prepares and discards the exact three-path mixed review, retains the checks and fixture data, and shows keyboard focus when Tab moves between choices. [Verification and comparison](qa/native-cleanup-selection-809.md).
 
 - [x] Build 753 uses the shared tide focus color on cleanup review Details without increasing the row height. A same-window pointer comparison verifies the visual change. Space opens the exact file evidence and Escape restores focus to the same row. [Verification and paired captures](qa/native-review-details-focus-753.md).

@@ -827,21 +827,22 @@ final class AppReviewPresentationTests: XCTestCase {
             for label in labels { XCTAssertNotNil(tops[label], label) }
             let tallyYs = try labels.prefix(5).map { try XCTUnwrap(tops[$0], $0).midY }
             for y in tallyYs { XCTAssertEqual(y, tallyYs[0], accuracy: 2) }
+            let ordered = try ["Permanent deletion", "Cleanup tools", "Other actions", "To Trash", "Kept"]
+                .map { try XCTUnwrap(tops[$0], $0).minX }
+            XCTAssertEqual(ordered, ordered.sorted())
             let consequences = ["1 item will be permanently deleted", "Newly trashed files are restorable and still use space",
                                 "ebb cannot undo permanent deletion", "Run 4 actions"]
-            let rows = try RenderedViewText.frames(in: host, labels: ["Move to Trash", "Delete permanently"] + consequences)
-            for (directory, action, effect) in [("Project North", "Move to Trash", "Restore from Trash"), ("Project South", "Delete permanently", "No Undo in ebb")] {
-                let action = try XCTUnwrap(rows[action], action)
-                let titleRegion = CGRect(x: 0, y: action.midY - 11, width: action.minX - 16, height: 22)
-                let titles = try RenderedViewText.frames(in: host, labels: ["Editing Studio.dmg"], region: titleRegion)
-                let filename = try XCTUnwrap(titles["Editing Studio.dmg"], directory)
-                XCTAssertEqual(filename.midY, action.midY, accuracy: 3)
-                XCTAssertLessThan(filename.maxX, action.minX)
-                let detailY = host.isFlipped ? action.maxY : action.minY - 26
-                let detailsRegion = CGRect(x: 0, y: detailY, width: size.width, height: 26)
-                let details = try RenderedViewText.frames(in: host, labels: [directory, effect], region: detailsRegion)
-                XCTAssertLessThan(try XCTUnwrap(details[directory], directory).maxX, try XCTUnwrap(details[effect], effect).minX)
-            }
+            let rows = try RenderedViewText.frames(in: host, labels: ["Delete permanently"] + consequences)
+            let action = try XCTUnwrap(rows["Delete permanently"])
+            let titleRegion = CGRect(x: 0, y: action.midY - 11, width: action.minX - 16, height: 22)
+            let titles = try RenderedViewText.frames(in: host, labels: ["Editing Studio.dmg"], region: titleRegion)
+            let filename = try XCTUnwrap(titles["Editing Studio.dmg"])
+            XCTAssertEqual(filename.midY, action.midY, accuracy: 3)
+            XCTAssertLessThan(filename.maxX, action.minX)
+            let detailY = host.isFlipped ? action.maxY : action.minY - 26
+            let detailsRegion = CGRect(x: 0, y: detailY, width: size.width, height: 26)
+            let details = try RenderedViewText.frames(in: host, labels: ["Project South", "No Undo in ebb"], region: detailsRegion)
+            XCTAssertLessThan(try XCTUnwrap(details["Project South"]).maxX, try XCTUnwrap(details["No Undo in ebb"]).minX)
             for label in consequences { XCTAssertNotNil(rows[label], label) }
             if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                 let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))

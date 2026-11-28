@@ -1,7 +1,8 @@
 import EbbCore
 
 enum PlanReviewAction: String, CaseIterable, Sendable {
-    case trash, permanent, tool, other, kept
+    // Presentation order only. Execution uses the original plan and indices.
+    case permanent, tool, other, trash, kept
 
     init(item: PlanItem) {
         if item.blocked != nil || item.action.kind == "manual" {

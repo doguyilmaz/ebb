@@ -122,6 +122,29 @@ final class PlanReviewSearchTests: XCTestCase {
         XCTAssertNil(restored["No matching files"])
     }
 
+    func testInitialReviewShowsThePermanentTargetEvenAfterHundredsOfTrashItemsInThePlan() throws {
+        let items = (0..<320).map {
+            PlanItem(path: "/Fixtures/Camera originals/Take-\($0).mov", bytes: 4096, safety: "caution", action: .init(kind: "trash"))
+        } + [
+            PlanItem(path: "/Fixtures/Generated Previews/Harbor cache", bytes: 4096, safety: "regenerable", action: .init(kind: "delete"))
+        ]
+        let plan = Plan(id: "large-mixed-review", created: "", expires: "2100-01-01T00:00:00Z", source: "ui",
+                        items: items, bytes: 1_314_816, needsApproval: true)
+        for name in [NSAppearance.Name.aqua, .darkAqua] {
+            let (host, window) = AppLibraryFixture.mount(PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false),
+                size: CGSize(width: 820, height: 640), appearance: NSAppearance(named: name))
+            defer { window.contentView = nil }
+            let frames = try RenderedViewText.frames(in: host, labels: ["Harbor cache", "Take-0.mov", "Delete permanently", "Run 321 actions"])
+            let permanent = try XCTUnwrap(frames["Harbor cache"], name.rawValue)
+            let trash = try XCTUnwrap(frames["Take-0.mov"], name.rawValue)
+            let action = try XCTUnwrap(frames["Delete permanently"])
+            XCTAssertEqual(permanent.midY, action.midY, accuracy: 3)
+            XCTAssertTrue(host.isFlipped ? permanent.maxY < trash.minY : permanent.minY > trash.maxY)
+            XCTAssertNotNil(frames["Run 321 actions"], name.rawValue)
+            XCTAssertEqual(PlanActionSummary(plan: plan).itemIndices[.permanent], [320])
+        }
+    }
+
     func testFilteredItemsKeepTheFullScopeAndFooterInPlace() async throws {
         let firstTitle = "Opening Shot.mov"
         let items = (0..<12).map { index in
