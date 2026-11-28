@@ -45,7 +45,7 @@ struct DashboardMapView: View {
                 let enter: (String) -> Void = { open($0, source: source) }
                 let contents: (String) -> Void = { showContents($0, source: source) }
                 let details: (String) -> Void = { inspect($0, root: root, source: source) }
-                let allowsFiles = { canNavigate(source) && store.currentSavedLocationIssue == nil }
+                let allowsFiles = { canNavigate(source) && store.canUseSavedLocation }
                 Group {
                     if expanded {
                         SunburstChart(root: root, base: snapshot.root, unique: false, age: false, now: DiskFormat.timestamp(snapshot.time), canGoUp: false, open: enter, cleanupSelection: $store.selectedPaths, inspect: details, escape: { store.expandedChart = nil }, showContents: contents, allowsLiveFileActions: allowsFiles)

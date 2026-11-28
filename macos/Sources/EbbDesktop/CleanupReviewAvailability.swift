@@ -6,10 +6,15 @@ enum CleanupReviewAvailability: Equatable {
     case needsRead
     case unconnected
     case locationUnavailable
+    case checkingLocation
 
     @MainActor init(store: EbbStore) {
         if store.currentSavedLocationIssue != nil {
             self = .locationUnavailable
+            return
+        }
+        if store.liveScan.checkingSavedLocation {
+            self = .checkingLocation
             return
         }
         if store.client == nil {
@@ -29,6 +34,7 @@ enum CleanupReviewAvailability: Equatable {
         switch self {
         case .busy: "Review paused"
         case .reading: "Reading items…"
+        case .checkingLocation: "Checking location…"
         default: nil
         }
     }
@@ -40,6 +46,7 @@ enum CleanupReviewAvailability: Equatable {
         case .busy: "Review is paused"
         case .reading, .needsRead: "Previous suggestions"
         case .unconnected, .locationUnavailable: "Saved suggestions"
+        case .checkingLocation: "Checking the scan location"
         }
     }
 
@@ -51,6 +58,7 @@ enum CleanupReviewAvailability: Equatable {
         case .reading, .needsRead: "Ebb needs the current list before it can check the affected files."
         case .unconnected: "Connect to check the affected files."
         case .locationUnavailable: "Choose a location and scan again to review these suggestions."
+        case .checkingLocation: "Your selection stays available while ebb verifies the location."
         }
     }
 }

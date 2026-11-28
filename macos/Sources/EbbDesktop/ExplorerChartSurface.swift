@@ -35,7 +35,7 @@ struct ExplorerChartSurface: View {
                     unique: unique, age: age, now: now, canGoUp: store.browseParentPath != nil, reduceMotion: reduceMotion,
                     interactionRevision: revision), open: open, cleanupSelection: cleanupSelection, inspect: inspect,
                     escape: escape, showContents: showContents, hoverLink: store.exploreState.mapHover,
-                    allowsLiveFileActions: { store.currentSavedLocationIssue == nil },
+                    allowsLiveFileActions: { store.canUseSavedLocation },
                     keyboardFocus: mapFocusRequest.map { request in { map in restoreFocus(request, on: map) } })
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity).disabled(!admitsInput)

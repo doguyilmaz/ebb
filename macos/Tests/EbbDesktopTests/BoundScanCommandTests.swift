@@ -627,7 +627,7 @@ struct BoundScanCommandTests {
     @Test func activationRechecksAProviderFolderWithoutMountEventsAndPreservesTheDraft() async throws {
         try await fixture { store, _, token in
             let transport = ReviewFixtureTransport.shared
-            store.engineCapabilities.insert("bound-scan-root-v1")
+            store.engineCapabilities.formUnion(["bound-scan-root-v1", "browse-review-scan-v1"])
             let saved = try #require(store.status?.last)
             let checked = saved.root + "/checked.txt"
             store.selectedPaths.insert(checked)
@@ -639,6 +639,14 @@ struct BoundScanCommandTests {
             store.revalidateSavedLocationOnActivation()
             let offline = try #require(store.savedLocationCheck)
             await gate.waitUntilHeld()
+            #expect(store.liveScan.checkingSavedLocation && !store.canUseSavedLocation)
+            #expect(store.currentSavedLocationIssue == nil)
+            #expect(!store.canReviewCleanupFindings)
+            #expect(CleanupReviewAvailability(store: store) == .checkingLocation)
+            await store.scanSavedLocation(full: true)
+            await store.plan(.init(paths: [checked], pathScanId: saved.id, source: "ui"))
+            store.togglePath(saved.root + "/newly-checked.txt")
+            #expect(store.selectedPaths == [checked] && !store.showStoragePicker)
             store.revalidateSavedLocationOnActivation()
             #expect(await transport.requests(token).count == 1)
             #expect(!offline.isCancelled)
@@ -674,7 +682,8 @@ struct BoundScanCommandTests {
                 data: Data(#"{"error":"Service temporarily unavailable"}"#.utf8))
             store.revalidateSavedLocationOnActivation()
             await (try #require(store.savedLocationCheck)).value
-            #expect(store.currentSavedLocationIssue == nil)
+            #expect(store.currentSavedLocationIssue == .unverified("/chosen"))
+            #expect(!store.canUseSavedLocation)
             #expect(store.error == nil)
 
             await transport.respondWith(token, method: "POST", path: "/storage/selection", status: 409,

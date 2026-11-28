@@ -16,7 +16,7 @@ extension EbbStore {
     }
 
     var canReviewCleanupFindings: Bool {
-        canAnnotateCleanupFindings && currentSavedLocationIssue == nil
+        canAnnotateCleanupFindings && canUseSavedLocation
     }
 
     var canAnnotateCleanupFindings: Bool {

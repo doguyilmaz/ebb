@@ -1,6 +1,8 @@
 enum SavedLocationIssue: Equatable {
     case unmounted(String)
     case searchFolderUnmounted(String)
+    case checking(String)
+    case unverified(String)
     case unavailable(String)
     case changed(String)
     case diagnosed(String, ScanLocationFailure)
@@ -17,7 +19,8 @@ enum SavedLocationIssue: Equatable {
 
     var root: String {
         switch self {
-        case .unmounted(let root), .searchFolderUnmounted(let root), .unavailable(let root), .changed(let root), .diagnosed(let root, _): root
+        case .unmounted(let root), .searchFolderUnmounted(let root), .checking(let root), .unverified(let root),
+             .unavailable(let root), .changed(let root), .diagnosed(let root, _): root
         }
     }
 
@@ -25,6 +28,8 @@ enum SavedLocationIssue: Equatable {
         switch self {
         case .unmounted: "Scan location disconnected"
         case .searchFolderUnmounted: "Search folder disconnected"
+        case .checking: "Checking scan location"
+        case .unverified: "Couldn’t verify the scan location"
         case .unavailable: "Scan location unavailable"
         case .changed: "Scan location changed"
         case .diagnosed(_, let failure): failure.title
@@ -38,6 +43,8 @@ enum SavedLocationIssue: Equatable {
 
     var recoveryAdvice: String? {
         if case .searchFolderUnmounted = self { return "Reconnect the disk and choose the folder again to prepare a new review." }
+        if case .checking = self { return "Wait for ebb to verify the original location." }
+        if case .unverified = self { return "Check the connection to the original location again." }
         switch failure {
         case .onlineOnly: return "Download this folder in Finder, then check its connection."
         case .identityUnavailable: return "Reconnect the original disk and check its connection, or choose another location."
@@ -47,8 +54,13 @@ enum SavedLocationIssue: Equatable {
 
     var canRecheck: Bool {
         switch self {
-        case .unmounted, .unavailable, .diagnosed: true
-        case .changed, .searchFolderUnmounted: false
+        case .unmounted, .unavailable, .unverified, .diagnosed: true
+        case .checking, .changed, .searchFolderUnmounted: false
         }
+    }
+
+    var isChecking: Bool {
+        if case .checking = self { return true }
+        return false
     }
 }

@@ -175,6 +175,43 @@ struct ReviewLifecycleTests {
         }
     }
 
+    @Test func verificationBetweenApprovalAndExecutionKeepsTheBoundReviewUnexecuted() async throws {
+        let location = Plan.ScanLocation(path: "/scan", identity: "bound-original")
+        try await fixture(scanLocation: location) { store, review, token in
+            let plan = review.plan
+            let saved = Meta(id: "scan", time: "", root: location.path, rootIdentity: location.identity)
+            store.status = Status(version: "0.8.570", scan: .init(running: false), last: saved,
+                defaultRoot: saved.root, fullDiskAccess: true, access: .init(kind: "app"), askAvailable: false, sandboxed: true)
+            store.engineCapabilities.insert("bound-scan-root-v1")
+            store.reviewPlan = plan
+            store.selectedPaths = ["/scan/kept.txt"]
+            let transport = ReviewFixtureTransport.shared
+            await transport.respondWith(token, method: "POST", path: "/storage/selection",
+                data: Data(#"{"path":"/scan","identity":"bound-original"}"#.utf8))
+            let approval = await transport.hold(token, endpoint: "approve")
+            let execution = Task { try await store.execute(plan, approveOnly: false) }
+            await approval.waitUntilHeld()
+            let verifying = await transport.hold(token, endpoint: "selection")
+            store.revalidateSavedLocationOnActivation()
+            let check = try #require(store.savedLocationCheck)
+            await verifying.waitUntilHeld()
+            await approval.release()
+            do {
+                _ = try await execution.value
+                Issue.record("Executed a bound review during location verification")
+            } catch PlanReviewError.location(let issue) { #expect(issue == .checking(saved.root)) }
+            #expect(await transport.writes(token) == ["approve"])
+            #expect(store.reviewPlan == plan && store.selectedPaths == ["/scan/kept.txt"])
+            #expect(store.status?.last == saved && store.currentSavedLocationIssue == nil)
+            let unrelated = Plan(id: "unrelated", created: "", expires: plan.expires, source: "native-apps")
+            #expect(store.reviewLocationIssue(for: unrelated, observedIssue: nil) == nil)
+            await verifying.release()
+            await check.value
+            #expect(store.reviewLocationIssue(for: plan, observedIssue: nil) == nil)
+            #expect(!store.liveScan.checkingSavedLocation)
+        }
+    }
+
     @Test func partialExecutionKeepsPendingSelectionsAndRemovesTheConsumedReview() async throws {
         let items = ["/scan/a.dmg", "/scan/b.dmg"].map { PlanItem(path: $0, safety: "caution", action: FindingAction(kind: "trash"), findingId: "both-files") }
         let result = PlanResult(planId: "owned-review", freed: 64, done: 1, unprocessed: 1, ops: [EbbCore.Operation(id: "owned-review-0", planId: "owned-review", path: items[0].path, action: "trash", time: "", bytes: 64, result: "done", trashUrl: "/scan/.Trash/a.dmg", logError: "disk full")])

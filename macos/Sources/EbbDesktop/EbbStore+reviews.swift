@@ -29,7 +29,7 @@ extension EbbStore {
         cleanupReviewPreparation = preparation
     }
 
-    func reviewLocationIssue(for plan: Plan, observedIssue: SavedLocationIssue?) -> SavedLocationIssue? {
+    func reviewLocationIssue(for plan: Plan, observedIssue: SavedLocationIssue?, checking: Bool? = nil) -> SavedLocationIssue? {
         if let folder = plan.folderLocation {
             let isSelectedFolder = duplicateChoices.independentFolder == folder && duplicateChoices.independentFolderDisconnected
             return disconnectedFolderReview == plan.id || isSelectedFolder ? .searchFolderUnmounted(folder) : nil
@@ -37,7 +37,8 @@ extension EbbStore {
         guard let source = plan.scanLocation else { return nil }
         guard let saved = status?.last else { return .unavailable(source.path) }
         guard saved.root == source.path, saved.rootIdentity == source.identity else { return .changed(source.path) }
-        return observedIssue?.root == saved.root ? observedIssue : nil
+        if observedIssue?.root == saved.root { return observedIssue }
+        return (checking ?? liveScan.checkingSavedLocation) ? .checking(saved.root) : nil
     }
 
     func finishReviewDismissal() {

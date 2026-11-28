@@ -132,10 +132,11 @@ final class ConnectionStartupTests: XCTestCase {
         let cases: [(Int, String, SavedLocationIssue?)] = [
             (200, #"{"path":"/SampleDisk","identity":"saved-identity"}"#, nil),
             (200, #"{"path":"/SampleDisk","identity":"replacement"}"#, .changed("/SampleDisk")),
-            (200, #"{"path":"/different","identity":"other"}"#, nil),
+            (200, #"{"path":"/different","identity":"other"}"#, .unverified("/SampleDisk")),
+            (200, #"{"path":"/SampleDisk","identity":""}"#, .unverified("/SampleDisk")),
             (409, #"{"code":"scan-location-changed","error":"Fixture disk was replaced"}"#, .changed("/SampleDisk")),
-            (503, #"{"error":"Fixture service is busy"}"#, nil),
-            (404, #"{"error":"Fixture uses an older route"}"#, nil),
+            (503, #"{"error":"Fixture service is busy"}"#, .unverified("/SampleDisk")),
+            (404, #"{"error":"Fixture uses an older route"}"#, .unverified("/SampleDisk")),
         ]
         for (response, payload, expected) in cases {
             try await fixture { store, _, token in

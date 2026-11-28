@@ -1037,6 +1037,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 6. Cloud and external storage — open
 
+- [x] Build 817 keeps bound scans and cleanup reviews paused during saved-location verification. The signed APFS replay retains the exact reviewed file across return to ebb, real detach and original remount. Inconclusive service responses stay distinct from measured disconnects. [Verification and comparison](qa/native-saved-location-admission-817.md).
+
 - [x] Build 808 adds native disk and cloud filters and revalidates a selected cloud folder or nonboot disk when the chooser returns to the foreground. The full bound identity survives the refresh. Signed local CloudStorage replays cover unchanged, replaced and missing locations with the same sheet size and fixture files. [Verification and provider limits](qa/native-storage-provider-return-808.md).
 
 - [x] Build 799 retires photo and PDF file actions when their search disk ejects. A real APFS disk-image replay preserves the comparison, requires separate explicit reselection for each mode and retains all four fixture hashes. [Screens, tests and limits](qa/native-visual-volume-disconnect-799.md).

@@ -301,7 +301,7 @@ struct ExploreView: View {
             }
         }, reveal: store.revealSavedPath, isUpdating: !fileResultsReady,
             showsRows: fileResultsReady || keepsEarlierFileFolder || state.directory.hasRetainedRows(for: query),
-            allowsLiveFileActions: { !recorded && !viewingSavedList && store.currentSavedLocationIssue == nil }, directoryQuery: query)
+            allowsLiveFileActions: { !recorded && !viewingSavedList && store.canUseSavedLocation }, directoryQuery: query)
             .disabled(!fileResultsReady)
             .overlay { fileListFeedback }
             .task(id: DirectoryTaskID(query: query, retry: directoryRetry)) {

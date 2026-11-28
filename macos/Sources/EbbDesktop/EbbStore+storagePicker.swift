@@ -36,6 +36,10 @@ extension EbbStore {
         return currentSavedLocationIssue != nil || liveScan.notice?.unavailableLocation == root
     }
 
+    var canUseSavedLocation: Bool {
+        !liveScan.checkingSavedLocation && currentSavedLocationIssue == nil
+    }
+
     func resetSavedLocationCheck(keeping issue: SavedLocationIssue? = nil) {
         savedLocationCheck?.cancel()
         savedLocationCheck = nil
@@ -54,27 +58,28 @@ extension EbbStore {
         guard client === owner, engineCapabilities.contains("bound-scan-root-v1"), let saved = status?.last,
               let identity = saved.rootIdentity, !identity.isEmpty else { return }
         savedLocationCheck?.cancel()
-        let recovering = earlierIssue != nil
         let earlierNotice = liveScan.notice
-        if liveScan.checkingSavedLocation != recovering { liveScan.checkingSavedLocation = recovering }
+        if !liveScan.checkingSavedLocation { liveScan.checkingSavedLocation = true }
         savedLocationCheck = Task { [weak self] in
             defer {
                 if !Task.isCancelled {
                     self?.savedLocationCheck = nil
-                    if recovering { self?.liveScan.checkingSavedLocation = false }
+                    self?.liveScan.checkingSavedLocation = false
                 }
             }
             let issue: SavedLocationIssue?
             do {
                 let request = StorageSelectionRequest(path: saved.root, expectedRootIdentity: identity, reportLocationReason: true)
                 let observed: StorageSelection = try await owner.post("/storage/selection", body: request, timeout: 12)
-                guard observed.path == saved.root, !observed.identity.isEmpty else { return }
-                issue = observed.identity == identity ? nil : .changed(saved.root)
+                if observed.path != saved.root || observed.identity.isEmpty {
+                    issue = .unverified(saved.root)
+                } else {
+                    issue = observed.identity == identity ? nil : .changed(saved.root)
+                }
             } catch EbbClientError.http(409, _, let code) {
-                guard let refusal = SavedLocationIssue(root: saved.root, checkCode: code) else { return }
-                issue = refusal
+                issue = SavedLocationIssue(root: saved.root, checkCode: code) ?? .unverified(saved.root)
             } catch {
-                return
+                issue = .unverified(saved.root)
             }
             // A detached disk or a replacement snapshot may have arrived while
             // the service was checking the original snapshot's metadata.
@@ -87,6 +92,7 @@ extension EbbStore {
                     if liveScan.notice?.unavailableLocation == saved.root { liveScan.notice = nil }
                     liveScan.savedLocationIssue = nil
                 } else if let issue, issue != earlierIssue {
+                    if case .unverified = issue { return }
                     // If metadata remains unreachable after an eject, keep the
                     // measured disconnect. A later specific diagnosis supersedes it.
                     if case .unmounted = earlierIssue, case .unavailable = issue { return }
@@ -172,7 +178,7 @@ extension EbbStore {
     }
 
     func scanSavedLocation(full: Bool) async {
-        guard !working, client != nil, !Task.isCancelled, let saved = status?.last else { return }
+        guard !working, !liveScan.checkingSavedLocation, client != nil, !Task.isCancelled, let saved = status?.last else { return }
         if savedLocationNeedsChoice {
             showStoragePicker = true
             return

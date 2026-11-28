@@ -26,6 +26,7 @@ struct PlanReviewView: View {
     @State private var expirationCheck = 0
     @State private var sourceChanged = false
     @State private var savedLocationIssue: SavedLocationIssue?
+    @State private var checkingSavedLocation: Bool
     @State private var execution: PlanExecutionOutcome?
     @State private var resultRows: PlanReviewResults?
     @State private var resultClient: EbbClient?
@@ -58,6 +59,7 @@ struct PlanReviewView: View {
         self.plan = plan
         self.approveOnly = approveOnly
         _savedLocationIssue = State(initialValue: store.currentSavedLocationIssue)
+        _checkingSavedLocation = State(initialValue: store.liveScan.checkingSavedLocation)
         expiration = plan.expirationDate
         actions = PlanActionSummary(plan: plan)
         applicationItem = plan.appReview.flatMap { scope in
@@ -85,7 +87,7 @@ struct PlanReviewView: View {
     private var reviewExpired: Bool { deadlineReached || (expiration ?? .distantPast) <= Date() }
     private var readingDetails: Bool { details != nil }
     private var locationIssue: SavedLocationIssue? {
-        store.reviewLocationIssue(for: plan, observedIssue: savedLocationIssue)
+        store.reviewLocationIssue(for: plan, observedIssue: savedLocationIssue, checking: checkingSavedLocation)
     }
     private var readingAppLocations: Bool { appReviewPage == .outside }
     private var readingKeptLocations: Bool { showingKeptCopies || readingAppLocations }
@@ -171,8 +173,9 @@ struct PlanReviewView: View {
             .onReceive(store.liveScan.$savedLocationIssue) { issue in
                 savedLocationIssue = issue
             }
+            .onReceive(store.liveScan.$checkingSavedLocation.removeDuplicates()) { checkingSavedLocation = $0 }
             .onChange(of: locationIssue) { issue in
-                if issue != nil { confirmed = false }
+                if let issue, !issue.isChecking { confirmed = false }
             }
             .onChange(of: duplicatePreviewChanged) { if $0 { confirmed = false } }
             .onReceive(NotificationCenter.default.publisher(for: .NSSystemClockDidChange).receive(on: DispatchQueue.main)) { _ in
@@ -406,7 +409,7 @@ struct PlanReviewView: View {
                         store.section = .duplicates
                         dismiss()
                     }.disabled(busy || store.working)
-                } else if locationIssue != nil && !finished {
+                } else if let locationIssue, !locationIssue.isChecking, !finished {
                     Button("Choose location…") {
                         store.reviewLocationOwner = store.client
                         dismiss()
@@ -687,6 +690,8 @@ struct PlanReviewView: View {
             execution = outcome
             resultClient = client
             finished = true
+        } catch PlanReviewError.location(let issue) where issue.isChecking {
+            // A check can start between the click and the store's next admission.
         } catch EbbClientError.http(_, let message, let code) where code == "app-inspection-changed" || code == "app-inspection-expired" {
             confirmed = false
             appReviewRejection = message

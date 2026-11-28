@@ -7,6 +7,7 @@ struct FindingsView: View {
     @ObservedObject private var state: FindingsState
     @StateObject private var loadingGate = DelayedLoadingGate()
     @State private var savedLocationIssue: SavedLocationIssue?
+    @State private var checkingSavedLocation: Bool
     @State private var showsSelectionOptions = false
     @StateObject private var selectionInput = WindowKeyboardInput.State()
 
@@ -14,6 +15,7 @@ struct FindingsView: View {
         self.store = store
         state = store.findingsState
         _savedLocationIssue = State(initialValue: store.currentSavedLocationIssue)
+        _checkingSavedLocation = State(initialValue: store.liveScan.checkingSavedLocation)
     }
 
     private var sourceIssue: SavedLocationIssue? {
@@ -34,7 +36,7 @@ struct FindingsView: View {
         let groups = CleanupGroup.grouped(listed)
         let inspected = inspection(groups: groups, findings: listed)
         let client = store.client
-        let availability = CleanupReviewAvailability(store: store)
+        let availability = checkingSavedLocation && sourceIssue == nil ? .checkingLocation : CleanupReviewAvailability(store: store)
         VStack(spacing: 0) {
             HStack(spacing: 20) {
                 EbbPageHeading(title: "Clean up", subtitle: subtitle(hasRows: !all.isEmpty))
@@ -127,6 +129,7 @@ struct FindingsView: View {
                 .padding(.bottom, StorageWorkspaceLayout.bottomInset)
         }.onChange(of: state.showIgnored) { _ in Task { await store.load(force: true) } }
             .onReceive(store.liveScan.$savedLocationIssue) { savedLocationIssue = $0 }
+            .onReceive(store.liveScan.$checkingSavedLocation.removeDuplicates()) { checkingSavedLocation = $0 }
             .task(id: pathRequest) { await state.searchLocations(pathRequest) }
             .onAppear { loadingGate.update(loading: store.loading) }
             .onChange(of: store.loading) { loadingGate.update(loading: $0) }

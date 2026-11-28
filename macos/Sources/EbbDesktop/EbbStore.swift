@@ -570,8 +570,8 @@ final class EbbStore: ObservableObject {
                 return
             }
         }
-        if usesSavedFiles, currentSavedLocationIssue != nil {
-            showStoragePicker = true
+        if usesSavedFiles, !canUseSavedLocation {
+            if currentSavedLocationIssue != nil { showStoragePicker = true }
             return
         }
         busyAction = request.appPaths == nil ? "Preparing cleanup…" : "Preparing app review…"
@@ -624,7 +624,7 @@ final class EbbStore: ObservableObject {
             if self.client === client, !agreesWithAppFiles || !ownsPresentedSelection {
                 rejectPreparedReview(prepared)
             }
-            let locationAvailable = !usesSavedFiles || currentSavedLocationIssue == nil
+            let locationAvailable = !usesSavedFiles || canUseSavedLocation
             guard self.client === client, !Task.isCancelled, ownsBrowseScan, ownsFindingScan, ownsFolder, ownsDuplicates, agreesWithCopies, locationAvailable,
                   ownsPresentedSelection, agreesWithAppFiles, ownsAppReview(request, entry: appEntry) else {
                 let retire = request.pathScanId != nil || request.findingScanId != nil || request.duplicates != nil || request.folderSearch != nil ||
@@ -809,7 +809,7 @@ final class EbbStore: ObservableObject {
     }
 
     func revealSavedPath(_ path: String) {
-        guard currentSavedLocationIssue == nil else { return }
+        guard canUseSavedLocation else { return }
         reveal(path)
     }
 
@@ -891,7 +891,7 @@ final class EbbStore: ObservableObject {
 
     func togglePath(_ path: String, isProtected: Bool = false) {
         if selectedPaths.contains(path) { selectedPaths.remove(path) }
-        else if !isProtected, currentSavedLocationIssue == nil { selectedPaths.insert(path) }
+        else if !isProtected, canUseSavedLocation { selectedPaths.insert(path) }
     }
 
     var cleanupSelection: PlanRequest {
