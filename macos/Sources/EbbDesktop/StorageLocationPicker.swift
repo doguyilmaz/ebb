@@ -47,6 +47,11 @@ struct StorageLocationPicker: View {
                 scanAttempt = nil
                 state.invalidate(); reload = UUID()
             }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                guard state.retireChecksAfterActivation(client: store.client) else { return }
+                scanAttempt = nil
+                reload = UUID()
+            }
             .onReceive(StorageVolumeEvent.publisher(in: NSWorkspace.shared.notificationCenter)) { event in
                 switch event {
                 case .unmounted(let mount):

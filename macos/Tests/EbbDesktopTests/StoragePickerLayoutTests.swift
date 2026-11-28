@@ -6,6 +6,50 @@ import XCTest
 
 @MainActor
 final class StoragePickerLayoutTests: XCTestCase {
+    func testSourceFilterRetiresHiddenSelectionAndKeepsTheFooterInPlace() async throws {
+        let catalog = try StoragePickerFixture.catalog(count: 24, cleanupProtected: true)
+        let disk = try XCTUnwrap(catalog.disks.last)
+        for scheme in [ColorScheme.light, .dark] {
+            var selected = StoragePickerSource.disk(disk).id as String?
+            let view = StoragePickerPanel(phase: .ready(catalog, legacy: false),
+                selectedID: Binding(get: { selected }, set: { selected = $0 }), checking: false,
+                actionMessage: nil, busy: false, refresh: {}, cancel: {}, chooseFolder: {},
+                chooseSyncedFolder: {}, scan: { XCTFail("Changing a filter must not start a scan") })
+                .environment(\.colorScheme, scheme)
+            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 740, height: 548),
+                appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let control = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSSegmentedControl }.first)
+            let action = try XCTUnwrap(control.action)
+            let labels = ["Studio Archive", "Cloud folder 1", "Where should we look", "Scan location", "Cancel"]
+            let before = try RenderedViewText.frames(in: host, labels: labels)
+            XCTAssertNotNil(before["Studio Archive"])
+            let frame = window.frame
+            control.selectedSegment = 2
+            XCTAssertTrue(NSApp.sendAction(action, to: control.target, from: control))
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+            host.layoutSubtreeIfNeeded()
+            let cloud = try RenderedViewText.frames(in: host, labels: labels)
+            XCTAssertNil(selected)
+            XCTAssertNil(cloud["Studio Archive"])
+            XCTAssertNotNil(cloud["Cloud folder 1"])
+            XCTAssertNotNil(cloud["Where should we look"])
+            XCTAssertEqual(window.frame, frame)
+            for action in ["Scan location", "Cancel"] {
+                XCTAssertEqual(try XCTUnwrap(before[action]).midY, try XCTUnwrap(cloud[action]).midY, accuracy: 2)
+            }
+
+            control.selectedSegment = 1
+            XCTAssertTrue(NSApp.sendAction(action, to: control.target, from: control))
+            host.layoutSubtreeIfNeeded()
+            let disks = try RenderedViewText.frames(in: host, labels: labels)
+            XCTAssertNotNil(disks["Studio Archive"])
+            XCTAssertNil(disks["Cloud folder 1"])
+            XCTAssertNil(selected)
+        }
+    }
+
     func testAnOpenPickerListsANewlyMountedDiskWithoutStartingAScan() async throws {
         let token = "ebb.storage-live-mount.\(UUID())"
         let transport = ReviewFixtureTransport.shared
@@ -148,7 +192,10 @@ final class StoragePickerLayoutTests: XCTestCase {
             let (host, window) = AppLibraryFixture.mount(panel(.loading), size: CGSize(width: 740, height: 548))
             window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
             defer { window.contentView = nil }
-            let reference = try RenderedViewText.frames(in: host, labels: ["Choose a scan location", "Choose folder", "Cancel"])
+            let stableLabels = ["Choose a scan location", "Cancel"]
+            let reference = try RenderedViewText.frames(in: host, labels: stableLabels)
+            let referenceFrames = try stableLabels.map { try XCTUnwrap(reference[$0]) }
+            let referenceTops = try RenderedHeadingPixels.topEdges(in: host, headings: referenceFrames, minimumContrast: 0.2)
             let size = host.fittingSize
             let variants: [(String, StoragePickerPhase, String?, Bool, Set<String>)] = [
                 ("empty", .ready(empty, legacy: false), nil, false, []),
@@ -167,10 +214,11 @@ final class StoragePickerLayoutTests: XCTestCase {
                 XCTAssertLessThanOrEqual(host.fittingSize.height, 548)
                 let frames = try RenderedViewText.frames(in: host, labels: ["Choose a scan location", "Choose folder", "Cancel", "Disk disconnected"])
                 if name == "ejected" { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames["Disk disconnected"]))) }
-                for label in ["Choose a scan location", "Cancel"] {
-                    let frame = try XCTUnwrap(frames[label], name + " " + label)
-                    XCTAssertTrue(host.bounds.contains(frame), name + " " + label)
-                    XCTAssertEqual(frame.minY, try XCTUnwrap(reference[label]).minY, accuracy: 2, name + " " + label)
+                let stableFrames = try stableLabels.map { try XCTUnwrap(frames[$0], name + " " + $0) }
+                let tops = try RenderedHeadingPixels.topEdges(in: host, headings: stableFrames, minimumContrast: 0.2)
+                for index in stableLabels.indices {
+                    XCTAssertTrue(host.bounds.contains(stableFrames[index]), name + " " + stableLabels[index])
+                    XCTAssertEqual(tops[index], referenceTops[index], accuracy: 2, name + " " + stableLabels[index])
                 }
                 for scroll in AppLibraryFixture.views(host).compactMap({ $0 as? NSScrollView }) {
                     XCTAssertTrue(host.bounds.insetBy(dx: -1, dy: -1).contains(scroll.convert(scroll.bounds, to: host)), name)

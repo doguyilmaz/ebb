@@ -12,7 +12,10 @@ final class StoragePickerState: ObservableObject {
     @Published private(set) var phase: StoragePickerPhase = .loading
     @Published var selectedID: String? {
         didSet {
-            if oldValue != selectedID { selectionRequest = UUID(); prepared = nil; checking = false; actionMessage = nil }
+            if oldValue != selectedID {
+                selectionRequest = UUID()
+                capturedSelection = nil; prepared = nil; checking = false; actionMessage = nil
+            }
         }
     }
     @Published private(set) var prepared: StorageSelection?
@@ -23,6 +26,9 @@ final class StoragePickerState: ObservableObject {
     @Published private(set) var unavailableIDs: Set<String> = []
     private var request = UUID()
     private var selectionRequest = UUID()
+    // Retain the selected root identity across list refreshes. The catalog's
+    // folder observation contains only a device and inode.
+    private var capturedSelection: StorageSelection?
     private var unmountedDuringRead: Set<String> = []
     private weak var sourceClient: EbbClient?
 
@@ -91,7 +97,8 @@ final class StoragePickerState: ObservableObject {
     private func verifySelection(client: EbbClient?, confirming original: StorageSelection?) async -> StorageSelection? {
         guard phase.canVerifySelection, !checking, !refreshing, let selected, selected.canScan,
               isListed(selected), let client, sourceClient === client else { return nil }
-        let expectedRoot = original?.identity ?? selected.rootIdentity
+        let binding = original ?? capturedSelection
+        let expectedRoot = binding?.identity ?? selected.rootIdentity
         let expectedObject = original?.objectIdentity ?? selected.objectIdentity
         let current = UUID(); selectionRequest = current
         checking = true; actionMessage = nil; prepared = nil
@@ -115,7 +122,8 @@ final class StoragePickerState: ObservableObject {
                 actionMessage = "This location couldn’t be verified. Update the background service, then refresh."
                 return nil
             }
-            let verified = original ?? captured
+            let verified = binding ?? captured
+            capturedSelection = verified
             prepared = verified
             return verified
         } catch {
@@ -171,6 +179,13 @@ final class StoragePickerState: ObservableObject {
         return true
     }
 
+    func retireChecksAfterActivation(client: EbbClient?) -> Bool {
+        guard let client, sourceClient === client, let selected else { return false }
+        if case .disk(let disk) = selected, disk.boot { return false }
+        retireChecksForRefresh()
+        return true
+    }
+
     func retireChecksForRefresh() {
         // Retire older reads and verification before the new SwiftUI task starts.
         request = UUID()
@@ -180,7 +195,10 @@ final class StoragePickerState: ObservableObject {
         refreshing = true
     }
 
-    func invalidate() { request = UUID(); selectionRequest = UUID(); checking = false; refreshing = false; prepared = nil }
+    func invalidate() {
+        request = UUID(); selectionRequest = UUID()
+        checking = false; refreshing = false; capturedSelection = nil; prepared = nil
+    }
 
     private func read(_ client: EbbClient) async throws -> StoragePickerPhase {
         do {

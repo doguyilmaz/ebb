@@ -73,12 +73,13 @@ final class StoragePickerStateTests: XCTestCase {
         XCTAssertEqual(requests.filter { $0.method == "GET" }.count, 1)
         let captures = requests.filter { $0.method == "POST" }
         XCTAssertEqual(captures.count, 2)
-        for capture in captures {
+        for (index, capture) in captures.enumerated() {
             let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: capture.body) as? [String: Any])
             XCTAssertEqual(body["path"] as? String, folder.path)
             XCTAssertEqual(body["expectedObjectIdentity"] as? String, folder.objectIdentity)
             XCTAssertEqual(body["reportLocationReason"] as? Bool, true)
-            XCTAssertEqual(body.count, 3)
+            XCTAssertEqual(body["expectedRootIdentity"] as? String, index == 0 ? nil : "mac1:1:2:0:fixture")
+            XCTAssertEqual(body.count, index == 0 ? 3 : 4)
         }
         let writes = await ReviewFixtureTransport.shared.writes(token)
         XCTAssertEqual(writes, ["selection", "selection"])
@@ -102,6 +103,89 @@ final class StoragePickerStateTests: XCTestCase {
             XCTAssertNil(path); XCTAssertEqual(readsBefore, readsAfter)
         }
         await ReviewFixtureTransport.shared.unregister(token)
+    }
+
+    func testActivationRetiresProviderChecksAndRequiresAChoiceAfterReplacement() async throws {
+        let token = "ebb.storage-active.\(UUID())"
+        let transport = ReviewFixtureTransport.shared
+        await transport.register(token, reviews: [])
+        await transport.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data())
+        let (client, session) = try client(token)
+        defer { session.invalidateAndCancel() }
+        let state = StoragePickerState()
+        await state.load(client: client)
+        XCTAssertFalse(state.retireChecksAfterActivation(client: client), "An unused chooser has no source to revalidate")
+        state.selectedID = state.phase.sources.first?.id
+        XCTAssertFalse(state.retireChecksAfterActivation(client: client), "The listed boot disk needs no extra activation read")
+
+        let folder = try XCTUnwrap(state.phase.sources.last)
+        state.selectedID = folder.id
+        let selection = try JSONSerialization.data(withJSONObject: [
+            "path": folder.path, "identity": "mac1:1:2:0:fixture", "objectIdentity": try XCTUnwrap(folder.objectIdentity)
+        ])
+        await transport.respondWith(token, method: "POST", path: "/storage/selection", data: selection)
+        await state.inspectSelection(client: client)
+        let attempt = try XCTUnwrap(state.scanAttempt(client: client))
+        XCTAssertTrue(state.retireChecksAfterActivation(client: client))
+        XCTAssertTrue(state.refreshing)
+        XCTAssertNil(state.preparedSelection(client: client))
+        let retired = await state.confirmSelection(attempt)
+        XCTAssertNil(retired)
+        await state.load(client: client)
+        await state.inspectSelection(client: client)
+        XCTAssertEqual(state.prepared, attempt.selection, "The same provider folder can be used after a fresh observation")
+
+        let gate = await transport.hold(token, endpoint: "selection")
+        let current = try XCTUnwrap(state.scanAttempt(client: client))
+        let confirmation = Task { await state.confirmSelection(current) }
+        await gate.waitUntilHeld()
+        XCTAssertTrue(state.retireChecksAfterActivation(client: client))
+        await transport.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data(identity: "new-object"))
+        await state.load(client: client)
+        await gate.release()
+        let late = await confirmation.value
+        XCTAssertNil(late)
+        XCTAssertNil(state.selectedID)
+        XCTAssertNil(state.preparedSelection(client: client))
+        XCTAssertEqual(state.actionMessage, "This location changed. Select it again after checking the details.")
+        let requests = await transport.requests(token)
+        XCTAssertEqual(requests.filter { $0.path == "/api/v1/storage/locations" }.count, 3)
+        XCTAssertTrue(requests.allSatisfy { $0.path.hasSuffix("/storage/locations") || $0.path.hasSuffix("/storage/selection") })
+        await transport.unregister(token)
+    }
+
+    func testActivationKeepsTheFullSelectedIdentityEvenWhenTheCatalogObjectStillMatches() async throws {
+        let token = "ebb.storage-binding-active.\(UUID())"
+        let transport = ReviewFixtureTransport.shared
+        await transport.register(token, reviews: [])
+        await transport.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data())
+        let (client, session) = try client(token)
+        defer { session.invalidateAndCancel() }
+        let state = StoragePickerState()
+        await state.load(client: client)
+        let folder = try XCTUnwrap(state.phase.sources.last)
+        let object = try XCTUnwrap(folder.objectIdentity)
+        func selection(_ identity: String) throws -> Data {
+            try JSONSerialization.data(withJSONObject: ["path": folder.path, "identity": identity, "objectIdentity": object])
+        }
+        state.selectedID = folder.id
+        let original = "mac1:1:2:0:original-volume"
+        await transport.respondWith(token, method: "POST", path: "/storage/selection", data: try selection(original))
+        await state.inspectSelection(client: client)
+        XCTAssertEqual(state.prepared?.identity, original)
+        XCTAssertTrue(state.retireChecksAfterActivation(client: client))
+        await state.load(client: client)
+        XCTAssertEqual(state.selected, folder)
+        await transport.respondWith(token, method: "POST", path: "/storage/selection", data: try selection("mac1:1:2:0:replacement-volume"))
+        await state.inspectSelection(client: client)
+        XCTAssertNil(state.selectedID)
+        XCTAssertNil(state.prepared)
+        let requests = await transport.requests(token)
+        let finalRead = try XCTUnwrap(requests.last)
+        let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: finalRead.body) as? [String: Any])
+        XCTAssertEqual(body["expectedRootIdentity"] as? String, original)
+        XCTAssertEqual(body["expectedObjectIdentity"] as? String, object)
+        await transport.unregister(token)
     }
 
     func testScanConfirmationUsesThePreparedRootAndRejectsAnUnexpectedReplacement() async throws {

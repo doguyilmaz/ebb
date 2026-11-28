@@ -1,6 +1,18 @@
+import EbbCore
 import SwiftUI
 
 struct StoragePickerPanel: View {
+    private enum Scope: String, CaseIterable {
+        case all = "All", disks = "Disks", cloud = "Cloud folders"
+
+        func includes(_ source: StoragePickerSource) -> Bool {
+            switch (self, source) {
+            case (.all, _), (.disks, .disk), (.cloud, .folder): true
+            default: false
+            }
+        }
+    }
+
     let phase: StoragePickerPhase
     @Binding var selectedID: String?
     let checking: Bool
@@ -16,8 +28,9 @@ struct StoragePickerPanel: View {
     var chooseSyncedFolder: (() -> Void)? = nil
     let scan: () -> Void
     @State var showingDetails = false
+    @State private var scope: Scope = .all
 
-    private var selected: StoragePickerSource? { phase.sources.first { $0.id == selectedID } }
+    private var selected: StoragePickerSource? { phase.sources.first { $0.id == selectedID && scope.includes($0) } }
     private var selectedAvailability: StoragePickerAvailability { selected.map(availability) ?? .listed }
 
     private var status: String {
@@ -81,31 +94,54 @@ struct StoragePickerPanel: View {
             .onChange(of: phase.hasDetails) { available in
                 if !available { showingDetails = false }
             }
+            .onChange(of: scope) { _ in
+                if selectedID != nil, selected == nil { selectedID = nil }
+            }
     }
 
     private var locations: some View {
         HStack(alignment: .top, spacing: 24) {
-            WorkspaceScrollView {
-                VStack(alignment: .leading, spacing: 4) {
-                    if let catalog = phase.catalog {
-                        if !catalog.disks.isEmpty {
-                            groupTitle("Disks")
-                            ForEach(catalog.disks) { disk in row(.disk(disk)) }
+            VStack(alignment: .leading, spacing: 10) {
+                Picker("Scan location type", selection: $scope) {
+                    ForEach(Scope.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }.pickerStyle(.segmented).labelsHidden().controlSize(.regular)
+                WorkspaceScrollView {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let catalog = phase.catalog {
+                            listedLocations(catalog)
+                        } else if case .loading = phase {
+                            placeholder("Reading locations…", symbol: "externaldrive")
+                        } else {
+                            placeholder("Locations unavailable", symbol: "externaldrive.badge.exclamationmark")
                         }
-                        if !catalog.folders.isEmpty {
-                            groupTitle("Cloud folder locations").padding(.top, catalog.disks.isEmpty ? 0 : 14)
-                            ForEach(catalog.folders, id: \.path) { folder in row(.folder(folder)) }
-                        }
-                        if catalog.disks.isEmpty && catalog.folders.isEmpty { placeholder("No locations reported", symbol: "folder") }
-                    } else if case .loading = phase {
-                        placeholder("Reading locations…", symbol: "externaldrive")
-                    } else {
-                        placeholder("Locations unavailable", symbol: "externaldrive.badge.exclamationmark")
-                    }
-                }.padding(.trailing, 6).frame(maxWidth: .infinity, alignment: .leading)
+                    }.padding(.trailing, 6).frame(maxWidth: .infinity, alignment: .leading)
+                }.id(scope)
             }.frame(width: 308)
             Rectangle().fill(EbbTheme.line).frame(width: 1)
             StoragePickerDetail(source: selected, availability: selectedAvailability)
+        }
+    }
+
+    @ViewBuilder private func listedLocations(_ catalog: StorageLocationCatalog) -> some View {
+        let disks = scope == .cloud ? [] : catalog.disks
+        let folders = scope == .disks ? [] : catalog.folders
+        if !disks.isEmpty {
+            if scope == .all { groupTitle("Disks") }
+            ForEach(disks) { disk in row(.disk(disk)) }
+        }
+        if !folders.isEmpty {
+            if scope == .all { groupTitle("Cloud folder locations").padding(.top, disks.isEmpty ? 0 : 14) }
+            ForEach(folders, id: \.path) { folder in row(.folder(folder)) }
+        }
+        if disks.isEmpty && folders.isEmpty {
+            switch scope {
+            case .all: placeholder("No locations reported", symbol: "folder")
+            case .disks: placeholder("No disks reported", symbol: "externaldrive")
+            case .cloud:
+                placeholder("No cloud folders found", symbol: "icloud",
+                            detail: chooseSyncedFolder == nil ? "You can still choose a local folder."
+                                : "Use Choose synced folder for a custom location with cleanup protection.")
+            }
         }
     }
 
@@ -121,11 +157,11 @@ struct StoragePickerPanel: View {
         source.availability(unmountedVolumes: unmountedVolumes, unavailableIDs: unavailableIDs)
     }
 
-    private func placeholder(_ title: String, symbol: String) -> some View {
+    private func placeholder(_ title: String, symbol: String, detail: String = "You can still choose a folder yourself.") -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Image(systemName: symbol).font(.system(size: 26)).foregroundStyle(EbbTheme.secondary)
             Text(title).font(.system(size: 14, weight: .medium))
-            Text("You can still choose a folder yourself.").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+            Text(detail).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
         }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
