@@ -274,12 +274,12 @@ struct CleanupAnnotationTests {
                 store.cancelCleanupReviewPreparation(UUID())
                 #expect(store.currentCleanupReviewPreparation?.isCancelling == false)
                 host.layoutSubtreeIfNeeded()
-                let checking = ["Checking 1 cleanup item", "Cancel", "All files", "Options"]
+                let checking = ["Checking 1 cleanup item", "Cancel", "All files", "Select"]
                 let ready = try RenderedViewText.frames(in: host, labels: checking)
                 for label in checking { #expect(ready[label] != nil) }
                 let categories = try #require(AppLibraryFixture.views(host).compactMap { $0 as? NSSegmentedControl }.first { $0.segmentCount == 4 })
                 #expect(categories.convert(categories.bounds, to: host).minX >= 20)
-                if let options = ready["Options"] { #expect(options.maxX <= host.bounds.maxX - 24) }
+                if let select = ready["Select"] { #expect(select.maxX <= host.bounds.maxX - 24) }
                 #expect(scroll.convert(scroll.bounds, to: host) == frame)
                 try captureCleanupPreparation(host, dark: dark, state: "checking")
 

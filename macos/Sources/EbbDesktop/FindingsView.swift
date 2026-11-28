@@ -1,3 +1,4 @@
+import AppKit
 import EbbCore
 import SwiftUI
 
@@ -6,6 +7,8 @@ struct FindingsView: View {
     @ObservedObject private var state: FindingsState
     @StateObject private var loadingGate = DelayedLoadingGate()
     @State private var savedLocationIssue: SavedLocationIssue?
+    @State private var showsSelectionOptions = false
+    @StateObject private var selectionInput = WindowKeyboardInput.State()
 
     init(store: EbbStore) {
         self.store = store
@@ -58,8 +61,7 @@ struct FindingsView: View {
                     Text("Checked items across all filters").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                     Spacer(minLength: 0)
                 } else {
-                    filters(all: all, listed: listed, scope: scope, findingLocations: findingLocations,
-                            canSelect: availability == .available)
+                    filters(all: all, listed: listed, scope: scope, findingLocations: findingLocations)
                 }
             }.frame(height: 32).padding(.horizontal, 24).padding(.bottom, 18)
             HStack(spacing: 0) {
@@ -160,7 +162,7 @@ struct FindingsView: View {
     }
 
     @ViewBuilder private func filters(all: [FindingView], listed: [FindingView], scope: CleanupReviewScope,
-                                      findingLocations: Bool, canSelect: Bool) -> some View {
+                                      findingLocations: Bool) -> some View {
         let client = store.client
         NativeSafetyPicker(selection: $state.safety).frame(minWidth: 360, maxWidth: 520).frame(height: 24)
         Spacer(minLength: 0)
@@ -175,22 +177,35 @@ struct FindingsView: View {
             Text(store.findingCategory.map(EbbCategory.title) ?? "All kinds").lineLimit(1).truncationMode(.tail).frame(width: 120, alignment: .leading)
         }.menuStyle(.borderlessButton).frame(width: 136)
             .help(store.findingCategory.map(EbbCategory.title) ?? "Filter by cleanup kind")
-        Menu {
-            Toggle("Show ignored", isOn: $state.showIgnored)
-            Divider()
-            Button(scope.locationQuery == nil ? "Select all shown" : "Select shown items") {
-                guard !findingLocations, scope == store.cleanupReviewScope, store.client === client,
-                      store.canReviewCleanupFindings, !store.working, !store.loading else { return }
-                store.selectedFindings.formUnion(listed.filter(\.canReview).map(\.id))
-            }.disabled(findingLocations || !canSelect)
-            Button("Select all app-generated items") {
-                guard scope == store.cleanupReviewScope, store.client === client,
-                      store.canReviewCleanupFindings, !store.working, !store.loading else { return }
-                store.selectedFindings.formUnion(store.findings.filter { $0.safety == "regenerable" && $0.canReview }.map(\.id))
-            }.disabled(!canSelect)
-            Button("Clear cleanup selection") { store.selectedFindings.removeAll() }
-        } label: { Text("Options") }
-            .menuStyle(.borderlessButton).frame(width: 80).help("Selection and ignored-item options").accessibilityLabel("Cleanup options")
+        Button {
+            selectionInput.forwardingWindow = NSApp.keyWindow
+            selectionInput.usesKeyboard = NSApp.currentEvent?.type == .keyDown || NSApp.currentEvent?.type == .keyUp
+            showsSelectionOptions.toggle()
+        } label: { Label("Select…", systemImage: "checklist") }
+            .buttonStyle(EbbButtonStyle(tone: .quiet)).fixedSize().frame(width: 80, alignment: .trailing)
+            .help("Check cleanup items together and see what each choice includes.")
+            .accessibilityIdentifier("cleanup.selection.open")
+            .onChange(of: showsSelectionOptions) { if !$0 { selectionInput.forwardingWindow = nil } }
+            .popover(isPresented: $showsSelectionOptions, arrowEdge: .bottom) {
+                let checked = store.selectedFindings
+                let visit = store.workspaceVisit
+                let choices = CleanupSelectionChoices(shown: listed, findings: store.findings, checked: checked,
+                                                      isFindingLocations: findingLocations)
+                CleanupSelectionPanel(choices: choices, availability: CleanupReviewAvailability(store: store),
+                                      showsIgnored: $state.showIgnored, input: selectionInput) { choice in
+                    guard showsSelectionOptions, store.section == .findings, store.workspaceVisit == visit,
+                          store.client === client, store.selectedFindings == checked else { return }
+                    if let choice {
+                        guard store.cleanupReviewScope == scope, CleanupReviewAvailability(store: store) == .available,
+                              let additions = choices[choice].additions, !additions.isEmpty else { return }
+                        store.selectedFindings.formUnion(additions)
+                    } else {
+                        store.selectedFindings.removeAll()
+                    }
+                    showsSelectionOptions = false
+                }
+                .onChange(of: state.showIgnored) { _ in showsSelectionOptions = false }
+            }
     }
 
     private func subtitle(hasRows: Bool) -> String {
