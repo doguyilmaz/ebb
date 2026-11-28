@@ -238,6 +238,9 @@ def run_owned(engine, scratch, owner, configuration_references=False):
                     check(context.get("name") == "Ebb Inspection Fixture" and context.get("role") == ("application" if item["path"] == str(app) else "data"), "review lost its selected-app context")
                     if item["path"] == str(registration):
                         check(context.get("relation") == "native-host" and context.get("browser") == "Google Chrome" and context.get("program") == str(executable), "review lost its exact browser connection")
+                    if item["path"] == str(launch_agent):
+                        check(context.get("serviceLabel") == "com.example.ebbInspectionFixture.helper" and context.get("program") == str(executable)
+                              and item["action"].get("unload") is True, "review lost its exact background helper or unload effect")
                     if item["path"] == str(container):
                         check(context.get("relation") == "container-metadata" and context.get("identifier") == "com.example.ebbInspectionFixture", "review lost its recorded container identity")
                     if item["path"] in {str(file) for file in history_lists}:

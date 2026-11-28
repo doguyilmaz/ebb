@@ -40,6 +40,69 @@ final class AppReviewPresentationTests: XCTestCase {
         XCTAssertEqual(presentation.detailFields.map(\.1), [item.path, "Harbor", program])
     }
 
+    func testBackgroundHelperReviewShowsItsIdentityAndFileOnlyRecovery() throws {
+        let app = "/Applications/Harbor Studio.app"
+        let program = app + "/Contents/MacOS/Sync Worker"
+        let path = "/SampleDisk/Library/LaunchAgents/worker.plist"
+        let label = "org.fixture.Harbor.Sync"
+        let context = AppReviewContext(name: "Harbor Studio", role: "data", relation: "identifier",
+                                       program: program, serviceLabel: label)
+        let warnings = [
+            "Stops the matching service if registered. Undo restores only the file.",
+            "This file moves to Trash only if the service is still unregistered."
+        ]
+        let legacy = Data(#"{"name":"Harbor Studio","role":"data","relation":"identifier"}"#.utf8)
+        XCTAssertNil(try JSONDecoder().decode(AppReviewContext.self, from: legacy).serviceLabel)
+        for (index, warning) in warnings.enumerated() {
+            let installed = index == 0
+            let item = PlanItem(path: path, bytes: 4096, safety: "caution", action: .init(kind: "trash", unload: installed),
+                                warnings: [warning], appContext: context)
+            let decoded = try JSONDecoder().decode(PlanItem.self, from: JSONEncoder().encode(item))
+            let presentation = PlanItemPresentation(item: decoded)
+            XCTAssertEqual(decoded, item)
+            XCTAssertEqual(presentation.title, "worker.plist")
+            XCTAssertEqual(presentation.relationship, "Background helper")
+            XCTAssertEqual(presentation.actionEffect, installed ? "Undo restores the file" : "Restore from Trash")
+            XCTAssertEqual(presentation.detailFields.map(\.1), [path, "Harbor Studio", label, program, warning])
+            let scope = AppReviewScope(name: "Harbor Studio", path: app, applicationMissing: !installed, complete: true)
+            let plan = Plan(id: "fixture", created: "2026-11-28T00:00:00Z", expires: "2100-01-01T00:00:00Z",
+                            source: "native-app-reset", items: [item], bytes: 4096, needsApproval: true, appReview: scope)
+            for scheme in [ColorScheme.light, .dark] {
+                let dark = scheme == .dark
+                let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+                let suffix = "\(installed ? "installed" : "earlier")-\(dark ? "dark" : "light")"
+                let review = PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false).environment(\.colorScheme, scheme)
+                let (host, window) = AppLibraryFixture.mount(review, size: CGSize(width: 820, height: 522), appearance: appearance)
+                defer { window.contentView = nil }
+                let headline = installed ? "The app stays installed" : "Earlier installation"
+                let condition = installed ? ["Stops the matching service", "Undo restores only the file"] : ["service is still unregistered"]
+                let labels = [headline, "Background helper", "worker.plist", "Move to Trash"] + condition
+                let visible = try RenderedViewText.frames(in: host, labels: labels)
+                for label in labels { XCTAssertNotNil(visible[label], "\(suffix): \(label)") }
+                let list = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.first)
+                XCTAssertLessThanOrEqual(try XCTUnwrap(list.documentView).bounds.height, list.contentView.bounds.height + 1, suffix)
+                try captureHelperReview(host, name: "helper-review-\(suffix)")
+
+                let (details, detailWindow) = AppLibraryFixture.mount(PlanItemDetails(item: decoded) {}
+                    .buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme), size: CGSize(width: 820, height: 365), appearance: appearance)
+                defer { detailWindow.contentView = nil }
+                let evidence = ["Service label", "Configured program", "Sync Worker", "Back to items"]
+                let fields = try RenderedViewText.frames(in: details, labels: evidence)
+                for label in evidence { XCTAssertNotNil(fields[label], "\(suffix): \(label)") }
+                try captureHelperReview(details, name: "helper-evidence-\(suffix)")
+            }
+        }
+    }
+
+    private func captureHelperReview(_ host: NSView, name: String) throws {
+        guard let directory = ProcessInfo.processInfo.environment["EBB_HELPER_REVIEW_RENDER_DIR"] else { return }
+        let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        let file = URL(fileURLWithPath: directory).appendingPathComponent(name + ".png")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: file)
+    }
+
     func testSourceLabelCannotClaimThatTheAppStaysWhenItemContextDisagrees() {
         func item(_ context: AppReviewContext?) -> PlanItem {
             PlanItem(path: "/SampleDisk/selected", safety: "caution", action: .init(kind: "trash"), appContext: context)

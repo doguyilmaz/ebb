@@ -16,6 +16,7 @@ struct RecordedAppFilePresentation {
 
     var relationship: String? {
         guard let context, context.role == "data" else { return nil }
+        if let label = context.serviceLabel, !label.isEmpty { return "Background helper" }
         switch context.relation {
         case "container-metadata": return "Documents and settings"
         case "native-host": return context.browser.flatMap { $0.isEmpty ? nil : $0 + " connection" } ?? "Browser connection"

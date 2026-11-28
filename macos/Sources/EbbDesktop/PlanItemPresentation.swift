@@ -35,7 +35,7 @@ struct PlanItemPresentation {
     var actionEffect: String {
         if item.blocked != nil { return "Left in place" }
         switch item.action.kind {
-        case "trash": return "Restore from Trash"
+        case "trash": return item.action.unload ? "Undo restores the file" : "Restore from Trash"
         case "delete", "command": return "No Undo in ebb"
         case "empty-trash": return "Existing contents · No Undo"
         case "manual": return "Left in place"
@@ -58,6 +58,10 @@ struct PlanItemPresentation {
             }
             if context.relation == "native-host", let program = context.program {
                 fields.append(("Connects to", program))
+            }
+            if let label = context.serviceLabel, !label.isEmpty {
+                fields.append(("Service label", label))
+                if let program = context.program { fields.append(("Configured program", program)) }
             }
         }
         if let reason = item.blocked { fields.append(("Kept because", reason)) }

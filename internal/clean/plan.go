@@ -361,7 +361,7 @@ func (p *Planner) appItems(name string, selected *[]string) ([]Item, error) {
 					return nil, errors.New("a leftover LaunchAgent needs an exact registration check")
 				}
 				it.Title = a.Name + " background helper"
-				it.Warnings = append(it.Warnings, "The service registration is checked again before moving this configuration to Trash.")
+				it.Warnings = append(it.Warnings, "This file moves to Trash only if the service is still unregistered.")
 			} else {
 				it.Title = a.Name + " background helper"
 				it.installedLaunchAgentCheck = a.InstalledLaunchAgentCheck(t.Path, p.Env)
@@ -369,7 +369,7 @@ func (p *Planner) appItems(name string, selected *[]string) ([]Item, error) {
 					it.Action = finding.Action{Kind: "manual", Hint: "Inspect this app in Apps to review its background helper before moving the configuration to Trash."}
 				} else {
 					it.Action.Unload = true
-					it.Warnings = append(it.Warnings, "ebb checks the service registration before moving this configuration to Trash. Undo restores the file.")
+					it.Warnings = append(it.Warnings, "Stops the matching service if registered. Undo restores only the file.")
 				}
 			}
 		}

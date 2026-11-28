@@ -69,6 +69,10 @@ system object (device and inode) the plan saw, regular-file metadata must still 
 list, case and symlink variants included) and its owner app must not be running. `GET /findings?ignored=1` also
 returns ignored findings, flagged.
 
+An app inspection's review items and operation records may include `appContext`. A verified
+background helper can carry `serviceLabel` and its recorded executable path in `program`.
+The private inspection proof and the reviewed action still determine what can run.
+
 Duplicate removal uses `duplicates: {resultTime, keepPaths}` with the exact saved search time and one copy to
 keep per selected group. It cannot be combined with paths, findings, a preset or app removal. The engine derives
 the extra copies from its own current result; every item needs approval and moves to Trash. Clients check the

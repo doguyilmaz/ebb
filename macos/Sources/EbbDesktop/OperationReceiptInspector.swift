@@ -210,7 +210,12 @@ struct OperationReceiptInspector: View {
                 if let context = receipt.operation.appContext {
                     detail("Recorded application", context.name)
                     if let identifier = context.identifier, !identifier.isEmpty { detail("Recorded identifier", identifier) }
-                    if let program = context.program, !program.isEmpty { detail("Recorded connection", program) }
+                    if let label = context.serviceLabel, !label.isEmpty {
+                        detail("Recorded service label", label)
+                        if let program = context.program, !program.isEmpty { detail("Recorded program", program) }
+                    } else if let program = context.program, !program.isEmpty {
+                        detail("Recorded connection", program)
+                    }
                 }
                 if let path = receipt.operation.trashUrl, !path.isEmpty { detail("Recorded Trash location", path) }
                 if let error = receipt.operation.error, !error.isEmpty { detail("Reported error", error) }

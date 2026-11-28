@@ -146,6 +146,14 @@ func checkInstalledLaunchAgentReview(t *testing.T, scenario string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if len(p.Items) != len(selection) {
+		t.Fatalf("expected an item for each selected path: %+v", p.Items)
+	}
+	if item := p.Items[0]; item.Path != configuration || item.AppContext == nil ||
+		item.AppContext.ServiceLabel != label || item.AppContext.Program != program || !item.Action.Unload ||
+		!slices.Contains(item.Warnings, "Stops the matching service if registered. Undo restores only the file.") {
+		t.Fatalf("review lost the helper identity or effects: %+v", item)
+	}
 	if _, err := a.Approve(p.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -158,6 +166,9 @@ func checkInstalledLaunchAgentReview(t *testing.T, scenario string) {
 	})
 	if err != nil || len(result.Ops) != len(selection) || result.Ops[0].Path != configuration {
 		t.Fatalf("review did not process the helper first: %+v %v", result, err)
+	}
+	if recorded := result.Ops[0].AppContext; recorded == nil || *recorded != *p.Items[0].AppContext {
+		t.Fatalf("operation lost the reviewed helper identity: %+v", recorded)
 	}
 	switch scenario {
 	case "stop-confirmed", "already-inactive", "successful-full-review":

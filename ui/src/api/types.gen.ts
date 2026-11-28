@@ -493,6 +493,7 @@ export interface AppReviewContext {
   identifier?: string;
   browser?: string;
   program?: string;
+  serviceLabel?: string;
 }
 
 export interface TrashReviewEntry {

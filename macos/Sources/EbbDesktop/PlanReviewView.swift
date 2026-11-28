@@ -128,7 +128,8 @@ struct PlanReviewView: View {
     }
     private var reviewHeight: CGFloat {
         let headings = groupsActions ? CGFloat(actions.tallies.count) * 28 : 0
-        let appEvidence: CGFloat = plan.appReview != nil && plan.items.count == 1 && !approveOnly ? 24 : 0
+        let singleAppItem = plan.appReview != nil && plan.items.count == 1 && !approveOnly
+        let appEvidence: CGFloat = !singleAppItem ? 0 : plan.items.first?.appContext?.serviceLabel == nil ? 24 : 44
         let appIdentity = plan.appReview != nil && !approveOnly ? titleContextHeight - 38 : 0
         return min(640, 340 + CGFloat(max(1, plan.items.count)) * 110 + headings + appEvidence + appIdentity)
     }

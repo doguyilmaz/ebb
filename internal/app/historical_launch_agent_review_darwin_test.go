@@ -151,6 +151,11 @@ func TestHistoricalLaunchAgentReviewUsesCurrentRegistrationAtTheTrashBoundary(t 
 				len(plan.Items) != len(selection) || plan.Items[len(selection)-1].Path != plist || plan.Items[len(selection)-1].Action.Unload {
 				t.Fatalf("expected a single guarded Trash review: %q %+v %v", visibleState, plan, err)
 			}
+			item := plan.Items[len(selection)-1]
+			if item.AppContext == nil || item.AppContext.ServiceLabel != label || item.AppContext.Program != program ||
+				len(item.Warnings) == 0 || item.Warnings[0] != "This file moves to Trash only if the service is still unregistered." {
+				t.Fatalf("review lost the earlier helper identity or its registration requirement: %+v", item)
+			}
 			if _, err = a.Execute(ctx, plan.ID, nil); !errors.Is(err, clean.ErrNeedsApproval) {
 				t.Fatalf("explicit approval was not enforced: %v", err)
 			}

@@ -29,6 +29,11 @@ func attachAppReviewContext(plan *clean.Plan, report apps.InspectionSummary) {
 			context.Browser = location.NativeHost.Browser
 			context.Program = location.NativeHost.Program
 		}
+		if agent := location.LaunchAgent; agent != nil && (agent.Match == "verified" || agent.Match == "verified-earlier") &&
+			agent.Scope == "" && agent.Label != "" && agent.TargetKind == "program" {
+			context.ServiceLabel = agent.Label
+			context.Program = agent.Target
+		}
 		item.AppContext = context
 	}
 }
