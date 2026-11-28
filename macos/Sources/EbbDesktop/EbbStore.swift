@@ -31,6 +31,7 @@ final class EbbStore: ObservableObject {
     @Published var section: SidebarSection = .overview {
         didSet {
             guard oldValue != section else { return }
+            if oldValue == .findings { cleanupVisit = UUID() }
             expandedChart = nil
             if exploreState.detailTarget != nil { exploreState.detailTarget = nil }
             if section != .explore {
@@ -46,6 +47,7 @@ final class EbbStore: ObservableObject {
             updateDisplayedSection()
         }
     }
+    private(set) var cleanupVisit = UUID()
     @Published private(set) var displayedSection: SidebarSection = .overview
     var sectionHoldNanoseconds: UInt64 = 300_000_000
     var sectionHoldTask: Task<Void, Never>?
@@ -106,7 +108,7 @@ final class EbbStore: ObservableObject {
         set { operationHistory.operations = newValue }
     }
     @Published var reviews: [PendingReview] = []
-    var rejectedAppReviews: [String: Date] = [:]
+    var rejectedPreparedReviews: [String: Date] = [:]
     @Published var supportsReviewLifecycle = false
     @Published var showReviews = false
     @Published var reviewQueuePhase: ReviewQueuePhase = .unloaded
@@ -519,9 +521,10 @@ final class EbbStore: ObservableObject {
     }
 
     func plan(_ request: PlanRequest, appEntry: ApplicationLibraryEntry? = nil, duplicateDraft: DuplicateReviewDraft? = nil,
-              duplicateExpectation: DuplicateReviewExpectation? = nil, browseDetailReview: BrowseDetailReview? = nil) async {
+              duplicateExpectation: DuplicateReviewExpectation? = nil, browseDetailReview: BrowseDetailReview? = nil,
+              cleanupReviewDraft: CleanupReviewDraft? = nil) async {
         guard !Task.isCancelled, let client, !working, ownsAppReview(request, entry: appEntry),
-              browseDetailReview?.owns(in: self) != false else { return }
+              browseDetailReview?.owns(in: self) != false, cleanupReviewDraft?.owns(in: self) != false else { return }
         let usesSavedFiles = request.folderSearch == nil && request.app == nil && request.appInspection == nil &&
             (request.duplicates != nil || !request.paths.isEmpty || !request.findingIds.isEmpty || request.preset != nil)
         let savedScanID = status?.last?.id
@@ -596,23 +599,24 @@ final class EbbStore: ObservableObject {
             let agreesWithCopies = duplicateExpectation?.matches(prepared, allowsMissingRetainedPaths: allowsMissingRetainedPaths)
                 ?? (request.duplicates?.copyGroups == nil)
             let agreesWithAppFiles = request.matchesSelectedApplicationFiles(in: prepared)
-            if !agreesWithAppFiles, self.client === client {
-                rejectPreparedAppReview(prepared)
+            let ownsCleanupDraft = cleanupReviewDraft?.owns(in: self) != false
+            if self.client === client, !agreesWithAppFiles || !ownsCleanupDraft {
+                rejectPreparedReview(prepared)
             }
             let locationAvailable = !usesSavedFiles || currentSavedLocationIssue == nil
             let ownsBrowseDetail = browseDetailReview?.owns(in: self) != false
             guard self.client === client, !Task.isCancelled, ownsBrowseScan, ownsFindingScan, ownsFolder, ownsDuplicates, agreesWithCopies, locationAvailable,
-                  ownsBrowseDetail, agreesWithAppFiles, ownsAppReview(request, entry: appEntry) else {
+                  ownsBrowseDetail, ownsCleanupDraft, agreesWithAppFiles, ownsAppReview(request, entry: appEntry) else {
                 let retire = request.pathScanId != nil || request.findingScanId != nil || request.duplicates != nil || request.folderSearch != nil ||
-                    appEntry != nil || request.appInspection != nil || !agreesWithAppFiles || !locationAvailable
-                if retire, agreesWithAppFiles || PlanRequest.isAddressableReviewID(prepared.id) {
+                    appEntry != nil || request.appInspection != nil || cleanupReviewDraft != nil || !agreesWithAppFiles || !locationAvailable
+                if retire, PlanRequest.isAddressableReviewID(prepared.id) {
                     // Retire a received review even if its presenter or
                     // connection was cancelled while the plan was being prepared.
                     await Task {
                         let _: EmptyResponse? = try? await client.post("/plans/\(prepared.id)/discard", timeout: 30)
                     }.value
                 }
-                guard ownsBrowseDetail else { return }
+                guard ownsBrowseDetail, ownsCleanupDraft else { return }
                 if !ownsBrowseScan, self.client === client, !Task.isCancelled { error = refreshBrowseSelection }
                 else if !ownsFindingScan, self.client === client, !Task.isCancelled { error = refreshFindingSelection }
                 else if !agreesWithCopies, self.client === client, !Task.isCancelled {
@@ -626,12 +630,12 @@ final class EbbStore: ObservableObject {
             reviewPlan = prepared
             reviews.removeAll { $0.id == prepared.id }
             reviews.append(PendingReview(plan: prepared))
-        } catch where browseDetailReview?.owns(in: self) == false {
+        } catch where browseDetailReview?.owns(in: self) == false || cleanupReviewDraft?.owns(in: self) == false {
             return
         } catch EbbClientError.http(_, let message, let code) where code == "finding-scan-changed" || code == "path-scan-changed" {
             guard self.client === client, !Task.isCancelled else { return }
             await refresh()
-            if self.client === client, !Task.isCancelled { error = message }
+            if self.client === client, !Task.isCancelled, cleanupReviewDraft?.isInWorkspace(self) != false { error = message }
         } catch EbbClientError.http(_, _, let code) where request.folderSearch != nil && ["folder-search-expired", "folder-duplicates-changed"].contains(code ?? "") {
             if self.client === client, !Task.isCancelled, duplicateRevision == duplicateChoices.resultRevision {
                 folderDuplicateSearch.invalidate(id: request.folderSearch); reviewPlan = nil

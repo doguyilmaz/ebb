@@ -64,7 +64,10 @@ final class FindingsState: ObservableObject {
         }
     }
     @Published var safety = "all"
-    @Published var inspectedKey: String?
+    @Published var inspectedKey: String? {
+        didSet { if inspectedKey != oldValue { inspectionID = UUID() } }
+    }
+    private(set) var inspectionID = UUID()
     @Published var inspectorPage: FindingInspectorPage = .overview
     @Published private var locationResult: LocationResult?
     private let searchPaths: @Sendable (CleanupPathSearchRequest) async throws -> Set<String>

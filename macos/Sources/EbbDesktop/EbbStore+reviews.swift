@@ -8,7 +8,8 @@ extension EbbStore {
               canReviewCleanupFindings, !working, !loading, !selection.isEmpty,
               checkedIDs == nil || checkedIDs == selectedFindings,
               inspectionKey == nil || inspectionKey == findingsState.inspectedKey else { return }
-        await plan(selection.request(scanID: scope.scanID))
+        let draft = CleanupReviewDraft(store: self, client: client, scope: scope, checkedIDs: checkedIDs, inspectionKey: inspectionKey)
+        await plan(selection.request(scanID: scope.scanID), cleanupReviewDraft: draft)
     }
 
     func reviewLocationIssue(for plan: Plan, observedIssue: SavedLocationIssue?) -> SavedLocationIssue? {
@@ -58,9 +59,9 @@ extension EbbStore {
         reviewQueuePhase = .unloaded
     }
 
-    func rejectPreparedAppReview(_ plan: Plan) {
-        rejectedAppReviews = rejectedAppReviews.filter { $0.value > Date() }
-        rejectedAppReviews[plan.id] = plan.expirationDate ?? Date().addingTimeInterval(600)
+    func rejectPreparedReview(_ plan: Plan) {
+        rejectedPreparedReviews = rejectedPreparedReviews.filter { $0.value > Date() }
+        rejectedPreparedReviews[plan.id] = plan.expirationDate ?? Date().addingTimeInterval(600)
         reviews.removeAll { $0.id == plan.id }
     }
 
@@ -78,7 +79,7 @@ extension EbbStore {
         do {
             let fetched = try await fetchReviews(client)
             guard !Task.isCancelled, self.client === client, reviewQueueReadID == request else { return }
-            let current = fetched.filter { rejectedAppReviews[$0.id] == nil }
+            let current = fetched.filter { rejectedPreparedReviews[$0.id] == nil }
             if reviews != current { reviews = current }
             reviewQueuePhase = .ready
         } catch {
@@ -89,7 +90,7 @@ extension EbbStore {
     }
 
     func openReview(_ review: PendingReview, owner: NSWindow? = nil) async {
-        guard !Task.isCancelled, let client, !working, rejectedAppReviews[review.id] == nil,
+        guard !Task.isCancelled, let client, !working, rejectedPreparedReviews[review.id] == nil,
               owner == nil || reviewQueueOwner === owner else { return }
         busyAction = "Opening review…"
         reviewQueueError = nil
@@ -98,7 +99,7 @@ extension EbbStore {
             let current: PendingReview
             if supportsReviewLifecycle { current = try await client.get("/reviews/\(review.id)") }
             else { current = PendingReview(plan: try await client.get("/plans/\(review.id)")) }
-            guard !Task.isCancelled, self.client === client, rejectedAppReviews[current.id] == nil,
+            guard !Task.isCancelled, self.client === client, rejectedPreparedReviews[current.id] == nil,
                   owner == nil || reviewQueueOwner === owner else { return }
             guard current.canOpen else { throw PlanReviewError.busy }
             guard current.plan.isUnexpired else { throw PlanReviewError.unavailable }

@@ -169,6 +169,79 @@ struct CleanupAnnotationTests {
         }
     }
 
+    @Test(arguments: ["clear", "legacy-clear", "leave-and-return", "inspect-and-return", "reread", "discard-failure"])
+    func aChangedCleanupDraftRetiresTheHeldReview(change: String) async throws {
+        try await fixture { store, _, token, _ in
+            let transport = ReviewFixtureTransport.shared
+            let finding = try #require(store.findings.first)
+            let client = try #require(store.client)
+            let scanID = change == "legacy-clear" ? nil : store.status?.last?.id
+            let findings = FindingsResponse(findings: store.findings, scanId: scanID)
+            store.acceptCleanupFindings(findings, includesIgnored: false)
+            store.selectedFindings = [finding.id]
+            let key = "finding:" + finding.id
+            store.findingsState.inspect(key)
+            store.supportsReviewLifecycle = true
+            let prepared = Plan(id: "held-cleanup", created: "", expires: "2099-01-01T00:00:00Z", source: "ui",
+                items: [.init(path: "/scan/retained.tmp", safety: "regenerable", action: .init(kind: "delete"), findingId: finding.id)])
+            await transport.respondWith(token, method: "POST", path: "/plans", data: try JSONEncoder().encode(prepared))
+            if change == "discard-failure" {
+                await transport.respondWith(token, method: "POST", path: "/plans/held-cleanup/discard", status: 503, data: Data())
+            }
+            let scope = store.cleanupReviewScope
+            let checked = change == "inspect-and-return" ? nil : store.selectedFindings
+            let inspection = change == "inspect-and-return" ? key : nil
+            let gate = await transport.hold(token, endpoint: "plans")
+            let request = Task {
+                await store.prepareCleanupReview(.init([finding]), scope: scope, checkedIDs: checked, inspectionKey: inspection, on: client)
+            }
+            await gate.waitUntilHeld()
+            switch change {
+            case "leave-and-return": store.section = .overview; store.section = .findings
+            case "inspect-and-return": store.findingsState.inspect(nil); store.findingsState.inspect(key)
+            case "reread": store.acceptCleanupFindings(findings, includesIgnored: false)
+            default: store.selectedFindings.removeAll()
+            }
+            // The helper can announce the pending review before its POST arrives.
+            store.reviews = [.init(plan: prepared)]
+            await gate.release()
+            await request.value
+            #expect(store.reviewPlan == nil && store.reviews.isEmpty && store.error == nil)
+            #expect(store.busyAction == nil)
+            let posts = await transport.requests(token).filter { $0.method == "POST" }
+            #expect(posts.map(\.path) == ["/api/v1/plans", "/api/v1/plans/held-cleanup/discard"])
+            let sent = try JSONDecoder().decode(PlanRequest.self, from: try #require(posts.first).body)
+            #expect(sent.findingIds == [finding.id] && sent.findingScanId == scanID)
+            if change == "discard-failure" {
+                await transport.respondWith(token, path: "/reviews", data: try JSONEncoder().encode(ReviewsResponse(reviews: [.init(plan: prepared)])))
+                await store.refreshReviews()
+                #expect(store.reviews.isEmpty)
+            }
+        }
+    }
+
+    @Test func aCheckedCleanupReviewSurvivesAFilterChangeAndKeepsItsExactDraft() async throws {
+        try await fixture { store, _, token, _ in
+            let transport = ReviewFixtureTransport.shared
+            let finding = try #require(store.findings.first)
+            let client = try #require(store.client)
+            store.acceptCleanupFindings(.init(findings: store.findings, scanId: store.status?.last?.id), includesIgnored: false)
+            store.selectedFindings = [finding.id]
+            let prepared = Plan(id: "filter-check", created: "", expires: "2099-01-01T00:00:00Z", source: "ui")
+            await transport.respondWith(token, method: "POST", path: "/plans", data: try JSONEncoder().encode(prepared))
+            let checked = store.selectedFindings
+            let scope = store.cleanupReviewScope
+            let gate = await transport.hold(token, endpoint: "plans")
+            let request = Task { await store.prepareCleanupReview(.init([finding]), scope: scope, checkedIDs: checked, on: client) }
+            await gate.waitUntilHeld()
+            store.findingsState.filter = "No matching items"
+            await gate.release()
+            await request.value
+            #expect(store.reviewPlan == prepared && store.selectedFindings == checked)
+            #expect(await transport.writes(token) == ["plans"])
+        }
+    }
+
     @Test func failedRefreshRetainsTheRowsAndChecksUntilAReadSucceeds() async throws {
         try await fixture { store, _, token, _ in
             await store.load(force: true)
