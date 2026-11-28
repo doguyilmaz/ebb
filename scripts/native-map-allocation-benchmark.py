@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare allocation reports after pointer and Accessibility navigation on macOS."""
+"""Compare navigation frames or allocation reports by input path on macOS."""
 
 import argparse
 import json
@@ -17,7 +17,10 @@ TOTALS = re.compile(r"(\d+) leaks? for (\d+) total leaked bytes")
 SCRIPT = Path(__file__).resolve()
 
 
-def read_snapshot(directory, name):
+def read_snapshot(directory, name, timing_only):
+    process = json.loads((directory / f"{name}.json").read_text())
+    if timing_only:
+        return {"process": process}
     report = (directory / f"{name}.txt").read_text()
     totals = TOTALS.search(report)
     if totals is None:
@@ -29,37 +32,44 @@ def read_snapshot(directory, name):
         "chartRetirementRoots": sum(count for count, stack in groups if "DiskMapNSView.retireAccessibility" in stack),
         "appKitElementTeardownRoots": sum(count for count, stack in groups if "[NSAccessibilityElement dealloc]" in stack),
         "stackLoggingWarning": "circular parent reference" in report,
-        "process": json.loads((directory / f"{name}.json").read_text()),
+        "process": process,
     }
 
 
-def collect(directory, output, mode, cycles):
+def collect(directory, output, mode, cycles, timing_only):
     lines = dict(line.split(" ", 1) for line in output.splitlines()
                  if line.startswith(("VISITS ", "ELAPSED ")))
     visits = lines.get("VISITS", "").split(",")
-    expected = ["Storage", "Storage"] if mode == "idle" else ["Browse", "Storage"]
-    if visits != expected * cycles:
+    expected = (["Storage", "Storage"] if mode == "idle" else ["Browse", "Storage"]) * cycles
+    if visits != expected:
         raise RuntimeError(f"Unverified destination in {mode} run")
     children = next((line.removeprefix("AX CHILDREN ") for line in output.splitlines() if line.startswith("AX CHILDREN ")), "")
     child_counts = [int(count) for count in children.split(",") if count]
     if mode == "ax-tree" and (len(child_counts) != len(visits) or min(child_counts) < 1):
         raise RuntimeError("Missing accessible chart branches")
-    snapshots = {name: read_snapshot(directory, name) for name in ("before", "after-first", "after", "helper")
+    snapshots = {name: read_snapshot(directory, name, timing_only) for name in ("before", "after-first", "after", "helper")
                  if (directory / f"{name}.json").exists()}
     if snapshots["before"]["process"]["start"] != snapshots["after"]["process"]["start"]:
         raise RuntimeError("Desktop process changed during the run")
-    return {"mode": mode, "roundTrips": cycles, "visibleDestinations": visits, "accessibleBranches": child_counts,
-            "elapsedSeconds": float(lines["ELAPSED"]), "snapshots": snapshots}
+    result = {"mode": mode, "roundTrips": cycles, "visibleDestinations": visits, "accessibleBranches": child_counts,
+              "elapsedSeconds": float(lines["ELAPSED"]), "snapshots": snapshots}
+    if timing_only:
+        timings = json.loads((directory / "visits.json").read_text())
+        if [step["destination"] for step in timings] != expected:
+            raise RuntimeError("Incomplete capture timing coverage")
+        result["captureTimings"] = timings
+    return result
 
 
-def measure(app, trials):
+def measure(app, trials, timing_only=False):
     shared = runpy.run_path(str(SCRIPT.with_name("native-launch-benchmark.py")))
     bundle_id = "com.doguyilmaz.ebb.allocationqa." + uuid.uuid4().hex
     with tempfile.TemporaryDirectory(prefix="ebb-map-allocation-") as directory:
         scratch = Path(directory).resolve()
         probe = scratch / "map-allocation-probe"
         shared["run_command"]("/usr/bin/xcrun", "swiftc", "-swift-version", "6", "-parse-as-library", "-O",
-                              SCRIPT.parent / "qa/native-map-allocation-probe.swift", "-o", probe, timeout=120)
+                              SCRIPT.parent / "qa/native-map-allocation-probe.swift",
+                              SCRIPT.parent / "qa/native-window-frames.swift", "-o", probe, timeout=120)
         try:
             staged, build = shared["stage_app"](app, scratch, bundle_id, ("wide",))
             home = scratch / "saved"
@@ -70,13 +80,15 @@ def measure(app, trials):
             for index, (mode, cycles) in enumerate(trials):
                 output = scratch / f"trial-{index}"
                 output.mkdir()
+                flags = ("--timing-only",) if timing_only else ()
                 capture = shared["run_command"](probe, staged, home, shared["available_port"](), scratch,
-                                                mode, str(cycles), output).decode()
+                                                mode, str(cycles), output, *flags).decode()
                 if shared["fingerprint"](fixture) != original:
                     raise RuntimeError("A generated file or saved snapshot changed")
-                results.append(collect(output, capture, mode, cycles))
+                results.append(collect(output, capture, mode, cycles, timing_only))
             return {"version": build["version"], "build": build["build"], "scannedFiles": build["scenarios"]["wide"]["files"],
-                    "sourceFingerprintChecked": True, "helperExitedAfterEachQuit": True, "runs": results}
+                    "sourceFingerprintChecked": True, "helperExitedAfterEachQuit": True,
+                    "allocationInstrumentation": not timing_only, "runs": results}
         finally:
             subprocess.run(["/usr/bin/defaults", "delete", bundle_id], capture_output=True, check=False)
 
@@ -96,6 +108,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("app", type=Path)
     parser.add_argument("--trial", type=trial, action="append", help="repeat to specify input path and round trips")
+    parser.add_argument("--timing-only", action="store_true", help="measure navigation frames and process counters without allocation instrumentation")
     args = parser.parse_args()
-    trials = args.trial or [("pointer", 20), ("ax", 20), ("idle", 20), ("ax", 20), ("pointer", 20)]
-    print(json.dumps(measure(args.app.resolve(strict=True), trials), indent=2))
+    if args.timing_only:
+        trials = args.trial or [("pointer", 8), ("ax", 8), ("ax", 8), ("pointer", 8)]
+        if any(mode not in {"pointer", "ax"} for mode, _ in trials):
+            parser.error("--timing-only requires pointer or ax trials")
+    else:
+        trials = args.trial or [("pointer", 20), ("ax", 20), ("idle", 20), ("ax", 20), ("pointer", 20)]
+    print(json.dumps(measure(args.app.resolve(strict=True), trials, args.timing_only), indent=2))

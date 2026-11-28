@@ -11,6 +11,13 @@ struct AllocationProbe {
         let rect: CGRect
     }
 
+    struct VisitTiming: Encodable {
+        let destination: String
+        let inputReturnedMS: Double
+        let materialChangesMS: [Double]
+        let frames: [WindowFrames.CapturedFrame]
+    }
+
     static func main() async {
         do { try await run() }
         catch {
@@ -23,7 +30,10 @@ struct AllocationProbe {
         _ = NSApplication.shared
         _ = NSScreen.screens
         let args = CommandLine.arguments
-        guard args.count == 8, ["pointer", "ax", "ax-tree", "idle"].contains(args[5]), let cycles = Int(args[6]), (1...20).contains(cycles) else { throw Failure.usage }
+        let timingOnly = args.count == 9 && args[8] == "--timing-only"
+        guard (args.count == 8 || timingOnly), ["pointer", "ax", "ax-tree", "idle"].contains(args[5]),
+              !timingOnly || ["pointer", "ax"].contains(args[5]), let cycles = Int(args[6]), (1...20).contains(cycles)
+        else { throw Failure.usage }
         let app = URL(fileURLWithPath: args[1]), home = URL(fileURLWithPath: args[2])
         let scratch = URL(fileURLWithPath: args[4]), mode = args[5], reportPath = URL(fileURLWithPath: args[7])
         let record = home.appendingPathComponent(".local/state/ebb/server.json")
@@ -32,8 +42,9 @@ struct AllocationProbe {
         guard !FileManager.default.fileExists(atPath: record.path) else { throw Failure.activeFixture }
         let settings = NSWorkspace.OpenConfiguration()
         settings.arguments = ["-ApplePersistenceIgnoreState", "YES"]
-        settings.environment = ["EBB_HOME": home.path, "EBB_SANDBOX": "1", "EBB_PORT": args[3],
-                                "TMPDIR": scratch.path, "MallocStackLogging": "lite"]
+        var environment = ["EBB_HOME": home.path, "EBB_SANDBOX": "1", "EBB_PORT": args[3], "TMPDIR": scratch.path]
+        if !timingOnly { environment["MallocStackLogging"] = "lite" }
+        settings.environment = environment
         settings.createsNewApplicationInstance = true
         settings.addsToRecentItems = false
         let process = try await NSWorkspace.shared.openApplication(at: app, configuration: settings)
@@ -61,36 +72,58 @@ struct AllocationProbe {
         let ax = mode.hasPrefix("ax") ? AXUIElementCreateApplication(pid) : nil
         if let ax { AXUIElementSetMessagingTimeout(ax, 0.25) }
 
-        try snap(pid: pid, name: "before", directory: reportPath)
+        let timing = timingOnly ? try await startTiming(filter: filter, capture: capture) : nil
+        defer {
+            if let timing { timing.stream.stopCapture(completionHandler: { _ in }) }
+        }
+        try snap(pid: pid, name: "before", directory: reportPath, observesAllocations: !timingOnly)
         var visited: [String] = []
         var chartChildren: [Int] = []
+        var visits: [VisitTiming] = []
         let started = ProcessInfo.processInfo.systemUptime
         for n in 1...cycles {
             for destination in ["Browse", "Storage"] {
+                let axTarget = try ax.map { try button(destination, app: $0) }
+                if let timing { try await timing.waitUntilQuiet() }
                 guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { throw Failure.foreground }
-                if let ax {
-                    try activate(destination, app: ax)
+                guard !timingOnly || windowBounds(window.windowID) == window.frame else { throw Failure.window }
+                let input = timingOnly ? mach_absolute_time() : 0
+                if let axTarget {
+                    guard AXUIElementPerformAction(axTarget, kAXPressAction as CFString) == .success else {
+                        throw Failure.trigger(destination)
+                    }
                 } else if let location = targets[destination] {
                     guard let bounds = windowBounds(window.windowID), bounds == window.frame, bounds.contains(location)
                     else { throw Failure.window }
                     try click(location)
                 }
-                try await Task.sleep(for: .milliseconds(375))
+                if let timing {
+                    let returned = mach_absolute_time()
+                    try await Task.sleep(for: .milliseconds(650))
+                    visits.append(try timing.visit(destination, input: input, returned: returned))
+                    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { throw Failure.foreground }
+                    guard windowBounds(window.windowID) == window.frame else { throw Failure.window }
+                } else {
+                    try await Task.sleep(for: .milliseconds(375))
+                }
                 let visible = mode == "idle" ? "Storage" : destination
                 _ = try await shown(visible, filter: filter, capture: capture)
                 visited.append(visible)
                 if let ax, mode == "ax-tree" { chartChildren.append(try observeChart(ax)) }
             }
             if n == min(5, cycles) && n != cycles {
-                try snap(pid: pid, name: "after-first", directory: reportPath)
+                try snap(pid: pid, name: "after-first", directory: reportPath, observesAllocations: !timingOnly)
             }
         }
         try await Task.sleep(for: .seconds(2))
-        try snap(pid: pid, name: "after", directory: reportPath)
-        try snap(pid: helper, name: "helper", directory: reportPath)
+        try snap(pid: pid, name: "after", directory: reportPath, observesAllocations: !timingOnly)
+        try snap(pid: helper, name: "helper", directory: reportPath, observesAllocations: !timingOnly)
         print("VISITS " + visited.joined(separator: ","))
         print("AX CHILDREN " + chartChildren.map(String.init).joined(separator: ","))
         print("ELAPSED " + String(ProcessInfo.processInfo.systemUptime - started))
+        if timingOnly {
+            try JSONEncoder().encode(visits).write(to: reportPath.appendingPathComponent("visits.json"))
+        }
         guard process.terminate() else { throw Failure.exit }
         let deadline = ProcessInfo.processInfo.systemUptime + 8
         while !process.isTerminated, ProcessInfo.processInfo.systemUptime < deadline {
@@ -98,6 +131,55 @@ struct AllocationProbe {
         }
         guard process.isTerminated, kill(helper, 0) == -1, errno == ESRCH,
               !FileManager.default.fileExists(atPath: record.path) else { throw Failure.exit }
+    }
+
+    @MainActor private struct Timing {
+        let stream: SCStream
+        let frames: WindowFrames
+        let millisecondsPerTick: Double
+        var quietTicks: UInt64 { UInt64(200 / millisecondsPerTick) }
+
+        func waitUntilQuiet() async throws {
+            let deadline = ContinuousClock.now + .seconds(3)
+            while !frames.isQuiet(since: mach_absolute_time() - quietTicks) {
+                guard ContinuousClock.now < deadline else { throw Failure.missing("quiet baseline") }
+                try await Task.sleep(for: .milliseconds(25))
+            }
+        }
+
+        func visit(_ destination: String, input: UInt64, returned: UInt64) throws -> VisitTiming {
+            let end = mach_absolute_time()
+            let collected = frames.drain()
+            let quietStart = input - quietTicks
+            guard let baseline = collected.last(where: { $0.tick < quietStart }),
+                  !collected.contains(where: { $0.tick >= quietStart && $0.tick < input && $0.signature != baseline.signature })
+            else { throw Failure.missing("baseline for " + destination) }
+            let after = collected.filter { $0.tick >= input && $0.tick <= end }
+            let changes = try WindowFrames.pixelChanges(after, from: baseline) {
+                Double($0 - input) * millisecondsPerTick
+            }
+            guard let material = changes?.changes.filter({ $0.pixelsAbove24 > 0 }), !material.isEmpty
+            else { throw Failure.missing("visible change for " + destination) }
+            return VisitTiming(destination: destination, inputReturnedMS: Double(returned - input) * millisecondsPerTick,
+                               materialChangesMS: material.map(\.inputOffsetMS),
+                               frames: WindowFrames.timeline(after, since: input, millisecondsPerTick: millisecondsPerTick))
+        }
+    }
+
+    private static func startTiming(filter: SCContentFilter, capture: SCStreamConfiguration) async throws -> Timing {
+        var timebase = mach_timebase_info_data_t()
+        guard mach_timebase_info(&timebase) == KERN_SUCCESS, timebase.numer > 0, timebase.denom > 0 else {
+            throw Failure.missing("monotonic clock")
+        }
+        capture.pixelFormat = kCVPixelFormatType_32BGRA
+        capture.minimumFrameInterval = CMTime(value: 1, timescale: 120)
+        capture.queueDepth = 6
+        let stream = SCStream(filter: filter, configuration: capture, delegate: nil)
+        let frames = WindowFrames(recordsPixels: true)
+        try stream.addStreamOutput(frames, type: .screen, sampleHandlerQueue: DispatchQueue(label: "ebb.qa.visit-frames"))
+        try await stream.startCapture()
+        return Timing(stream: stream, frames: frames,
+                      millisecondsPerTick: Double(timebase.numer) / Double(timebase.denom) / 1_000_000)
     }
 
     static func shown(_ destination: String, filter: SCContentFilter, capture: SCStreamConfiguration, accurate: Bool = false) async throws -> [TextHit] {
@@ -178,7 +260,7 @@ struct AllocationProbe {
         return count
     }
 
-    static func activate(_ destination: String, app: AXUIElement) throws {
+    static func button(_ destination: String, app: AXUIElement) throws -> AXUIElement {
         var nodes = (attribute(app, kAXWindowsAttribute) as? [AXUIElement]) ?? []
         var index = 0
         while index < min(nodes.count, 120) {
@@ -186,8 +268,7 @@ struct AllocationProbe {
             index += 1
             if attribute(node, kAXRoleAttribute) as? String == kAXButtonRole,
                [kAXTitleAttribute, kAXDescriptionAttribute].contains(where: { attribute(node, $0) as? String == destination }) {
-                guard AXUIElementPerformAction(node, kAXPressAction as CFString) == .success else { throw Failure.trigger(destination) }
-                return
+                return node
             }
             nodes.append(contentsOf: attribute(node, kAXChildrenAttribute) as? [AXUIElement] ?? [])
         }
@@ -203,7 +284,7 @@ struct AllocationProbe {
         }
     }
 
-    static func snap(pid: pid_t, name: String, directory: URL) throws {
+    private static func reportAllocations(pid: pid_t, name: String, directory: URL) throws {
         let location = directory.appendingPathComponent(name + ".txt")
         let command = Process()
         command.executableURL = URL(fileURLWithPath: "/usr/bin/leaks")
@@ -217,6 +298,10 @@ struct AllocationProbe {
         command.waitUntilExit()
         guard [0, 1].contains(command.terminationStatus),
               try String(contentsOf: location, encoding: .utf8).contains("leaked bytes") else { throw Failure.report(command.terminationStatus) }
+    }
+
+    static func snap(pid: pid_t, name: String, directory: URL, observesAllocations: Bool) throws {
+        if observesAllocations { try reportAllocations(pid: pid, name: name, directory: directory) }
         var usage = rusage_info_v4()
         var timebase = mach_timebase_info_data_t()
         let result = withUnsafeMutablePointer(to: &usage) { pointer in

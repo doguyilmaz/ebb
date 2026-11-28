@@ -234,9 +234,10 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
         if without_accessibility:
             timing_mode = "app-timing-window" if observe_window else "app-timing-only"
         probe = scratch / "launch-probe"
+        scripts = Path(__file__).parent
         run_command("/usr/bin/xcrun", "swiftc", "-parse-as-library", "-O",
-                    Path(__file__).with_name("native-launch-probe.swift"),
-                    Path(__file__).with_name("native-navigation-probe.swift"), "-o", probe, timeout=120)
+                    scripts / "native-launch-probe.swift", scripts / "native-navigation-probe.swift",
+                    scripts / "qa/native-window-frames.swift", "-o", probe, timeout=120)
         if not without_accessibility:
             run_command(probe, "check-foreground", timeout=10)
 

@@ -104,7 +104,8 @@ enum NativeNavigationProbe {
         let inputToContentMS: Double?
         let changedFrameIntervalsMS: [Double]
         let lastContentChangeMS: Double?
-        let workspacePixelChanges: WorkspacePixelChanges?
+        let workspacePixelChanges: WindowFrames.WorkspacePixelChanges?
+        let captureTimeline: [WindowFrames.CapturedFrame]?
         let completeFrames: Int
         let windowBefore: [Double]
         let windowAfter: [Double]
@@ -114,21 +115,10 @@ enum NativeNavigationProbe {
         let uncoveredByOtherAppsAfter: Bool
     }
 
-    struct WorkspacePixelChanges: Encodable {
-        struct Change: Encodable {
-            let inputOffsetMS: Double
-            let largestRGBDelta: Int
-            let pixelsAbove24: Int
-        }
-
-        let sampledPixels: Int
-        let changes: [Change]
-    }
-
     private enum Failure: Error {
         case permission, window, clock, press(String, AXError), missingButton(String), destination(String, String)
         case pointerTarget(String), pointerEvent(String)
-        case movingBeforeInput, missingFrame(String), differentCaptureGeometry(String)
+        case movingBeforeInput, missingFrame(String)
         case coveredWindow(String, phase: String, owner: String?, layer: Int?, bounds: CGRect?)
         case inactiveWindow(String, phase: String, frontmost: String?)
     }
@@ -200,7 +190,8 @@ enum NativeNavigationProbe {
         let millisecondsPerTick = Double(timebase.numer) / Double(timebase.denom) / 1_000_000
         let quietTicks = UInt64(200 / millisecondsPerTick)
         let stream = SCStream(filter: SCContentFilter(desktopIndependentWindow: window), configuration: configuration, delegate: nil)
-        let collector = WindowFrames(recordsPixels: ProcessInfo.processInfo.environment["EBB_QA_CAPTURE_PIXEL_DELTAS"] == "1")
+        let observesPixels = ProcessInfo.processInfo.environment["EBB_QA_CAPTURE_PIXEL_DELTAS"] == "1"
+        let collector = WindowFrames(recordsPixels: observesPixels)
         try stream.addStreamOutput(collector, type: .screen, sampleHandlerQueue: DispatchQueue(label: "ebb.qa.window-frames"))
         try await stream.startCapture()
         var observations: [Observation] = []
@@ -270,7 +261,11 @@ enum NativeNavigationProbe {
                     }.map(\.tick)
                     guard !targetReached || !changes.isEmpty else { throw Failure.missingFrame(destination) }
                     let latency: (UInt64) -> Double = { Double($0 - tick) * millisecondsPerTick }
-                    let pixelChanges = try pixelChanges(afterInput, from: baseline, destination: destination, latency: latency)
+                    let pixelChanges = try WindowFrames.pixelChanges(afterInput, from: baseline, latency: latency)
+                    // Keep delivery and presentation on the same monotonic clock. Capture callback
+                    // spacing alone includes the observer's queue delay.
+                    let captureTimeline = observesPixels
+                        ? WindowFrames.timeline(afterInput, since: tick, millisecondsPerTick: millisecondsPerTick) : nil
                     observations.append(Observation(destination: destination, inputSource: input.source,
                         verifiedLabels: verifiedLabels, targetReached: targetReached,
                         pressReturnedMS: Double(pressReturned - tick) * millisecondsPerTick,
@@ -278,6 +273,7 @@ enum NativeNavigationProbe {
                         changedFrameIntervalsMS: zip(changes, changes.dropFirst()).map { Double($1 - $0) * millisecondsPerTick },
                         lastContentChangeMS: targetReached ? changes.last.map(latency) : nil,
                         workspacePixelChanges: pixelChanges,
+                        captureTimeline: captureTimeline,
                         completeFrames: afterInput.count, windowBefore: before, windowAfter: after,
                         foregroundBefore: true, foregroundAfter: true,
                         uncoveredByOtherAppsBefore: true, uncoveredByOtherAppsAfter: true))
@@ -290,33 +286,6 @@ enum NativeNavigationProbe {
         }
         try await stream.stopCapture()
         return observations
-    }
-
-    private static func pixelChanges(_ frames: [WindowFrames.Frame], from baseline: WindowFrames.Frame,
-                                     destination: String, latency: (UInt64) -> Double) throws -> WorkspacePixelChanges? {
-        guard var previous = baseline.pixels else { return nil }
-        let sampledPixels = previous.count
-        var changes: [WorkspacePixelChanges.Change] = []
-        var signature = baseline.signature
-        for frame in frames where frame.signature != signature {
-            guard let current = frame.pixels, current.count == sampledPixels else {
-                throw Failure.differentCaptureGeometry(destination)
-            }
-            var largest = 0
-            var aboveThreshold = 0
-            for (before, after) in zip(previous, current) where before != after {
-                let blue = abs(Int(before & 255) - Int(after & 255))
-                let green = abs(Int((before >> 8) & 255) - Int((after >> 8) & 255))
-                let red = abs(Int((before >> 16) & 255) - Int((after >> 16) & 255))
-                let delta = max(blue, green, red)
-                largest = max(largest, delta)
-                if delta > 24 { aboveThreshold += 1 }
-            }
-            changes.append(.init(inputOffsetMS: latency(frame.tick), largestRGBDelta: largest, pixelsAbove24: aboveThreshold))
-            previous = current
-            signature = frame.signature
-        }
-        return WorkspacePixelChanges(sampledPixels: sampledPixels, changes: changes)
     }
 
     private static func verify(_ step: Step, labels: Set<String>, in accessibility: AXUIElement) throws {
@@ -532,61 +501,5 @@ enum NativeNavigationProbe {
 
     private static func frame(_ window: AXUIElement) -> [Double]? {
         geometry(window).map { [$0.minX, $0.minY, $0.width, $0.height] }
-    }
-}
-
-private final class WindowFrames: NSObject, SCStreamOutput, @unchecked Sendable {
-    struct Frame {
-        let tick: UInt64
-        let signature: UInt64
-        let pixels: [UInt32]?
-    }
-
-    private let recordsPixels: Bool
-    private let lock = NSLock()
-    private var frames: [Frame] = []
-
-    init(recordsPixels: Bool) { self.recordsPixels = recordsPixels }
-
-    func isQuiet(since tick: UInt64) -> Bool {
-        lock.withLock {
-            guard let baseline = frames.last(where: { $0.tick < tick }) else { return false }
-            return frames.allSatisfy { $0.tick < tick || $0.signature == baseline.signature }
-        }
-    }
-
-    func drain() -> [Frame] {
-        lock.withLock {
-            let collected = frames
-            frames = Array(frames.suffix(1))
-            return collected
-        }
-    }
-
-    func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
-        guard type == .screen, sample.isValid,
-              let attachments = (CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first,
-              let status = attachments[.status] as? Int, status == SCFrameStatus.complete.rawValue || status == SCFrameStatus.started.rawValue,
-              let tick = attachments[.displayTime] as? UInt64, tick > 0, let buffer = sample.imageBuffer,
-              CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else { return }
-        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
-        guard let base = CVPixelBufferGetBaseAddress(buffer) else { return }
-        let width = CVPixelBufferGetWidth(buffer)
-        let height = CVPixelBufferGetHeight(buffer)
-        let stride = CVPixelBufferGetBytesPerRow(buffer)
-        var signature: UInt64 = 0xcbf29ce484222325
-        var pixels: [UInt32]? = recordsPixels ? [] : nil
-        // Sample the workspace interior, away from the sidebar, titlebar, and window edge.
-        for y in Swift.stride(from: height / 6, to: height * 9 / 10, by: 8) {
-            for x in Swift.stride(from: width / 7, to: width * 19 / 20, by: 8) {
-                let pixel = base.load(fromByteOffset: y * stride + x * 4, as: UInt32.self)
-                signature = (signature ^ UInt64(pixel)) &* 0x100000001b3
-                pixels?.append(pixel)
-            }
-        }
-        lock.withLock {
-            guard tick > (frames.last?.tick ?? 0) else { return }
-            frames.append(Frame(tick: tick, signature: signature, pixels: pixels))
-        }
     }
 }
