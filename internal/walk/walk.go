@@ -394,8 +394,11 @@ func (s *Session) build() {
 	}
 	s.elapsed = time.Since(s.start)
 	if s.boundRoot != nil {
-		if s.scanErr == nil && s.requestContext.Err() == nil {
-			s.scanErr = s.boundRoot.validate(s.requestContext, s.root)
+		if s.requestContext.Err() == nil {
+			observed := s.boundRoot.validate(s.requestContext, s.root)
+			if s.scanErr == nil || (errors.Is(s.scanErr, ErrScanRootChanged) && hasSpecificScanRootReason(observed)) {
+				s.scanErr = observed
+			}
 		}
 		s.boundRoot.close()
 		s.boundCancel()

@@ -97,7 +97,12 @@ func (a *App) ScanState() api.ScanState {
 	state := api.ScanState{Running: a.running, Root: a.scanRoot, Progress: a.progress}
 	if a.scanErr != nil {
 		state.Error = a.scanErr.Error()
-		if errors.Is(a.scanErr, walk.ErrScanRootChanged) {
+		switch {
+		case errors.Is(a.scanErr, walk.ErrScanRootDataless):
+			state.ErrorCode = "scan-location-online-only"
+		case errors.Is(a.scanErr, walk.ErrScanRootNoVolumeID):
+			state.ErrorCode = "scan-location-identity-unavailable"
+		case errors.Is(a.scanErr, walk.ErrScanRootChanged):
 			state.ErrorCode = "scan-location-changed"
 		}
 	}

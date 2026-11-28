@@ -75,10 +75,19 @@ func openBoundScanRoot(path, expected string) (*boundScanRoot, error) {
 	}
 	fd, err := scanRootOpen(path, false)
 	if err != nil {
+		// A provider can refuse the directory read before fstat can report
+		// that the selected folder is online only. Retry metadata only.
+		if _, reason := captureScanRoot(path, nil); hasSpecificScanRootReason(reason) {
+			return nil, rejectedScanRoot(reason)
+		}
 		return nil, fmt.Errorf("%w: %v", ErrScanRootChanged, err)
 	}
 	identity, device, err := scanRootIdentity(fd)
-	if err != nil || identity != expected {
+	if err != nil {
+		syscall.Close(fd)
+		return nil, rejectedScanRoot(err)
+	}
+	if identity != expected {
 		syscall.Close(fd)
 		return nil, ErrScanRootChanged
 	}

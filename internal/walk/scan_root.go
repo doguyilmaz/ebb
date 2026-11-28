@@ -3,6 +3,7 @@ package walk
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -13,6 +14,17 @@ var ErrScanRootBindingUnsupported = errors.New("this reader cannot bind a scan t
 var ErrScanRootDataless = errors.New("the selected folder is online only")
 var ErrScanRootNoVolumeID = errors.New("the selected volume did not provide a verifiable identity")
 var ErrBoundUpdateNeedsFull = errors.New("a changed folder needs a full scan")
+
+func hasSpecificScanRootReason(err error) bool {
+	return errors.Is(err, ErrScanRootDataless) || errors.Is(err, ErrScanRootNoVolumeID)
+}
+
+func rejectedScanRoot(reason error) error {
+	if hasSpecificScanRootReason(reason) {
+		return fmt.Errorf("%w: %w", ErrScanRootChanged, reason)
+	}
+	return ErrScanRootChanged
+}
 
 // CaptureScanRootIdentity observes the actual directory and volume identity.
 // This is a read constraint, never provenance or permission for removal.
@@ -90,11 +102,26 @@ func (s *Session) bind(root *boundScanRoot) {
 }
 
 func (r *boundScanRoot) validate(ctx context.Context, path string) error {
+	return VerifyScanRootIdentity(ctx, path, r.identity)
+}
+
+// VerifyScanRootIdentity checks an optional binding and retains the native
+// reason when the filesystem cannot currently supply its identity.
+func VerifyScanRootIdentity(ctx context.Context, path, expected string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if expected == "" {
+		return nil
+	}
 	current, err := CaptureScanRootIdentity(ctx, path)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	if err != nil || current != r.identity {
+	if err != nil {
+		return rejectedScanRoot(err)
+	}
+	if current != expected {
 		return ErrScanRootChanged
 	}
 	return nil

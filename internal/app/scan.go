@@ -138,7 +138,7 @@ func (a *App) update(ctx context.Context, root string, opt walk.Options, progres
 		return nil, false, nil
 	}
 	if opt.ExpectedRootIdentity != "" {
-		if err := revalidateScanRoot(ctx, root, opt.ExpectedRootIdentity); err != nil {
+		if err := walk.VerifyScanRootIdentity(ctx, root, opt.ExpectedRootIdentity); err != nil {
 			return nil, true, err
 		}
 		// The existing stream uses host-wide event IDs. Only use a live,
@@ -205,7 +205,7 @@ func (a *App) update(ctx context.Context, root string, opt walk.Options, progres
 // the findings, a history snapshot and the saved last scan.
 func (a *App) conclude(ctx context.Context, root string, t *tree.Tree, problems []walk.Problem, started time.Time, meta history.Meta, expectedRoot string, boundRefreshSafe bool, previous *ScanResult) (*ScanResult, error) {
 	timing := timingForScan(ctx)
-	if err := revalidateScanRoot(ctx, root, expectedRoot); err != nil {
+	if err := walk.VerifyScanRootIdentity(ctx, root, expectedRoot); err != nil {
 		return nil, err
 	}
 	start := timing.begin()
@@ -244,7 +244,7 @@ func (a *App) conclude(ctx context.Context, root string, t *tree.Tree, problems 
 	start = timing.begin()
 	snap := &history.Snapshot{Meta: out.Meta, Volume: vol, Dirs: history.FromTree(t, 10<<20, a.Links.Display)}
 	timing.record("buildHistory", start)
-	if err := revalidateScanRoot(ctx, root, expectedRoot); err != nil {
+	if err := walk.VerifyScanRootIdentity(ctx, root, expectedRoot); err != nil {
 		return nil, err
 	}
 	start = timing.begin()
@@ -264,21 +264,4 @@ func (a *App) conclude(ctx context.Context, root string, t *tree.Tree, problems 
 	a.cur, a.curGen, a.curFile = out, a.curGen+1, saved
 	a.mu.Unlock()
 	return out, nil
-}
-
-func revalidateScanRoot(ctx context.Context, root, expected string) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if expected == "" {
-		return nil
-	}
-	current, err := walk.CaptureScanRootIdentity(ctx, root)
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-	if err != nil || current != expected {
-		return walk.ErrScanRootChanged
-	}
-	return nil
 }

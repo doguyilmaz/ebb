@@ -234,6 +234,45 @@ struct BoundScanCommandTests {
         }
     }
 
+    @Test(arguments: [ScanLocationFailure.onlineOnly, .identityUnavailable])
+    func failedBoundCompletionKeepsItsDiagnosisUntilIdentityReturns(_ failure: ScanLocationFailure) async throws {
+        try await fixture { store, client, token in
+            let transport = ReviewFixtureTransport.shared
+            let previous = try #require(store.status)
+            let saved = try #require(previous.last)
+            let selected = saved.root + "/checked.txt"
+            store.selectedPaths = [selected]
+            store.engineCapabilities.insert("bound-scan-root-v1")
+            let terminal = Status(version: previous.version, scan: ScanState(running: false, root: saved.root,
+                error: "Fixture refusal", errorCode: failure.rawValue), last: saved, defaultRoot: previous.defaultRoot,
+                fullDiskAccess: previous.fullDiskAccess, access: previous.access, askAvailable: false, sandboxed: true)
+            await transport.respondWith(token, path: "/status", data: try JSONEncoder().encode(terminal))
+            await transport.respondWith(token, method: "POST", path: "/storage/selection", status: 409,
+                data: try JSONSerialization.data(withJSONObject: ["error": "Still unavailable", "code": failure.rawValue]))
+            try await store.receive(EbbEvent(name: "scan.done", data: Data(#"{"error":"Fixture refusal"}"#.utf8)), from: client)
+            await (try #require(store.savedLocationCheck)).value
+
+            let unavailable = SavedLocationIssue.diagnosed(saved.root, failure)
+            #expect(store.currentSavedLocationIssue == unavailable)
+            #expect(store.liveScan.displayedNotice == .locationUnavailable(saved.root, failure: failure))
+            #expect(!store.canReviewCleanupFindings && store.error == nil)
+            #expect(store.status?.last == saved && store.selectedPaths == [selected])
+
+            await transport.respondWith(token, method: "POST", path: "/storage/selection",
+                data: Data(#"{"path":"/chosen","identity":"saved-identity"}"#.utf8))
+            store.recheckSavedLocation()
+            await (try #require(store.savedLocationCheck)).value
+            #expect(store.currentSavedLocationIssue == nil && store.liveScan.notice == nil)
+            #expect(store.status?.last == saved && store.selectedPaths == [selected])
+            let requests = await transport.requests(token)
+            #expect(requests.map(\.path) == ["/api/v1/status", "/api/v1/storage/selection", "/api/v1/storage/selection"])
+            for request in requests.dropFirst() {
+                let body = try #require(JSONSerialization.jsonObject(with: request.body) as? [String: Any])
+                #expect(body["expectedRootIdentity"] as? String == saved.rootIdentity)
+            }
+        }
+    }
+
     @Test func acknowledgedBoundScanPublishesRunningStatusWithoutLosingSavedIdentity() async throws {
         try await fixture { store, _, token in
             let previous = try #require(store.status?.last)
@@ -533,8 +572,11 @@ struct BoundScanCommandTests {
                 data: Data(#"{"code":"scan-location-changed","error":"Replacement fixture"}"#.utf8))
             await notify(NSWorkspace.didMountNotification, mount: saved.root + "-other", on: center)
             #expect(store.savedLocationCheck == nil)
+            let replacementGate = await transport.hold(token, endpoint: "selection")
             await notify(NSWorkspace.didMountNotification, mount: saved.root, on: center)
-            await (try #require(store.savedLocationCheck)).value
+            let replacement = store.savedLocationCheck
+            await replacementGate.release()
+            await (try #require(replacement)).value
             #expect(store.currentSavedLocationIssue == .changed(saved.root))
             #expect(!store.canReviewCleanupFindings)
             #expect(store.status?.last == saved && store.selectedPaths == [checked])
@@ -542,8 +584,11 @@ struct BoundScanCommandTests {
             let revision = store.exploreState.directoryRevision
             let original = try JSONSerialization.data(withJSONObject: ["path": saved.root, "identity": "saved-identity"])
             await transport.respondWith(token, method: "POST", path: "/storage/selection", data: original)
+            let returnGate = await transport.hold(token, endpoint: "selection")
             await notify(NSWorkspace.didMountNotification, mount: saved.root, on: center)
-            await (try #require(store.savedLocationCheck)).value
+            let restored = store.savedLocationCheck
+            await returnGate.release()
+            await (try #require(restored)).value
             #expect(store.currentSavedLocationIssue == nil)
             #expect(store.exploreState.directoryRevision == revision + 1)
             #expect(store.status?.last == saved && store.selectedPaths == [checked])

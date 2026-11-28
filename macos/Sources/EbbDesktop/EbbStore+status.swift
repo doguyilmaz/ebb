@@ -29,11 +29,14 @@ extension EbbStore {
         let scan = newStatus.scan
         let earlier = status?.scan
         var failedLocation: String?
+        var locationFailure: ScanLocationFailure?
         if !scan.running, let message = scan.error, !message.isEmpty, message != "context canceled",
            reportRepeatedScanFailure || scan.error != earlier?.error || scan.errorCode != earlier?.errorCode || scan.root != earlier?.root {
-            if scan.errorCode == "scan-location-changed" || scan.errorCode == "scan-location-unavailable" {
-                liveScan.notice = .locationUnavailable(scan.root)
+            let failure = ScanLocationFailure(code: scan.errorCode)
+            if failure != nil || scan.errorCode == "scan-location-changed" || scan.errorCode == "scan-location-unavailable" {
+                liveScan.notice = .locationUnavailable(scan.root, failure: failure)
                 failedLocation = scan.root
+                locationFailure = failure
             } else {
                 error = message
             }
@@ -67,9 +70,10 @@ extension EbbStore {
         if snapshotChanged, let unmount, let client {
             checkSavedLocation(on: client, recovering: unmount)
         } else if let saved = newStatus.last, saved.root == failedLocation, let client,
-                  engineCapabilities.contains("bound-scan-root-v1"), markSavedLocationUnavailable(saved) {
+                  engineCapabilities.contains("bound-scan-root-v1"), markSavedLocationUnavailable(saved, failure: locationFailure),
+                  let issue = currentSavedLocationIssue {
             // Scan status names a path, not the particular selection that failed.
-            checkSavedLocation(on: client, recovering: .unavailable(saved.root))
+            checkSavedLocation(on: client, recovering: issue)
         }
     }
 }

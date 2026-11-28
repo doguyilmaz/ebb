@@ -49,7 +49,7 @@ func (s reviewScanSource) verify(ctx context.Context, current *ScanResult) error
 	if s.identity != "" && s != current.reviewSource() {
 		return walk.ErrScanRootChanged
 	}
-	return revalidateScanRoot(ctx, s.path, s.identity)
+	return walk.VerifyScanRootIdentity(ctx, s.path, s.identity)
 }
 
 var ErrNoPlan = errors.New("no such plan (plans expire after 10 minutes)")

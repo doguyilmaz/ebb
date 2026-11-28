@@ -78,7 +78,7 @@ func (a *App) startDuplicates(path string, minSize uint64, reference string, pro
 		err = dupes.ValidateScope(r.Tree, id)
 	}
 	if err == nil {
-		err = revalidateScanRoot(context.Background(), r.Tree.RootPath(), r.Meta.RootIdentity)
+		err = walk.VerifyScanRootIdentity(context.Background(), r.Tree.RootPath(), r.Meta.RootIdentity)
 	}
 	if err != nil {
 		a.endSearch(nil, nil)
