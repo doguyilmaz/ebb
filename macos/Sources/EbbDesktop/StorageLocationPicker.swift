@@ -28,7 +28,7 @@ struct StorageLocationPicker: View {
             scan: {
                 guard !store.working else { return }
                 scanAttempt = state.scanAttempt(client: store.client)
-            })
+            }, scopeSelection: $state.scope)
             .task(id: reload) {
                 await state.load(client: store.client)
                 if !Task.isCancelled { await state.inspectSelection(client: store.client) }

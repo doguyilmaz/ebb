@@ -10,6 +10,11 @@ final class StoragePickerState: ObservableObject {
     }
 
     @Published private(set) var phase: StoragePickerPhase = .loading
+    @Published var scope: StoragePickerScope = .all {
+        didSet {
+            if let selected, !scope.includes(selected) { selectedID = nil }
+        }
+    }
     @Published var selectedID: String? {
         didSet {
             if oldValue != selectedID {
@@ -152,7 +157,7 @@ final class StoragePickerState: ObservableObject {
     }
 
     private func isListed(_ source: StoragePickerSource) -> Bool {
-        missingSelection == nil &&
+        scope.includes(source) && missingSelection == nil &&
             source.availability(unmountedVolumes: unmountedVolumes, unavailableLocations: unavailableLocations) == .listed
     }
 

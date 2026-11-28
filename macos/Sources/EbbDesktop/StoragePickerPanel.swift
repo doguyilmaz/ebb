@@ -1,18 +1,8 @@
+import AppKit
 import EbbCore
 import SwiftUI
 
 struct StoragePickerPanel: View {
-    private enum Scope: String, CaseIterable {
-        case all = "All", disks = "Disks", cloud = "Cloud folders"
-
-        func includes(_ source: StoragePickerSource) -> Bool {
-            switch (self, source) {
-            case (.all, _), (.disks, .disk), (.cloud, .folder): true
-            default: false
-            }
-        }
-    }
-
     let phase: StoragePickerPhase
     @Binding var selectedID: String?
     let checking: Bool
@@ -29,7 +19,10 @@ struct StoragePickerPanel: View {
     var chooseSyncedFolder: (() -> Void)? = nil
     let scan: () -> Void
     @State var showingDetails = false
-    @State private var scope: Scope = .all
+    var scopeSelection: Binding<StoragePickerScope> = .constant(.all)
+    @StateObject private var input = WindowKeyboardInput.State()
+
+    private var scope: StoragePickerScope { scopeSelection.wrappedValue }
 
     private var selected: StoragePickerSource? {
         if let missingSelection, missingSelection.id == selectedID, scope.includes(missingSelection) { return missingSelection }
@@ -51,7 +44,7 @@ struct StoragePickerPanel: View {
         VStack(spacing: 14) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("Choose a scan location").font(EbbTheme.title)
+                    Text("Choose a scan location").font(EbbTheme.title).accessibilityAddTraits(.isHeader)
                     Text("This Mac, connected disks, and cloud folders.").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                 }
                 Spacer()
@@ -96,20 +89,20 @@ struct StoragePickerPanel: View {
             }.frame(height: 32)
         }.padding(24).frame(width: 740, height: 548)
             .font(EbbTheme.body).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).buttonStyle(EbbButtonStyle())
+            .background(WindowKeyboardInput(state: input).frame(width: 0, height: 0).accessibilityHidden(true))
+            .onAppear {
+                input.forwardingWindow = NSApp?.keyWindow?.sheetParent ?? NSApp?.keyWindow
+            }
             .onChange(of: phase.hasDetails) { available in
                 if !available { showingDetails = false }
-            }
-            .onChange(of: scope) { _ in
-                if selectedID != nil, selected == nil { selectedID = nil }
             }
     }
 
     private var locations: some View {
         HStack(alignment: .top, spacing: 24) {
             VStack(alignment: .leading, spacing: 10) {
-                Picker("Scan location type", selection: $scope) {
-                    ForEach(Scope.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }.pickerStyle(.segmented).labelsHidden().controlSize(.regular)
+                EbbSegmentedControl(label: "Scan location type", selection: scopeSelection, options: StoragePickerScope.allCases,
+                                    compact: true, showsFocus: input.usesKeyboard) { $0.rawValue }
                 WorkspaceScrollView {
                     VStack(alignment: .leading, spacing: 4) {
                         if let catalog = phase.catalog {
@@ -155,7 +148,8 @@ struct StoragePickerPanel: View {
     }
 
     private func row(_ source: StoragePickerSource) -> some View {
-        StoragePickerRow(source: source, selected: selectedID == source.id, availability: availability(source)) { selectedID = source.id }.disabled(refreshing)
+        StoragePickerRow(source: source, selected: selectedID == source.id, availability: availability(source),
+                         showsKeyboardFocus: input.usesKeyboard) { selectedID = source.id }.disabled(refreshing)
     }
 
     private func availability(_ source: StoragePickerSource) -> StoragePickerAvailability {

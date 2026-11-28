@@ -1,6 +1,17 @@
 import EbbCore
 import Foundation
 
+enum StoragePickerScope: String, CaseIterable {
+    case all = "All", disks = "Disks", cloud = "Cloud folders"
+
+    func includes(_ source: StoragePickerSource) -> Bool {
+        switch (self, source) {
+        case (.all, _), (.disks, .disk), (.cloud, .folder): true
+        default: false
+        }
+    }
+}
+
 enum StoragePickerSource: Equatable, Identifiable {
     case disk(MountedDisk)
     case folder(StorageFolderCandidate)

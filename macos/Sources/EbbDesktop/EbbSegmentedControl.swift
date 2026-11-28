@@ -5,6 +5,7 @@ struct EbbSegmentedControl<Option: Hashable>: View {
     @Binding var selection: Option
     let options: [Option]
     var compact = false
+    var showsFocus = true
     let title: (Option) -> String
     @Environment(\.isEnabled) private var isEnabled
     @FocusState private var focused: Option?
@@ -23,8 +24,9 @@ struct EbbSegmentedControl<Option: Hashable>: View {
                         .foregroundStyle(selected ? EbbTheme.tide : EbbTheme.muted)
                 }
                 .buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 6, selected: selected, selectedFillOpacity: 0.14,
-                                                   showsBorder: true, focused: focused == option))
+                                                   showsBorder: true, focused: showsFocus && focused == option))
                 .focused($focused, equals: option)
+                .modifier(QuietFocusStyle())
                 .accessibilityAddTraits(selected ? [.isSelected] : [])
             }
         }

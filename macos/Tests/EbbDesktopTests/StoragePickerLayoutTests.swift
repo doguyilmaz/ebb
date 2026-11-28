@@ -7,31 +7,51 @@ import XCTest
 @MainActor
 final class StoragePickerLayoutTests: XCTestCase {
     func testSourceFilterRetiresHiddenSelectionAndKeepsTheFooterInPlace() async throws {
-        let catalog = try StoragePickerFixture.catalog(count: 24, cleanupProtected: true)
-        let disk = try XCTUnwrap(catalog.disks.last)
+        let token = "ebb.storage-scope.\(UUID())"
+        let transport = ReviewFixtureTransport.shared
+        await transport.register(token, reviews: [])
+        await transport.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data(count: 24, cleanupProtected: true))
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [ReviewURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        let address = try XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1"))
+        let client = try EbbClient(baseURL: address, token: token, session: session)
+        addTeardownBlock { session.invalidateAndCancel(); await transport.unregister(token) }
         for scheme in [ColorScheme.light, .dark] {
-            var selected = StoragePickerSource.disk(disk).id as String?
-            let view = StoragePickerPanel(phase: .ready(catalog, legacy: false),
-                selectedID: Binding(get: { selected }, set: { selected = $0 }), checking: false,
-                actionMessage: nil, busy: false, refresh: {}, cancel: {}, chooseFolder: {},
-                chooseSyncedFolder: {}, scan: { XCTFail("Changing a filter must not start a scan") })
-                .environment(\.colorScheme, scheme)
-            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 740, height: 548),
+            let state = StoragePickerState()
+            await state.load(client: client)
+            let disk = try XCTUnwrap(state.phase.sources.first { $0.path == "/Volumes/Studio Archive" })
+            let identity = try XCTUnwrap(disk.rootIdentity)
+            let capture = try JSONSerialization.data(withJSONObject: ["path": disk.path, "identity": identity])
+            await transport.respondWith(token, method: "POST", path: "/storage/selection", data: capture)
+            state.selectedID = disk.id
+            await state.inspectSelection(client: client)
+            let oldAttempt = try XCTUnwrap(state.scanAttempt(client: client))
+
+            func panel() -> some View {
+                StoragePickerPanel(phase: state.phase, selectedID: Binding(get: { state.selectedID }, set: { state.selectedID = $0 }),
+                    checking: false, selectionReady: state.prepared != nil,
+                    actionMessage: nil, busy: false, refresh: {}, cancel: {}, chooseFolder: {},
+                    chooseSyncedFolder: {}, scan: { XCTFail("Changing a filter must not start a scan") },
+                    scopeSelection: Binding(get: { state.scope }, set: { state.scope = $0 }))
+                    .environment(\.colorScheme, scheme)
+            }
+            let (host, window) = AppLibraryFixture.mount(panel(), size: CGSize(width: 740, height: 548),
                 appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
             defer { window.contentView = nil }
-            let control = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSSegmentedControl }.first)
-            let action = try XCTUnwrap(control.action)
+            XCTAssertFalse(AppLibraryFixture.views(host).contains { $0 is NSSegmentedControl })
             let labels = ["Studio Archive", "Cloud folder 1", "Where should we look", "Scan location", "Cancel"]
             let before = try RenderedViewText.frames(in: host, labels: labels)
             XCTAssertNotNil(before["Studio Archive"])
             let frame = window.frame
-            control.selectedSegment = 2
-            XCTAssertTrue(NSApp.sendAction(action, to: control.target, from: control))
-            host.layoutSubtreeIfNeeded()
-            try await Task.sleep(for: .milliseconds(10))
+            state.scope = .cloud
+            host.rootView = AnyView(panel().frame(width: 740, height: 548))
             host.layoutSubtreeIfNeeded()
             let cloud = try RenderedViewText.frames(in: host, labels: labels)
-            XCTAssertNil(selected)
+            XCTAssertNil(state.selectedID)
+            XCTAssertNil(state.scanAttempt(client: client))
+            let retired = await state.confirmSelection(oldAttempt)
+            XCTAssertNil(retired)
             XCTAssertNil(cloud["Studio Archive"])
             XCTAssertNotNil(cloud["Cloud folder 1"])
             XCTAssertNotNil(cloud["Where should we look"])
@@ -40,14 +60,16 @@ final class StoragePickerLayoutTests: XCTestCase {
                 XCTAssertEqual(try XCTUnwrap(before[action]).midY, try XCTUnwrap(cloud[action]).midY, accuracy: 2)
             }
 
-            control.selectedSegment = 1
-            XCTAssertTrue(NSApp.sendAction(action, to: control.target, from: control))
+            state.scope = .disks
+            host.rootView = AnyView(panel().frame(width: 740, height: 548))
             host.layoutSubtreeIfNeeded()
             let disks = try RenderedViewText.frames(in: host, labels: labels)
             XCTAssertNotNil(disks["Studio Archive"])
             XCTAssertNil(disks["Cloud folder 1"])
-            XCTAssertNil(selected)
+            XCTAssertNil(state.selectedID)
         }
+        let writes = await transport.writes(token)
+        XCTAssertEqual(writes, ["selection", "selection"])
     }
 
     func testAnOpenPickerListsANewlyMountedDiskWithoutStartingAScan() async throws {

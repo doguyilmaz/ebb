@@ -4,7 +4,9 @@ struct StoragePickerRow: View {
     let source: StoragePickerSource
     let selected: Bool
     var availability: StoragePickerAvailability = .listed
+    var showsKeyboardFocus = false
     let choose: () -> Void
+    @FocusState private var focused: Bool
 
     private var summary: String { availability.title ?? source.summary }
 
@@ -21,11 +23,11 @@ struct StoragePickerRow: View {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(selected ? EbbTheme.tide : EbbTheme.line).frame(width: 16)
             }.padding(.horizontal, 12).frame(height: 58)
-                .background(selected ? EbbTheme.tide.opacity(0.10) : Color.clear)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-                .contentShape(Rectangle())
-        }.buttonStyle(.plain).help(source.path)
+        }
+        .buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 10, selected: selected, focused: showsKeyboardFocus && focused))
+            .focused($focused).modifier(QuietFocusStyle()).help(source.path)
             .accessibilityLabel(source.name + ", " + summary)
             .accessibilityValue(selected ? "Selected" : "Not selected")
+            .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
