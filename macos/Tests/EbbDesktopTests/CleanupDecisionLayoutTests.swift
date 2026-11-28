@@ -249,6 +249,28 @@ final class CleanupDecisionLayoutTests: XCTestCase {
         try render(host, name: "decision-full-details")
     }
 
+    func testMissingExplanationLeavesActionAndRecordedEvidenceWithoutAnEmptyHeading() throws {
+        let finding = FindingView(id: "owned", ruleId: "custom", title: "Studio previews", category: "app-cache",
+            safety: "caution", bytes: 4096, alloc: 4096,
+            targets: [.init(path: "/Scan/Studio/Render preview.bin", bytes: 4096, alloc: 4096)],
+            why: " \n", impact: "Previews will be rebuilt.", evidence: ["Matched the local preview rule."],
+            actions: [.init(kind: "trash")])
+        for (page, label) in [(FindingInspectorPage.overview, "Recorded location"), (.details, "Matched the local preview rule")] {
+            for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+                let (host, window) = AppLibraryFixture.mount(
+                    FindingInspectorView(store: EbbStore(), finding: finding, page: .constant(page), locationsState: .init())
+                        .buttonStyle(EbbButtonStyle()).foregroundStyle(EbbTheme.ink)
+                        .environment(\.colorScheme, appearance == .aqua ? .light : .dark).background(EbbTheme.paper),
+                    size: .init(width: 690, height: 547), appearance: NSAppearance(named: appearance))
+                defer { window.contentView = nil }
+                let labels = ["Why it’s here", "Why it's here", "Previews will be rebuilt", "Move to Trash", label]
+                let frames = try RenderedViewText.frames(in: host, labels: labels)
+                XCTAssertNil(frames["Why it’s here"] ?? frames["Why it's here"])
+                for required in labels.dropFirst(2) { XCTAssertNotNil(frames[required], "\(required) · \(page) · \(appearance)") }
+            }
+        }
+    }
+
     func testNavigationKeepsItsPositionAcrossLocationCounts() throws {
         let target = Target(path: "/Users/Fixture/Cache/preview.data", bytes: 4096, alloc: 4096)
         let labels = ["Overview", "Locations", "Details"]

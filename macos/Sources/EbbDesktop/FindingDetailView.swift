@@ -29,6 +29,8 @@ struct FindingDetailView: View {
         return store.revealSavedPath
     }
 
+    private var hasExplanation: Bool { !finding.why.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             if context == .details {
@@ -37,14 +39,16 @@ struct FindingDetailView: View {
                 if context == .inspector {
                     VStack(alignment: .leading, spacing: 12) {
                         FindingImpactSummary(finding: finding, showProtectedLocations: showProtectedLocations, showReviewLocations: showReviewLocations)
-                        WorkspaceDivider()
-                        explanation(expanded: false)
+                        if hasExplanation {
+                            WorkspaceDivider()
+                            explanation(expanded: false)
+                        }
                     }.padding(16)
                         .background(EbbTheme.paper, in: RoundedRectangle(cornerRadius: 12))
                         .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(EbbTheme.line, lineWidth: 0.5).allowsHitTesting(false) }
                 } else {
                     FindingImpactSummary(finding: finding)
-                    explanation(expanded: false)
+                    if hasExplanation { explanation(expanded: false) }
                 }
                 if finding.canReview, finding.alloc > finding.bytes {
                     Label("\(DiskFormat.bytes(finding.alloc - finding.bytes)) shared with other copies stays on disk", systemImage: "square.on.square")
@@ -94,7 +98,7 @@ struct FindingDetailView: View {
 
     private var fullDetails: some View {
         VStack(alignment: .leading, spacing: 20) {
-            explanation(expanded: true)
+            if hasExplanation { explanation(expanded: true) }
             FindingImpactSummary(finding: finding, expanded: true, showProtectedLocations: showProtectedLocations,
                                  showReviewLocations: showReviewLocations)
             if !finding.evidence.isEmpty || !(finding.notes ?? "").isEmpty {

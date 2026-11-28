@@ -212,7 +212,7 @@ struct FindingsView: View {
     }
 
     private func subtitle(hasRows: Bool) -> String {
-        if let sourceIssue { return sourceIssue.title + ". Showing the saved scan." }
+        if let sourceIssue { return sourceIssue.title + ". " + sourceIssue.cleanupRecoveryAdvice }
         if hasRows, state.read.error != nil { return "Couldn’t refresh cleanup items. Showing the previous list." }
         if hasRows, !store.cleanupFindingsAreCurrent { return "Showing the previous list while cleanup items refresh." }
         return "Choose what to review. Your files stay in place until you confirm."

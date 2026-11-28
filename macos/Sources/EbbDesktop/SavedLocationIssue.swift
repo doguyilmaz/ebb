@@ -62,6 +62,16 @@ enum SavedLocationIssue: Equatable {
         }
     }
 
+    var cleanupRecoveryAdvice: String {
+        if failure == .accessDenied { return "Restore access in Finder or macOS settings, then check the connection." }
+        if let recoveryAdvice { return recoveryAdvice }
+        switch self {
+        case .unmounted: return "Reconnect the original disk, then check its connection."
+        case .unavailable: return "Open the original location in Finder, then check its connection."
+        default: return "Choose a location and scan again before preparing a review."
+        }
+    }
+
     var isChecking: Bool {
         if case .checking = self { return true }
         return false

@@ -156,6 +156,68 @@ struct CleanupWorkspaceLayoutTests {
         }
     }
 
+    @Test func locationAccessRecoveryKeepsTheInspectorAndSelectionAtTheSameSize() throws {
+        for (width, appearance) in [(1000.0, NSAppearance.Name.aqua), (1340.0, .darkAqua)] {
+            let store = CleanupWorkspaceFixture.store()
+            let client = try EbbClient(baseURL: URL(string: "http://127.0.0.1:47439/api/v1")!, token: "cleanup-location-recovery")
+            let saved = Meta(id: "owned", time: "", root: "/scan", rootIdentity: "original")
+            store.connection = .ready(client)
+            store.engineCapabilities.insert("bound-scan-root-v1")
+            store.status = Status(version: "0.8.591", scan: .init(running: false), last: saved,
+                defaultRoot: saved.root, fullDiskAccess: true, access: .init(kind: "app"), askAvailable: false, sandboxed: true)
+            store.section = .findings
+            store.acceptCleanupFindings(.init(findings: store.findingsState.all, scanId: saved.id), includesIgnored: false)
+            store.selectedFindings = ["cache-previews"]
+            store.findingsState.filter = "Archive Studio"
+            store.findingsState.inspect("finding:cache-previews")
+            let (host, window) = AppLibraryFixture.mount(FindingsView(store: store)
+                .environment(\.colorScheme, appearance == .darkAqua ? .dark : .light)
+                .buttonStyle(EbbButtonStyle()).background(EbbTheme.paper), size: CGSize(width: width, height: 704),
+                appearance: NSAppearance(named: appearance))
+            defer { window.contentView = nil }
+            let table = try #require(nativeViews(in: host).compactMap { $0 as? CleanupOutlineView }.first)
+            let scroll = try #require(table.enclosingScrollView)
+            let frame = scroll.convert(scroll.bounds, to: host)
+            let footer = CGRect(x: 24, y: host.isFlipped ? host.bounds.height - 94 : 14, width: 420, height: 80)
+            let inspector = CGRect(x: 445, y: 0, width: width - 445, height: 704)
+            let initialHeading = try #require(RenderedViewText.frames(in: host, labels: ["Archive Studio previews"],
+                region: inspector)["Archive Studio previews"])
+
+            for phase in ["denied", "checking", "remounted", "changed", "recovered"] {
+                store.liveScan.savedLocationIssue = switch phase {
+                case "denied", "checking": .diagnosed(saved.root, .accessDenied)
+                case "remounted": .diagnosed(saved.root, .remounted)
+                case "changed": .changed(saved.root)
+                default: nil
+                }
+                store.liveScan.checkingSavedLocation = phase == "checking"
+                host.layoutSubtreeIfNeeded()
+                let labels = ["Check connection", "Checking", "Rescan location", "Choose location", "Review selected", "1 selected"]
+                let text = try RenderedViewText.frames(in: host, labels: labels, region: footer)
+                let primary = switch phase {
+                case "denied": "Check connection"
+                case "checking": "Checking"
+                case "remounted": "Rescan location"
+                case "changed": "Choose location"
+                default: "Review selected"
+                }
+                let button = try #require(text[primary], "\(phase) · \(appearance)")
+                let count = try #require(text["1 selected"])
+                #expect(footer.contains(button) && !count.intersects(button))
+                #expect((text["Review selected"] != nil) == (phase == "recovered"))
+                #expect((text["Choose location"] != nil) == (phase != "recovered"))
+                #expect(store.canReviewCleanupFindings == (phase == "recovered"))
+                #expect(store.findingsState.inspectedKey == "finding:cache-previews")
+                #expect(store.findingsState.filter == "Archive Studio" && store.selectedFindings == ["cache-previews"])
+                #expect(scroll.convert(scroll.bounds, to: host) == frame)
+                let heading = try #require(RenderedViewText.frames(in: host, labels: ["Archive Studio previews"],
+                    region: inspector)["Archive Studio previews"])
+                #expect(abs(heading.minX - initialHeading.minX) < 2 && abs(heading.minY - initialHeading.minY) < 2,
+                        "\(phase) · \(appearance)")
+            }
+        }
+    }
+
     @Test func emptyFindingsDistinguishAFilterAnEmptyScanAndAReadFailure() throws {
         let client = try EbbClient(baseURL: URL(string: "http://127.0.0.1:47439/api/v1")!, token: "cleanup-empty-states")
         let status = Status(version: "0.8.16", scan: ScanState(running: false), last: Meta(id: "empty", time: "", root: "/scan"),

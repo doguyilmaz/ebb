@@ -54,7 +54,8 @@ struct CleanupFindingsSummary: View {
                 }.padding(.horizontal, inset).padding(.vertical, 22)
             }
             WorkspaceDivider()
-            Label(availability.summaryHint, systemImage: "lock.shield")
+            Label(availability.locationIssue == nil ? availability.summaryHint : "Review checks current files before proposing a change.",
+                  systemImage: "lock.shield")
                 .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                 .frame(maxWidth: .infinity, minHeight: CleanupWorkspaceMetrics.footerHeight,
                        maxHeight: CleanupWorkspaceMetrics.footerHeight, alignment: .leading)

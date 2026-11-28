@@ -586,6 +586,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 1. UI and UX — open
 
+- [x] Build 839 verifies a saved folder from the Clean up selection footer. The native replay recovers the checked file and its inspector, then verifies the exact Trash review, scoped receipt and Put back in both appearances. Rules without an explanation keep the recorded location and action visible without an empty explanation section. [Signed comparison and verification](qa/native-cleanup-location-recovery-839.md).
+
 - [x] Build 834 starts a live Apps review with only the verified installation selected. Separate application and related-file measures, shared selectors and named file presets distinguish the available choices from the current Trash scope. Signed replays verify the one-path default, explicit three-path routine-data choice, recheck continuity and an excluded preference file belonging to another installation. [Verification and light/dark comparison](qa/native-app-removal-default-834.md).
 
 - [x] Build 832 opens folders and file details from visible native Browse row actions. The detail places the exact location and size before the cleanup action and keeps the file's evidence panel visible while notes and folder ages scroll. Live light and dark fixtures open two same-named files separately and verify the one-path review and return without an operation. [Verification and comparison](qa/native-browse-direct-details-832.md).

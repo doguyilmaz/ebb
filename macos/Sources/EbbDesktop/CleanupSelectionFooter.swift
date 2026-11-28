@@ -33,7 +33,7 @@ struct CleanupSelectionFooter: View {
                         Button(showsSelection ? "Back to filters" : "Show selected", action: toggleSelectionView)
                             .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).fixedSize()
                     } else {
-                        Text(availability == .locationUnavailable ? "Items from the saved scan" : "Check items to review them together.")
+                        Text(availability.locationIssue == nil ? "Check items to review them together." : "Items from the saved scan")
                             .foregroundStyle(EbbTheme.muted)
                     }
                 }.font(.system(size: 12)).lineLimit(2)
@@ -42,9 +42,8 @@ struct CleanupSelectionFooter: View {
                         .font(EbbTheme.caption).foregroundStyle(EbbTheme.warning).lineLimit(1)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
-            if availability == .locationUnavailable {
-                Button("Choose location…") { store.showStoragePicker = true }
-                    .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.client == nil || store.working)
+            if let issue = availability.locationIssue {
+                recoveryActions(for: issue)
             } else if hasRecordedSuggestions && availability == .needsRead {
                 Button("Read again") {
                     Task {
@@ -62,5 +61,32 @@ struct CleanupSelectionFooter: View {
                     .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(availability != .available)
             }
         }.padding(.horizontal, 18).frame(height: CleanupWorkspaceMetrics.footerHeight)
+    }
+
+    private func recoveryActions(for issue: SavedLocationIssue) -> some View {
+        let canCheck = issue.canRecheck && store.engineCapabilities.contains("bound-scan-root-v1")
+        let canRescan = issue.failure == .remounted
+        return VStack(alignment: .trailing, spacing: 5) {
+            if canCheck {
+                SavedLocationRetryButton(live: store.liveScan) {
+                    guard store.section == .findings, store.currentSavedLocationIssue == issue, !store.working else { return }
+                    store.recheckSavedLocation()
+                }.buttonStyle(EbbButtonStyle(tone: .primary))
+                    .accessibilityIdentifier("cleanup.location.recheck")
+            } else if canRescan {
+                Button("Rescan location") {
+                    Task {
+                        guard store.section == .findings, store.currentSavedLocationIssue == issue, !store.working else { return }
+                        await store.rescanRemountedLocation()
+                    }
+                }.buttonStyle(EbbButtonStyle(tone: .primary))
+                    .accessibilityIdentifier("cleanup.location.rescan")
+            }
+            Button("Choose location…") {
+                guard store.section == .findings, store.currentSavedLocationIssue == issue, !store.working else { return }
+                store.showStoragePicker = true
+            }.buttonStyle(EbbButtonStyle(tone: canCheck || canRescan ? .quiet : .primary))
+                .accessibilityIdentifier("cleanup.location.choose")
+        }.fixedSize().disabled(store.client == nil || store.working || issue.isChecking)
     }
 }
