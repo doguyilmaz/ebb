@@ -267,7 +267,7 @@ struct PlanReviewView: View {
                             .accessibilityHidden(!showingKeptCopies)
                     }
                     if appReviewPage != nil, let scope = plan.appReview {
-                        PlanKeptLocationsView(appLocations: scope.outside)
+                        PlanKeptLocationsView(appLocations: scope.outside, visible: readingAppLocations)
                             .opacity(readingAppLocations ? 1 : 0)
                             .allowsHitTesting(readingAppLocations)
                             .disabled(!readingAppLocations)

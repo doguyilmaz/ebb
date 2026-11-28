@@ -165,4 +165,65 @@ final class DuplicateReviewLayoutTests: XCTestCase {
             XCTAssertTrue(host.bounds.contains(path))
         }
     }
+
+    func testKeptCopiesKeepTheVisibleLocationsDuringAnAsynchronousFilter() async throws {
+        let matching = (1...40).map { "/SampleDisk/Studio Footage/Kept-\($0).mov" }
+        let paths = ["/SampleDisk/Other Area/Kept-first.mov"] + matching
+        for scheme in [ColorScheme.light, .dark] {
+            let view = DuplicatePlanKeptCopies(paths: paths, keepers: [matching[0]], showsSearch: true, visible: true, disabled: false)
+                .background(EbbTheme.paper).environment(\.colorScheme, scheme)
+            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 820, height: 428),
+                appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.first)
+            let field = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSSearchField }.first)
+            let beforeFrame = host.convert(scroll.bounds, from: scroll)
+            scroll.contentView.scroll(to: CGPoint(x: 0, y: 164))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            let position = scroll.documentVisibleRect.minY
+            XCTAssertGreaterThan(position, 100)
+            field.stringValue = "Studio Footage"
+            XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(field.action), to: field.target, from: field))
+            host.layoutSubtreeIfNeeded()
+            let status = "Showing previous locations"
+            XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: [status])[status])
+            XCTAssertEqual(scroll.documentVisibleRect.minY, position, accuracy: 1)
+            XCTAssertEqual(host.convert(scroll.bounds, from: scroll), beforeFrame)
+            try capture(host, named: "kept-copies-search-pending", scheme: scheme)
+
+            let final = "40 of 41 kept locations"
+            var painted = false
+            for _ in 0..<40 {
+                try await Task.sleep(for: .milliseconds(15))
+                host.layoutSubtreeIfNeeded()
+                if try RenderedViewText.frames(in: host, labels: [final])[final] != nil { painted = true; break }
+            }
+            XCTAssertTrue(painted)
+            XCTAssertEqual(scroll.documentVisibleRect.minY, 0, accuracy: 1)
+            XCTAssertEqual(host.convert(scroll.bounds, from: scroll), beforeFrame)
+            let labels = [matching[0], "Selected keeper", "Left unchecked"]
+            let finalRows = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { XCTAssertNotNil(finalRows[label], label) }
+            scroll.contentView.scroll(to: CGPoint(x: 0, y: 144))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            try await Task.sleep(for: .milliseconds(25))
+            host.layoutSubtreeIfNeeded()
+            XCTAssertGreaterThan(scroll.documentVisibleRect.minY, 90)
+
+            let action = try XCTUnwrap(field.action)
+            field.stringValue = "Kept-2"
+            XCTAssertTrue(NSApp.sendAction(action, to: field.target, from: field))
+            host.layoutSubtreeIfNeeded()
+            XCTAssertGreaterThan(scroll.documentVisibleRect.minY, 90)
+            field.stringValue = ""
+            XCTAssertTrue(NSApp.sendAction(action, to: field.target, from: field))
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(25))
+            let reopened = ["41 of 41 kept locations", paths[0]]
+            let allRows = try RenderedViewText.frames(in: host, labels: reopened)
+            for label in reopened { XCTAssertNotNil(allRows[label], label) }
+            XCTAssertEqual(scroll.documentVisibleRect.minY, 0, accuracy: 1)
+            XCTAssertEqual(host.convert(scroll.bounds, from: scroll), beforeFrame)
+        }
+    }
 }

@@ -704,6 +704,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 2. Stable layout and interaction — active
 
+- [x] Build 773 keeps Apps outside and cleared-selection search at the correct reading position and prevents Duplicates kept locations from going blank while a filter is pending. Mounted replays verify the first result, the following scroll and a retired duplicate query. [Verification and comparison](qa/native-kept-location-filter-773.md).
+
 - [x] Build 772 fixes a reproduced late scroll reset after filtering an Apps removal review. The first filtered frame starts at its first match, and the mounted keyboard replay keeps the same viewport and reading position through a visit to protected locations. [Verification and comparison](qa/native-review-scroll-scope-772.md).
 
 - [x] Build 771 shows the branch just left when Browse List returns to an ancestor several levels up. Mounted live and recorded responses retain the prior table while loading, reveal the exact branch on arrival and keep the cleanup draft separate from row navigation. [Verification and comparison](qa/native-browse-list-ancestor-771.md).

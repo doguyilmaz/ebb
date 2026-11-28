@@ -20,6 +20,7 @@ struct PlanKeptLocationsView: View {
 
     let appLocations: [AppReviewLocation]
     var mode: Mode = .outsideReview
+    var visible = true
     var onClose: (() -> Void)? = nil
     @State private var query = ""
     @State private var expandedEvidence: Set<String> = []
@@ -27,7 +28,7 @@ struct PlanKeptLocationsView: View {
 
     var body: some View {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let visible = term.isEmpty ? appLocations : appLocations.filter { matches($0, term: term) }
+        let filtered = term.isEmpty ? appLocations : appLocations.filter { matches($0, term: term) }
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: mode == .outsideReview ? 14 : 9) {
                 if let onClose {
@@ -45,8 +46,8 @@ struct PlanKeptLocationsView: View {
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 let count = appLocations.count.formatted()
-                let locationCount = term.isEmpty ? "\(count) \(appLocations.count == 1 ? "location" : "locations")" : "\(visible.count.formatted()) of \(count) locations"
-                let shortCount = "\(visible.count.formatted()) of \(count)"
+                let locationCount = term.isEmpty ? "\(count) \(appLocations.count == 1 ? "location" : "locations")" : "\(filtered.count.formatted()) of \(count) locations"
+                let shortCount = "\(filtered.count.formatted()) of \(count)"
                 Text(mode == .selectionChanges && !term.isEmpty ? shortCount : locationCount)
                     .font(EbbTheme.caption).monospacedDigit().foregroundStyle(EbbTheme.secondary)
                     .fixedSize()
@@ -55,36 +56,36 @@ struct PlanKeptLocationsView: View {
                     .frame(width: mode == .outsideReview ? 218 : 148)
             }.padding(.horizontal, 24).frame(height: 46)
             WorkspaceDivider()
-            ScrollViewReader { scroll in
-                WorkspaceScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        Color.clear.frame(height: 0).id("outsideReviewTop").accessibilityHidden(true)
-                        if mode == .selectionChanges {
-                            ForEach(visible, id: \.path) { location in
-                                row(location, symbol: "minus.circle")
-                            }
-                        } else {
-                            let groups = Dictionary(grouping: visible) { AppGroup(disposition: $0.disposition) }
-                            ForEach(AppGroup.allCases, id: \.self) { group in
-                                if let locations = groups[group] {
-                                    Section {
-                                        ForEach(locations, id: \.path) { location in
-                                            row(location, symbol: group == .kept ? "lock" : "minus.circle")
-                                        }
-                                    } header: {
-                                        groupHeading(group.rawValue, count: locations.count)
+            WorkspaceScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    if mode == .selectionChanges {
+                        ForEach(filtered, id: \.path) { location in
+                            row(location, symbol: "minus.circle")
+                        }
+                    } else {
+                        let groups = Dictionary(grouping: filtered) { AppGroup(disposition: $0.disposition) }
+                        ForEach(AppGroup.allCases, id: \.self) { group in
+                            if let locations = groups[group] {
+                                Section {
+                                    ForEach(locations, id: \.path) { location in
+                                        row(location, symbol: group == .kept ? "lock" : "minus.circle")
                                     }
+                                } header: {
+                                    groupHeading(group.rawValue, count: locations.count)
                                 }
                             }
                         }
-                        if visible.isEmpty {
-                            Text(term.isEmpty ? (mode == .outsideReview ? "No recorded locations outside this review" : "No selections cleared") : "No matching locations or reasons")
-                                .foregroundStyle(EbbTheme.secondary).padding(.vertical, 16)
-                        }
-                    }.padding(.horizontal, 24)
-                }.frame(maxHeight: .infinity)
-                    .onChange(of: term) { _ in scroll.scrollTo("outsideReviewTop", anchor: .top) }
+                    }
+                    if filtered.isEmpty {
+                        Text(term.isEmpty ? (mode == .outsideReview ? "No recorded locations outside this review" : "No selections cleared") : "No matching locations or reasons")
+                            .foregroundStyle(EbbTheme.secondary).padding(.vertical, 16)
+                    }
+                }
+                .padding(.horizontal, 24)
+                .id(term)
+                .background(RetainedScrollVisibility(visible: visible, topOnChangeOf: term).frame(width: 0, height: 0))
             }
+            .frame(maxHeight: .infinity)
         }
         .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
         .onAppear { if onClose != nil { backFocused = true } }

@@ -464,6 +464,36 @@ final class AppReviewPresentationTests: XCTestCase {
         }
     }
 
+    func testOutsideReviewFilterAndTheFollowingScrollShareTheSameViewport() async throws {
+        let other = AppReviewLocation(path: "/SampleDisk/Other/Preferences", reason: "Earlier check.", disposition: "kept")
+        let matching = (1...24).map { index in
+            AppReviewLocation(path: "/SampleDisk/Studio Footage/Retained-\(index).mov", reason: "Shared with another app.", disposition: "kept")
+        }
+        for (mode, scheme) in [(PlanKeptLocationsView.Mode.outsideReview, ColorScheme.dark), (.selectionChanges, .light)] {
+            let (host, window) = AppLibraryFixture.mount(
+                PlanKeptLocationsView(appLocations: [other] + matching, mode: mode, onClose: {}).environment(\.colorScheme, scheme),
+                size: CGSize(width: 720, height: 474), appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let field = try searchField(mode == .outsideReview ? "Find locations or evidence" : "Find locations", in: host)
+            let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.first)
+            let viewport = host.convert(scroll.bounds, from: scroll)
+            scroll.contentView.scroll(to: CGPoint(x: 0, y: 176))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            XCTAssertGreaterThan(scroll.documentVisibleRect.minY, 100)
+            try search("Studio Footage", using: field)
+            host.layoutSubtreeIfNeeded()
+            XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: [matching[0].path])[matching[0].path])
+            XCTAssertEqual(scroll.documentVisibleRect.minY, 0, accuracy: 1)
+            scroll.contentView.scroll(to: CGPoint(x: 0, y: 144))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            try await Task.sleep(for: .milliseconds(25))
+            host.layoutSubtreeIfNeeded()
+            XCTAssertGreaterThan(scroll.documentVisibleRect.minY, 90)
+            XCTAssertEqual(host.convert(scroll.bounds, from: scroll), viewport)
+            try recordReview(host, name: "kept-app-positions", scheme: scheme)
+        }
+    }
+
     func testOutsideReviewFindsRecordedAppAndServiceEvidence() throws {
         let other = ApplicationRelatedMatch(name: "Harbor Archive", path: "/Applications/Harbor Evening Archive.app",
                                             bundleId: "org.example.harbor", kind: "same-identifier")
