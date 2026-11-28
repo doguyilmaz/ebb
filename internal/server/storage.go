@@ -3,6 +3,7 @@ package server
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/doguyilmaz/ebb/internal/storage"
@@ -23,6 +24,7 @@ func (s *Server) storageSelection(_ http.ResponseWriter, r *http.Request) (any, 
 		ExpectedObjectIdentity string `json:"expectedObjectIdentity,omitempty"`
 		ExpectedRootIdentity   string `json:"expectedRootIdentity,omitempty"`
 		ReportLocationReason   bool   `json:"reportLocationReason,omitempty"`
+		AcceptRemountedRoot    bool   `json:"acceptRemountedRoot,omitempty"`
 	}
 	if err := decode(r, &req); err != nil {
 		return nil, err
@@ -34,15 +36,31 @@ func (s *Server) storageSelection(_ http.ResponseWriter, r *http.Request) (any, 
 	// Match the catalog observation before passing the captured identity on to
 	// scan admission. The identity is from the same descriptor in both checks.
 	parts := strings.Split(identity, ":")
-	if (req.ExpectedRootIdentity != "" && req.ExpectedRootIdentity != identity) ||
-		(req.ExpectedObjectIdentity != "" && (len(parts) != 5 || parts[0] != "mac1" || parts[1]+":"+parts[2] != req.ExpectedObjectIdentity)) {
+	if len(parts) != 5 || parts[0] != "mac1" {
+		return nil, storageSelectionError(walk.ErrScanRootNoVolumeID, req.ReportLocationReason)
+	}
+	object := parts[1] + ":" + parts[2]
+	if req.ExpectedObjectIdentity != "" && req.ExpectedObjectIdentity != object {
 		return nil, coded(http.StatusConflict, "scan-location-changed", "this location changed after it was listed; refresh and choose it again")
+	}
+	if req.ExpectedRootIdentity != "" && req.ExpectedRootIdentity != identity {
+		previous := strings.Split(req.ExpectedRootIdentity, ":")
+		// Matching durable fields can explain a reconnect. They cannot make
+		// an earlier scan or review valid on the newly attached device.
+		remounted := len(previous) == len(parts) && previous[0] == parts[0] && previous[1] != "" &&
+			previous[1] != parts[1] && slices.Equal(previous[2:], parts[2:])
+		if !remounted || !req.ReportLocationReason {
+			return nil, coded(http.StatusConflict, "scan-location-changed", "this location changed after it was listed; refresh and choose it again")
+		}
+		if !req.AcceptRemountedRoot {
+			return nil, coded(http.StatusConflict, "scan-location-remounted", "this location reconnected with a new device identity; scan it again")
+		}
 	}
 	return struct {
 		Path           string `json:"path"`
 		Identity       string `json:"identity"`
 		ObjectIdentity string `json:"objectIdentity"`
-	}{req.Path, identity, parts[1] + ":" + parts[2]}, nil
+	}{req.Path, identity, object}, nil
 }
 
 func storageSelectionError(err error, reportReason bool) error {

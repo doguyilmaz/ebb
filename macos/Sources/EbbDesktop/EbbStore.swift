@@ -408,7 +408,7 @@ final class EbbStore: ObservableObject {
     }
 
     func scan(root: String? = nil, full: Bool = true, expectedRootIdentity: String? = nil,
-              bindChosenLocation: Bool = false, keepChosenLocation: Bool = false) async {
+              bindChosenLocation: Bool = false, keepChosenLocation: Bool = false, reconnecting: Meta? = nil) async {
         guard !Task.isCancelled, let client, !working else { return }
         if keepChosenLocation {
             guard bindChosenLocation, let root, !root.isEmpty, supportsKeepingScanFolder else {
@@ -435,9 +435,11 @@ final class EbbStore: ObservableObject {
         do {
             if bindChosenLocation {
                 busyAction = "Checking location…"
-                let request = StorageSelectionRequest(path: location, reportLocationReason: true)
+                let request = StorageSelectionRequest(path: location, expectedRootIdentity: reconnecting?.rootIdentity,
+                    reportLocationReason: true, acceptRemountedRoot: reconnecting == nil ? nil : true)
                 let selection: StorageSelection = try await client.post("/storage/selection", body: request, timeout: 12)
                 guard self.client === client, !Task.isCancelled else { return }
+                if let reconnecting, status?.last != reconnecting { return }
                 guard selection.path == location, !selection.identity.isEmpty, selection.identity.count <= 160 else {
                     error = "This location couldn’t be verified. Choose it again."
                     return
@@ -468,6 +470,11 @@ final class EbbStore: ObservableObject {
             guard self.client === client, !Task.isCancelled else { return }
             let failure = ScanLocationFailure(code: code)
             liveScan.notice = .locationUnavailable(location, failure: failure)
+            if let reconnecting, status?.last == reconnecting,
+               let issue = SavedLocationIssue(root: location, checkCode: code) {
+                resetSavedLocationCheck(keeping: issue)
+                return
+            }
             if let saved = status?.last, saved.root == location, markSavedLocationUnavailable(saved, failure: failure),
                saved != previous || saved.rootIdentity != identity, let issue = currentSavedLocationIssue {
                 checkSavedLocation(on: client, recovering: issue)

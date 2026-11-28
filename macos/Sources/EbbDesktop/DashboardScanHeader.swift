@@ -7,6 +7,7 @@ struct DashboardScanHeader: View {
     let canChooseLocation: Bool
     var chooseLocation: (() -> Void)?
     var retry: SavedLocationRetryButton? = nil
+    var rescanRemountedLocation: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -16,6 +17,11 @@ struct DashboardScanHeader: View {
                 if snapshot.hasLimitedCoverage && chooseLocation == nil && retry == nil {
                     Label("Limited coverage", systemImage: "exclamationmark.circle")
                         .foregroundStyle(EbbTheme.orange).lineLimit(1)
+                }
+                if let rescanRemountedLocation {
+                    Button("Rescan this location", action: rescanRemountedLocation)
+                        .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                        .fixedSize().disabled(!canChooseLocation)
                 }
                 if let chooseLocation {
                     Button("Choose a location…", action: chooseLocation)

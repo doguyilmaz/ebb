@@ -1049,6 +1049,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 6. Cloud and external storage — open
 
+- [x] Build 829 distinguishes a changed macOS device assignment from a different filesystem or directory. The saved Workspace stays readable while Storage offers an explicit full rescan. The packaged APFS fixture refuses approval of the older review and refuses a full scan with the earlier device identity. Signed foreground tests exercise the replacement, remount and rescan at both window sizes. The observed live provider was listed as access needed and kept. [Evidence and remaining provider checks](qa/native-remounted-location-829.md).
+
 - [x] Build 822 keeps the previous saved-disk Exact Copies comparison and pauses search, review, keeper and Finder controls during location verification. It keeps independent folder searches available. Paired signed replays cover held verification, actual APFS detach, return of the same disk and a different disk at the same path. [Verification and comparison](qa/native-exact-location-verification-822.md).
 
 - [x] Build 817 keeps bound scans and cleanup reviews paused during saved-location verification. The signed APFS replay retains the exact reviewed file across return to ebb, real detach and original remount. Inconclusive service responses stay distinct from measured disconnects. [Verification and comparison](qa/native-saved-location-admission-817.md).

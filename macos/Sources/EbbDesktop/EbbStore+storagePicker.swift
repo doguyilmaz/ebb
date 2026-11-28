@@ -186,6 +186,13 @@ extension EbbStore {
         await scan(root: saved.root, full: full, expectedRootIdentity: saved.rootIdentity)
     }
 
+    func rescanRemountedLocation() async {
+        guard let saved = status?.last, currentSavedLocationIssue?.failure == .remounted,
+              let identity = saved.rootIdentity, !liveScan.checkingSavedLocation else { return }
+        await scan(root: saved.root, full: true, expectedRootIdentity: identity,
+                   bindChosenLocation: true, reconnecting: saved)
+    }
+
     func scanCurrentLocation() async {
         guard !working, client != nil, !Task.isCancelled else { return }
         if status?.last != nil {

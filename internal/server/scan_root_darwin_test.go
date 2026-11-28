@@ -134,3 +134,48 @@ func TestStorageSelectionRefusesRootReplacedAfterCatalog(t *testing.T) {
 		t.Fatalf("metadata selection changed the saved scan: %v", err)
 	}
 }
+
+func TestStorageSelectionRequiresExplicitCaptureForRemount(t *testing.T) {
+	c, root := scanned(t)
+	t.Cleanup(func() { <-c.app.BeginShutdown() })
+	root, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	post := func(identity, object string, report, accept bool) (int, map[string]any) {
+		body, _ := json.Marshal(map[string]any{
+			"path": root, "expectedRootIdentity": identity, "expectedObjectIdentity": object,
+			"reportLocationReason": report, "acceptRemountedRoot": accept,
+		})
+		return c.post("/api/v1/storage/selection", "", true, string(body))
+	}
+	code, selected := post("", "", false, false)
+	actual, ok := selected["identity"].(string)
+	parts := strings.Split(actual, ":")
+	if code != 200 || !ok || len(parts) != 5 {
+		t.Fatalf("initial selection: %d %+v", code, selected)
+	}
+	parts[1] += "0"
+	oldDevice := strings.Join(parts, ":")
+	parts[4] = strings.Repeat("0", 32)
+	otherVolume := strings.Join(parts, ":")
+	for _, test := range []struct {
+		name, rootIdentity, object, reason string
+		report, accept                     bool
+		status                             int
+	}{
+		{"strict old client", oldDevice, "", "scan-location-changed", false, false, 409},
+		{"metadata recheck", oldDevice, "", "scan-location-remounted", true, false, 409},
+		{"explicit fresh capture", oldDevice, "", "", true, true, 200},
+		{"other volume", otherVolume, "", "scan-location-changed", true, true, 409},
+		{"stale object", oldDevice, "earlier-object", "scan-location-changed", true, true, 409},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			code, response := post(test.rootIdentity, test.object, test.report, test.accept)
+			if code != test.status || code == 200 && response["identity"] != actual ||
+				code == 409 && response["code"] != test.reason || c.app.ScanState().Running {
+				t.Fatalf("unexpected selection result: %d %+v", code, response)
+			}
+		})
+	}
+}

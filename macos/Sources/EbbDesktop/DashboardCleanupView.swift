@@ -5,11 +5,13 @@ struct DashboardCleanupView: View {
     @ObservedObject var store: EbbStore
     let reading: StorageDashboardReading
     let locationUnavailable: Bool
+    let locationRemounted: Bool
     private func explanation(count: Int, hasSuggestions: Bool) -> String {
         if hasSuggestions {
             if locationUnavailable { return "\(count.formatted()) saved \(count == 1 ? "suggestion" : "suggestions")" }
             return "\(count.formatted()) \(count == 1 ? "suggestion" : "suggestions") to review"
         }
+        if locationRemounted { return "You can browse the saved scan now. Rescan this location to review its current files." }
         if locationUnavailable {
             return "Explore the saved scan. Choose the location again to review live files."
         }
@@ -77,9 +79,11 @@ struct DashboardCleanupView: View {
                 }.buttonStyle(EbbButtonStyle(tone: hasDraft || hasSuggestions ? .secondary : .primary)).fixedSize()
                 Spacer(minLength: 0)
                 if hasDraft {
-                    Button(locationUnavailable ? "Choose location…" : "Review selection…") {
+                    Button(locationRemounted ? "Rescan location" : locationUnavailable ? "Choose location…" : "Review selection…") {
                         guard isCurrent(), !store.working else { return }
-                        if locationUnavailable {
+                        if locationRemounted {
+                            Task { await store.rescanRemountedLocation() }
+                        } else if locationUnavailable {
                             store.showStoragePicker = true
                         } else if store.selectedPaths == files, store.selectedFindings == findings,
                                   let draft = WorkspaceSelectionReview(store: store, section: .overview) {
@@ -102,6 +106,7 @@ struct DashboardCleanupView: View {
     }
 
     private func draftExplanation(scope: String, ready: Bool, phase: OverviewReadPhase) -> String {
+        if locationRemounted { return "Rescan to review current files. Select the files again after scanning." }
         if locationUnavailable { return "Choose the location to review these items." }
         if !ready {
             return phase.error == nil ? "Checking selected suggestions…" : "Retry suggestions to review the selection."

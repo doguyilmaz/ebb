@@ -624,6 +624,57 @@ struct BoundScanCommandTests {
         }
     }
 
+    @Test func reconnectDoesNotScanUntilAnExplicitFullRescan() async throws {
+        try await fixture { store, _, token in
+            let transport = ReviewFixtureTransport.shared
+            let saved = try #require(store.status?.last)
+            store.engineCapabilities.formUnion(["bound-scan-root-v1", "bound-scan-update-v1"])
+            store.selectedPaths = ["/chosen/keep.txt"]
+            await transport.respondWith(token, method: "POST", path: "/storage/selection", status: 409,
+                data: Data(#"{"code":"scan-location-remounted","error":"fixture remount"}"#.utf8))
+            store.revalidateSavedLocationOnActivation()
+            await (try #require(store.savedLocationCheck)).value
+            #expect(store.currentSavedLocationIssue == .diagnosed(saved.root, .remounted))
+            #expect(!store.canUseSavedLocation && store.status?.last == saved)
+            #expect(await transport.writes(token) == ["selection"])
+
+            await transport.respondWith(token, method: "POST", path: "/storage/selection",
+                data: Data(#"{"path":"/chosen","identity":"reconnected-identity"}"#.utf8))
+            await transport.respondWith(token, method: "POST", path: "/storage/scans", status: 409,
+                data: Data(#"{"code":"operation-busy","error":"fixture busy"}"#.utf8))
+            await store.rescanRemountedLocation()
+            let requests = await transport.requests(token)
+            #expect(requests.map(\.path) == ["/api/v1/storage/selection", "/api/v1/storage/selection", "/api/v1/storage/scans"])
+            let capture = try #require(JSONSerialization.jsonObject(with: requests[1].body) as? [String: Any])
+            #expect(capture["expectedRootIdentity"] as? String == saved.rootIdentity)
+            #expect(capture["acceptRemountedRoot"] as? Bool == true)
+            let scan = try JSONDecoder().decode(ScanRequest.self, from: requests[2].body)
+            #expect(scan.root == saved.root && scan.full && scan.expectedRootIdentity == "reconnected-identity")
+            #expect(!store.canUseSavedLocation && store.status?.last == saved && store.selectedPaths == ["/chosen/keep.txt"])
+        }
+    }
+
+    @Test func remountCaptureCannotScanAfterAnotherSnapshotArrives() async throws {
+        try await fixture { store, _, token in
+            let transport = ReviewFixtureTransport.shared
+            let previous = try #require(store.status)
+            store.liveScan.savedLocationIssue = .diagnosed("/chosen", .remounted)
+            await transport.respondWith(token, method: "POST", path: "/storage/selection",
+                data: Data(#"{"path":"/chosen","identity":"remounted-identity"}"#.utf8))
+            let gate = await transport.hold(token, endpoint: "selection")
+            let pending = Task { await store.rescanRemountedLocation() }
+            await gate.waitUntilHeld()
+            store.status = Status(version: previous.version, scan: previous.scan,
+                last: Meta(id: "newer", time: "", root: "/chosen", rootIdentity: "newer-identity"),
+                defaultRoot: previous.defaultRoot, fullDiskAccess: previous.fullDiskAccess,
+                access: previous.access, askAvailable: previous.askAvailable, sandboxed: previous.sandboxed)
+            await gate.release()
+            await pending.value
+            #expect(await transport.writes(token) == ["selection"])
+            #expect(store.status?.last?.id == "newer" && store.busyAction == nil)
+        }
+    }
+
     @Test func exactCopiesWaitForTheRecordedDiskButIndependentFoldersStayAvailable() async throws {
         try await fixture { store, _, token in
             let transport = ReviewFixtureTransport.shared

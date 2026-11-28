@@ -43,9 +43,14 @@ struct ScanDetailsView: View {
                            store.engineCapabilities.contains("bound-scan-root-v1") {
                             SavedLocationRetryButton(live: live, recheck: store.recheckSavedLocation)
                         }
+                        if issue?.failure == .remounted {
+                            Button("Rescan this location") { Task { await store.rescanRemountedLocation() } }
+                                .buttonStyle(EbbButtonStyle(tone: .primary))
+                        }
                         Button("Choose a location…", action: chooseLocation)
-                            .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.working)
+                            .buttonStyle(EbbButtonStyle(tone: issue?.failure == .remounted ? .secondary : .primary))
                     }
+                    .disabled(store.working || live.checkingSavedLocation)
                 }
             } else if live.stopped {
                 Text("Scan stopped").font(EbbTheme.heading)

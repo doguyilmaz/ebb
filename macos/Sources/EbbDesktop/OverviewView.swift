@@ -142,13 +142,16 @@ struct OverviewView: View {
         let issue = savedLocationIssue.flatMap { $0.root == snapshot.root ? $0 : nil }
         let needsLocationChoice = issue != nil || scanNotice?.needsLocationChoice == true
         let sourceUnavailable = issue != nil || scanNotice?.unavailableLocation == snapshot.root
+        let locationRemounted = issue?.failure == .remounted
         let canCheckConnection = issue?.canRecheck == true && store.engineCapabilities.contains("bound-scan-root-v1")
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 24) {
                 DashboardScanHeader(snapshot: snapshot, showsSavedScan: !current || showsSavedScan(snapshot, needsLocationChoice: needsLocationChoice),
                                     canChooseLocation: !store.working,
                                     chooseLocation: needsLocationChoice ? { store.showStoragePicker = true } : nil,
-                                    retry: canCheckConnection ? SavedLocationRetryButton(live: store.liveScan, recheck: store.recheckSavedLocation) : nil)
+                                    retry: canCheckConnection ? SavedLocationRetryButton(live: store.liveScan, recheck: store.recheckSavedLocation) : nil,
+                                    rescanRemountedLocation: current && locationRemounted
+                                        ? { Task { await store.rescanRemountedLocation() } } : nil)
                 StorageCapacitySummary(disk: reading.disk, snapshot: snapshot, readPhase: reading.capacityPhase, state: store.capacityState) {
                     if canOpen() { store.expandedChart = .capacity }
                 }
@@ -159,7 +162,8 @@ struct OverviewView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 WorkspaceDivider(axis: .vertical)
                 VStack(spacing: 0) {
-                    DashboardCleanupView(store: store, reading: reading, locationUnavailable: sourceUnavailable)
+                    DashboardCleanupView(store: store, reading: reading, locationUnavailable: sourceUnavailable,
+                                         locationRemounted: locationRemounted)
                     WorkspaceDivider().frame(height: 40)
                     AgeChartView(buckets: reading.ageBuckets, readPhase: reading.agesPhase, expand: {
                         if canOpen() { store.expandedChart = .ages }
