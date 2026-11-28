@@ -152,13 +152,8 @@ struct EbbWorkspaceView: View {
                     Text(scope).font(EbbTheme.caption).monospacedDigit().lineLimit(1).accessibilityHidden(true)
                 }
                 Button(combined ? "Review all \(count.formatted()) selected…" : "Review \(scope)…") {
-                    guard let client = store.client else { return }
-                    let request = store.cleanupSelection
-                    Task {
-                        guard store.client === client, store.cleanupSelection == request, store.reviewPlan == nil,
-                              request.findingIds.isEmpty || store.canReviewCleanupFindings else { return }
-                        await store.plan(request)
-                    }
+                    guard let draft = WorkspaceSelectionReview(store: store, section: store.displayedSection) else { return }
+                    Task { await draft.open(in: store) }
                 }.font(.system(size: 13, weight: .semibold)).foregroundStyle(EbbTheme.tide)
                     .fixedSize().accessibilityValue(scope).accessibilityIdentifier("workspace.review-selection")
                     .disabled(store.working || store.client == nil || store.reviewPlan != nil ||

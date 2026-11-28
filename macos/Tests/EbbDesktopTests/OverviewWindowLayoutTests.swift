@@ -149,8 +149,9 @@ final class OverviewWindowLayoutTests: XCTestCase {
                     size: size, appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
                 defer { window.contentView = nil }
                 let anchors = ["Cleanup review", "How old the data is", "Browse files", "Review selection"]
-                let single = try RenderedViewText.frames(in: host, labels: anchors + ["1 item selected", "No suggestions"])
+                let single = try RenderedViewText.frames(in: host, labels: anchors + ["1 item selected", "1 from Browse", "No suggestions"])
                 XCTAssertNotNil(single["1 item selected"])
+                XCTAssertNotNil(single["1 from Browse"])
                 XCTAssertNil(single["No suggestions"])
                 XCTAssertLessThan(try XCTUnwrap(single["Browse files"]).maxX, try XCTUnwrap(single["Review selection"]).minX)
 
@@ -159,8 +160,9 @@ final class OverviewWindowLayoutTests: XCTestCase {
                 store.selectedPaths = Set((0..<12_500).map { "/SampleDisk/Projects/Deliverable-\($0).mov" })
                 host.layoutSubtreeIfNeeded()
                 let total = "\(12_501.formatted()) items selected"
-                let mixed = try RenderedViewText.frames(in: host, labels: anchors + [total, "Review suggestions"])
-                for label in anchors + [total, "Review suggestions"] {
+                let sources = ["\(12_500.formatted()) from Browse", "1 suggestion", "All suggestions"]
+                let mixed = try RenderedViewText.frames(in: host, labels: anchors + [total] + sources)
+                for label in anchors + [total] + sources {
                     XCTAssertTrue(host.bounds.contains(try XCTUnwrap(mixed[label], label)))
                 }
                 for label in anchors {
@@ -169,7 +171,9 @@ final class OverviewWindowLayoutTests: XCTestCase {
                     XCTAssertEqual(before.minX, after.minX, accuracy: 2, label)
                     XCTAssertEqual(before.minY, after.minY, accuracy: 2, label)
                 }
-                XCTAssertLessThan(try XCTUnwrap(mixed["Review suggestions"]).maxY, try XCTUnwrap(mixed["Review selection"]).minY)
+                XCTAssertLessThan(try XCTUnwrap(mixed["Cleanup review"]).maxX, try XCTUnwrap(mixed["All suggestions"]).minX)
+                XCTAssertLessThan(try XCTUnwrap(mixed["All suggestions"]).maxY, try XCTUnwrap(mixed["1 suggestion"]).minY)
+                XCTAssertLessThan(try XCTUnwrap(mixed["1 suggestion"]).maxY, try XCTUnwrap(mixed["Review selection"]).minY)
                 XCTAssertFalse(SourcesFixture.views(host).contains { $0 is NSScrollView })
             }
         }

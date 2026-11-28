@@ -12,7 +12,7 @@ struct CleanupReviewDraft {
 
     init(store: EbbStore, client: EbbClient, scope: CleanupReviewScope, checkedIDs: Set<String>?, inspectionKey: String?) {
         self.client = client
-        visit = store.cleanupVisit
+        visit = store.workspaceVisit
         self.scope = scope
         self.checkedIDs = checkedIDs
         self.inspectionKey = inspectionKey
@@ -20,7 +20,7 @@ struct CleanupReviewDraft {
     }
 
     func isInWorkspace(_ store: EbbStore) -> Bool {
-        store.client === client && store.section == .findings && store.cleanupVisit == visit
+        store.client === client && store.section == .findings && store.workspaceVisit == visit
     }
 
     func owns(in store: EbbStore) -> Bool {

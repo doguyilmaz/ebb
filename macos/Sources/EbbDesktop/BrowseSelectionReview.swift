@@ -13,6 +13,7 @@ struct BrowseSelectionReview: View {
             findings > 0 ? "\(findings.formatted()) \(findings == 1 ? "suggestion" : "suggestions")" : nil
         ].compactMap { $0 }
         let scope = parts.joined(separator: " · ")
+        let findingsReady = findings == 0 || store.canReviewCleanupFindings
         VStack(alignment: .trailing, spacing: 1) {
             Text(scope).font(EbbTheme.caption).monospacedDigit()
                 .foregroundStyle(EbbTheme.secondary).lineLimit(1)
@@ -23,8 +24,10 @@ struct BrowseSelectionReview: View {
             }
             .buttonStyle(EbbButtonStyle(tone: .primary))
             .fixedSize()
-            .disabled((!needsLocation && (parts.isEmpty || !allowsReview())) || store.client == nil || store.working || store.reviewPlan != nil)
+            .disabled((!needsLocation && (parts.isEmpty || !findingsReady || !allowsReview())) ||
+                      store.client == nil || store.working || store.reviewPlan != nil)
             .help(needsLocation ? "Choose the location to use current files again." :
+                  !findingsReady ? "Refresh the selected cleanup suggestions before reviewing." :
                   allowsReview() ? "See the selected items and each proposed action before confirming." :
                   "Use the live list to review the selected files.")
             .accessibilityValue(scope)
@@ -37,12 +40,11 @@ struct BrowseSelectionReview: View {
             store.showStoragePicker = true
             return
         }
-        guard allowsReview(), let client = store.client else { return }
-        let request = store.cleanupSelection
+        guard store.expandedChart == nil, allowsReview(),
+              let draft = WorkspaceSelectionReview(store: store, section: .explore) else { return }
         Task {
-            guard store.client === client, store.section == .explore, store.expandedChart == nil,
-                  allowsReview(), store.cleanupSelection == request, store.reviewPlan == nil else { return }
-            await store.plan(request)
+            guard allowsReview() else { return }
+            await draft.open(in: store)
         }
     }
 }

@@ -31,7 +31,7 @@ final class EbbStore: ObservableObject {
     @Published var section: SidebarSection = .overview {
         didSet {
             guard oldValue != section else { return }
-            if oldValue == .findings { cleanupVisit = UUID() }
+            workspaceVisit = UUID()
             expandedChart = nil
             if exploreState.detailTarget != nil { exploreState.detailTarget = nil }
             if section != .explore {
@@ -47,7 +47,7 @@ final class EbbStore: ObservableObject {
             updateDisplayedSection()
         }
     }
-    private(set) var cleanupVisit = UUID()
+    private(set) var workspaceVisit = UUID()
     @Published private(set) var displayedSection: SidebarSection = .overview
     var sectionHoldNanoseconds: UInt64 = 300_000_000
     var sectionHoldTask: Task<Void, Never>?
@@ -127,8 +127,13 @@ final class EbbStore: ObservableObject {
         get { liveScan.progress }
         set { liveScan.progress = newValue }
     }
-    @Published var selectedFindings: Set<String> = []
-    @Published var selectedPaths: Set<String> = []
+    private(set) var cleanupSelectionRevision: UInt64 = 0
+    @Published var selectedFindings: Set<String> = [] {
+        didSet { if selectedFindings != oldValue { cleanupSelectionRevision &+= 1 } }
+    }
+    @Published var selectedPaths: Set<String> = [] {
+        didSet { if selectedPaths != oldValue { cleanupSelectionRevision &+= 1 } }
+    }
     @Published var busyAction: String?
     let exploreState = ExploreState()
     let findingsState = FindingsState()
@@ -522,9 +527,13 @@ final class EbbStore: ObservableObject {
 
     func plan(_ request: PlanRequest, appEntry: ApplicationLibraryEntry? = nil, duplicateDraft: DuplicateReviewDraft? = nil,
               duplicateExpectation: DuplicateReviewExpectation? = nil, browseDetailReview: BrowseDetailReview? = nil,
-              cleanupReviewDraft: CleanupReviewDraft? = nil) async {
+              cleanupReviewDraft: CleanupReviewDraft? = nil, workspaceSelection: WorkspaceSelectionReview? = nil) async {
+        func ownsSelection() -> Bool {
+            browseDetailReview?.owns(in: self) != false && cleanupReviewDraft?.owns(in: self) != false &&
+                workspaceSelection?.owns(in: self) != false
+        }
         guard !Task.isCancelled, let client, !working, ownsAppReview(request, entry: appEntry),
-              browseDetailReview?.owns(in: self) != false, cleanupReviewDraft?.owns(in: self) != false else { return }
+              ownsSelection() else { return }
         let usesSavedFiles = request.folderSearch == nil && request.app == nil && request.appInspection == nil &&
             (request.duplicates != nil || !request.paths.isEmpty || !request.findingIds.isEmpty || request.preset != nil)
         let savedScanID = status?.last?.id
@@ -599,16 +608,15 @@ final class EbbStore: ObservableObject {
             let agreesWithCopies = duplicateExpectation?.matches(prepared, allowsMissingRetainedPaths: allowsMissingRetainedPaths)
                 ?? (request.duplicates?.copyGroups == nil)
             let agreesWithAppFiles = request.matchesSelectedApplicationFiles(in: prepared)
-            let ownsCleanupDraft = cleanupReviewDraft?.owns(in: self) != false
-            if self.client === client, !agreesWithAppFiles || !ownsCleanupDraft {
+            let ownsPresentedSelection = ownsSelection()
+            if self.client === client, !agreesWithAppFiles || !ownsPresentedSelection {
                 rejectPreparedReview(prepared)
             }
             let locationAvailable = !usesSavedFiles || currentSavedLocationIssue == nil
-            let ownsBrowseDetail = browseDetailReview?.owns(in: self) != false
             guard self.client === client, !Task.isCancelled, ownsBrowseScan, ownsFindingScan, ownsFolder, ownsDuplicates, agreesWithCopies, locationAvailable,
-                  ownsBrowseDetail, ownsCleanupDraft, agreesWithAppFiles, ownsAppReview(request, entry: appEntry) else {
+                  ownsPresentedSelection, agreesWithAppFiles, ownsAppReview(request, entry: appEntry) else {
                 let retire = request.pathScanId != nil || request.findingScanId != nil || request.duplicates != nil || request.folderSearch != nil ||
-                    appEntry != nil || request.appInspection != nil || cleanupReviewDraft != nil || !agreesWithAppFiles || !locationAvailable
+                    appEntry != nil || request.appInspection != nil || !ownsPresentedSelection || !agreesWithAppFiles || !locationAvailable
                 if retire, PlanRequest.isAddressableReviewID(prepared.id) {
                     // Retire a received review even if its presenter or
                     // connection was cancelled while the plan was being prepared.
@@ -616,7 +624,7 @@ final class EbbStore: ObservableObject {
                         let _: EmptyResponse? = try? await client.post("/plans/\(prepared.id)/discard", timeout: 30)
                     }.value
                 }
-                guard ownsBrowseDetail, ownsCleanupDraft else { return }
+                guard ownsPresentedSelection else { return }
                 if !ownsBrowseScan, self.client === client, !Task.isCancelled { error = refreshBrowseSelection }
                 else if !ownsFindingScan, self.client === client, !Task.isCancelled { error = refreshFindingSelection }
                 else if !agreesWithCopies, self.client === client, !Task.isCancelled {
@@ -630,7 +638,7 @@ final class EbbStore: ObservableObject {
             reviewPlan = prepared
             reviews.removeAll { $0.id == prepared.id }
             reviews.append(PendingReview(plan: prepared))
-        } catch where browseDetailReview?.owns(in: self) == false || cleanupReviewDraft?.owns(in: self) == false {
+        } catch where !ownsSelection() {
             return
         } catch EbbClientError.http(_, let message, let code) where code == "finding-scan-changed" || code == "path-scan-changed" {
             guard self.client === client, !Task.isCancelled else { return }

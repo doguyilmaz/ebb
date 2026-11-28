@@ -224,6 +224,101 @@ final class BrowseDetailReviewTests: XCTestCase {
         }
     }
 
+    func testWorkspaceReviewRetiresWhenSelectionIsClearedAndRecreated() async throws {
+        let restoredSelection: Set<String> = [file, other]
+        for section in [SidebarSection.overview, .explore, .findings] {
+            try await fixture { store, token in
+                store.section = section
+                let draft = try XCTUnwrap(WorkspaceSelectionReview(store: store, section: section))
+                let transport = ReviewFixtureTransport.shared
+                let gate = await transport.hold(token, endpoint: "plans")
+                let preparing = Task { await draft.open(in: store) }
+                await gate.waitUntilHeld()
+                store.selectedPaths = []
+                store.selectedPaths = restoredSelection
+                await gate.release()
+                await preparing.value
+
+                XCTAssertNil(store.reviewPlan, "\(section)")
+                XCTAssertTrue(store.reviews.isEmpty)
+                XCTAssertEqual(store.selectedPaths, restoredSelection)
+                XCTAssertEqual(store.selectedFindings, ["cache"])
+                let writes = await transport.writes(token)
+                XCTAssertEqual(writes, ["plans", "discard"])
+            }
+        }
+    }
+
+    func testWorkspaceReviewRetiresTheOriginalVisitEvenWhenDiscardFails() async throws {
+        try await fixture { store, token in
+            store.supportsReviewLifecycle = true
+            let draft = try XCTUnwrap(WorkspaceSelectionReview(store: store, section: .overview))
+            let transport = ReviewFixtureTransport.shared
+            let gate = await transport.hold(token, endpoint: "plans")
+            await transport.respondWith(token, method: "POST", path: "/plans/detail-review/discard", status: 503,
+                                        data: Data(#"{"error":"Try again later"}"#.utf8))
+            let preparing = Task { await draft.open(in: store) }
+            await gate.waitUntilHeld()
+            store.section = .explore
+            store.section = .overview
+            await gate.release()
+            await preparing.value
+
+            let plan = Plan(id: "detail-review", created: "", expires: "2100-01-01T00:00:00Z", source: "ui")
+            await transport.respondWith(token, path: "/reviews", data: try JSONEncoder().encode(ReviewsResponse(reviews: [.init(plan: plan)])))
+            await store.refreshReviews()
+            await store.openReview(.init(plan: plan))
+            XCTAssertNil(store.reviewPlan)
+            XCTAssertTrue(store.reviews.isEmpty)
+            XCTAssertNil(store.error)
+            let writes = await transport.writes(token)
+            XCTAssertEqual(writes, ["plans", "discard"])
+        }
+    }
+
+    func testWorkspaceReviewRetiresWhenItsSuggestionsAreReadAgain() async throws {
+        try await fixture { store, token in
+            let draft = try XCTUnwrap(WorkspaceSelectionReview(store: store, section: .overview))
+            let transport = ReviewFixtureTransport.shared
+            let gate = await transport.hold(token, endpoint: "plans")
+            let preparing = Task { await draft.open(in: store) }
+            await gate.waitUntilHeld()
+            store.findingsState.read = .init(revision: store.resultsRevision, scanID: "original")
+            await gate.release()
+            await preparing.value
+
+            XCTAssertNil(store.reviewPlan)
+            XCTAssertTrue(store.reviews.isEmpty)
+            XCTAssertEqual(store.selectedFindings, ["cache"])
+            let writes = await transport.writes(token)
+            XCTAssertEqual(writes, ["plans", "discard"])
+        }
+    }
+
+    func testWorkspaceReviewSpansTheCheckedSelectionAcrossFilters() async throws {
+        try await fixture { store, token in
+            store.section = .findings
+            let draft = try XCTUnwrap(WorkspaceSelectionReview(store: store, section: .findings))
+            let transport = ReviewFixtureTransport.shared
+            let gate = await transport.hold(token, endpoint: "plans")
+            let preparing = Task { await draft.open(in: store) }
+            await gate.waitUntilHeld()
+            store.findingsState.filter = "outside the current filter"
+            await gate.release()
+            await preparing.value
+
+            XCTAssertEqual(store.reviewPlan?.id, "detail-review")
+            XCTAssertEqual(store.selectedFindings, ["cache"])
+            XCTAssertEqual(store.selectedPaths, [file, other])
+            let requests = await transport.requests(token)
+            XCTAssertEqual(requests.map(\.path), ["/api/v1/plans"])
+            let request = try XCTUnwrap(requests.first)
+            let sent = try JSONDecoder().decode(PlanRequest.self, from: request.body)
+            XCTAssertEqual(sent, PlanRequest(findingIds: ["cache"], findingScanId: "original", paths: [other, file],
+                                             pathScanId: "original", source: "ui"))
+        }
+    }
+
     func testReviewDoesNotSendAnUncheckedDraftToAnOlderEngine() async throws {
         try await fixture { store, token in
             store.engineCapabilities.removeAll()

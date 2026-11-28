@@ -26,14 +26,25 @@ struct DashboardCleanupView: View {
         let files = store.selectedPaths
         let findings = store.selectedFindings
         let selected = files.count + findings.count
+        let selectionScope = [
+            files.isEmpty ? nil : "\(files.count.formatted()) from Browse",
+            findings.isEmpty ? nil : "\(findings.count.formatted()) \(findings.count == 1 ? "suggestion" : "suggestions")"
+        ].compactMap { $0 }.joined(separator: " · ")
         let hasDraft = selected > 0
         let draftReady = findings.isEmpty || store.canReviewCleanupFindings
-        let canReviewDraft = { isCurrent() && store.reviewPlan == nil && !store.working &&
-            store.selectedPaths == files && store.selectedFindings == findings &&
-            (findings.isEmpty || store.canReviewCleanupFindings)
-        }
         VStack(alignment: .leading, spacing: 9) {
-            Text("Cleanup review").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("Cleanup review").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
+                if hasDraft && hasSuggestions && (draftReady || locationUnavailable) {
+                    Spacer(minLength: 0)
+                    Button("All suggestions") {
+                        guard isCurrent(), store.overviewPhase(.findings) == .ready, !store.working else { return }
+                        store.showCleanup()
+                    }.font(EbbTheme.caption).buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).fixedSize()
+                        .disabled(!isCurrent() || store.working)
+                        .accessibilityValue("\(count.formatted()) \(count == 1 ? "suggestion" : "suggestions")")
+                }
+            }
             Group {
                 if hasDraft {
                     Text("\(selected.formatted()) \(selected == 1 ? "item" : "items") selected")
@@ -49,24 +60,9 @@ struct DashboardCleanupView: View {
                 }
             }
             .frame(height: 36, alignment: .leading).accessibilityElement(children: .combine)
-            Group {
-                if hasDraft && hasSuggestions && (draftReady || locationUnavailable) {
-                    HStack(spacing: 8) {
-                        Text("\(count.formatted()) automatic \(count == 1 ? "suggestion" : "suggestions")")
-                            .lineLimit(1)
-                        Spacer(minLength: 0)
-                        Button(locationUnavailable ? "View suggestions" : "Review suggestions") {
-                            guard isCurrent(), store.overviewPhase(.findings) == .ready, !store.working else { return }
-                            store.showCleanup()
-                        }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).fixedSize()
-                            .disabled(!isCurrent() || store.working)
-                    }
-                } else {
-                    Text(hasDraft ? draftExplanation(ready: draftReady, phase: phase) :
-                        explanation(count: count, hasSuggestions: hasSuggestions))
-                        .lineLimit(2)
-                }
-            }.font(.system(size: 14)).foregroundStyle(EbbTheme.secondary)
+            Text(hasDraft ? draftExplanation(scope: selectionScope, ready: draftReady, phase: phase) :
+                explanation(count: count, hasSuggestions: hasSuggestions))
+                .lineLimit(2).font(.system(size: 14)).foregroundStyle(EbbTheme.secondary)
             Spacer(minLength: 0)
             HStack(spacing: 8) {
                 Button {
@@ -85,15 +81,13 @@ struct DashboardCleanupView: View {
                         guard isCurrent(), !store.working else { return }
                         if locationUnavailable {
                             store.showStoragePicker = true
-                        } else {
-                            Task {
-                                guard !Task.isCancelled, canReviewDraft() else { return }
-                                await store.plan(store.cleanupSelection)
-                            }
+                        } else if store.selectedPaths == files, store.selectedFindings == findings,
+                                  let draft = WorkspaceSelectionReview(store: store, section: .overview) {
+                            Task { await draft.open(in: store) }
                         }
                     }.buttonStyle(EbbButtonStyle(tone: .primary)).fixedSize()
                         .disabled(store.client == nil || store.reviewPlan != nil || (!locationUnavailable && !draftReady))
-                        .accessibilityValue("\(selected.formatted()) selected")
+                        .accessibilityValue(selectionScope)
                         .accessibilityIdentifier("storage.review-selection")
                 } else if hasSuggestions {
                     Button(locationUnavailable ? "View suggestions" : "Review suggestions") {
@@ -107,11 +101,11 @@ struct DashboardCleanupView: View {
         }.frame(maxWidth: .infinity).frame(height: 184, alignment: .topLeading)
     }
 
-    private func draftExplanation(ready: Bool, phase: OverviewReadPhase) -> String {
+    private func draftExplanation(scope: String, ready: Bool, phase: OverviewReadPhase) -> String {
         if locationUnavailable { return "Choose the location to review these items." }
         if !ready {
             return phase.error == nil ? "Checking selected suggestions…" : "Retry suggestions to review the selection."
         }
-        return "Review the exact items and what will happen."
+        return scope
     }
 }
