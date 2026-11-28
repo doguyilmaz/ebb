@@ -62,13 +62,15 @@ struct EbbWorkspaceView: View {
         if target != nil && detailTarget == nil {
             detailOpenedByKeyboard = NSApp.currentEvent?.type == .keyDown
             if let view = store.workspaceWindow?.firstResponder as? NSView,
-               view is NativeFileTableView || view is DiskMapNSView || view is OverviewMapItemButton {
+               view is NativeFileTableView || view is DiskMapNSView || view is OverviewMapItemButton || view is ExploreContentsButton {
                 let branch = (view as? DiskMapNSView).flatMap { map in
                     map.hovered.map { map.regions[$0].part.hoverItem }
                 }
+                let contentsItem = (view as? ExploreContentsButton)?.representedItem
                 returnDetailFocus = { [weak view] in
                     guard let view, let window = view.window, !view.isHiddenOrHasHiddenAncestor else { return }
                     window.contentView?.layoutSubtreeIfNeeded()
+                    guard (view as? ExploreContentsButton)?.representedItem == contentsItem else { return }
                     guard window.makeFirstResponder(view) else { return }
                     if let map = view as? DiskMapNSView, let branch, let index = map.hoverIndices[branch] {
                         map.highlight(index, animated: false, controlsCursor: false)

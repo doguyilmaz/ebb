@@ -25,7 +25,7 @@ struct ExploreContentsScroll: NSViewRepresentable {
     let rows: [ExploreFolderEntry]
     let reading: Reading
     let appearance: Appearance
-    let row: (ExploreFolderEntry) -> ExploreFolderListRow
+    let openFolder: (String) -> Void
 
     func makeCoordinator() -> ExploreContentsTableCoordinator { ExploreContentsTableCoordinator() }
 
@@ -62,7 +62,7 @@ struct ExploreContentsScroll: NSViewRepresentable {
     }
 
     func updateNSView(_ scroll: NativeFileScrollView, context: Context) {
-        context.coordinator.update(self, colorScheme: context.environment.colorScheme, enabled: context.environment.isEnabled)
+        context.coordinator.update(self, enabled: context.environment.isEnabled)
     }
 
     static func dismantleNSView(_ scroll: NativeFileScrollView, coordinator: ExploreContentsTableCoordinator) {

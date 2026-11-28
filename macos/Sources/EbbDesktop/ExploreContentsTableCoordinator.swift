@@ -1,5 +1,4 @@
 import AppKit
-import SwiftUI
 
 @MainActor
 final class ExploreContentsTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate {
@@ -7,7 +6,6 @@ final class ExploreContentsTableCoordinator: NSObject, NSTableViewDataSource, NS
     private weak var table: NSTableView?
     private weak var scroll: NativeFileScrollView?
     private var contents: ExploreContentsScroll?
-    private var colorScheme: ColorScheme = .light
     private var enabled = true
     private var replacingRows = false
 
@@ -17,7 +15,7 @@ final class ExploreContentsTableCoordinator: NSObject, NSTableViewDataSource, NS
         scroll.didScroll = { [weak self] position in self?.remember(position) }
     }
 
-    func update(_ next: ExploreContentsScroll, colorScheme: ColorScheme, enabled: Bool) {
+    func update(_ next: ExploreContentsScroll, enabled: Bool) {
         guard let table, let scroll else { return }
         let previous = contents
         let viewportChanged = previous?.reading.path != next.reading.path ||
@@ -25,9 +23,8 @@ final class ExploreContentsTableCoordinator: NSObject, NSTableViewDataSource, NS
         let rowsChanged = viewportChanged || previous?.rows != next.rows ||
             previous?.reading.emptyMessage != next.reading.emptyMessage
         let presentationChanged = previous?.reading != next.reading || previous?.appearance != next.appearance ||
-            self.colorScheme != colorScheme || self.enabled != enabled
+            self.enabled != enabled
         contents = next
-        self.colorScheme = colorScheme
         self.enabled = enabled
         if rowsChanged {
             replacingRows = true
@@ -39,14 +36,14 @@ final class ExploreContentsTableCoordinator: NSObject, NSTableViewDataSource, NS
                 let visible = table.rows(in: scroll.documentVisibleRect)
                 if visible.length > 0, visible.location != NSNotFound {
                     for index in visible.location..<NSMaxRange(visible) {
-                        table.view(atColumn: 0, row: index, makeIfNecessary: true)?.layoutSubtreeIfNeeded()
+                        _ = table.view(atColumn: 0, row: index, makeIfNecessary: true)
                     }
                 }
             }
             replacingRows = false
         } else if presentationChanged {
             table.enumerateAvailableRowViews { _, index in
-                guard let cell = table.view(atColumn: 0, row: index, makeIfNecessary: false) as? ContentsCell else { return }
+                guard let cell = table.view(atColumn: 0, row: index, makeIfNecessary: false) as? ExploreContentsCell else { return }
                 self.configure(cell, at: index, with: next)
             }
         }
@@ -82,7 +79,7 @@ final class ExploreContentsTableCoordinator: NSObject, NSTableViewDataSource, NS
         // Reserve a second title line only when it cannot fit in the first one.
         let width = max(1, (tableView.tableColumns.first?.width ?? 300) - 110)
         let title = node.mapTitle as NSString
-        let titleWidth = title.size(withAttributes: [.font: NSFont.systemFont(ofSize: 15, weight: .medium)]).width
+        let titleWidth = title.size(withAttributes: [.font: ExploreContentsCell.titleFont]).width
         return titleWidth > width ? 84 : 64
     }
 
@@ -94,26 +91,53 @@ final class ExploreContentsTableCoordinator: NSObject, NSTableViewDataSource, NS
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         guard let contents else { return nil }
         let id = Self.reuseIdentifier
-        let cell = tableView.makeView(withIdentifier: id, owner: self) as? ContentsCell ?? ContentsCell()
+        let cell = tableView.makeView(withIdentifier: id, owner: self) as? ExploreContentsCell ?? ExploreContentsCell()
         cell.identifier = id
         configure(cell, at: row, with: contents)
         return cell
     }
 
-    private func configure(_ cell: ContentsCell, at index: Int, with contents: ExploreContentsScroll) {
-        if contents.rows.indices.contains(index) {
-            let entry = contents.rows[index]
-            cell.host.rootView = AnyView(contents.row(entry)
-                .padding(.trailing, 12)
-                .environment(\.colorScheme, colorScheme)
-                .disabled(!enabled)
-                .id(entry.id))
-        } else {
-            cell.host.rootView = AnyView(Text(contents.reading.emptyMessage ?? "")
-                .font(EbbTheme.body).foregroundStyle(EbbTheme.muted)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                .padding(.horizontal, 8).environment(\.colorScheme, colorScheme))
+    private func configure(_ cell: ExploreContentsCell, at index: Int, with contents: ExploreContentsScroll) {
+        guard contents.rows.indices.contains(index) else {
+            cell.showEmpty(contents.reading.emptyMessage ?? "")
+            return
         }
+        let entry = contents.rows[index]
+        let reading = contents.reading
+        cell.configure(entry: entry, appearance: contents.appearance, hover: contents.store.exploreState.mapHover,
+                       enabled: enabled, open: { [weak self] in self?.open(entry, reading: reading) },
+                       select: { [weak self] in self?.toggle(entry, reading: reading) ?? false })
+    }
+
+    private func current(_ entry: ExploreFolderEntry, reading: ExploreContentsScroll.Reading) -> ExploreContentsScroll? {
+        guard enabled, let contents, contents.reading == reading,
+              contents.store.canUseBrowseChart(at: reading.path, revision: reading.revision),
+              contents.rows.contains(entry) else { return nil }
+        return contents
+    }
+
+    private func open(_ entry: ExploreFolderEntry, reading: ExploreContentsScroll.Reading) {
+        guard let contents = current(entry, reading: reading) else { return }
+        if entry.node.isMapSummary {
+            Task { [weak self] in
+                guard let contents = self?.current(entry, reading: reading) else { return }
+                await contents.store.showFolderContents(reading.path)
+            }
+        } else if entry.node.kind == 0 {
+            contents.openFolder(entry.path)
+        } else {
+            let layout: PathDetailLayout = entry.node.kind == 1 || entry.node.kind == 2 ? .file : .standard
+            contents.store.exploreState.detailTarget = PathDetailTarget(path: entry.path, layout: layout)
+        }
+    }
+
+    private func toggle(_ entry: ExploreFolderEntry, reading: ExploreContentsScroll.Reading) -> Bool {
+        guard let contents = current(entry, reading: reading), !entry.node.isMapSummary else { return false }
+        let store = contents.store
+        if contents.appearance.allowsLiveFileActions || store.selectedPaths.contains(entry.path) {
+            store.togglePath(entry.path, isProtected: entry.node.cleanupProtection != nil)
+        }
+        return store.selectedPaths.contains(entry.path)
     }
 
     func detach() {
@@ -121,19 +145,5 @@ final class ExploreContentsTableCoordinator: NSObject, NSTableViewDataSource, NS
         table?.delegate = nil
         table?.dataSource = nil
         contents = nil
-    }
-
-    private final class ContentsCell: NSTableCellView {
-        let host = NSHostingView(rootView: AnyView(EmptyView()))
-
-        override init(frame frameRect: NSRect) {
-            super.init(frame: frameRect)
-            if #available(macOS 13.0, *) { host.sizingOptions = [] }
-            host.frame = bounds
-            host.autoresizingMask = [.width, .height]
-            addSubview(host)
-        }
-
-        required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
     }
 }

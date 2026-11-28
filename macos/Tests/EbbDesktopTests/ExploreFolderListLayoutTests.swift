@@ -6,6 +6,66 @@ import XCTest
 
 @MainActor
 final class ExploreFolderListLayoutTests: XCTestCase {
+    func testNativeContentsControlsActOnTheirExactRowAndLinkKeyboardFocus() throws {
+        let slice = try DiskMapHoverTestFixture.slice()
+        let store = try OverviewFixture.store(slice: slice)
+        store.section = .explore
+        store.slice = slice
+        let (host, window) = AppLibraryFixture.mount(ExploreView(store: store), size: CGSize(width: 1112, height: 704))
+        defer { window.contentView = nil }
+        host.layoutSubtreeIfNeeded()
+        let controls = AppLibraryFixture.views(host).compactMap { $0 as? ExploreContentsButton }
+        let filePath = "/SampleDisk/Shared.dat"
+        let checkbox = try XCTUnwrap(controls.first { $0.accessibilityLabel() == "Select Shared.dat" })
+        let file = try XCTUnwrap(controls.first { $0.accessibilityLabel()?.hasPrefix("Shared.dat,") == true })
+        XCTAssertTrue(window.makeFirstResponder(file))
+        XCTAssertEqual(store.exploreState.mapHover.current?.part.path, filePath)
+        XCTAssertTrue(store.exploreState.mapHover.current?.fromKeyboard == true)
+        XCTAssertTrue(store.selectedPaths.isEmpty)
+
+        checkbox.performClick(nil)
+        XCTAssertEqual(store.selectedPaths, [filePath])
+        checkbox.performClick(nil)
+        XCTAssertTrue(store.selectedPaths.isEmpty)
+        file.performClick(nil)
+        XCTAssertEqual(store.exploreState.detailTarget?.path, filePath)
+        XCTAssertEqual(store.exploreState.detailTarget?.layout, .file)
+
+        // Cancel the old controls as soon as their owning folder changes.
+        store.slice = try OverviewFixture.map(at: "/SampleDisk/Projects")
+        XCTAssertNil(store.exploreState.mapHover.current)
+        store.exploreState.detailTarget = nil
+        checkbox.performClick(nil)
+        file.performClick(nil)
+        XCTAssertTrue(store.selectedPaths.isEmpty)
+        XCTAssertNil(store.exploreState.detailTarget)
+    }
+
+    func testLongContentsTitleUsesItsSecondLineAndKeepsTheFullPathOnTheButton() throws {
+        let title = "Değişiklik kaydı — çok uzun bir arşiv ve dosya karşılaştırma sonucu.pdf"
+        let json = try JSONSerialization.data(withJSONObject: [
+            "path": "/SampleDisk", "root": [
+                "id": 0, "name": "SampleDisk", "kind": 0, "alloc": 1024, "unique": 1024, "files": 1,
+                "children": [["id": 1, "name": title, "kind": 1, "alloc": 1024, "unique": 1024, "files": 1]]
+            ] as [String: Any]
+        ])
+        let slice = try JSONDecoder().decode(DiskSlice.self, from: json)
+        let store = try OverviewFixture.store(slice: slice)
+        store.section = .explore
+        store.slice = slice
+        let (host, window) = AppLibraryFixture.mount(ExploreView(store: store), size: CGSize(width: 1112, height: 704))
+        defer { window.contentView = nil }
+        host.layoutSubtreeIfNeeded()
+        let views = AppLibraryFixture.views(host)
+        let label = try XCTUnwrap(views.compactMap { $0 as? NSTextField }.first { $0.stringValue == title })
+        let cell = try XCTUnwrap(label.cell)
+        XCTAssertGreaterThan(label.bounds.height, 30)
+        XCTAssertGreaterThan(cell.cellSize(forBounds: label.bounds).height, 30)
+        let button = try XCTUnwrap(views.compactMap { $0 as? ExploreContentsButton }
+            .first { $0.accessibilityLabel()?.hasPrefix(title + ",") == true })
+        XCTAssertEqual(button.toolTip, "/SampleDisk/" + title)
+    }
+
     func testOpeningAnotherMapKeepsEachFoldersOwnContentsSearch() async throws {
         let parent = try OverviewFixture.map(), path = parent.path + "/Projects"
         let child = try JSONDecoder().decode(DiskSlice.self, from: Data(#"""

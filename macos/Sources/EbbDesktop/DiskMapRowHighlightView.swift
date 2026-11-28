@@ -21,8 +21,6 @@ final class DiskMapRowHighlightView: NSView, DiskMapHoverReceiver {
     func configure(item: DiskMapHoverItem, state: DiskMapHoverState, context: UUID?, selected: Bool, color: NSColor,
                    enabled: Bool, keyboardFocused: Bool = false) {
         guard !isDetached else { return }
-        let previouslyFocused = self.keyboardFocused
-        self.keyboardFocused = keyboardFocused
         self.selected = selected; self.color = color; self.enabled = enabled
         let changed = self.item != item || admittedContext != context || binding?.state !== state
         if changed || !enabled { disconnect(); localHover = false }
@@ -31,17 +29,26 @@ final class DiskMapRowHighlightView: NSView, DiskMapHoverReceiver {
         if enabled, binding == nil, let context, let lease = state.register(owner: owner, context: context, source: .row, receiver: self) {
             binding = DiskMapHoverBinding(state: state, lease: lease)
         }
-        if let binding {
-            if keyboardFocused && (!previouslyFocused || needsBinding) {
-                state.focusFromKeyboard(item, from: binding.lease)
-            } else if previouslyFocused && !keyboardFocused {
-                if localHover, state.current?.lease == binding.lease, state.current?.fromKeyboard == true {
-                    state.focus(item, from: binding.lease)
-                }
-                state.clearKeyboardFocus(from: binding.lease)
-            }
-        }
+        updateKeyboardFocus(keyboardFocused, newBinding: needsBinding)
         needsDisplay = true
+    }
+    func setKeyboardFocused(_ focused: Bool) { updateKeyboardFocus(focused, newBinding: false) }
+
+    private func updateKeyboardFocus(_ focused: Bool, newBinding: Bool) {
+        let changed = keyboardFocused != focused
+        keyboardFocused = focused
+        guard changed || newBinding else { return }
+        needsDisplay = true
+        guard let binding, let item else { return }
+        let state = binding.state
+        if focused {
+            state.focusFromKeyboard(item, from: binding.lease)
+        } else {
+            if localHover, state.current?.lease == binding.lease, state.current?.fromKeyboard == true {
+                state.focus(item, from: binding.lease)
+            }
+            state.clearKeyboardFocus(from: binding.lease)
+        }
     }
     func receiveHover(_ focus: DiskMapHoverFocus?) {
         let matches: Bool
@@ -85,9 +92,21 @@ final class DiskMapRowHighlightView: NSView, DiskMapHoverReceiver {
         let previous = binding; binding = nil; linkedHighlight = false
         if let previous { previous.state.unregister(previous.lease) }
     }
+
+    func clearItem() {
+        disconnect()
+        item = nil
+        admittedContext = nil
+        localHover = false
+        keyboardFocused = false
+        selected = false
+        enabled = false
+        needsDisplay = true
+    }
+
     func detach() {
         guard !isDetached else { return }
-        isDetached = true; disconnect(); item = nil; localHover = false
+        isDetached = true; clearItem()
         if let tracking { removeTrackingArea(tracking) }; tracking = nil
     }
 }

@@ -54,23 +54,7 @@ struct ExploreFolderList: View {
                     emptyMessage: root == nil ? nil : filter.isEmpty ? "No entries on this map" : "No matches on this map"),
                 appearance: .init(mode: mode, unique: unique, age: age, now: now, total: total,
                     hoverContext: hoverContext, selectedPaths: store.selectedPaths,
-                    allowsLiveFileActions: allowsLiveFileActions)) { entry in
-                let node = entry.node, path = entry.path
-                let value = unique ? node.unique : node.alloc
-                let fraction = Double(value) / Double(max(1, total))
-                let color = age ? EbbTheme.ageColor(modified: node.modified, now: now) : Color(nsColor: EbbTheme.nativeMapBranchColor(entry.paletteIndex, mode: mode))
-                return ExploreFolderListRow(node: node, path: path, value: value, fraction: fraction, color: node.isMapSummary || value == 0 ? EbbTheme.muted : color, hoverState: state.mapHover, hoverContext: hoverContext, selected: Binding(get: { store.selectedPaths.contains(path) }, set: { _ in
-                    guard store.canUseBrowseChart(at: base, revision: revision) else { return }
-                    store.togglePath(path, isProtected: node.cleanupProtection != nil)
-                }), allowsLiveFileActions: allowsLiveFileActions) {
-                    guard store.canUseBrowseChart(at: base, revision: revision) else { return }
-                    if node.isMapSummary {
-                        Task { if store.canUseBrowseChart(at: base, revision: revision) { await store.showFolderContents(base) } }
-                    }
-                    else if node.kind == 0 { open(path) }
-                    else { state.detailTarget = PathDetailTarget(path: path, layout: node.kind == 1 || node.kind == 2 ? .file : .standard) }
-                }
-            }
+                    allowsLiveFileActions: allowsLiveFileActions), openFolder: open)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
