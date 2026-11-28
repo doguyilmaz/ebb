@@ -59,16 +59,16 @@ func (i *FolderInventory) Revalidate(ctx context.Context) error {
 // current provenance policy admits local folders; cloud/mount admission needs
 // its separate explicit workflow and is not inferred from a path picker.
 func InspectFolder(ctx context.Context, path string, progress func(walk.Progress)) (*FolderInventory, error) {
-	return inspectFolder(ctx, path, "", false, progress)
+	return inspectFolder(ctx, path, "", nil, false, progress)
 }
 
 // InspectFolderForReference also keeps individually recorded candidates of the
 // reference's exact logical size, including files below the broad threshold.
-func InspectFolderForReference(ctx context.Context, path, referencePath string, progress func(walk.Progress)) (*FolderInventory, error) {
-	return inspectFolder(ctx, path, referencePath, false, progress)
+func InspectFolderForReference(ctx context.Context, path, referencePath string, expected *FileStamp, progress func(walk.Progress)) (*FolderInventory, error) {
+	return inspectFolder(ctx, path, referencePath, expected, false, progress)
 }
 
-func inspectFolder(ctx context.Context, path, referencePath string, retainFiles bool, progress func(walk.Progress)) (*FolderInventory, error) {
+func inspectFolder(ctx context.Context, path, referencePath string, expected *FileStamp, retainFiles bool, progress func(walk.Progress)) (*FolderInventory, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -102,6 +102,9 @@ func inspectFolder(ctx context.Context, path, referencePath string, retainFiles 
 		reference, err = captureFolderReference(ctx, location, referencePath)
 		if err != nil {
 			return nil, err
+		}
+		if expected != nil && reference.stamp != *expected {
+			return nil, ErrReferenceUnavailable
 		}
 		policy.RetainLogicalSize = uint64(reference.stamp.Size)
 	}

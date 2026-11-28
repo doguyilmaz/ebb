@@ -88,3 +88,54 @@ func TestFolderDuplicatesHTTPPrivateFreshSearchCancelAndNoGlobalScan(t *testing.
 		}
 	}
 }
+
+func TestFolderDuplicatesChecksTheComparedFileBeforeAcceptingItAsReference(t *testing.T) {
+	c := newClient(t)
+	t.Cleanup(func() { <-c.app.BeginShutdown() })
+	root := filepath.Join(c.app.Env.Home(), "Documents")
+	if err := os.MkdirAll(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	reference, copy := filepath.Join(root, "photo.png"), filepath.Join(root, "copy.png")
+	for _, path := range []string{reference, copy} {
+		if err := os.WriteFile(path, []byte("same original bytes"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	info, err := os.Lstat(reference)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stamp, ok := dupes.StampOf(info)
+	if !ok {
+		t.Fatal("missing file stamp")
+	}
+	path := "/api/v1/duplicates/folders"
+	for index, equal := range []bool{true, false} {
+		id := strings.Repeat([]string{"a", "b"}[index], 32)
+		if !equal {
+			if err := os.WriteFile(reference, []byte("same modified bytes"), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		req := api.FolderDuplicatesRequest{ID: id, Path: root, ReferencePath: reference, ReferenceStamp: &stamp}
+		if code := appInspectionHTTP(t, c, "POST", path, "secret", req, nil); code != 202 {
+			t.Fatalf("start: %d", code)
+		}
+		var terminal api.FolderDuplicatesState
+		if code := appInspectionHTTP(t, c, "GET", path+"/"+id+"?wait=1", "secret", nil, &terminal); code != 200 {
+			t.Fatalf("status: %d", code)
+		}
+		if equal {
+			if terminal.State != "ready" || terminal.Result == nil || len(terminal.Result.Groups) != 1 || len(terminal.Result.Groups[0].Copies) != 2 {
+				t.Fatalf("fresh reference: %+v", terminal)
+			}
+			keeper := terminal.Result.Groups[0].Copies[0]
+			if keeper.Path != reference || keeper.Stamp == nil || *keeper.Stamp != stamp {
+				t.Fatalf("keeper: %+v", keeper)
+			}
+		} else if terminal.State != "failed" || terminal.ErrorCode != "folder-reference-changed" || terminal.Result != nil || terminal.Inventory != nil {
+			t.Fatalf("stale comparison supplied search evidence: %+v", terminal)
+		}
+	}
+}

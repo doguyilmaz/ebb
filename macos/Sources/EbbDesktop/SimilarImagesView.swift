@@ -9,6 +9,7 @@ struct SimilarImagesView: View {
     var kind: ImageCatalogRequest.Kind? = nil
     @State private var details = false
     @State private var coverage = false
+    @State private var exactSearch: VisualExactSearch?
     private var result: ImageCatalogComparisonResult? { owner.phase.displayed }
     private var isPDF: Bool { kind == .pdf }
     private var unavailable: Int { (result?.catalogSkipped.count ?? 0) + (result?.comparison.skipped.count ?? 0) }
@@ -83,11 +84,20 @@ struct SimilarImagesView: View {
             HStack(spacing: 12) {
                 Label("Visual resemblance · no files selected for removal", systemImage: "eye").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                 Spacer(minLength: 6)
+                if store.supportsVisualExactSearch && result != nil {
+                    Button("Check exact copies…") { exactSearch = store.visualExactSearch() }
+                        .buttonStyle(.borderless).disabled(store.visualExactSearch() == nil)
+                        .help("Search this folder for byte-identical copies of a compared file.")
+                }
                 if let result, unavailable > 0 || result.summary.incompleteDirectories > 0 || result.summary.problems > 0 {
                     Button("Coverage details") { coverage = true }.buttonStyle(.borderless)
                         .popover(isPresented: $coverage) { ImageSearchCoverageView(result: result) }
                 }
             }.frame(height: 36).padding(.horizontal, 24).background(EbbTheme.panel)
+        }.sheet(item: $exactSearch) { selection in
+            VisualExactSearchSheet(selection: selection, search: { source in
+                try await store.startVisualExactSearch(selection, source: source)
+            }, close: { exactSearch = nil })
         }
     }
     private func selection(title: String, value: String, symbol: String, disabled: Bool, action: @escaping () -> Void) -> some View {

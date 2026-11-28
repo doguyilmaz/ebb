@@ -69,7 +69,7 @@ func InspectPDFCandidates(ctx context.Context, path string, progress func(walk.P
 
 func inspectVisualCandidates(ctx context.Context, path string, pdf bool, progress func(walk.Progress)) (*ImageCandidates, error) {
 	start := time.Now()
-	inventory, err := inspectFolder(ctx, path, "", true, progress)
+	inventory, err := inspectFolder(ctx, path, "", nil, true, progress)
 	if err != nil {
 		return nil, err
 	}

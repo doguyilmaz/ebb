@@ -613,6 +613,7 @@ export interface FolderDuplicatesRequest {
   path: string;
   minSize?: number;
   referencePath?: string;
+  referenceStamp?: FileStamp | null;
 }
 
 export interface FolderInventorySummary {

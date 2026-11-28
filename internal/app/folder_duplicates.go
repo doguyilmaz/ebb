@@ -42,6 +42,13 @@ func (a *App) StartFolderDuplicatesContext(requestCtx context.Context, req api.F
 	if !validAppInspectionID(req.ID) || !folderSearchPath(req.Path) || req.ReferencePath != "" && (!folderSearchPath(req.ReferencePath) || !within(req.ReferencePath, req.Path)) {
 		return api.FolderDuplicatesState{}, ErrFolderSearchRequest
 	}
+	if req.ReferenceStamp != nil {
+		stamp := *req.ReferenceStamp
+		if req.ReferencePath == "" || !stamp.Verifiable() || stamp.Size == 0 {
+			return api.FolderDuplicatesState{}, ErrFolderSearchRequest
+		}
+		req.ReferenceStamp = &stamp
+	}
 	if err := dupes.CheckSearchFolder(req.Path); err != nil {
 		return api.FolderDuplicatesState{}, err
 	}
@@ -100,7 +107,7 @@ func (a *App) StartFolderDuplicatesContext(requestCtx context.Context, req api.F
 			}
 		}
 		publish(&api.Progress{Phase: "discovering", Path: req.Path}, nil, nil)
-		inventory, workErr := dupes.InspectFolderForReference(ctx, req.Path, req.ReferencePath, func(p walk.Progress) {
+		inventory, workErr := dupes.InspectFolderForReference(ctx, req.Path, req.ReferencePath, req.ReferenceStamp, func(p walk.Progress) {
 			publish(&api.Progress{Phase: "discovering", Path: p.Path, Dirs: p.Dirs, Files: p.Files, Bytes: p.Bytes, Problems: p.Problems, ElapsedMs: p.Elapsed.Milliseconds()}, nil, nil)
 		})
 		var result *dupes.FolderMatches
@@ -129,6 +136,10 @@ func (a *App) StartFolderDuplicatesContext(requestCtx context.Context, req api.F
 			if errors.Is(workErr, walk.ErrInspectionMountRoot) {
 				entry.state.ErrorCode = "folder-location-mounted-root"
 				entry.state.Error = "Choose a folder inside this disk, or scan the disk in Storage and use the saved scan."
+			}
+			if req.ReferenceStamp != nil && errors.Is(workErr, dupes.ErrReferenceUnavailable) {
+				entry.state.ErrorCode = "folder-reference-changed"
+				entry.state.Error = "The compared file changed or is unavailable. Compare it again before searching for exact copies."
 			}
 		case result.RetainedBytes() > maxFolderSearchBytes:
 			entry.state.State, entry.state.Error = "failed", "These matches are too large to retain. Choose a smaller folder."

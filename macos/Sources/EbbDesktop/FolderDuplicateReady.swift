@@ -12,6 +12,11 @@ struct FolderDuplicateReady {
               let result = state.result, result.root == request.path, result.referencePath == request.referencePath,
               result.verification == "owned-folder-v1", !result.time.isEmpty,
               Self.matchesMinimum(result, request: request),
+              request.referenceStamp.map({ stamp in
+                  result.groups.count <= 1 && result.groups.allSatisfy { group in
+                      group.copies.contains { $0.path == request.referencePath && $0.stamp == stamp }
+                  }
+              }) ?? true,
               let inventory = state.inventory, inventory.root == request.path,
               let expires = (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(state.expires)) ?? (try? Date.ISO8601FormatStyle().parse(state.expires)), expires > now else { return nil }
         self.id = state.id; self.result = result; self.inventory = inventory; self.expires = expires

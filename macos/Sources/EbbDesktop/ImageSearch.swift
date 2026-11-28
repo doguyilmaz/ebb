@@ -180,6 +180,13 @@ final class ImageSearch: ObservableObject {
 
     func canLoadPreviews(for id: String) -> Bool { activePreviewCatalog(id: id) != nil }
 
+    func verifyForExactSearch(_ request: DuplicatePreviewRequest, resultID: String, client: EbbClient) async throws {
+        let (job, result) = try previewOwner([request], id: resultID)
+        guard job.client === client else { throw DuplicatePreviewError.unverified }
+        try await Self.checkPreviews([request], owner: job, result: result)
+        guard let (current, _) = activePreviewCatalog(id: resultID), current === job else { throw DuplicatePreviewError.unverified }
+    }
+
     private func activePreviewCatalog(id: String) -> (ImageSearchJob, ImageCatalogComparisonResult)? {
         guard case .ready(let result) = phase, result.id == id, result.expires > Date(),
               let job, job.request.id == id else { return nil }

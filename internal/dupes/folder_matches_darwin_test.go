@@ -114,7 +114,7 @@ func TestFolderReferenceRetainsSmallSizePeersAndRejectsAnEditedReference(t *test
 	for i := range 128 {
 		write(t, filepath.Join(root, fmt.Sprintf("Notes/note-%03d.txt", i)), []byte("unrelated small file"))
 	}
-	inventory, err := InspectFolderForReference(ctx, root, reference, nil)
+	inventory, err := InspectFolderForReference(ctx, root, reference, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestFolderReferenceRetainsSmallSizePeersAndRejectsAnEditedReference(t *test
 	if _, err := inventory.Find(ctx, 0, reference, nil); !errors.Is(err, ErrReferenceUnavailable) {
 		t.Fatalf("same-size edit was accepted as the pinned reference: %v", err)
 	}
-	if _, err := InspectFolderForReference(ctx, root, filepath.Join(root, "Exports/empty.png"), nil); !errors.Is(err, ErrReferenceUnavailable) {
+	if _, err := InspectFolderForReference(ctx, root, filepath.Join(root, "Exports/empty.png"), nil, nil); !errors.Is(err, ErrReferenceUnavailable) {
 		t.Fatalf("empty reference was accepted: %v", err)
 	}
 }
@@ -340,7 +340,7 @@ func BenchmarkSmallFolderReferenceInventory(b *testing.B) {
 		b.Run(scenario.name, func(b *testing.B) {
 			b.ReportAllocs()
 			for range b.N {
-				inventory, err := inspectFolder(ctx, root, reference, scenario.keep, nil)
+				inventory, err := inspectFolder(ctx, root, reference, nil, scenario.keep, nil)
 				if err != nil {
 					b.Fatal(err)
 				}

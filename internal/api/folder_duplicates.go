@@ -9,10 +9,11 @@ import (
 // FolderDuplicatesRequest starts a fresh inventory without requiring a saved
 // disk scan. ID lets a retiring client cancel even if its start arrives late.
 type FolderDuplicatesRequest struct {
-	ID            string `json:"id"`
-	Path          string `json:"path"`
-	MinSize       uint64 `json:"minSize,omitempty"`
-	ReferencePath string `json:"referencePath,omitempty"`
+	ID             string           `json:"id"`
+	Path           string           `json:"path"`
+	MinSize        uint64           `json:"minSize,omitempty"`
+	ReferencePath  string           `json:"referencePath,omitempty"`
+	ReferenceStamp *dupes.FileStamp `json:"referenceStamp,omitempty"`
 }
 
 type FolderDuplicatesState struct {
