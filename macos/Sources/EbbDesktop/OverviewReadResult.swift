@@ -9,7 +9,7 @@ enum OverviewReadResult: Sendable {
     case map(DiskSlice)
     case failed(String)
 
-    static func read(_ part: OverviewReadPart, client: EbbClient, snapshotID: String) async -> Self {
+    static func read(_ part: OverviewReadPart, client: EbbClient, snapshot: Meta) async -> Self {
         do {
             switch part {
             case .capacity: return .capacity(try await client.get("/volume"))
@@ -17,16 +17,14 @@ enum OverviewReadResult: Sendable {
             case .ages: return .ages(try await client.get("/ages"))
             case .presets: return .presets(try await client.get("/presets"))
             case .comparison:
-                let comparison: DiffResponse = try await client.get(DiskFormat.query("/history/diff", ["to": snapshotID]))
-                guard comparison.to.id == snapshotID else { throw EbbClientError.invalidResponse }
+                let comparison: DiffResponse = try await client.get(DiskFormat.query("/history/diff", ["to": snapshot.id]))
+                guard comparison.to.id == snapshot.id else { throw EbbClientError.invalidResponse }
                 if let from = comparison.from, !HistoryScanSource(comparison.to).contains(from) {
                     return .comparison(.init(to: comparison.to))
                 }
                 return .comparison(comparison)
             case .map:
-                let map: DiskSlice = try await client.get("/tree?depth=3&maxNodes=100&minShare=0")
-                guard map.root != nil else { throw EbbClientError.invalidResponse }
-                return .map(map)
+                return .map(try await WorkspaceMapRead.read(snapshot.root, from: client))
             }
         } catch {
             return .failed(error.localizedDescription)

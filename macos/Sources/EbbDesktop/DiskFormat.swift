@@ -168,7 +168,7 @@ enum DiskFormat {
         value > 0 ? fileDisplay.string(from: Date(timeIntervalSince1970: Double(value))) : "—"
     }
 
-    static func query(_ path: String, _ values: [String: String]) -> String {
+    nonisolated static func query(_ path: String, _ values: [String: String]) -> String {
         var url = URLComponents()
         url.path = path
         url.queryItems = values.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }

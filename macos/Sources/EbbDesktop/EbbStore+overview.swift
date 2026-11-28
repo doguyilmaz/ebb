@@ -26,7 +26,7 @@ extension EbbStore {
         guard let client = source.client, let scan = source.scan else { return }
         let attempt = overviewComparisonAttempt
         let revision = resultsRevision
-        let result = await OverviewReadResult.read(.comparison, client: client, snapshotID: scan.id)
+        let result = await OverviewReadResult.read(.comparison, client: client, snapshot: scan)
         guard !Task.isCancelled, section == .overview, source.owns(self),
               attempt == overviewComparisonAttempt, revision == resultsRevision else { return }
         publishOverview(result, for: .comparison)
@@ -45,7 +45,7 @@ extension EbbStore {
         StartupTiming.mark(.overviewReadsStarted)
         return await withTaskGroup(of: OverviewGroupEvent.self, returning: Bool.self) { group in
             for part in parts {
-                group.addTask { .part(part, await OverviewReadResult.read(part, client: client, snapshotID: snapshot.id)) }
+                group.addTask { .part(part, await OverviewReadResult.read(part, client: client, snapshot: snapshot)) }
             }
             let initialSet: Set<OverviewReadPart> = [.capacity, .findings, .ages, .map]
             var pendingInitial = Set(parts).intersection(initialSet)

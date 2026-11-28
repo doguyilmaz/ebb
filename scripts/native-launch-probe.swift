@@ -258,7 +258,9 @@ struct NativeLaunchProbe {
             if let completeAt, beforeRead >= completeAt + 0.16 { break }
             if completeAt == nil, (backgroundNavigation || sample.windowMS != nil),
                helperPID != nil, beforeRead >= nextAccessibilityRead {
-                let labels = windowLabels(accessibility, deadline: beforeRead + 0.12)
+                // The saved Storage map may contain 250 regions ahead of its
+                // companion list. Give readiness its own bounded scan budget.
+                let labels = windowLabels(accessibility, deadline: beforeRead + 0.35, maxNodes: 512)
                 let observed = elapsed(since: start)
                 sample.accessibilityReads += 1
                 sample.longestAccessibilityReadMS = max(sample.longestAccessibilityReadMS, elapsed(since: beforeRead))
@@ -541,14 +543,14 @@ struct NativeLaunchProbe {
         return ["X", "Y", "Width", "Height"].compactMap { bounds[$0] }
     }
 
-    static func windowLabels(_ app: AXUIElement, deadline: Double) -> Set<String> {
+    static func windowLabels(_ app: AXUIElement, deadline: Double, maxNodes: Int = 220) -> Set<String> {
         var result: CFTypeRef?
         guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &result) == .success,
               let windows = result as? [AXUIElement] else { return [] }
         var labels = Set<String>()
         var pending = Array(windows.reversed())
         let names = [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute, kAXChildrenAttribute] as CFArray
-        for _ in 0..<220 {
+        for _ in 0..<maxNodes {
             guard ProcessInfo.processInfo.systemUptime < deadline, let element = pending.popLast() else { break }
             var values: CFArray?
             guard AXUIElementCopyMultipleAttributeValues(element, names, [], &values) == .success,

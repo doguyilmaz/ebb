@@ -88,10 +88,12 @@ extension EbbStore {
 
     var browseChartSlice: DiskSlice? {
         if let slice, slice.root != nil { return slice }
-        // The Storage map is a shallower view of the same saved scan.
-        // Keep it out of the folder cache so Browse still requests its detail.
+        return readyStorageMap(at: browsePath)
+    }
+
+    private func readyStorageMap(at folder: String) -> DiskSlice? {
         guard overviewPhase(.map) == .ready, let overviewSlice, overviewSlice.root != nil,
-              overviewSlice.path == status?.last?.root, overviewSlice.path == browsePath else { return nil }
+              overviewSlice.path == status?.last?.root, overviewSlice.path == folder else { return nil }
         return overviewSlice
     }
 
@@ -99,16 +101,13 @@ extension EbbStore {
     var browseChartIsStale: Bool { browseChartRevision != resultsRevision }
 
     func updateBrowseHover() {
-        // The chart can already display the verified Storage map while its
-        // own folder read is pending. Link the visible map and its Contents.
+        // Link the visible map and its Contents, including the shared Storage root.
         let map = section == .explore && client != nil && !browseChartIsStale ? browseChartSlice : nil
         exploreState.mapHover.configure(map)
     }
 
     func cachedBrowseRoot(at path: String) -> DiskNode? {
-        if let root = pages.folders[path]?.root { return root }
-        guard overviewPhase(.map) == .ready, overviewSlice?.path == path else { return nil }
-        return overviewSlice?.root
+        pages.folders[path]?.root ?? readyStorageMap(at: path)?.root
     }
 
     func presentBrowseFolder(_ folder: String, from client: EbbClient, scanID: String) {
@@ -201,11 +200,11 @@ extension EbbStore {
             pendingFolderPath = folder
             exploreState.folderFailure = nil
         }
-        if requested == .explore, !force, folder != failedFolder, let cached = pages.folders[folder] {
-            slice = cached
-            path = cached.path
-            pendingFolderPath = nil
-            loading = false
+        if requested == .explore, !force, folder != failedFolder,
+           let cached = pages.folders[folder] ?? readyStorageMap(at: folder) {
+            if slice != cached || browseChartIsStale { slice = cached }
+            if path != cached.path { path = cached.path }
+            if pendingFolderPath != nil { pendingFolderPath = nil }
             revealDisplayedSectionIfReady()
             return
         }
@@ -246,10 +245,8 @@ extension EbbStore {
                 guard await loadOverview(client: client, request: request, force: force) else { return }
             case .explore:
                 guard status?.last != nil else { return }
-                let chartQuery = DiskFormat.query("/tree", ["path": requestedPath, "depth": "4", "maxNodes": "250", "minShare": "0"])
-                let tree: DiskSlice = try await client.get(chartQuery)
+                let tree = try await WorkspaceMapRead.read(requestedPath, from: client)
                 try Task.checkCancellation()
-                guard tree.root != nil, tree.path == requestedPath else { throw EbbClientError.invalidResponse }
                 if pages.request == request && section == requested && self.client === client {
                     cacheFolder(tree)
                     path = tree.path

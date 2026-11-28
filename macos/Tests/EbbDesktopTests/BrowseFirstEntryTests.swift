@@ -114,9 +114,10 @@ final class BrowseFirstEntryTests: XCTestCase {
         await store.stop()
     }
 
-    func testFirstBrowseKeepsTheReadyStorageMapWhileFetchingMoreDetail() async throws {
+    func testFirstBrowseUsesTheSameRootMapWithoutAnotherReadOrLayout() async throws {
         await DesktopTransport.shared.reset()
         let store = try fixture(path: "/SampleDisk")
+        store.overviewReads[.map] = .pending
         await store.load()
         let storage = try XCTUnwrap(store.overviewSlice)
         XCTAssertEqual(storage.path, store.status?.last?.root)
@@ -143,36 +144,52 @@ final class BrowseFirstEntryTests: XCTestCase {
             return nil
         }
 
-        await DesktopTransport.shared.holdOverviewRead("tree")
         store.section = .explore
-        let entering = try await waitForMap(root: storage.root)
-        XCTAssertNotNil(entering, "The first Browse frame should already have the verified Storage map.")
-        XCTAssertEqual(entering?.configuration?.base, storage.path)
-        XCTAssertEqual(entering?.configuration?.root, storage.root)
+        let initialMap = try await waitForMap(root: storage.root)
+        let entering = try XCTUnwrap(initialMap)
+        XCTAssertEqual(entering.configuration?.base, storage.path)
+        let builds = entering.geometryBuilds
+        let bounds = entering.convert(entering.bounds, to: host)
         XCTAssertEqual(try workspaceEdges(in: host), edges)
 
-        let task = Task { await store.load() }
-        await DesktopTransport.shared.waitUntilHeld()
+        await store.load()
         host.layoutSubtreeIfNeeded()
-        XCTAssertNil(store.slice, "The detail response is still in flight.")
-        let held = map()
-        let heldBounds = held.map { $0.convert($0.bounds, to: host) }
-        await DesktopTransport.shared.release()
-        await task.value
-
-        XCTAssertEqual(store.slice?.path, storage.path)
-        XCTAssertNotEqual(storage.root, store.slice?.root, "The fixture must supply a distinct detail response.")
-        let detailedRoot = try XCTUnwrap(store.slice?.root)
-        let detailed = try await waitForMap(root: detailedRoot)
-        XCTAssertEqual(detailed?.configuration?.root, detailedRoot)
-        XCTAssertNotNil(held)
-        XCTAssertTrue(entering === held && held === detailed, "The map read should refine the mounted map in place.")
-        XCTAssertEqual(detailed.map { $0.convert($0.bounds, to: host) }, heldBounds)
+        let reads = await DesktopTransport.shared.count("tree")
+        XCTAssertEqual(reads, 1, "Storage and Browse use one tree response for the same saved root.")
+        XCTAssertEqual(store.slice, storage)
+        XCTAssertTrue(entering === map())
+        XCTAssertEqual(entering.geometryBuilds, builds)
+        XCTAssertEqual(entering.convert(entering.bounds, to: host), bounds)
         XCTAssertEqual(try workspaceEdges(in: host), edges)
+
+        store.invalidateResults()
+        XCTAssertTrue(store.browseChartIsStale)
+        await store.load()
+        let refreshedReads = await DesktopTransport.shared.count("tree")
+        XCTAssertEqual(refreshedReads, 2, "An invalidated Storage response cannot satisfy a new scan's map read.")
+        XCTAssertFalse(store.browseChartIsStale)
         await store.stop()
     }
 
-    func testStorageHandoffLinksTheMapContentsAndReadoutWhileDetailIsHeld() async throws {
+    func testStorageResponseForAnotherPathCannotSupplyTheBrowseRoot() async throws {
+        await DesktopTransport.shared.reset()
+        let store = try fixture()
+        store.overviewReads[.map] = .pending
+        await DesktopTransport.shared.reportTree(at: "/different")
+        await store.load()
+        XCTAssertNotNil(store.overviewPhase(.map).error)
+
+        await DesktopTransport.shared.reportTree(at: nil)
+        store.section = .explore
+        XCTAssertNil(store.browseChartSlice)
+        await store.load()
+        XCTAssertEqual(store.slice?.path, root)
+        let reads = await DesktopTransport.shared.count("tree")
+        XCTAssertEqual(reads, 2)
+        await store.stop()
+    }
+
+    func testSharedStorageMapLinksContentsAndReadoutWhileAChildReadIsHeld() async throws {
         for (mode, appearance) in [(ExplorerMode.treemap, NSAppearance.Name.aqua), (.icicle, .darkAqua)] {
             await DesktopTransport.shared.reset()
             let store = try fixture(path: "/SampleDisk")
@@ -186,9 +203,11 @@ final class BrowseFirstEntryTests: XCTestCase {
             let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults),
                 size: WorkspaceWindowSizing.minimum, appearance: NSAppearance(named: appearance))
             defer { window.contentView = nil }
-            await DesktopTransport.shared.holdOverviewRead("tree")
             store.section = .explore
-            let loading = Task { await store.load() }
+            await store.load()
+            let destination = storage.path + "/Projects"
+            await DesktopTransport.shared.holdOverviewRead("tree")
+            let loading = Task { await store.openFolder(destination) }
             await DesktopTransport.shared.waitUntilHeld()
             func browseMap() -> DiskMapNSView? {
                 AppLibraryFixture.views(host).compactMap { $0 as? DiskMapNSView }
@@ -206,7 +225,8 @@ final class BrowseFirstEntryTests: XCTestCase {
                 let tile = try XCTUnwrap(map.regions.firstIndex { $0.part.path == projects })
                 let mapFrame = map.convert(map.bounds, to: host)
                 let builds = map.geometryBuilds
-                XCTAssertNil(store.slice)
+                XCTAssertEqual(store.slice, storage)
+                XCTAssertEqual(store.pendingFolderPath, destination)
                 XCTAssertEqual(map.configuration?.root, root)
                 map.highlight(tile, animated: false, controlsCursor: false)
                 XCTAssertTrue(projectRow.linkedHighlight)
@@ -225,11 +245,16 @@ final class BrowseFirstEntryTests: XCTestCase {
             await loading.value
             let (map, frame, oldLease) = try check.get()
             XCTAssertNotNil(oldLease)
-            await waitForLayout(in: host) { map.configuration?.root == store.slice?.root }
+            await waitForLayout(in: host) { map.configuration?.base == destination }
             XCTAssertTrue(map === browseMap())
+            XCTAssertEqual(map.configuration?.base, destination)
             XCTAssertEqual(map.convert(map.bounds, to: host), frame)
             XCTAssertNil(store.exploreState.mapHover.contextID(root: root, base: storage.path))
             XCTAssertNil(store.exploreState.mapHover.current)
+            await store.openFolder(storage.path)
+            XCTAssertEqual(store.slice, storage)
+            let reads = await DesktopTransport.shared.count("tree")
+            XCTAssertEqual(reads, 1, "Only the child needed a new tree read.")
             await store.stop()
         }
     }

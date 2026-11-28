@@ -788,6 +788,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 833 shares the verified saved-root map between Storage and Browse. The pointer-only signed comparison records one material change on first Browse entry, down from two. The last material frame arrives 43.1 ms earlier in the median. Tests cover wrong-root rejection, held child reads and a fresh tree after scan invalidation. [Paired startup, navigation and resource measurements](qa/native-shared-root-map-833.md).
+
 - [x] Signed 832 records ScreenCaptureKit display and callback timing and within-action capture geometry. A 64-action OCR-verified control separates pointer-only navigation from Accessibility presses. Initial Browse delays persist on the pointer route. The 60-action 822–832 chart comparison distinguishes material changes from the later 1/255 pixel differences. First-mount attribution, scrolling, resize, Rings and physical presentation remain open. [Timing, raw runs and limits](qa/native-browse-frame-timing-832.md).
 
 - [x] Build 824 replaces three Duplicates selectors and removes the measured cumulative AppKit segmented-control teardown roots on both fixed-pair preview routes. Signed keyboard and pointer replays cover both appearances. A separate 823 control confirms that the variable late physical-footprint rise can occur without Accessibility queries when switching copies. Wider Accessibility teardown and the multi-MiB footprint variation remain open. [Measurements and limits](qa/native-duplicate-preview-lifetime-823.md).
