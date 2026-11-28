@@ -8,26 +8,24 @@ struct PreferencesGeneralPane: View {
     let showConnections: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 18) {
-            PreferenceSection(title: "Make it yours", symbol: "paintpalette", fillHeight: true) {
+        HStack(alignment: .top, spacing: 16) {
+            PreferenceSection(title: "Appearance", symbol: "circle.lefthalf.filled", fillHeight: true, scope: "Applies immediately") {
                 HStack(spacing: 6) {
                     PreferenceAppearanceOption(value: "system", title: "System", selection: $appearance)
                     PreferenceAppearanceOption(value: "light", title: "Light", selection: $appearance)
                     PreferenceAppearanceOption(value: "dark", title: "Dark", selection: $appearance)
-                }.frame(height: 132, alignment: .top)
+                }.frame(height: 116, alignment: .top)
                 Divider()
-                Toggle(isOn: $showMenuBar) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("Menu bar access").font(.system(size: 14, weight: .medium))
-                        Text("Keep ebb close while the app is open.").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
-                    }
-                }.toggleStyle(.switch).tint(EbbTheme.tide).accessibilityLabel("Show ebb in the menu bar")
-                    .frame(minHeight: 70, alignment: .topLeading)
+                EbbSettingRow(title: "Menu bar access", detail: "Open ebb from the menu bar while it’s running.") {
+                    Toggle("Show ebb in the menu bar", isOn: $showMenuBar).labelsHidden()
+                        .toggleStyle(.switch).tint(EbbTheme.tide).controlSize(.regular)
+                }
             }
-            PreferenceSection(title: "Space reminders", symbol: "externaldrive.badge.exclamationmark", fillHeight: true) {
-                VStack(alignment: .leading, spacing: 18) {
-                    Text("Get a low-space reminder before your disk fills up.").foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 10) {
+            PreferenceSection(title: "Space reminders", symbol: "externaldrive.badge.exclamationmark", fillHeight: true, scope: "Save to apply") {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Remind me when free space drops below").font(EbbTheme.body.weight(.medium))
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 8) {
                         PreferenceTextField(engineEditable ? "20" : "", text: $state.lowSpace, label: "Low-space reminder in GB",
                             hint: state.lowSpaceIssue ?? "Enter a whole number from 0 to 100000. Zero turns reminders off.",
                             style: .largeNumber)
@@ -35,17 +33,17 @@ struct PreferencesGeneralPane: View {
                         Text("GB available").foregroundStyle(EbbTheme.secondary)
                     }.disabled(!engineEditable)
                     PreferenceFieldHint(hint: "Use 0 to turn reminders off.", issue: state.lowSpaceIssue)
-                }.frame(height: 132, alignment: .topLeading)
+                }.frame(height: 116, alignment: .topLeading)
                 Divider()
-                VStack(alignment: .leading, spacing: 5) {
+                EbbSettingRow(title: "Background service", detail: "Check free space while ebb is closed.") {
                     Button(action: showConnections) {
                         HStack(spacing: 6) {
-                            Text("Background service settings")
+                            Text("Connections")
                             Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
-                        }.foregroundStyle(EbbTheme.tide)
-                    }.buttonStyle(.borderless).font(.system(size: 14))
-                    Text("The background service checks free space while ebb is closed.").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
-                }.frame(minHeight: 70, alignment: .topLeading)
+                        }
+                    }.buttonStyle(.borderless).font(EbbTheme.body).foregroundStyle(EbbTheme.tide)
+                        .accessibilityLabel("Background service settings")
+                }
             }
         }.fixedSize(horizontal: false, vertical: true)
     }

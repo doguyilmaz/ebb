@@ -15,6 +15,7 @@ final class PreferencesState: ObservableObject {
     @Published var saveError: String?
     @Published private(set) var newerSettings: EbbCore.Settings?
     private(set) var baseline: EbbCore.Settings?
+    var lastPage: PreferencesPage = .general
 
     var protectionPatterns: [String] {
         protect.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }

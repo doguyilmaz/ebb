@@ -143,8 +143,8 @@ final class PreferencesFeedbackLayoutTests: XCTestCase {
                     let (host, window) = AppLibraryFixture.mount(panel, size: CGSize(width: width, height: 740))
                     window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
                     defer { window.contentView = nil }
-                    let status = variant == "dirty" ? "Unsaved scan preferences" : variant == "saving" ? "Saving scan preferences" : variant == "failed" ? "Save needs attention" : variant == "saved" ? "Preferences saved" : "Your preferences"
-                    let labels = [status, "Discard changes", variant == "saving" ? "Saving" : "Save preferences", "Make it yours"]
+                    let status = variant == "dirty" ? "Unsaved scan preferences" : variant == "saving" ? "Saving scan preferences" : variant == "failed" ? "Save needs attention" : variant == "saved" ? "Preferences saved" : "Scan and protection preferences"
+                    let labels = [status, "Discard changes", variant == "saving" ? "Saving" : "Save preferences", "Appearance"]
                     let frames = try RenderedViewText.frames(in: host, labels: labels)
                     for label in labels { XCTAssertNotNil(frames[label], "\(variant) / \(width) / \(appearance): \(label)") }
                     let footer = try XCTUnwrap(frames["Discard changes"])

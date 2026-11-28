@@ -74,20 +74,27 @@ final class PreferencesLayoutTests: XCTestCase {
                     XCTAssertLessThanOrEqual(document.bounds.height, scroll.contentSize.height + 1, "Default \(page) at \(size) should fit without an outer scrollbar")
                     let labels: [String]
                     switch page {
-                    case .general: labels = ["Make it yours", "Space reminders", "Menu bar access", "GB available", "Save preferences"]
-                    case .scanning: labels = ["Start here", "What stands out", "Scan behavior", "Old files", "Large files", "Parallel workers", "Keep scans fresh", "Save preferences"]
+                    case .general: labels = ["Appearance", "Applies immediately", "Space reminders", "Menu bar access", "GB available", "Save preferences"]
+                    case .scanning: labels = ["Default location", "What stands out", "Scan behavior", "Old files", "Large files", "Parallel workers", "Keep scans fresh", "Save preferences"]
                     case .protection: labels = ["Folders to keep", "Documents", "Pictures", "Save to apply folder rules", "Save preferences"]
                     case .connections: labels = ["Background service", "Save preferences"]
                     }
                     let frames = try RenderedViewText.frames(in: host, labels: labels)
                     for label in labels { XCTAssertNotNil(frames[label], "Visible readable label: \(page) / \(appearance) / \(size.width) / \(label)") }
                     if page == .general || page == .scanning {
-                        let pair = page == .general ? ["Make it yours", "Space reminders"] : ["What stands out", "Scan behavior"]
-                        let headings = try pair.map { try XCTUnwrap(frames[$0]) }
+                        let pair = page == .general ? ["Appearance", "Space reminders"] : ["What stands out", "Scan behavior"]
+                        let headerBand = CGRect(x: 0, y: page == .general ? 120 : 260, width: size.width, height: 98)
+                        let visibleHeadings = try RenderedViewText.frames(in: host, labels: pair, region: headerBand)
+                        let headings = try pair.map { try XCTUnwrap(visibleHeadings[$0], "One-line section heading: \($0)") }
                         let edges = try PreferencePanelPixels.edges(in: host, headings: headings)
-                        XCTAssertEqual(edges[0].lowerBound, edges[1].lowerBound, accuracy: 1, "Panel tops must align independently of glyph ascenders")
-                        XCTAssertEqual(edges[0].upperBound, edges[1].upperBound, accuracy: 1, "The actual rendered panel bottom edges must align")
+                        XCTAssertEqual(edges[0].minY, edges[1].minY, accuracy: 1, "Panel tops must align independently of glyph ascenders")
+                        XCTAssertEqual(edges[0].maxY, edges[1].maxY, accuracy: 1, "The actual rendered panel bottom edges must align")
+                        XCTAssertEqual(edges[0].width, edges[1].width, accuracy: 2, "The paired panels must have the same width")
                         print("PREFERENCES_PAIR \(page) \(appearance) width=\(size.width) edges=\(edges)")
+                    }
+                    if page == .scanning {
+                        XCTAssertEqual(try XCTUnwrap(frames["Old files"]).midY, try XCTUnwrap(frames["Parallel workers"]).midY, accuracy: 2)
+                        XCTAssertEqual(try XCTUnwrap(frames["Large files"]).midY, try XCTUnwrap(frames["Keep scans fresh"]).midY, accuracy: 2)
                     }
                     print("PREFERENCES_LAYOUT \(page) \(appearance) width=\(size.width) viewport=\(scroll.contentSize.height) document=\(document.bounds.height)")
                     if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {

@@ -28,7 +28,11 @@ final class PreferencesValidationLayoutTests: XCTestCase {
                     if page == .scanning {
                         XCTAssertEqual(field.controlSize, .regular, "The Scanning field has a 28-point slot")
                         XCTAssertLessThanOrEqual(initial.height, 28)
-                        let largeFile = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTextField }.first { $0.placeholderString == "1GB" })
+                        let surface = try XCTUnwrap(field.superview as? PreferenceTextField.Host)
+                        let number = surface.convert(surface.outlineBounds, to: host)
+                        let unit = try XCTUnwrap(RenderedViewText.frames(in: host, labels: ["days"])["days"])
+                        XCTAssertGreaterThanOrEqual(unit.minX, number.maxX + 2, "The unit must clear the native input surface")
+                        let largeFile = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTextField }.first { $0.accessibilityLabel() == "Large file threshold" })
                         XCTAssertEqual(largeFile.controlSize, .regular)
                         XCTAssertLessThanOrEqual(largeFile.convert(largeFile.bounds, to: host).height, 28)
                     }
@@ -78,6 +82,7 @@ final class PreferencesValidationLayoutTests: XCTestCase {
         XCTAssertEqual(field.stringValue, "35")
         XCTAssertEqual(field.accessibilityLabel(), "Old files after days")
         let surface = try XCTUnwrap(field.superview as? PreferenceTextField.Host)
+        XCTAssertEqual(surface.outlineBounds.width, 58)
         XCTAssertEqual(surface.outlineBounds.height, 28)
         XCTAssertEqual(field.frame.midY, surface.outlineBounds.midY)
     }

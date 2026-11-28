@@ -40,6 +40,15 @@ final class PreferencesNavigationTests: XCTestCase {
         }
         await fulfillment(of: [repeated], timeout: 0.15)
         XCTAssertEqual(reads, 1)
+
+        window.contentView = nil
+        let (reopenedHost, reopenedWindow) = AppLibraryFixture.mount(
+            PreferencesView(store: store, service: base).defaultAppStorage(preferences)
+        )
+        defer { reopenedWindow.contentView = nil }
+        let reopenedPicker = try XCTUnwrap(AppLibraryFixture.views(reopenedHost).compactMap { $0 as? NSSegmentedControl }.first { $0.segmentCount == 4 })
+        XCTAssertEqual(reopenedPicker.selectedSegment, 3, "Reopening Settings starts in the last category")
+        XCTAssertEqual(store.preferencesState.draft, draft)
         await store.stop()
     }
 }

@@ -16,10 +16,11 @@ struct PreferencesView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let service: ServiceSettingsService
 
-    init(store: EbbStore, initialPage: PreferencesPage = .general, service: ServiceSettingsService = .live) {
+    init(store: EbbStore, initialPage: PreferencesPage? = nil, service: ServiceSettingsService = .live) {
+        let page = initialPage ?? store.preferencesState.lastPage
         self.store = store; state = store.preferencesState; self.service = service
-        _page = State(initialValue: initialPage)
-        _hasVisitedConnections = State(initialValue: initialPage == .connections)
+        _page = State(initialValue: page)
+        _hasVisitedConnections = State(initialValue: page == .connections)
     }
     private var engineEditable: Bool { store.settings != nil && !state.saving }
 
@@ -48,6 +49,7 @@ struct PreferencesView: View {
         }.font(.system(size: 14)).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).buttonStyle(.bordered).controlSize(.large)
             .onAppear { read() }.onChange(of: store.settings) { _ in read() }
             .onChange(of: page) {
+                state.lastPage = $0
                 if $0 == .connections { hasVisitedConnections = true }
                 if reviewingChanges { showReview(false) }
             }
@@ -118,7 +120,7 @@ struct PreferencesView: View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
-                    Text(state.saving ? "Saving scan preferences…" : state.validationSummary != nil ? "Check highlighted values" : state.newerSettings != nil ? "Saved preferences changed" : state.saveError != nil ? "Save needs attention" : state.dirty ? "Unsaved scan preferences" : state.saved ? "Preferences saved" : "Your preferences")
+                    Text(state.saving ? "Saving scan preferences…" : state.validationSummary != nil ? "Check highlighted values" : state.newerSettings != nil ? "Saved preferences changed" : state.saveError != nil ? "Save needs attention" : state.dirty ? "Unsaved scan preferences" : state.saved ? "Preferences saved" : "Scan and protection preferences")
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(state.saveError != nil || state.validationSummary != nil || state.newerSettings != nil ? EbbTheme.orange : EbbTheme.ink)
                     if state.saving { ProgressView().controlSize(.small) }
@@ -156,7 +158,8 @@ struct PreferencesView: View {
         if state.saved { return "Your scan and protection settings are up to date." }
         if page == .scanning { return "The default location and worker count apply to your next scan." }
         if page == .protection { return "Save to apply folder rules." }
-        return "Appearance and menu bar choices apply immediately."
+        if page == .connections { return "Service and access changes apply when you confirm them." }
+        return "Save to apply changes to space reminders."
     }
     private func showReview(_ visible: Bool) {
         let keyboardAction = NSApp.currentEvent?.type == .keyDown

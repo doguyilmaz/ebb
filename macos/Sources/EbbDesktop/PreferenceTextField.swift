@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 struct PreferenceTextField: NSViewRepresentable {
-    enum Style { case compact, largeNumber }
+    enum Style { case compact, shortNumber, largeNumber }
 
     let placeholder: String
     @Binding var text: String
@@ -50,8 +50,9 @@ struct PreferenceTextField: NSViewRepresentable {
 
         init(style: Style) {
             let large = style == .largeNumber
-            preferredSize = large ? NSSize(width: 92, height: 34) : NSSize(width: 90, height: 28)
+            let width: CGFloat = large ? 92 : style == .shortNumber ? 58 : 90
             surfaceHeight = large ? 34 : 28
+            preferredSize = NSSize(width: width, height: surfaceHeight)
             super.init(field: Field(string: ""))
             field.isEditable = true
             field.isSelectable = true

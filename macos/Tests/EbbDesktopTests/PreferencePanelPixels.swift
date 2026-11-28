@@ -4,24 +4,32 @@ import XCTest
 
 @MainActor
 enum PreferencePanelPixels {
-    static func edges(in view: NSView, headings: [CGRect]) throws -> [ClosedRange<CGFloat>] {
+    static func edges(in view: NSView, headings: [CGRect]) throws -> [CGRect] {
         let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: bitmap)
         let scaleX = CGFloat(bitmap.pixelsWide) / view.bounds.width, scaleY = CGFloat(bitmap.pixelsHigh) / view.bounds.height
-        let firstHeading = try XCTUnwrap(headings.first)
-        // Use the actual rendered surface color (including the bitmap's color profile).
-        let panel = try XCTUnwrap(bitmap.colorAt(x: Int(firstHeading.minX * scaleX), y: Int((firstHeading.minY - 10) * scaleY))?.usingColorSpace(.deviceRGB))
         return try headings.map { heading in
-            // Sample through each heading's centre, away from the rounded corners.
-            let x = Int(heading.midX * scaleX)
-            var first: Int?, last: Int?
-            for y in Int((heading.minY - 40) * scaleY)..<Int((view.bounds.height - 80) * scaleY) {
-                guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
-                if max(abs(color.redComponent - panel.redComponent), abs(color.greenComponent - panel.greenComponent), abs(color.blueComponent - panel.blueComponent)) < 0.005 {
-                    if first == nil { first = y }; last = y
-                }
+            // Cross the panel above the title, then follow its empty left gutter.
+            let header = Int((heading.minY - 10) * scaleY)
+            let middle = Int(heading.midX * scaleX)
+            let panel = try XCTUnwrap(bitmap.colorAt(x: middle, y: header)?.usingColorSpace(.deviceRGB))
+            func isPanel(x: Int, y: Int) -> Bool {
+                guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { return false }
+                return max(abs(color.redComponent - panel.redComponent), abs(color.greenComponent - panel.greenComponent),
+                           abs(color.blueComponent - panel.blueComponent)) < 0.005
             }
-            return (CGFloat(try XCTUnwrap(first)) / scaleY)...(CGFloat(try XCTUnwrap(last)) / scaleY)
+            var left = middle
+            var right = middle
+            while left > 0 && isPanel(x: left - 1, y: header) { left -= 1 }
+            while right + 1 < bitmap.pixelsWide && isPanel(x: right + 1, y: header) { right += 1 }
+            let gutter = left + Int(16 * scaleX)
+            XCTAssertLessThan(gutter, right)
+            var first = header
+            var last = header
+            while first > 0 && isPanel(x: gutter, y: first - 1) { first -= 1 }
+            while last + 1 < bitmap.pixelsHigh && isPanel(x: gutter, y: last + 1) { last += 1 }
+            return CGRect(x: CGFloat(left) / scaleX, y: CGFloat(first) / scaleY,
+                          width: CGFloat(right - left + 1) / scaleX, height: CGFloat(last - first + 1) / scaleY)
         }
     }
 }
