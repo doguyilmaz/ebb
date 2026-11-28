@@ -198,7 +198,7 @@ final class ConnectionStartupTests: XCTestCase {
             let (_, window) = AppLibraryFixture.mount(DesktopView(store: store))
             defer { window.contentView = nil }
             await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection",
-                data: Data(#"{"path":"/SampleDisk","identity":"saved-identity"}"#.utf8))
+                data: Data(#"{"path":"/SampleDisk","identity":"saved-identity","readable":true}"#.utf8))
             let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "selection")
             NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApplication.shared)
             let check = try XCTUnwrap(store.savedLocationCheck)

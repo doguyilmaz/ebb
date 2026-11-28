@@ -444,6 +444,10 @@ final class EbbStore: ObservableObject {
                     error = "This location couldn’t be verified. Choose it again."
                     return
                 }
+                guard selection.readable == true else {
+                    error = "The background service couldn’t confirm read access. Update it, then choose the folder again."
+                    return
+                }
                 identity = selection.identity
                 if keepChosenLocation {
                     busyAction = "Saving folder protection…"

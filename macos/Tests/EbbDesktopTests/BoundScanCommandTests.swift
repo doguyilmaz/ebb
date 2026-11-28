@@ -123,7 +123,7 @@ struct BoundScanCommandTests {
     @Test func customFolderCapturesBeforeScanningAndNeverAcceptsMismatchedCapture() async throws {
         for matches in [true, false] {
             try await fixture { store, _, token in
-                await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection", data: try JSONSerialization.data(withJSONObject: ["path": matches ? "/custom" : "/wrong", "identity": "custom-identity"]))
+                await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection", data: try JSONSerialization.data(withJSONObject: ["path": matches ? "/custom" : "/wrong", "identity": "custom-identity", "readable": true]))
                 await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/scans", status: 409, data: Data(#"{"error":"fixture busy","code":"operation-busy"}"#.utf8))
                 await store.scan(root: "/custom", bindChosenLocation: true)
                 let requests = await ReviewFixtureTransport.shared.requests(token)
@@ -136,10 +136,23 @@ struct BoundScanCommandTests {
         }
     }
 
+    @Test func protectedFolderWithoutReadProofCannotWriteSettingsOrStartAScan() async throws {
+        try await fixture { store, _, token in
+            let previous = store.status?.last
+            store.engineCapabilities = ["bound-scan-root-v1", "settings-compare-v1", "protected-scan-settings-v1"]
+            await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection",
+                data: Data(#"{"path":"/custom","identity":"custom-identity"}"#.utf8))
+            await store.scan(root: "/custom", bindChosenLocation: true, keepChosenLocation: true)
+            #expect(await ReviewFixtureTransport.shared.requests(token).map(\.path) == ["/api/v1/storage/selection"])
+            #expect(store.status?.last == previous)
+            #expect(store.error?.contains("confirm read access") == true)
+        }
+    }
+
     @Test func retiredOrCancelledCustomFolderCaptureCannotStartAScan() async throws {
         for retirement in ["stop", "cancel"] {
             try await fixture { store, client, token in
-                await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection", data: Data(#"{"path":"/custom","identity":"custom-identity"}"#.utf8))
+                await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection", data: Data(#"{"path":"/custom","identity":"custom-identity","readable":true}"#.utf8))
                 let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "selection")
                 let pending = Task { await store.scan(root: "/custom", bindChosenLocation: true) }
                 await gate.waitUntilHeld()
@@ -200,7 +213,7 @@ struct BoundScanCommandTests {
                 #expect(store.status?.last == saved)
                 #expect(store.selectedPaths == ["/chosen/old-file"])
 
-                let response = matches ? #"{"path":"/chosen","identity":"saved-identity"}"#
+                let response = matches ? #"{"path":"/chosen","identity":"saved-identity","readable":true}"#
                     : #"{"error":"replacement","code":"scan-location-changed"}"#
                 await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection",
                     status: matches ? 200 : 409, data: Data(response.utf8))
@@ -225,7 +238,7 @@ struct BoundScanCommandTests {
             let saved = try #require(original.last)
             store.engineCapabilities.insert("bound-scan-root-v1")
             await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection",
-                data: Data(#"{"path":"/chosen","identity":"saved-identity"}"#.utf8))
+                data: Data(#"{"path":"/chosen","identity":"saved-identity","readable":true}"#.utf8))
             let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "selection")
             store.accept(Status(version: original.version, scan: ScanState(running: false, root: saved.root,
                 error: "a scan at this path was refused", errorCode: "scan-location-changed"), last: saved,
@@ -309,23 +322,20 @@ struct BoundScanCommandTests {
                 data: Data(#"{"path":"/chosen","identity":"saved-identity"}"#.utf8))
             store.recheckSavedLocation()
             await (try #require(store.savedLocationCheck)).value
-            if failure == .accessDenied {
-                #expect(store.currentSavedLocationIssue == unavailable)
-                #expect(!store.canReviewCleanupFindings)
-                await transport.respondWith(token, method: "POST", path: "/storage/selection",
-                    data: Data(#"{"path":"/chosen","identity":"saved-identity","readable":true}"#.utf8))
-                store.recheckSavedLocation()
-                await (try #require(store.savedLocationCheck)).value
-            }
+            #expect(store.currentSavedLocationIssue == unavailable)
+            #expect(!store.canReviewCleanupFindings)
+            await transport.respondWith(token, method: "POST", path: "/storage/selection",
+                data: Data(#"{"path":"/chosen","identity":"saved-identity","readable":true}"#.utf8))
+            store.recheckSavedLocation()
+            await (try #require(store.savedLocationCheck)).value
             #expect(store.currentSavedLocationIssue == nil && store.liveScan.notice == nil)
             #expect(store.status?.last == saved && store.selectedPaths == [selected])
             let requests = await transport.requests(token)
-            let selections = failure == .accessDenied ? 3 : 2
-            #expect(requests.map(\.path) == ["/api/v1/status"] + Array(repeating: "/api/v1/storage/selection", count: selections))
+            #expect(requests.map(\.path) == ["/api/v1/status"] + Array(repeating: "/api/v1/storage/selection", count: 3))
             for request in requests.dropFirst() {
                 let body = try #require(JSONSerialization.jsonObject(with: request.body) as? [String: Any])
                 #expect(body["expectedRootIdentity"] as? String == saved.rootIdentity)
-                #expect(body["requireReadable"] as? Bool == (failure == .accessDenied ? true : nil))
+                #expect(body["requireReadable"] as? Bool == true)
             }
         }
     }
@@ -352,7 +362,7 @@ struct BoundScanCommandTests {
                 defaultRoot: initial.defaultRoot, fullDiskAccess: initial.fullDiskAccess, access: initial.access, askAvailable: false, sandboxed: true)
             store.accept(stopped)
             await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection",
-                data: Data(#"{"path":"/Owned Library/Music","identity":"selected-identity"}"#.utf8))
+                data: Data(#"{"path":"/Owned Library/Music","identity":"selected-identity","readable":true}"#.utf8))
             await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/scans", status: 202,
                 data: try JSONEncoder().encode(ScanState(running: true, root: folder)))
             await ReviewFixtureTransport.shared.respondWith(token, path: "/status", data: try JSONEncoder().encode(stopped))
@@ -382,7 +392,7 @@ struct BoundScanCommandTests {
             store.accept(Status(version: initial.version, scan: ScanState(running: false), last: nil,
                 defaultRoot: initial.defaultRoot, fullDiskAccess: initial.fullDiskAccess, access: initial.access, askAvailable: false, sandboxed: true))
             await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection",
-                data: Data(#"{"path":"/Wrong folder","identity":"other-identity"}"#.utf8))
+                data: Data(#"{"path":"/Wrong folder","identity":"other-identity","readable":true}"#.utf8))
             await store.scan(root: "/Requested folder", bindChosenLocation: true)
             #expect(store.liveScan.firstScanLocation == .unverified("/Requested folder"))
             await store.scanCurrentLocation()
@@ -425,7 +435,7 @@ struct BoundScanCommandTests {
             let replacement = Meta(id: "fresh", time: "", root: root, rootIdentity: "replacement-identity")
             store.engineCapabilities.insert("bound-scan-root-v1")
             await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection",
-                data: Data(#"{"path":"/Volumes/Field Disk/Projects","identity":"replacement-identity"}"#.utf8))
+                data: Data(#"{"path":"/Volumes/Field Disk/Projects","identity":"replacement-identity","readable":true}"#.utf8))
             await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/scans", status: 202,
                 data: try JSONEncoder().encode(ScanState(running: true, root: root)))
             await ReviewFixtureTransport.shared.respondWith(token, path: "/status", data: try JSONEncoder().encode(status(replacement)))
@@ -497,7 +507,7 @@ struct BoundScanCommandTests {
             store.observeStorageVolumes(notifications)
             await notify(NSWorkspace.didUnmountNotification, mount: mount, on: notifications)
             await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection",
-                data: Data(#"{"path":"/Volumes/Field Disk/Projects","identity":"field-identity"}"#.utf8))
+                data: Data(#"{"path":"/Volumes/Field Disk/Projects","identity":"field-identity","readable":true}"#.utf8))
             let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "selection")
             store.accept(status("delayed"))
             #expect(store.savedLocationNeedsChoice)
@@ -549,7 +559,7 @@ struct BoundScanCommandTests {
                 #expect(await transport.requests(token).isEmpty)
 
                 let (status, body, expectedIssue): (Int, String, SavedLocationIssue?) = switch reply {
-                case "same": (200, #"{"path":"/Volumes/Archive/Projects","identity":"archive-identity"}"#, nil)
+                case "same": (200, #"{"path":"/Volumes/Archive/Projects","identity":"archive-identity","readable":true}"#, nil)
                 case "different": (409, #"{"code":"scan-location-changed","error":"Another volume is mounted"}"#, .changed(root))
                 default: (409, #"{"code":"scan-location-unavailable","error":"Still unavailable"}"#, .unmounted(root))
                 }
@@ -588,7 +598,7 @@ struct BoundScanCommandTests {
             store.liveScan.savedLocationIssue = .unavailable("/chosen")
             store.liveScan.notice = .locationUnavailable("/chosen")
             await transport.respondWith(token, method: "POST", path: "/storage/selection",
-                data: Data(#"{"path":"/chosen","identity":"saved-identity"}"#.utf8))
+                data: Data(#"{"path":"/chosen","identity":"saved-identity","readable":true}"#.utf8))
             let gate = await transport.hold(token, endpoint: "selection")
             store.recheckSavedLocation()
             let first = try #require(store.savedLocationCheck)
@@ -639,7 +649,7 @@ struct BoundScanCommandTests {
             #expect(store.status?.last == saved && store.selectedPaths == [checked])
 
             let revision = store.exploreState.directoryRevision
-            let original = try JSONSerialization.data(withJSONObject: ["path": saved.root, "identity": "saved-identity"])
+            let original = try JSONSerialization.data(withJSONObject: ["path": saved.root, "identity": "saved-identity", "readable": true])
             await transport.respondWith(token, method: "POST", path: "/storage/selection", data: original)
             let returnGate = await transport.hold(token, endpoint: "selection")
             await notify(NSWorkspace.didMountNotification, mount: saved.root, on: center)
@@ -696,7 +706,7 @@ struct BoundScanCommandTests {
             #expect(await transport.writes(token) == ["selection"])
 
             await transport.respondWith(token, method: "POST", path: "/storage/selection",
-                data: Data(#"{"path":"/chosen","identity":"reconnected-identity"}"#.utf8))
+                data: Data(#"{"path":"/chosen","identity":"reconnected-identity","readable":true}"#.utf8))
             await transport.respondWith(token, method: "POST", path: "/storage/scans", status: 409,
                 data: Data(#"{"code":"operation-busy","error":"fixture busy"}"#.utf8))
             await store.rescanRemountedLocation()
@@ -717,7 +727,7 @@ struct BoundScanCommandTests {
             let previous = try #require(store.status)
             store.liveScan.savedLocationIssue = .diagnosed("/chosen", .remounted)
             await transport.respondWith(token, method: "POST", path: "/storage/selection",
-                data: Data(#"{"path":"/chosen","identity":"remounted-identity"}"#.utf8))
+                data: Data(#"{"path":"/chosen","identity":"remounted-identity","readable":true}"#.utf8))
             let gate = await transport.hold(token, endpoint: "selection")
             let pending = Task { await store.rescanRemountedLocation() }
             await gate.waitUntilHeld()
@@ -746,7 +756,7 @@ struct BoundScanCommandTests {
             await transport.respondWith(token, method: "POST", path: "/duplicates", status: 202,
                 data: try JSONEncoder().encode(DuplicatesState(result: result)))
             await transport.respondWith(token, method: "POST", path: "/storage/selection",
-                data: Data(#"{"path":"/chosen","identity":"saved-identity"}"#.utf8))
+                data: Data(#"{"path":"/chosen","identity":"saved-identity","readable":true}"#.utf8))
             let gate = await transport.hold(token, endpoint: "selection")
             store.revalidateSavedLocationOnActivation()
             let check = try #require(store.savedLocationCheck)
@@ -809,7 +819,7 @@ struct BoundScanCommandTests {
             #expect(!store.canReviewCleanupFindings)
 
             await transport.respondWith(token, method: "POST", path: "/storage/selection",
-                data: Data(#"{"path":"/chosen","identity":"saved-identity"}"#.utf8))
+                data: Data(#"{"path":"/chosen","identity":"saved-identity","readable":true}"#.utf8))
             store.revalidateSavedLocationOnActivation()
             await (try #require(store.savedLocationCheck)).value
             #expect(store.currentSavedLocationIssue == nil)
@@ -875,7 +885,7 @@ struct BoundScanCommandTests {
                     #expect(store.selectedPaths == [checked])
 
                     let response = try JSONSerialization.data(withJSONObject: ["path": saved.root,
-                        "identity": returnsOriginal ? try #require(saved.rootIdentity) : "other-identity"])
+                        "identity": returnsOriginal ? try #require(saved.rootIdentity) : "other-identity", "readable": true])
                     await transport.respondWith(token, method: "POST", path: "/storage/selection", data: response)
                     store.recheckSavedLocation()
                     await (try #require(store.savedLocationCheck)).value

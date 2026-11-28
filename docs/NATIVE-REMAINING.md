@@ -1082,6 +1082,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 6. Cloud and external storage — open
 
+- [x] Build 853 gives an unavailable saved root its own inspector in the location chooser. It can verify the original without scanning or start an explicit rescan of a recognized remount. Listed and custom choices also require a readable directory response before scan admission. The signed local CloudStorage and APFS-image replays preserve the payloads and earlier scan until the explicit rescan. [Verification and provider limits](qa/native-picker-saved-recovery-853.md).
+
 - [x] Build 846 adopts the shared ebb filter and uses a thin keyboard outline for filters and location rows. A scope change synchronously retires a hidden prepared scan. [Comparison and verification](qa/native-storage-picker-focus-846.md).
 
 - [x] Build 845 keeps the name and path of the previously verified source when a fresh catalogue omits it. The signed CloudStorage fixture recovers only the original after a fresh check and leaves a same-path replacement unselected. A real APFS-image detach and replacement replay covers the disk route. [Comparison and verification](qa/native-picker-missing-selection-845.md).

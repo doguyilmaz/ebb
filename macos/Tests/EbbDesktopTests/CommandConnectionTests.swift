@@ -40,7 +40,8 @@ struct CommandConnectionTests {
         let original = Settings(root: "/default", threads: 6, staleDays: 45, largeFile: "5GiB", protect: protect,
                                 backgroundScans: true, lowSpaceGb: 35)
         try await respond(token, path: "/settings", value: original)
-        try await respond(token, method: "POST", path: "/storage/selection", value: ["path": chosenFolder, "identity": chosenIdentity])
+        await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection",
+            data: try JSONSerialization.data(withJSONObject: ["path": chosenFolder, "identity": chosenIdentity, "readable": true]))
         try await respond(token, method: "POST", path: "/storage/scans", value: ScanState(running: true))
         try await respond(token, path: "/status", value: status("old"))
         return original

@@ -18,6 +18,7 @@ struct StoragePickerPanel: View {
     let chooseFolder: () -> Void
     var chooseSyncedFolder: (() -> Void)? = nil
     let scan: () -> Void
+    var recovery: StoragePickerRecovery? = nil
     @State var showingDetails = false
     var scopeSelection: Binding<StoragePickerScope> = .constant(.all)
     @StateObject private var input = WindowKeyboardInput.State()
@@ -48,6 +49,12 @@ struct StoragePickerPanel: View {
                     Text("This Mac, connected disks, and cloud folders.").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                 }
                 Spacer()
+                if recovery != nil, selected != nil, !showingDetails {
+                    Button("Saved scan") { selectedID = nil }
+                        .buttonStyle(EbbButtonStyle(tone: .quiet))
+                        .accessibilityIdentifier("storage.picker.saved-origin")
+                        .help("Return to the original scan location and its connection status.")
+                }
                 Button(action: refresh) { Image(systemName: "arrow.clockwise").frame(width: 20, height: 20) }
                     .help("Refresh locations").accessibilityLabel("Refresh locations").disabled(checking || refreshing)
             }.frame(height: 52, alignment: .top)
@@ -116,7 +123,11 @@ struct StoragePickerPanel: View {
                 }.id(scope)
             }.frame(width: 308)
             Rectangle().fill(EbbTheme.line).frame(width: 1)
-            StoragePickerDetail(source: selected, availability: selectedAvailability)
+            if selected == nil, let recovery {
+                recovery
+            } else {
+                StoragePickerDetail(source: selected, availability: selectedAvailability)
+            }
         }
     }
 

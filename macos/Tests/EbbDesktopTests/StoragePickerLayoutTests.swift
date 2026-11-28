@@ -6,6 +6,59 @@ import XCTest
 
 @MainActor
 final class StoragePickerLayoutTests: XCTestCase {
+    func testPickerKeepsTheSavedSourceAndFooterWhileItsReadAccessReturns() async throws {
+        let token = "ebb.saved-picker.\(UUID())"
+        let transport = ReviewFixtureTransport.shared
+        await transport.register(token, reviews: [])
+        await transport.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data())
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [ReviewURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        addTeardownBlock { session.invalidateAndCancel(); await transport.unregister(token) }
+        let client = try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: token, session: session)
+        let root = "/Volumes/Archive Workspace/Studio originals"
+        let saved = Meta(id: "saved-fixture", time: "2026-11-28T01:00:00Z", root: root, rootIdentity: "verified-fixture")
+        let labels = ["Studio originals", "Scan location disconnected", "Check connection", "Original location verified",
+                      "Back to saved scan", "Cancel", "Scan location"]
+        for (scheme, appearance) in [(ColorScheme.light, NSAppearance.Name.aqua), (.dark, .darkAqua)] {
+            let store = EbbStore()
+            store.connection = .ready(client)
+            store.engineCapabilities.insert("bound-scan-root-v1")
+            store.status = Status(version: "0.8.606", scan: .init(running: false), last: saved, defaultRoot: "/",
+                                  fullDiskAccess: true, access: Access(kind: "app"), askAvailable: false, sandboxed: true)
+            store.liveScan.savedLocationIssue = .unmounted(root)
+            store.showStoragePicker = true
+            let (host, window) = AppLibraryFixture.mount(StorageLocationPicker(store: store).environment(\.colorScheme, scheme),
+                size: CGSize(width: 740, height: 548), appearance: NSAppearance(named: appearance))
+            defer { window.contentView = nil }
+            let disconnected = try RenderedViewText.frames(in: host, labels: labels)
+            for label in ["Studio originals", "Scan location disconnected", "Check connection", "Back to saved scan"] {
+                XCTAssertNotNil(disconnected[label], label)
+            }
+            let frame = window.frame
+            await transport.respondWith(token, method: "POST", path: "/storage/selection",
+                data: try JSONSerialization.data(withJSONObject: ["path": root, "identity": "verified-fixture", "readable": true]))
+            store.recheckSavedLocation()
+            await (try XCTUnwrap(store.savedLocationCheck)).value
+            await Task.yield()
+            host.layoutSubtreeIfNeeded()
+            let recovered = try RenderedViewText.frames(in: host, labels: labels)
+            XCTAssertNotNil(recovered["Original location verified"])
+            XCTAssertNotNil(recovered["Back to saved scan"])
+            XCTAssertNil(recovered["Check connection"])
+            XCTAssertEqual(store.status?.last, saved)
+            XCTAssertTrue(store.showStoragePicker)
+            XCTAssertNil(store.pendingStorageAction)
+            XCTAssertEqual(window.frame, frame)
+            for label in ["Cancel", "Scan location"] {
+                XCTAssertEqual(try XCTUnwrap(disconnected[label]).midY, try XCTUnwrap(recovered[label]).midY, accuracy: 1)
+            }
+            await store.stop()
+        }
+        let writes = await transport.writes(token)
+        XCTAssertEqual(writes, ["selection", "selection"])
+    }
+
     func testSourceFilterRetiresHiddenSelectionAndKeepsTheFooterInPlace() async throws {
         let token = "ebb.storage-scope.\(UUID())"
         let transport = ReviewFixtureTransport.shared
@@ -22,7 +75,7 @@ final class StoragePickerLayoutTests: XCTestCase {
             await state.load(client: client)
             let disk = try XCTUnwrap(state.phase.sources.first { $0.path == "/Volumes/Studio Archive" })
             let identity = try XCTUnwrap(disk.rootIdentity)
-            let capture = try JSONSerialization.data(withJSONObject: ["path": disk.path, "identity": identity])
+            let capture = try JSONSerialization.data(withJSONObject: ["readable": true, "path": disk.path, "identity": identity])
             await transport.respondWith(token, method: "POST", path: "/storage/selection", data: capture)
             state.selectedID = disk.id
             await state.inspectSelection(client: client)

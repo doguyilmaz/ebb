@@ -130,6 +130,10 @@ final class StoragePickerState: ObservableObject {
                 actionMessage = "This location couldn’t be verified. Update the background service, then refresh."
                 return nil
             }
+            guard captured.readable == true else {
+                actionMessage = "The background service couldn’t confirm read access. Update it, then refresh locations."
+                return nil
+            }
             let verified = binding ?? captured
             capturedSelection = verified
             prepared = verified

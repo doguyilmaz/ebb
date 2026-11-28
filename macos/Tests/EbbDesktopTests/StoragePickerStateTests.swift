@@ -58,7 +58,7 @@ final class StoragePickerStateTests: XCTestCase {
         await state.load(client: client)
         let folder = try XCTUnwrap(state.phase.sources.last)
         state.selectedID = folder.id
-        await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection", data: try JSONSerialization.data(withJSONObject: ["path": folder.path, "identity": "mac1:1:2:0:fixture", "objectIdentity": folder.objectIdentity!]))
+        await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection", data: try JSONSerialization.data(withJSONObject: ["readable": true, "path": folder.path, "identity": "mac1:1:2:0:fixture", "objectIdentity": folder.objectIdentity!]))
         await state.inspectSelection(client: client)
         XCTAssertEqual(state.preparedSelection(client: client)?.path, folder.path)
         XCTAssertNil(state.preparedSelection(client: nil))
@@ -122,7 +122,7 @@ final class StoragePickerStateTests: XCTestCase {
         let folder = try XCTUnwrap(state.phase.sources.last)
         state.selectedID = folder.id
         let selection = try JSONSerialization.data(withJSONObject: [
-            "path": folder.path, "identity": "mac1:1:2:0:fixture", "objectIdentity": try XCTUnwrap(folder.objectIdentity)
+            "readable": true, "path": folder.path, "identity": "mac1:1:2:0:fixture", "objectIdentity": try XCTUnwrap(folder.objectIdentity)
         ])
         await transport.respondWith(token, method: "POST", path: "/storage/selection", data: selection)
         await state.inspectSelection(client: client)
@@ -167,7 +167,7 @@ final class StoragePickerStateTests: XCTestCase {
         let folder = try XCTUnwrap(state.phase.sources.last)
         let object = try XCTUnwrap(folder.objectIdentity)
         func selection(_ identity: String) throws -> Data {
-            try JSONSerialization.data(withJSONObject: ["path": folder.path, "identity": identity, "objectIdentity": object])
+            try JSONSerialization.data(withJSONObject: ["readable": true, "path": folder.path, "identity": identity, "objectIdentity": object])
         }
         state.selectedID = folder.id
         let original = "mac1:1:2:0:original-volume"
@@ -203,7 +203,7 @@ final class StoragePickerStateTests: XCTestCase {
         let identity = "mac1:1:2:0:original"
         let object = try XCTUnwrap(folder.objectIdentity)
         let original = try JSONSerialization.data(withJSONObject: [
-            "path": folder.path, "identity": identity, "objectIdentity": object
+            "readable": true, "path": folder.path, "identity": identity, "objectIdentity": object
         ])
         await transport.respondWith(token, method: "POST", path: "/storage/selection", data: original)
         await state.inspectSelection(client: client)
@@ -220,7 +220,7 @@ final class StoragePickerStateTests: XCTestCase {
         XCTAssertEqual(confirmed, choice)
 
         let replacement = try JSONSerialization.data(withJSONObject: [
-            "path": folder.path, "identity": "mac1:1:3:0:replacement", "objectIdentity": object
+            "readable": true, "path": folder.path, "identity": "mac1:1:3:0:replacement", "objectIdentity": object
         ])
         await transport.respondWith(token, method: "POST", path: "/storage/selection", data: replacement)
         let current = try XCTUnwrap(state.scanAttempt(client: client))
@@ -260,7 +260,7 @@ final class StoragePickerStateTests: XCTestCase {
             let disk = try XCTUnwrap(optionalDisk)
             state.selectedID = disk.id
             let identity = try XCTUnwrap(disk.rootIdentity)
-            let observed = try JSONSerialization.data(withJSONObject: ["path": disk.path, "identity": identity])
+            let observed = try JSONSerialization.data(withJSONObject: ["readable": true, "path": disk.path, "identity": identity])
             await transport.respondWith(token, method: "POST", path: "/storage/selection", data: observed)
             await state.inspectSelection(client: client)
             XCTAssertNotNil(state.preparedSelection(client: client))
@@ -362,7 +362,7 @@ final class StoragePickerStateTests: XCTestCase {
         await state.load(client: client)
         let folder = try XCTUnwrap(state.phase.sources.last)
         state.selectedID = folder.id
-        let captured = try JSONSerialization.data(withJSONObject: ["path": folder.path, "identity": "owned", "objectIdentity": folder.objectIdentity!])
+        let captured = try JSONSerialization.data(withJSONObject: ["readable": true, "path": folder.path, "identity": "owned", "objectIdentity": folder.objectIdentity!])
         await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection", data: captured)
         await state.inspectSelection(client: client)
         XCTAssertNotNil(state.preparedSelection(client: client))
@@ -396,7 +396,7 @@ final class StoragePickerStateTests: XCTestCase {
         state.selectedID = state.phase.sources.last?.id
         let folder = try XCTUnwrap(state.selected)
         for status in [404, 405, 503, 200, 409] {
-            await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection", data: try JSONSerialization.data(withJSONObject: ["path": folder.path, "identity": "original", "objectIdentity": folder.objectIdentity!]))
+            await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection", data: try JSONSerialization.data(withJSONObject: ["readable": true, "path": folder.path, "identity": "original", "objectIdentity": folder.objectIdentity!]))
             await state.inspectSelection(client: client)
             XCTAssertNotNil(state.preparedSelection(client: client))
             let response = status == 200 ? ["path": "/wrong", "identity": "other"] : ["error": "Fixture rejection", "code": status == 409 ? "scan-location-changed" : "unavailable"]
@@ -419,7 +419,7 @@ final class StoragePickerStateTests: XCTestCase {
             let state = StoragePickerState(); await state.load(client: client)
             state.selectedID = state.phase.sources.last?.id
             let path = try XCTUnwrap(state.selected?.path)
-            await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection", data: try JSONSerialization.data(withJSONObject: ["path": path, "identity": "old"]))
+            await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection", data: try JSONSerialization.data(withJSONObject: ["readable": true, "path": path, "identity": "old"]))
             let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "selection")
             let pending = Task { await state.inspectSelection(client: client) }
             await gate.waitUntilHeld()
@@ -445,7 +445,7 @@ final class StoragePickerStateTests: XCTestCase {
         state.selectedID = state.phase.sources.last?.id
         let folder = try XCTUnwrap(state.selected)
         for observation in [nil, "replacement"] as [String?] {
-            var body = ["path": folder.path, "identity": "otherwise-valid-root"]
+            var body: [String: Any] = ["path": folder.path, "identity": "otherwise-valid-root", "readable": true]
             body["objectIdentity"] = observation
             await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection", data: try JSONSerialization.data(withJSONObject: body))
             await state.inspectSelection(client: client)
@@ -454,6 +454,42 @@ final class StoragePickerStateTests: XCTestCase {
         let writes = await ReviewFixtureTransport.shared.writes(token)
         XCTAssertEqual(writes, ["selection", "selection"])
         await ReviewFixtureTransport.shared.unregister(token)
+    }
+
+    func testScanConfirmationRequiresACurrentReadProofEvenForTheSameFolder() async throws {
+        let token = "ebb.storage-read-proof.\(UUID())"
+        let transport = ReviewFixtureTransport.shared
+        await transport.register(token, reviews: [])
+        let (client, session) = try client(token)
+        addTeardownBlock { session.invalidateAndCancel(); await transport.unregister(token) }
+        await transport.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data())
+        let state = StoragePickerState()
+        await state.load(client: client)
+        let folder = try XCTUnwrap(state.phase.sources.last)
+        state.selectedID = folder.id
+        let observation = try XCTUnwrap(folder.objectIdentity)
+        var reply: [String: Any] = ["path": folder.path, "identity": "mac1:1:2:0:fixture", "objectIdentity": observation]
+        for readable in [nil, false] as [Bool?] {
+            reply["readable"] = readable
+            await transport.respondWith(token, method: "POST", path: "/storage/selection",
+                data: try JSONSerialization.data(withJSONObject: reply))
+            await state.inspectSelection(client: client)
+            XCTAssertNil(state.scanAttempt(client: client))
+            XCTAssertEqual(state.selectedID, folder.id)
+        }
+        reply["readable"] = true
+        await transport.respondWith(token, method: "POST", path: "/storage/selection",
+            data: try JSONSerialization.data(withJSONObject: reply))
+        await state.inspectSelection(client: client)
+        let attempt = try XCTUnwrap(state.scanAttempt(client: client))
+        reply["readable"] = nil
+        await transport.respondWith(token, method: "POST", path: "/storage/selection",
+            data: try JSONSerialization.data(withJSONObject: reply))
+        let confirmed = await state.confirmSelection(attempt)
+        XCTAssertNil(confirmed)
+        XCTAssertNil(state.scanAttempt(client: client))
+        XCTAssertTrue(state.actionMessage?.contains("confirm read access") == true)
+        XCTAssertEqual(state.selectedID, folder.id)
     }
 
     func testUnavailableFolderKeepsItsSelectionUntilARefreshAndFreshCapture() async throws {
@@ -467,7 +503,7 @@ final class StoragePickerStateTests: XCTestCase {
         await state.load(client: client)
         let folder = try XCTUnwrap(state.phase.sources.last)
         state.selectedID = folder.id
-        let captured = try JSONSerialization.data(withJSONObject: ["path": folder.path, "identity": "fixture",
+        let captured = try JSONSerialization.data(withJSONObject: ["readable": true, "path": folder.path, "identity": "fixture",
             "objectIdentity": try XCTUnwrap(folder.objectIdentity)])
         await transport.respondWith(token, method: "POST", path: "/storage/selection", data: captured)
         await state.inspectSelection(client: client)
@@ -544,7 +580,7 @@ final class StoragePickerStateTests: XCTestCase {
         state.selectedID = folder.id
         let identity = "mac1:1:2:0:original"
         let captured = try JSONSerialization.data(withJSONObject: [
-            "path": folder.path, "identity": identity, "objectIdentity": observation, "readable": true
+            "readable": true, "path": folder.path, "identity": identity, "objectIdentity": observation
         ])
         await transport.respondWith(token, method: "POST", path: "/storage/selection", data: captured)
         await state.inspectSelection(client: client)
@@ -596,7 +632,7 @@ final class StoragePickerStateTests: XCTestCase {
         let folder = try XCTUnwrap(state.phase.sources.last)
         let object = try XCTUnwrap(folder.objectIdentity)
         let root = "mac1:1:2:0:owned-root"
-        let oldCapture = try JSONSerialization.data(withJSONObject: ["path": folder.path, "identity": root, "objectIdentity": object])
+        let oldCapture = try JSONSerialization.data(withJSONObject: ["readable": true, "path": folder.path, "identity": root, "objectIdentity": object])
         await transport.respondWith(token, method: "POST", path: "/storage/selection", data: oldCapture)
         state.selectedID = folder.id
         await state.inspectSelection(client: client)
@@ -654,7 +690,7 @@ final class StoragePickerStateTests: XCTestCase {
         let disk = try XCTUnwrap(state.phase.sources.first { $0.path == "/Volumes/Studio Archive" })
         let root = try XCTUnwrap(disk.rootIdentity)
         await transport.respondWith(token, method: "POST", path: "/storage/selection",
-            data: try JSONSerialization.data(withJSONObject: ["path": disk.path, "identity": root]))
+            data: try JSONSerialization.data(withJSONObject: ["readable": true, "path": disk.path, "identity": root]))
         state.selectedID = disk.id
         await state.inspectSelection(client: client)
         XCTAssertEqual(state.scanAttempt(client: client)?.selection.identity, root)
@@ -705,7 +741,7 @@ final class StoragePickerStateTests: XCTestCase {
         let replacement = try XCTUnwrap(state.phase.sources.first { $0.path == mount })
         let newIdentity = try XCTUnwrap(replacement.rootIdentity)
         await transport.respondWith(token, method: "POST", path: "/storage/selection",
-            data: try JSONSerialization.data(withJSONObject: ["path": mount, "identity": newIdentity]))
+            data: try JSONSerialization.data(withJSONObject: ["readable": true, "path": mount, "identity": newIdentity]))
         state.selectedID = replacement.id
         await state.inspectSelection(client: client)
         XCTAssertEqual(state.preparedSelection(client: client)?.identity, newIdentity)
@@ -723,7 +759,7 @@ final class StoragePickerStateTests: XCTestCase {
         let listedIdentity = try XCTUnwrap(disk.rootIdentity)
         state.selectedID = disk.id
         for current in [listedIdentity, "mac1:1:2:0:replacement"] {
-            let capture = try JSONSerialization.data(withJSONObject: ["path": disk.path, "identity": current, "objectIdentity": "1:2"])
+            let capture = try JSONSerialization.data(withJSONObject: ["readable": true, "path": disk.path, "identity": current, "objectIdentity": "1:2"])
             await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection", data: capture)
             await state.inspectSelection(client: client)
             XCTAssertEqual(state.preparedSelection(client: client)?.identity, current == listedIdentity ? listedIdentity : nil)
@@ -773,7 +809,7 @@ final class StoragePickerStateTests: XCTestCase {
         let state = StoragePickerState()
         await state.load(client: client)
         let disk = try XCTUnwrap(state.phase.sources.first { $0.path == mount })
-        let diskReply = try JSONSerialization.data(withJSONObject: ["path": disk.path, "identity": try XCTUnwrap(disk.rootIdentity)])
+        let diskReply = try JSONSerialization.data(withJSONObject: ["readable": true, "path": disk.path, "identity": try XCTUnwrap(disk.rootIdentity)])
         state.selectedID = disk.id
         await transport.respondWith(token, method: "POST", path: "/storage/selection", data: diskReply)
         await state.inspectSelection(client: client)
@@ -797,7 +833,7 @@ final class StoragePickerStateTests: XCTestCase {
         XCTAssertNil(state.preparedSelection(client: client), "Refreshing still requires a fresh capture")
         let folder = try XCTUnwrap(state.phase.sources.last)
         state.selectedID = folder.id
-        let folderReply = try JSONSerialization.data(withJSONObject: ["path": folder.path,
+        let folderReply = try JSONSerialization.data(withJSONObject: ["readable": true, "path": folder.path,
             "identity": "mac1:1:2:0:folder", "objectIdentity": try XCTUnwrap(folder.objectIdentity)])
         await transport.respondWith(token, method: "POST", path: "/storage/selection", data: folderReply)
         let gate = await transport.hold(token, endpoint: "selection")
@@ -856,7 +892,7 @@ final class StoragePickerStateTests: XCTestCase {
         let identity = try XCTUnwrap(current.rootIdentity)
         state.selectedID = current.id
         await transport.respondWith(token, method: "POST", path: "/storage/selection",
-            data: try JSONSerialization.data(withJSONObject: ["path": mount, "identity": identity]))
+            data: try JSONSerialization.data(withJSONObject: ["readable": true, "path": mount, "identity": identity]))
         await state.inspectSelection(client: client)
         let attempt = try XCTUnwrap(state.scanAttempt(client: client))
         XCTAssertTrue(state.volumeMounted(at: mount))
@@ -885,7 +921,7 @@ final class StoragePickerStateTests: XCTestCase {
         let current = try XCTUnwrap(state.phase.sources.first)
         let identity = try XCTUnwrap(current.rootIdentity)
         state.selectedID = current.id
-        let capture = try JSONSerialization.data(withJSONObject: ["path": current.path, "identity": identity])
+        let capture = try JSONSerialization.data(withJSONObject: ["readable": true, "path": current.path, "identity": identity])
         await transport.respondWith(token, method: "POST", path: "/storage/selection", data: capture)
         await state.inspectSelection(client: client)
         XCTAssertEqual(state.preparedSelection(client: client)?.identity, identity)

@@ -69,7 +69,7 @@ extension EbbStore {
             }
             let issue: SavedLocationIssue?
             do {
-                let needsReadCheck = earlierIssue?.failure == .accessDenied
+                let needsReadCheck = earlierIssue != nil
                 let request = StorageSelectionRequest(path: saved.root, expectedRootIdentity: identity,
                     reportLocationReason: true, requireReadable: needsReadCheck ? true : nil)
                 let observed: StorageSelection = try await owner.post("/storage/selection", body: request, timeout: 12)
@@ -227,6 +227,8 @@ extension EbbStore {
         case .chooseFolder: Task { await browseForScan() }
         case .chooseSyncedFolder(let owner):
             Task { if client === owner { await browseForScan(protectingFolder: true) } }
+        case .rescanRemounted(let saved, let owner):
+            Task { if client === owner, status?.last == saved { await rescanRemountedLocation() } }
         }
     }
 }
