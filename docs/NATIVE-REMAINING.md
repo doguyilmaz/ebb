@@ -937,6 +937,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 5. Duplicate discovery and comparison — partial
 
+- [x] Build 785 shows the original encoded pixel dimensions beside both Similar images previews and in Overlay. The comparison reuses the dimensions from the verified file observation. The signed foreground replay checks both views and a new same-named candidate. Narrow mounted replays cover both appearances and an unavailable preview. [Verification and comparison](qa/native-photo-dimensions-785.md).
+
 - [x] Build 757 verifies the Trash effect, byte-exact targets and retained copies against the displayed duplicate selection before opening a review. Six controlled inconsistencies are refused. The native store verifies selected-folder scope and exact Undo against both retained helpers. [Comparison and verification](qa/native-duplicate-review-scope-757.md).
 
 - [x] Build 764 brings both recorded locations and aligned file details into the photo Overlay. Hidden side-by-side cards defer new preview reads. [Verification and comparison](qa/native-photo-overlay-file-details-764.md).

@@ -33,12 +33,14 @@ final class ImageSearchIntegrationTests: XCTestCase {
         let folder = root.appendingPathComponent("Pictures/Coastal journey")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var originals: [String: Data] = [:]
-        for index in 0..<3 {
-            let image = try ImageSearchLayoutFixture.image(index)
+        var dimensions: [String: String] = [:]
+        for (index, size) in [(1536, 1152), (1024, 768), (960, 720)].enumerated() {
+            let image = try ImageSearchLayoutFixture.image(index, width: size.0, height: size.1)
             let bitmap = try XCTUnwrap(image.representations.first as? NSBitmapImageRep)
             let bytes = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
             let path = folder.appendingPathComponent(index == 0 ? "Reference.png" : "Edit \(index).png")
             try bytes.write(to: path); originals[path.path] = bytes
+            dimensions[path.path] = "\(size.0) × \(size.1)"
         }
         let store = EbbStore()
         store.connection = .ready(client); store.status = status; store.engineCapabilities = Set(health.capabilities ?? [])
@@ -59,10 +61,13 @@ final class ImageSearchIntegrationTests: XCTestCase {
         async let second = store.imageSearch.loadPreview(comparison, resultID: result.id)
         let pair = try await (first, second)
         XCTAssertGreaterThan(pair.0.image.width, 0); XCTAssertGreaterThan(pair.1.image.width, 0)
+        XCTAssertLessThan(pair.0.image.width, 1536)
+        XCTAssertEqual(pair.0.detail, dimensions[referencePath])
+        XCTAssertEqual(pair.1.detail, dimensions[comparison.path])
         let wipeRequest = PhotoWipeRequest(resultID: result.id, reference: result.comparison.reference, candidate: comparison)
         let wipe = try await store.imageSearch.loadPhotoPair(wipeRequest)
         XCTAssertEqual(wipe.count, 2)
-        XCTAssertTrue(wipe.allSatisfy { $0.image.width == 512 && $0.image.height == 384 })
+        XCTAssertEqual(wipe.map(\.detail), [try XCTUnwrap(dimensions[referencePath]), try XCTUnwrap(dimensions[comparison.path])])
         let (host, window) = AppLibraryFixture.mount(DuplicatesView(store: store).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, .light).background(EbbTheme.paper))
         defer { window.contentView = nil }
         let deadline = Date().addingTimeInterval(5)

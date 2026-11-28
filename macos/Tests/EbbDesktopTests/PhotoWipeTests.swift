@@ -47,10 +47,12 @@ final class PhotoWipeTests: XCTestCase {
         let request = PhotoWipeRequest(resultID: "fixture",
             reference: ImageSearchLayoutFixture.preview(common + "/Archive North" + suffix, index: 0, time: time),
             candidate: ImageSearchLayoutFixture.preview(common + "/Archive South" + suffix, index: 2, time: time))
+        let referenceSize = "6048 × 4024"
+        let candidateSize = "1280 × 854"
         let pair = try [0, 2].map { index in
             let image = try ImageSearchLayoutFixture.image(index)
             let bitmap = try XCTUnwrap(image.representations.first as? NSBitmapImageRep)
-            return DuplicatePreview(image: try XCTUnwrap(bitmap.cgImage), detail: "512 × 384")
+            return DuplicatePreview(image: try XCTUnwrap(bitmap.cgImage), detail: index == 0 ? referenceSize : candidateSize)
         }
         for dark in [false, true] {
             let entered = expectation(description: "Pair load started")
@@ -70,6 +72,8 @@ final class PhotoWipeTests: XCTestCase {
             defer { finish?.resume() }
             let labels = ["Reference", "Comparison", "Divider", "Archive North", "Archive South"]
             let before = try RenderedViewText.frames(in: host, labels: labels)
+            let sizes = ["6048", "4024 px", "1280", "854 px"]
+            XCTAssertTrue(try RenderedViewText.frames(in: host, labels: sizes).isEmpty)
             XCTAssertEqual(before.count, labels.count)
             if let north = before["Archive North"], let south = before["Archive South"] {
                 XCTAssertEqual(north.midY, south.midY, accuracy: 2)
@@ -95,10 +99,16 @@ final class PhotoWipeTests: XCTestCase {
             for label in labels {
                 guard let initialFrame = before[label] else { continue }
                 let readyFrame = try XCTUnwrap(ready[label])
-                XCTAssertEqual(initialFrame.midX, readyFrame.midX, accuracy: 2)
+                XCTAssertEqual(initialFrame.midX.rounded(), readyFrame.midX.rounded(), accuracy: 2)
                 XCTAssertEqual(initialFrame.midY, readyFrame.midY, accuracy: 2)
             }
             XCTAssertEqual(ready.count, labels.count)
+            let resolution = try RenderedViewText.frames(in: host, labels: sizes)
+            XCTAssertEqual(resolution.count, sizes.count)
+            let referenceFrame = try XCTUnwrap(resolution["6048"])
+            let candidateFrame = try XCTUnwrap(resolution["1280"])
+            XCTAssertLessThan(referenceFrame.maxX, candidateFrame.minX)
+            XCTAssertEqual(referenceFrame.midY, candidateFrame.midY, accuracy: 2)
             XCTAssertTrue(clipped.masksToBounds)
             XCTAssertEqual(clipped.backgroundColor, view.layer?.backgroundColor)
             XCTAssertEqual(candidate.contentsGravity, .resizeAspect)

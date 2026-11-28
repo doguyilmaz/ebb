@@ -43,6 +43,18 @@ final class DuplicatePreviewCacheTests: XCTestCase {
         XCTAssertNil(cache.preview(for: request("image.png", result: "new")))
         XCTAssertNil(cache.preview(for: original), "Showing a new result must evict the preceding result even when the page was closed during refresh")
     }
+
+    func testPhotoDimensionsBelongToTheExactPreviewObservation() throws {
+        let cache = DuplicatePreviewCache(), original = request("image.png")
+        cache.insert(try image(), detail: "6048 × 4024", for: original.selectingResolution(.inspection))
+        let state = DuplicatePreviewState(cache: cache, request: original)
+        XCTAssertEqual(state.photoDimensions(for: original), "6048 × 4024")
+        XCTAssertNil(state.photoDimensions(for: request("image.png", inode: 2)))
+        XCTAssertNil(state.photoDimensions(for: request("image.png", result: "new")))
+        XCTAssertNil(state.photoDimensions(for: request("other.png")))
+        state.cancel()
+        XCTAssertNil(state.photoDimensions(for: original))
+    }
     func testUnverifiedOversizedAndExcessPreviewsAreNotRetained() throws {
         let cache = DuplicatePreviewCache(capacity: 100)
         let unverified = DuplicatePreviewRequest(path: "/fixture/image.png", logicalBytes: 32, modified: 1, resultTime: "result")

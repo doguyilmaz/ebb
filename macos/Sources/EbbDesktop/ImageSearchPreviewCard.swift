@@ -81,7 +81,9 @@ struct ImageSearchPreviewCard: View {
                         Button { preview.retryDetail() } label: { Image(systemName: "exclamationmark.circle") }.buttonStyle(.borderless).padding(10).help(failure)
                     }
                 }
-            ImageComparisonFileDetails(request: request, role: role, folder: folder).frame(height: 64, alignment: .topLeading)
+            ImageComparisonFileDetails(request: request, role: role, folder: folder,
+                                       photoDimensions: preview.photoDimensions(for: request))
+                .frame(height: request.isPDF ? 64 : ImageComparisonFileDetails.photoHeight, alignment: .topLeading)
         }.frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
             .onAppear {
                 if request.isPDF { preview.acceptVerifiedPDFFrame(pdfFrame) }

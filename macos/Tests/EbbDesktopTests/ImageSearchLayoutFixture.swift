@@ -48,14 +48,15 @@ enum ImageSearchLayoutFixture {
         }
         return (store, client)
     }
-    static func image(_ index: Int) throws -> NSImage {
-        let context = try XCTUnwrap(CGContext(data: nil, width: 512, height: 384, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    static func image(_ index: Int, width: Int = 512, height: Int = 384) throws -> NSImage {
+        let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.scaleBy(x: CGFloat(width) / 512, y: CGFloat(height) / 384)
         context.setFillColor(CGColor(red: 0.55, green: 0.79, blue: 0.83, alpha: 1)); context.fill(CGRect(x: 0, y: 0, width: 512, height: 384))
         context.setFillColor(CGColor(red: 0.99, green: 0.84, blue: 0.49, alpha: 1)); context.fillEllipse(in: CGRect(x: 330, y: 260, width: 70, height: 70))
         context.setFillColor(CGColor(red: 0.05, green: 0.40 + Double(index) * 0.04, blue: 0.38, alpha: 1))
         context.move(to: CGPoint(x: 0, y: 0)); context.addLine(to: CGPoint(x: 180, y: 270)); context.addLine(to: CGPoint(x: 380, y: 0)); context.closePath(); context.fillPath()
         context.setFillColor(CGColor(red: 0.11, green: 0.49, blue: 0.59, alpha: 1)); context.fill(CGRect(x: 0, y: 0, width: 512, height: 90))
         let bitmap = NSBitmapImageRep(cgImage: try XCTUnwrap(context.makeImage()))
-        let image = NSImage(size: NSSize(width: 512, height: 384)); image.addRepresentation(bitmap); return image
+        let image = NSImage(size: NSSize(width: width, height: height)); image.addRepresentation(bitmap); return image
     }
 }

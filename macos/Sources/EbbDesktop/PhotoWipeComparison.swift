@@ -24,23 +24,32 @@ struct PhotoWipeComparison: View {
 
     private enum Phase {
         case reading
-        case ready(reference: CGImage, candidate: CGImage)
+        case ready(reference: DuplicatePreview, candidate: DuplicatePreview)
         case failed(String, retryable: Bool)
     }
 
     @State private var phase: Phase = .reading
     @State private var fraction = 0.5
     @State private var retry = 0
+    private let roleHeight: CGFloat = 24
+    private let fileSpacing: CGFloat = 6
+
+    private var pair: (reference: DuplicatePreview, candidate: DuplicatePreview)? {
+        guard available, case let .ready(reference, candidate) = phase else { return nil }
+        return (reference, candidate)
+    }
 
     var body: some View {
         VStack(spacing: 10) {
             GeometryReader { geometry in
                 let width = max(0, floor((geometry.size.width - 16) / 2))
                 HStack(alignment: .top, spacing: 16) {
-                    file(request.reference, comparedWith: request.candidate.path, role: "Reference", ink: EbbTheme.tide, width: width)
-                    file(request.candidate, comparedWith: request.reference.path, role: "Comparison", ink: EbbTheme.ink, width: width)
+                    file(request.reference, comparedWith: request.candidate.path, role: "Reference",
+                         ink: EbbTheme.tide, width: width, dimensions: pair?.reference.detail)
+                    file(request.candidate, comparedWith: request.reference.path, role: "Comparison",
+                         ink: EbbTheme.ink, width: width, dimensions: pair?.candidate.detail)
                 }
-            }.frame(height: 82)
+            }.frame(height: roleHeight + fileSpacing + ImageComparisonFileDetails.photoHeight)
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(EbbTheme.paper, in: RoundedRectangle(cornerRadius: 12))
                 .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -70,7 +79,7 @@ struct PhotoWipeComparison: View {
             case .reading:
                 ProgressView("Reading both photos…").controlSize(.small)
             case .ready(let reference, let candidate):
-                PhotoWipeCanvas(reference: reference, candidate: candidate, fraction: $fraction)
+                PhotoWipeCanvas(reference: reference.image, candidate: candidate.image, fraction: $fraction)
                     .accessibilityHidden(true)
             case .failed(let message, let retryable):
                 VStack(spacing: 12) {
@@ -81,9 +90,10 @@ struct PhotoWipeComparison: View {
         }
     }
 
-    private func file(_ file: DuplicatePreviewRequest, comparedWith other: String, role: String, ink: Color, width: CGFloat) -> some View {
+    private func file(_ file: DuplicatePreviewRequest, comparedWith other: String, role: String, ink: Color,
+                      width: CGFloat, dimensions: String?) -> some View {
         let folder = ImageComparisonFileDetails.folder(for: file.path, comparedWith: other, root: root, width: width)
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: fileSpacing) {
             HStack(spacing: 8) {
                 Text(role).font(.system(size: 14, weight: .semibold)).foregroundStyle(ink)
                     .accessibilityAddTraits(.isHeader)
@@ -94,8 +104,8 @@ struct PhotoWipeComparison: View {
                         .help("Show the full recorded path")
                         .accessibilityLabel("Show recorded location of \(role.lowercased()) file")
                 }
-            }.frame(height: 24)
-            ImageComparisonFileDetails(request: file, role: role, folder: folder)
+            }.frame(height: roleHeight)
+            ImageComparisonFileDetails(request: file, role: role, folder: folder, photoDimensions: dimensions)
         }.frame(width: width, alignment: .leading)
     }
 
@@ -107,7 +117,7 @@ struct PhotoWipeComparison: View {
             let pair = try await load(request)
             guard !Task.isCancelled else { return }
             guard pair.count == 2 else { throw DuplicatePreviewError.unverified }
-            phase = .ready(reference: pair[0].image, candidate: pair[1].image)
+            phase = .ready(reference: pair[0], candidate: pair[1])
         } catch {
             guard !Task.isCancelled, !(error is CancellationError) else { return }
             let retryable: Bool

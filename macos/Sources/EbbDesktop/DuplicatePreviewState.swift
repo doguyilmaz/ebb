@@ -33,6 +33,12 @@ final class DuplicatePreviewState: ObservableObject {
         pendingRequest?.selectingResolution(.thumbnail) == loadedRequest?.selectingResolution(.thumbnail)
     }
 
+    func photoDimensions(for request: DuplicatePreviewRequest) -> String? {
+        guard !request.isPDF, loadedRequest?.selectingResolution(request.resolution) == request,
+              case let .ready(_, dimensions) = phase else { return nil }
+        return dimensions
+    }
+
     func improveDetail() {
         guard !isLoading, failedPage == nil, !detailAttempted, let request = loadedRequest, request.resolution == .thumbnail,
               case .ready = phase else { return }

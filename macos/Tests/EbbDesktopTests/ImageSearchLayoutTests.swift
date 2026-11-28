@@ -59,6 +59,13 @@ final class ImageSearchLayoutTests: XCTestCase {
             let painted = try RenderedViewText.frames(in: host, labels: labels)
             try render(host, "image-comparison-recorded-locations-\(dark)")
             for label in labels { XCTAssertNotNil(painted[label], label) }
+            let dimensions = ["512", "384 px"]
+            let leftDetails = CGRect(x: 261, y: host.isFlipped ? host.bounds.height - 100 : 0, width: 286, height: 100)
+            let rightDetails = leftDetails.offsetBy(dx: 293, dy: 0)
+            let referenceSize = try RenderedViewText.frames(in: host, labels: dimensions, region: leftDetails)
+            let candidateSize = try RenderedViewText.frames(in: host, labels: dimensions, region: rightDetails)
+            XCTAssertEqual(referenceSize.count, dimensions.count, "A loaded preview shows the original pixel dimensions")
+            XCTAssertTrue(candidateSize.isEmpty, "An unavailable preview must not borrow dimensions from the other file")
             if let north = painted["Archive North"], let south = painted["Archive South"] {
                 XCTAssertLessThan(north.maxX, south.minX)
                 XCTAssertEqual(north.midY, south.midY, accuracy: 2)
