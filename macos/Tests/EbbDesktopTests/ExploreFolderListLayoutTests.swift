@@ -66,6 +66,54 @@ final class ExploreFolderListLayoutTests: XCTestCase {
         XCTAssertEqual(button.toolTip, "/SampleDisk/" + title)
     }
 
+    func testResizeWrapsOnlyTitlesThatNeedTheSecondLine() async throws {
+        let title = try XCTUnwrap((10...34).map { String(repeating: "m", count: $0) + ".pdf" }.first {
+            let width = ($0 as NSString).size(withAttributes: [.font: ExploreContentsCell.titleFont]).width
+            return (177...188).contains(width)
+        })
+        let short = "Notes.md", lineBreak = "Before\nAfter.pdf"
+        let entries = [title, short, lineBreak].enumerated().map { index, name in
+            ["id": index + 1, "name": name, "kind": 1, "alloc": 1024, "unique": 1024, "files": 1] as [String: Any]
+        }
+        let data = try JSONSerialization.data(withJSONObject: ["path": "/SampleDisk", "root": [
+            "id": 0, "name": "SampleDisk", "kind": 0, "alloc": 3072, "unique": 3072, "files": 3, "children": entries
+        ] as [String: Any]])
+        let slice = try JSONDecoder().decode(DiskSlice.self, from: data)
+        let store = try OverviewFixture.store(slice: slice)
+        store.slice = slice
+        let frame = CGRect(x: 0, y: 0, width: 320, height: 440)
+        let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        let host = NSHostingView(rootView: ScrollHarness(store: store))
+        host.frame = frame
+        window.contentView = host
+        defer { window.contentView = nil }
+
+        func heights(at width: CGFloat) async throws -> [CGFloat] {
+            window.setContentSize(CGSize(width: width, height: frame.height))
+            window.layoutIfNeeded()
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            host.layoutSubtreeIfNeeded()
+            let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first)
+            let scroll = try XCTUnwrap(table.enclosingScrollView)
+            let column = try XCTUnwrap(table.tableColumns.first)
+            XCTAssertEqual(host.bounds.width, width)
+            XCTAssertEqual(table.bounds.width, scroll.contentSize.width)
+            XCTAssertEqual(column.width, scroll.contentSize.width)
+            return try [title, short, lineBreak].map { title in
+                let label = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTextField }
+                    .first { $0.stringValue == title })
+                return label.bounds.height
+            }
+        }
+        let wide = try await heights(at: 320)
+        let narrow = try await heights(at: 292)
+        let restored = try await heights(at: 320)
+        XCTAssertEqual(wide, [20, 20, 38])
+        XCTAssertEqual(narrow, [38, 20, 38])
+        XCTAssertEqual(restored, wide)
+    }
+
     func testOpeningAnotherMapKeepsEachFoldersOwnContentsSearch() async throws {
         let parent = try OverviewFixture.map(), path = parent.path + "/Projects"
         let child = try JSONDecoder().decode(DiskSlice.self, from: Data(#"""

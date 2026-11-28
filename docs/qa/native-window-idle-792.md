@@ -29,7 +29,7 @@ The existing timing-only mode also passed a fresh empty launch and one warm-up o
 Run from the checkout on an active macOS desktop with Accessibility permission. Three measured launches per build follow one warm-up. Starting order alternates.
 
 ```sh
-rtk proxy python3 scripts/native-launch-benchmark.py dist/native/Prepared/0.8.545-791/ebb.app \
-  --against dist/native/Prepared/0.8.546-792/ebb.app \
+rtk proxy python3 scripts/native-launch-benchmark.py 'dist/Compare Apps/05 Önce ve sonra/791-792/Önce · Native - 0.8.545 (791).app' \
+  --against 'dist/Compare Apps/05 Önce ve sonra/791-792/Sonra · Native - 0.8.546 (792).app' \
   --scenario small --runs 3 --idle-seconds 10 --window-idle
 ```

@@ -2,6 +2,7 @@ import AppKit
 
 final class NativeFileScrollView: NSScrollView {
     var didScroll: ((CGFloat) -> Void)?
+    var fitsSingleTableColumn = false
     private var restoration: (position: CGFloat, revealedRow: NSRect?)?
 
     var retainedPosition: CGFloat { restoration?.position ?? contentView.bounds.minY }
@@ -16,7 +17,15 @@ final class NativeFileScrollView: NSScrollView {
 
     override func layout() {
         super.layout()
-        guard restoration != nil, contentSize.height > 0, let documentView else { return }
+        guard let documentView else { return }
+        // Match the real clip width even when AppKit keeps the original column size.
+        if fitsSingleTableColumn, let table = documentView as? NSTableView,
+           let column = table.tableColumns.first, contentSize.width > 0 {
+            let width = contentSize.width
+            if table.frame.width != width { table.setFrameSize(CGSize(width: width, height: table.frame.height)) }
+            if column.width != width { column.width = width }
+        }
+        guard restoration != nil, contentSize.height > 0 else { return }
         // Constrain against the post-reload document, with scroll callbacks
         // suppressed while AppKit is still laying out its new rows.
         documentView.layoutSubtreeIfNeeded()

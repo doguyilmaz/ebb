@@ -48,6 +48,7 @@ struct ExploreContentsScroll: NSViewRepresentable {
 
         let scroll = NativeFileScrollView()
         scroll.documentView = table
+        scroll.fitsSingleTableColumn = true
         scroll.drawsBackground = false
         scroll.automaticallyAdjustsContentInsets = false
         scroll.contentInsets = NSEdgeInsets(top: 0, left: 0, bottom: 24, right: 0)

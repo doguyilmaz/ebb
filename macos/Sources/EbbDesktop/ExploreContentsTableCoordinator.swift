@@ -8,10 +8,13 @@ final class ExploreContentsTableCoordinator: NSObject, NSTableViewDataSource, NS
     private var contents: ExploreContentsScroll?
     private var enabled = true
     private var replacingRows = false
+    private var titleWidths: [String: CGFloat] = [:]
+    private var columnWidth: CGFloat = 0
 
     func mount(_ table: NSTableView, in scroll: NativeFileScrollView) {
         self.table = table
         self.scroll = scroll
+        columnWidth = table.tableColumns.first?.width ?? 0
         scroll.didScroll = { [weak self] position in self?.remember(position) }
     }
 
@@ -74,18 +77,43 @@ final class ExploreContentsTableCoordinator: NSObject, NSTableViewDataSource, NS
 
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
         guard let contents, contents.rows.indices.contains(row) else { return 62 }
-        let node = contents.rows[row].node
-        // The row shares its width with the icon, size and cleanup control.
-        // Reserve a second title line only when it cannot fit in the first one.
-        let width = max(1, (tableView.tableColumns.first?.width ?? 300) - 110)
-        let title = node.mapTitle as NSString
-        let titleWidth = title.size(withAttributes: [.font: ExploreContentsCell.titleFont]).width
-        return titleWidth > width ? 84 : 64
+        return rowHeight(for: contents.rows[row], columnWidth: tableView.tableColumns.first?.width ?? 300)
+    }
+
+    private func rowHeight(for entry: ExploreFolderEntry, columnWidth: CGFloat) -> CGFloat {
+        let node = entry.node
+        let available = ExploreContentsCell.titleWidth(in: columnWidth, showsDisclosure: node.kind == 0 || node.isMapSummary)
+        let title = node.mapTitle
+        let width: CGFloat
+        if let measured = titleWidths[title] {
+            width = measured
+        } else {
+            let label = title as NSString
+            // Filenames can contain explicit line breaks as well as soft wraps.
+            width = label.rangeOfCharacter(from: .newlines).location == NSNotFound
+                ? ceil(label.size(withAttributes: [.font: ExploreContentsCell.titleFont]).width) + 4 : .infinity
+            if titleWidths.count == 1024 { titleWidths.removeAll(keepingCapacity: true) }
+            titleWidths[title] = width
+        }
+        return width > available ? 84 : 64
     }
 
     func tableViewColumnDidResize(_ notification: Notification) {
-        guard let table, let contents, !contents.rows.isEmpty else { return }
-        table.noteHeightOfRows(withIndexesChanged: IndexSet(integersIn: contents.rows.indices))
+        guard let table, let width = table.tableColumns.first?.width, width != columnWidth else { return }
+        let previousWidth = columnWidth
+        columnWidth = width
+        guard let contents else { return }
+        var changed = IndexSet()
+        for (index, entry) in contents.rows.enumerated() {
+            if rowHeight(for: entry, columnWidth: previousWidth) != rowHeight(for: entry, columnWidth: width) {
+                changed.insert(index)
+            }
+        }
+        guard !changed.isEmpty else { return }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            table.noteHeightOfRows(withIndexesChanged: changed)
+        }
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {

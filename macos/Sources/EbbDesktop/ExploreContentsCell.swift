@@ -4,6 +4,11 @@ import EbbCore
 @MainActor
 final class ExploreContentsCell: NSTableCellView {
     static let titleFont = NSFont.systemFont(ofSize: 15, weight: .medium)
+    private static let titleStart: CGFloat = 42
+    private static let trailingInset: CGFloat = 20
+    private static let checkWidth: CGFloat = 18
+    private static let checkGap: CGFloat = 10
+    private static let disclosureGutter: CGFloat = 17
     private static let percent = FloatingPointFormatStyle<Double>.Percent.percent.precision(.fractionLength(0...1))
     private static let folder = symbol("folder.fill", size: 18)
     private static let file = symbol("doc.fill", size: 18)
@@ -72,6 +77,10 @@ final class ExploreContentsCell: NSTableCellView {
         addSubview(checkbox)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    static func titleWidth(in cellWidth: CGFloat, showsDisclosure: Bool) -> CGFloat {
+        max(0, cellWidth - trailingInset - checkWidth - checkGap - titleStart - (showsDisclosure ? disclosureGutter : 0))
+    }
 
     func configure(entry: ExploreFolderEntry, appearance: ExploreContentsScroll.Appearance,
                    hover: DiskMapHoverState, enabled: Bool, open: @escaping () -> Void, select: @escaping () -> Bool) {
@@ -145,26 +154,26 @@ final class ExploreContentsCell: NSTableCellView {
 
     override func layout() {
         super.layout()
-        let right = max(8, bounds.width - 20)
+        let right = max(8, bounds.width - Self.trailingInset)
         highlight.frame = CGRect(x: 0, y: 0, width: max(0, bounds.width - 12), height: bounds.height)
         labels.frame = bounds
         if item == nil {
             name.frame = CGRect(x: 8, y: 18, width: max(0, right - 8), height: 23)
             return
         }
-        let checkX = max(8, right - 18)
-        let openRight = max(8, checkX - 10)
-        let textX: CGFloat = 42
+        let checkX = max(8, right - Self.checkWidth)
+        let openRight = max(8, checkX - Self.checkGap)
+        let textX = Self.titleStart
         let titleHeight: CGFloat = bounds.height >= 80 ? 38 : 20
         let y = (bounds.height - titleHeight - 22) / 2
         image.frame = CGRect(x: 8, y: y, width: 24, height: 22)
         arrow.frame = CGRect(x: openRight - 11, y: y + 3, width: 11, height: 14)
-        name.frame = CGRect(x: textX, y: y, width: max(0, openRight - textX - (arrow.isHidden ? 0 : 17)), height: titleHeight)
+        name.frame = CGRect(x: textX, y: y, width: Self.titleWidth(in: bounds.width, showsDisclosure: !arrow.isHidden), height: titleHeight)
         let sizeWidth = min(max(0, openRight - textX), ceil(size.intrinsicContentSize.width) + 2)
         size.frame = CGRect(x: openRight - sizeWidth, y: y + titleHeight + 4, width: sizeWidth, height: 17)
         caption.frame = CGRect(x: textX, y: size.frame.minY, width: max(0, size.frame.minX - textX - 7), height: 17)
         openButton.frame = CGRect(x: 8, y: 0, width: openRight - 8, height: bounds.height)
-        checkbox.frame = CGRect(x: checkX, y: (bounds.height - 18) / 2, width: 18, height: 18)
+        checkbox.frame = CGRect(x: checkX, y: (bounds.height - Self.checkWidth) / 2, width: Self.checkWidth, height: Self.checkWidth)
         protection.frame = checkbox.frame
     }
 
