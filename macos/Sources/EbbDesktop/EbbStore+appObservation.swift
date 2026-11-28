@@ -46,17 +46,23 @@ extension EbbStore {
                                                applicationPath: entry.application.path, item: item)) else { return }
         showAppsPage(.leftovers)
     }
-    func inspectRemovedApplication(_ entry: RemovedAppEntry, force: Bool = false) {
-        guard supportsAppObservation, let client, let selection = removedApps.selection,
-              let selected = removedApps.selected, selected.id == entry.id,
-              selected.application.path.utf8.elementsEqual(entry.application.path.utf8),
-              !scanRunning, !duplicateRunning, !cleaning, busyAction == nil,
-              !maintenanceState.isRunning, !brewState.isRunning, !backgroundItemsState.isRunning else { return }
-        if !force, appInspection.presenceSelection == selection, !appInspection.phase.allowsAutomaticCheck { return }
+    func canInspectRemovedApplication(_ entry: RemovedAppEntry) -> Bool {
+        supportsAppObservation && client != nil && removedApps.selection?.candidate == entry.id &&
+            removedApps.selected?.application.path.utf8.elementsEqual(entry.application.path.utf8) == true &&
+            !scanRunning && !duplicateRunning && !cleaning && busyAction == nil && reviewPlan == nil &&
+            !maintenanceState.isRunning && !brewState.isRunning && !backgroundItemsState.isRunning
+    }
+
+    @discardableResult
+    func inspectRemovedApplication(_ entry: RemovedAppEntry, force: Bool = false) -> Bool {
+        guard canInspectRemovedApplication(entry), let client, let selection = removedApps.selection,
+              let selected = removedApps.selected else { return false }
+        if !force, appInspection.presenceSelection == selection, !appInspection.phase.allowsAutomaticCheck { return false }
         appInspection.inspect(selected.application, presence: selection, client: client) { [weak observation = removedApps] in
             guard let observation else { throw CancellationError() }
             try await observation.waitForCurrentRead()
         }
+        return true
     }
     func dismissRemovedApplication(_ entry: RemovedAppEntry) async {
         guard applicationObservationMayRead else { return }

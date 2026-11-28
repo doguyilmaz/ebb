@@ -40,12 +40,28 @@ struct RemovedAppDetail: View {
                 isCurrent: current && phase.ready != nil && !store.working && store.client != nil,
                 draft: .init(selected: selection, change: changeEvidenceSelection),
                 helpers: .init(store: store, appPath: app.path, appName: app.name, context: .earlier(identifier: app.bundleId)),
-                files: fileWorkspace)
+                check: evidenceCheck, files: fileWorkspace)
         }.onChange(of: entry.id) { _ in showsIdentity = false; evidencePage = nil }
             .onChange(of: phase.displayed == nil) { missing in if missing { evidencePage = nil } }
             .onChange(of: phase.displayed?.selectionChangeNotice == nil) { missing in
                 if missing, evidencePage == .selectionChanges { showEvidence(nil) }
             }
+    }
+
+    private var ownsWorkspace: Bool { current && store.section == .apps && store.appsState.page == .leftovers }
+    private var canRecheck: Bool { ownsWorkspace && !phase.isBusy && store.canInspectRemovedApplication(entry) }
+
+    private var evidenceCheck: AppFileEvidenceCheck? {
+        guard let displayed = phase.displayed else { return nil }
+        return AppFileEvidenceCheck(result: displayed, isCurrent: current && phase.ready != nil, isChecking: phase.isBusy,
+            refresh: canRecheck ? {
+                guard canRecheck, phase.displayed?.id == displayed.id else { return false }
+                return store.inspectRemovedApplication(entry, force: true)
+            } : nil,
+            stop: ownsWorkspace && phase.canStop ? {
+                guard ownsWorkspace, phase.canStop, phase.displayed?.id == displayed.id else { return }
+                inspection.stopCheck()
+            } : nil, failureDetails: phase.failureDetails, showChanges: { showEvidence(.selectionChanges) })
     }
 
     private func changeEvidenceSelection(_ node: AppFileNode, _ included: Bool) {
@@ -159,8 +175,12 @@ struct RemovedAppDetail: View {
                 Image(systemName: "checkmark.circle").opacity(phase.isBusy || phase.ready == nil ? 0 : 1)
                 if phase.isBusy { ProgressView().controlSize(.small) }
             }.frame(width: 14, height: 14).foregroundStyle(EbbTheme.green)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 1) {
                 Text(statusTitle).font(.system(size: 14, weight: .medium)).lineLimit(1).help(statusTitle)
+                if let timestamp = evidenceCheck?.timestamp {
+                    Text(timestamp).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                        .lineLimit(1).help(timestamp)
+                }
                 if let notice = phase.displayed?.selectionChangeNotice {
                     AppSelectionChangesLink(title: notice, focus: $evidenceFocus) { showEvidence(.selectionChanges) }
                 }
@@ -169,7 +189,7 @@ struct RemovedAppDetail: View {
             if let message = phase.failureDetails { AppInspectionFailureDetails(message: message) }
             Group {
                 if phase.isBusy { Button("Stop") { inspection.stopCheck() }.disabled(!phase.canStop) }
-                else { Button("Check again") { store.inspectRemovedApplication(entry, force: true) }.disabled(!current || store.working || store.client == nil) }
+                else { Button("Check again") { store.inspectRemovedApplication(entry, force: true) }.disabled(!canRecheck) }
             }.frame(width: 98, alignment: .trailing)
             if let ready = phase.displayed, !ready.inventory.removablePaths.isEmpty {
                 let serviceFiles = ready.report.locations.filter { $0.launchAgent?.match == "verified-earlier" }.map(\.path)

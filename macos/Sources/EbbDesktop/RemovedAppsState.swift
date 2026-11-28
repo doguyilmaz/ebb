@@ -46,7 +46,8 @@ final class RemovedAppsState: ObservableObject {
     var automaticChecksNeedAttention: Bool { freshness.phase.needsAttention || !omittedPaths.isEmpty }
     var watchDetails: String? { freshness.phase.details }
     var selection: ApplicationPresenceSelection? {
-        guard phase == .watching, let session, let selected, selected.canCheck else { return nil }
+        guard phase == .watching, let session, session.state == "watching", let expiry = session.expiryDate, expiry > .now,
+              let selected, selected.canCheck else { return nil }
         return ApplicationPresenceSelection(session: session.id, candidate: selected.id)
     }
 

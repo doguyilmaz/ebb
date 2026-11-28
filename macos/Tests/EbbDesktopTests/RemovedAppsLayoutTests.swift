@@ -37,6 +37,9 @@ final class RemovedAppsLayoutTests: XCTestCase {
                         XCTAssertGreaterThan(outline.visibleRect.height, 116)
                         XCTAssertEqual(scroll.scrollerStyle, .overlay)
                         XCTAssertEqual(scroll.verticalScroller?.controlSize, .small)
+                        let timestamp = phase == "refreshing" ? "Earlier check" : "Last check"
+                        let timeLabels = try RenderedViewText.frames(in: host, labels: [timestamp])
+                        XCTAssertTrue(host.bounds.contains(try XCTUnwrap(timeLabels[timestamp], label)))
                         if phase == "rechecked" {
                             let notice = "1 earlier selection cleared"
                             let rendered = try RenderedViewText.frames(in: host, labels: [notice])
@@ -216,6 +219,8 @@ final class RemovedAppsLayoutTests: XCTestCase {
         let open = try XCTUnwrap(removed.selected)
         let path = try XCTUnwrap(ready.inventory.removablePaths.sorted().first)
         store.appInspection.selected = [path]
+        let review = PlanRequest(app: open.application.path, appPaths: [path], appInspection: ready.id, source: "native-left-behind")
+        XCTAssertTrue(store.ownsAppReview(review, entry: nil))
 
         for dark in [false, true] {
             let (host, window) = AppLibraryFixture.mount(
@@ -261,7 +266,8 @@ final class RemovedAppsLayoutTests: XCTestCase {
             XCTAssertEqual(store.appInspection.selected, [path])
         }
         removed.selectedID = other.id
-        store.inspectRemovedApplication(open, force: true)
+        XCTAssertFalse(store.inspectRemovedApplication(open, force: true))
+        XCTAssertFalse(store.ownsAppReview(review, entry: nil), "A prepared request for another earlier app has no current selection")
         XCTAssertEqual(store.appInspection.presenceSelection?.candidate, open.id, "A stale detail action cannot restart the earlier app check")
     }
 
