@@ -88,6 +88,15 @@ struct AppFileInventory {
         roots.contains { $0 === node || $0.children.contains { $0 === node } }
     }
 
+    func file(at path: String) -> AppFileNode? {
+        func matches(_ node: AppFileNode) -> Bool { node.path?.utf8.elementsEqual(path.utf8) == true }
+        for root in roots {
+            if matches(root) { return root }
+            if let file = root.children.first(where: matches) { return file }
+        }
+        return nil
+    }
+
     func changingSelection(_ selected: Set<String>, file node: AppFileNode, included: Bool) -> Set<String>? {
         guard let path = node.path, node.children.isEmpty, node.removablePaths.contains(path),
               removablePaths.contains(path), contains(node), selected.contains(path) != included else { return nil }

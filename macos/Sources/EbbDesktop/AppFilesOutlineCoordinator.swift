@@ -264,8 +264,8 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
 
     private func presentEvidence(_ node: AppFileNode, fromKeyboard: Bool) {
         guard node.path != nil, table?.enclosingScrollView?.isHidden == false else { return }
-        inspect(.init(node: node, fromKeyboard: fromKeyboard, restoreListFocus: { [weak self, weak node] in
-            self?.returnFocusNode = node
+        inspect(.init(node: node, fromKeyboard: fromKeyboard, restoreListFocus: { [weak self] currentNode in
+            self?.returnFocusNode = currentNode
         }))
     }
 

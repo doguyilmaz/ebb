@@ -39,7 +39,7 @@ struct LiveInstalledAppDetail: View {
         }) {
             AppFileEvidenceWorkspace(inventory: phase.displayed?.inventory, isCurrent: phase.ready != nil && !store.working && store.client != nil,
                 draft: .init(selected: selection, change: changeEvidenceSelection),
-                helpers: .init(store: store, appPath: app.path, appName: displayedApp.name), files: fileWorkspace)
+                helpers: .init(store: store, appPath: app.path, appName: displayedApp.name), check: evidenceCheck, files: fileWorkspace)
         }.onChange(of: app) { _ in
             showsIdentity = false
             evidencePage = nil
@@ -49,6 +49,22 @@ struct LiveInstalledAppDetail: View {
             .onChange(of: phase.displayed?.selectionChangeNotice == nil) { missing in
                 if missing, evidencePage == .selectionChanges { showEvidence(nil) }
             }
+    }
+
+    private var evidenceCheck: AppFileEvidenceCheck? {
+        guard let displayed = phase.displayed else { return nil }
+        return AppFileEvidenceCheck(result: displayed, isCurrent: phase.ready != nil, isChecking: phase.isBusy,
+            refresh: store.canInspectApplication && !phase.isBusy ? {
+                guard store.ownsAppLibraryEntry(.live(app)), store.canInspectApplication, !phase.isBusy,
+                      phase.displayed?.id == displayed.id else { return false }
+                store.inspectApplication(app, force: true)
+                return true
+            } : nil,
+            stop: phase.canStop ? {
+                guard store.ownsAppLibraryEntry(.live(app)), phase.displayed?.id == displayed.id,
+                      phase.canStop else { return }
+                inspection.stopCheck()
+            } : nil, failureDetails: phase.failureDetails, showChanges: { showEvidence(.selectionChanges) })
     }
 
     private func changeEvidenceSelection(_ node: AppFileNode, _ included: Bool) {

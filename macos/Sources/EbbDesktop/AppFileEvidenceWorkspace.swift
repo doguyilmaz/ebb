@@ -1,20 +1,31 @@
+import EbbCore
 import SwiftUI
 
 struct AppFileEvidenceWorkspace<Files: View>: View {
-    private enum HeaderAction { case back, selection, copy }
+    private enum HeaderAction { case back, selection, copy, check, changes }
+    private struct Recheck {
+        let application: ApplicationMetadata
+        let location: ApplicationInspectionLocation?
+    }
 
     let inventory: AppFileInventory?
     let isCurrent: Bool
     var draft: AppFileEvidenceDraft? = nil
     var helpers: AppBackgroundHelperScope?
+    var check: AppFileEvidenceCheck? = nil
     @ViewBuilder let files: (_ covered: Bool, _ inspect: @escaping (AppFileEvidenceRoute) -> Void, _ openHelpers: @escaping () -> Void) -> Files
     @State private var route: AppFileEvidenceRoute?
     @State private var helpersPath: String?
+    @State private var recheck: Recheck?
     @FocusState private var focusedAction: HeaderAction?
 
     private var active: AppFileEvidenceRoute? {
-        guard let route, inventory?.contains(route.node) == true else { return nil }
-        return route
+        guard let route, let inventory else { return nil }
+        if inventory.contains(route.node) { return route }
+        guard let recheck, let location = recheck.location,
+              let checked = check?.file(matching: location, application: recheck.application),
+              inventory.contains(checked) else { return nil }
+        return AppFileEvidenceRoute(node: checked, fromKeyboard: route.fromKeyboard, restoreListFocus: route.restoreListFocus)
     }
 
     var body: some View {
@@ -37,7 +48,7 @@ struct AppFileEvidenceWorkspace<Files: View>: View {
                 } else if let details { inspector(details) }
             }
             .onChange(of: covered) { showing in
-                if !showing { route = nil }
+                if !showing { route = nil; recheck = nil }
             }
             .onChange(of: helpers?.appPath) { _ in helpersPath = nil }
     }
@@ -58,8 +69,9 @@ struct AppFileEvidenceWorkspace<Files: View>: View {
         return VStack(spacing: 0) {
             HStack(spacing: 16) {
                 headerAction("App files", symbol: "chevron.left", target: .back) {
-                    details.restoreListFocus()
+                    details.restoreListFocus(details.node)
                     route = nil
+                    recheck = nil
                 }
                 .accessibilityLabel("Back to app files").keyboardShortcut(.cancelAction)
                 Text("File details").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
@@ -79,11 +91,46 @@ struct AppFileEvidenceWorkspace<Files: View>: View {
                 .help("Copy the full recorded path (⌥⌘C)")
             }.padding(.horizontal, 20).frame(height: 50)
             WorkspaceDivider()
+            if let check {
+                checkLine(check, path: details.node.path)
+                WorkspaceDivider()
+            }
             evidence
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(EbbTheme.paper)
         .onAppear { if details.fromKeyboard { focusedAction = .back } }
+    }
+
+    private func checkLine(_ check: AppFileEvidenceCheck, path: String?) -> some View {
+        HStack(spacing: 10) {
+            ZStack {
+                Image(systemName: "clock").opacity(check.isChecking ? 0 : 1)
+                if check.isChecking { ProgressView().controlSize(.small) }
+            }.frame(width: 16, height: 16).accessibilityHidden(true)
+            Text(check.timestamp).lineLimit(1).help(check.timestamp)
+            Spacer(minLength: 8)
+            if let message = check.failureDetails { AppInspectionFailureDetails(message: message) }
+            if check.isCurrent, let notice = check.result.selectionChangeNotice, let show = check.showChanges {
+                headerAction(notice, symbol: "exclamationmark.circle", target: .changes, action: show)
+                    .accessibilityIdentifier("apps.file-evidence.selection-changes")
+            }
+            if check.isChecking {
+                Text("Checking files…").lineLimit(1)
+                headerAction("Stop", symbol: "stop.circle", target: .check) { check.stop?() }
+                    .disabled(check.stop == nil)
+            } else {
+                headerAction("Check again", symbol: "arrow.clockwise", target: .check) {
+                    guard let refresh = check.refresh else { return }
+                    let previous = recheck
+                    recheck = .init(application: check.result.report.application, location: path.flatMap(check.location(at:)))
+                    if !refresh() { recheck = previous }
+                }
+                .disabled(check.refresh == nil)
+                .accessibilityIdentifier("apps.file-evidence.recheck")
+            }
+        }.font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+            .padding(.horizontal, 20).frame(height: 36).background(EbbTheme.panel)
     }
 
     private func changeDraft(for node: AppFileNode, included: Bool) {
@@ -97,6 +144,7 @@ struct AppFileEvidenceWorkspace<Files: View>: View {
             .focused($focusedAction, equals: target).modifier(QuietFocusStyle())
             .overlay {
                 RoundedRectangle(cornerRadius: 4).stroke(EbbTheme.tide.opacity(focusedAction == target ? 1 : 0), lineWidth: 1).padding(-4)
+                    .allowsHitTesting(false)
             }
     }
 }

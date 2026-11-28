@@ -1,5 +1,5 @@
 struct AppFileEvidenceRoute {
     let node: AppFileNode
     let fromKeyboard: Bool
-    let restoreListFocus: () -> Void
+    let restoreListFocus: (AppFileNode) -> Void
 }

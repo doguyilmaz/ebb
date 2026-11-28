@@ -7,6 +7,35 @@ import XCTest
 
 @MainActor
 final class AppFileEvidenceWorkspaceTests: XCTestCase {
+    func testRefreshRequiresMatchingApplicationExactPathAndFileObservation() throws {
+        let app = ApplicationMetadata(name: "Harbor", bundleId: "org.fixture.Harbor", path: "/Owned/Harbor.app")
+        let replacementApp = ApplicationMetadata(name: "Harbor", bundleId: "org.fixture.Other", path: app.path)
+        let path = "/Owned/Library/Caches/Arşiv"
+        func location(_ path: String, revision: String?) -> ApplicationInspectionLocation {
+            .init(path: path, relation: "identifier", role: "data", state: "measured", bytes: 42, alloc: 42,
+                  observationRevision: revision)
+        }
+        func check(_ app: ApplicationMetadata, _ locations: [ApplicationInspectionLocation]) throws -> AppFileEvidenceCheck {
+            let result = try XCTUnwrap(AppInspectionReady(.init(id: UUID().uuidString, path: app.path, state: "ready",
+                created: "", expires: "2100-01-01T00:00:00Z", report: .init(application: app, locations: locations, complete: true))))
+            return .init(result: result, isCurrent: true, isChecking: false, refresh: nil, stop: nil)
+        }
+        let earlierLocation = location(path, revision: "1")
+        let earlier = try check(app, [earlierLocation])
+        let refreshed = try check(app, [earlierLocation])
+        let newFile = try XCTUnwrap(refreshed.file(matching: earlierLocation, application: app))
+        XCTAssertIdentical(newFile, refreshed.result.inventory.file(at: path))
+        XCTAssertNotIdentical(newFile, earlier.result.inventory.file(at: path))
+        XCTAssertNil(try check(app, [location(path, revision: "2")]).file(matching: earlierLocation, application: app))
+        XCTAssertNil(try check(replacementApp, [earlierLocation]).file(matching: earlierLocation, application: app))
+        XCTAssertNil(try check(app, []).file(matching: earlierLocation, application: app))
+        let unknown = location(path, revision: nil)
+        XCTAssertNil(try check(app, [unknown]).file(matching: unknown, application: app))
+        let differentlyEncoded = location(path.decomposedStringWithCanonicalMapping, revision: "1")
+        XCTAssertEqual(differentlyEncoded.path, path)
+        XCTAssertNil(try check(app, [differentlyEncoded]).file(matching: earlierLocation, application: app))
+    }
+
     func testDraftChangeRequiresAnExactRemovableLeafFromTheCurrentInventory() throws {
         let app = ApplicationMetadata(name: "Harbor", bundleId: "org.fixture.Harbor", path: "/Owned/Harbor.app")
         let path = "/Owned/Library/Preferences/org.fixture.Harbor.plist"
@@ -46,7 +75,9 @@ final class AppFileEvidenceWorkspaceTests: XCTestCase {
                                               role: "data", state: "measured", bytes: 8, alloc: 8)
             }
         let report = ApplicationInspectionReport(application: app, locations: rows, complete: true)
-        let initial = AppFileInventory(report: report)
+        let ready = try XCTUnwrap(AppInspectionReady(.init(id: "file-evidence", path: app.path, state: "ready",
+            created: "", expires: "2100-01-01T00:00:00Z", report: report)))
+        let initial = ready.inventory
         let checked: Set<String> = [app.path, path]
         var selection = checked
         let binding = Binding(get: { selection }, set: { selection = $0 })
@@ -55,7 +86,8 @@ final class AppFileEvidenceWorkspaceTests: XCTestCase {
             AnyView(AppFileEvidenceWorkspace(inventory: inventory, isCurrent: isCurrent,
                 draft: .init(selected: selection, change: { node, included in
                     if let next = inventory.changingSelection(selection, file: node, included: included) { selection = next }
-                })) { covered, inspect, _ in
+                }), check: .init(result: ready, isCurrent: isCurrent, isChecking: false,
+                    refresh: { XCTFail("Rendering must not refresh a file"); return false }, stop: nil)) { covered, inspect, _ in
                 AppFilesOutline(inventory: inventory, selection: binding, reveal: { _ in }, covered: covered, inspect: inspect)
             }.environment(\.colorScheme, scheme).frame(width: size.width, height: size.height))
         }
@@ -79,7 +111,7 @@ final class AppFileEvidenceWorkspaceTests: XCTestCase {
         host.layoutSubtreeIfNeeded()
         XCTAssertTrue(scroll.isHidden)
         XCTAssertFalse(coordinator.selectionEnabled)
-        let labels = ["App files", "File details", "Copy location", "Container identity match", "Selected for review", "Remove from selection",
+        let labels = ["App files", "File details", "Copy location", "Last check", "Check again", "Container identity match", "Selected for review", "Remove from selection",
                       "If removed", "documents and settings", "Recorded identifier", "Identity metadata"]
         let painted = try RenderedViewText.frames(in: host, labels: labels)
         for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(painted[label], label))) }
@@ -107,7 +139,8 @@ final class AppFileEvidenceWorkspaceTests: XCTestCase {
         host.rootView = workspace(initial, isCurrent: false)
         host.layoutSubtreeIfNeeded()
         XCTAssertTrue(scroll.isHidden, "The same earlier evidence can still be read while it is refreshed")
-        let earlier = try RenderedViewText.frames(in: host, labels: ["Read-only results", "Remove from selection", "Include in review"])
+        let earlier = try RenderedViewText.frames(in: host, labels: ["Earlier check", "Read-only results", "Remove from selection", "Include in review"])
+        XCTAssertNotNil(earlier["Earlier check"])
         XCTAssertNotNil(earlier["Read-only results"])
         XCTAssertNil(earlier["Remove from selection"])
         XCTAssertNil(earlier["Include in review"])

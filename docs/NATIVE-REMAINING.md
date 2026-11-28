@@ -884,6 +884,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 4. Apps, removal and reference parity — open
 
+- [x] Build 811 moves the current check time and recheck into live app file details. An independently changed cache clears its earlier choice while the verified preference stays open. A same-path preference replacement ends its earlier evidence and the next review contains only the app bundle. Both signed foreground appearances preserve fixture contents. [Verification and comparison](qa/native-app-evidence-recheck-811.md).
+
 - [x] Build 804 disambiguates same-named bundles in List, Icons and the selected app header. After restoring from a scoped Apps removal, a newly verified catalogue selects the restored installation without applying a late result to another workspace. Three signed journeys verify exact bundle and preference Trash/Undo, retained files and the return to Apps. [Verification and comparison](qa/native-app-installation-return-804.md).
 
 - [x] Build 800 checks exact Steam shortcut manifests in the account's indexed libraries and verified local mounted libraries. App details explains multiple matches and partial checks. The signed helper refuses the seven tested data paths and restores the single shortcut target byte for byte. [Verification and limits](qa/native-steam-libraries-800.md).

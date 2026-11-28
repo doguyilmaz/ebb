@@ -38,7 +38,8 @@ def request(base, token, method, path, body=None):
 
 
 def run(engine, output, configuration_references=False):
-    scratch = Path(tempfile.mkdtemp(prefix="ebb-native-app-inspection-"))
+    # The reference reader reports canonical paths, including under macOS /var.
+    scratch = Path(tempfile.mkdtemp(prefix="ebb-native-app-inspection-")).resolve()
     identity = scratch.stat()
     owner = {"safeToRemove": True}
     result = None
