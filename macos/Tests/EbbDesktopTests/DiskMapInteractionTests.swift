@@ -260,7 +260,7 @@ struct DiskMapInteractionTests {
         #expect(opened == ["/SampleDisk/Work"])
     }
 
-    @Test func keyboardFolderNavigationDoesNotAnimateButPointerNavigationRetainsTheMorph() throws {
+    @Test func ringsMorphAfterPointerNavigationAndSettleImmediatelyAfterKeyboardNavigation() throws {
         for keyboard in [false, true] {
             let view = try makeView(reduceMotion: false)
             let index = try #require(view.regions.firstIndex { $0.part.path == "/SampleDisk/Work" })
@@ -279,6 +279,45 @@ struct DiskMapInteractionTests {
                 #expect(animation.duration == 0.22)
                 #expect(child.animation(forKey: "folderColor") != nil)
             }
+        }
+    }
+
+    @Test func rectangularFolderNavigationCommitsTilesLabelsAndActionsTogether() throws {
+        for mode in [ExplorerMode.treemap, .icicle] {
+            let view = try makeView(mode: mode, reduceMotion: false)
+            let index = try #require(view.regions.firstIndex { $0.part.path == "/SampleDisk/Work" })
+            let requested = "/SampleDisk/Work"
+            let file = requested + "/report.bin"
+            let oldAction = DiskMapAction(generation: view.generation, item: view.regions[index].part.hoverItem)
+            let reused = try #require(view.renderingLayer(for: file))
+            let earlierBounds = view.bounds
+            var opened: [String] = []
+            var inspected: [String] = []
+            var checked: Set<String> = ["/SampleDisk/Shared.dat"]
+            view.open = { opened.append($0) }
+            view.inspect = { inspected.append($0) }
+            view.cleanupSelection = Binding(get: { checked }, set: { checked = $0 })
+            view.perform(oldAction, keyboard: false)
+
+            view.configure(try workConfiguration(mode: mode, reduceMotion: false))
+            view.layoutSubtreeIfNeeded()
+
+            #expect(view.bounds == earlierBounds)
+            #expect(view.pathMorph == nil)
+            #expect(view.renderingLayer(for: file) === reused)
+            #expect(view.regionLayers.allSatisfy { shape in
+                shape.animationKeys()?.isEmpty != false && shape.nameText?.animationKeys()?.isEmpty != false &&
+                    shape.sizeText?.animationKeys()?.isEmpty != false
+            })
+            view.perform(oldAction, keyboard: false)
+            #expect(opened == [requested])
+            let region = try #require(view.regions.first { $0.part.path == file })
+            let point = CGPoint(x: region.shapeBounds.midX, y: region.shapeBounds.midY)
+            let target = try #require(view.region(at: point))
+            #expect(view.regions[target].part.path == file)
+            view.perform(.init(generation: view.generation, item: view.regions[target].part.hoverItem), keyboard: false)
+            #expect(inspected == [file])
+            #expect(checked == ["/SampleDisk/Shared.dat"])
         }
     }
 

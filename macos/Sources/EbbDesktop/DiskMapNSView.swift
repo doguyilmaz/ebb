@@ -144,11 +144,12 @@ final class DiskMapNSView: NSView {
         } else {
             returnBranch = nil
         }
-        // Storage handoff and scan refreshes can add detail to the current folder.
-        // Path motion follows folder navigation and changes to the byte weighting.
-        let changesMapView = changedFolder || renderedLayout?.unique != configuration.unique
+        // A folder change repartitions Blocks and Columns. Commit the new
+        // tiles, labels and hit targets together so they stay aligned.
+        // Rings can carry the folder's radial context across the transition.
+        let changesMapView = changedFolder ? configuration.mode == .sunburst : renderedLayout?.unique != configuration.unique
         let animate = changesMapView && !regionLayers.isEmpty && lastSize == bounds.size && renderedLayout?.mode == configuration.mode &&
-            !configuration.reduceMotion && !isKeyboardDestination && (returnBranch == nil || configuration.mode == .sunburst)
+            !configuration.reduceMotion && !isKeyboardDestination
         if changedFolder { keyboardNavigation = nil }
         lastSize = bounds.size; renderedLayout = configuration.layoutKey
         appearanceChanged = false; geometryBuilds += 1

@@ -154,7 +154,7 @@ def app_timing_summary(samples):
     }
 
 
-def idle_summary(samples, phase="idle"):
+def resource_summary(samples, phase):
     observations = [sample[phase] for sample in samples]
     timebases = [sample["cpuTimebase"] for sample in samples]
     summary = {"elapsedSeconds": distribution([(run[-1]["ms"] - run[0]["ms"]) / 1000 for run in observations])}
@@ -257,6 +257,8 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
                             raise RuntimeError("incomplete idle observations")
                         if [point["destination"] for point in sample.get("navigation", [])] != expected_navigation:
                             raise RuntimeError("incomplete navigation observations")
+                        if navigation_cycles and len(sample.get("navigationResources", [])) != 2:
+                            raise RuntimeError("incomplete resource observations during navigation")
                         if idle_seconds and navigation_cycles and len(sample.get("afterNavigationIdle", [])) != idle_seconds + 1:
                             raise RuntimeError("incomplete idle observations after navigation")
                         result = build["scenarios"][scenario]
@@ -281,9 +283,11 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
                     if "appTimingMS" in result["samples"][0]:
                         result["appTimingSummaryMS"] = app_timing_summary(result["samples"])
                     if idle_seconds:
-                        result["idleSummary"] = idle_summary(result["samples"])
+                        result["idleSummary"] = resource_summary(result["samples"], "idle")
                         if navigation_cycles:
-                            result["afterNavigationIdleSummary"] = idle_summary(result["samples"], "afterNavigationIdle")
+                            result["afterNavigationIdleSummary"] = resource_summary(result["samples"], "afterNavigationIdle")
+                    if navigation_cycles:
+                        result["navigationResourceSummary"] = resource_summary(result["samples"], "navigationResources")
         finally:
             for bundle_id in bundle_ids:
                 subprocess.run(["/usr/bin/defaults", "delete", bundle_id],

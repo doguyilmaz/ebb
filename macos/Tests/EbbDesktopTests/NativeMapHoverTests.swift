@@ -118,7 +118,7 @@ final class NativeMapHoverTests: XCTestCase {
             XCTAssertTrue(map.renderingLayer(for: path) === reused)
             XCTAssertEqual(reused.opacity, 1)
             XCTAssertNil(reused.animation(forKey: "opacity"), "An old hover fade must not dim the new folder in \(mode)")
-            XCTAssertNotNil(reused.animation(forKey: "folderPath"), "Keep the intended folder transition")
+            XCTAssertEqual(reused.animation(forKey: "folderPath") != nil, mode == .sunburst)
             XCTAssertNil(map.hovered)
         }
     }

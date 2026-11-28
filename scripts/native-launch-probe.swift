@@ -13,10 +13,11 @@ struct NativeLaunchProbe {
         var windowFrames: [WindowObservation] = []
         var accessibilityReads = 0
         var longestAccessibilityReadMS = 0.0
-        var idle: [IdleObservation]?
-        var afterNavigationIdle: [IdleObservation]?
+        var idle: [ProcessObservation]?
+        var afterNavigationIdle: [ProcessObservation]?
         var cpuTimebase: CPUTimebase?
         var navigation: [NativeNavigationProbe.Observation]?
+        var navigationResources: [ProcessObservation]?
         var appTimingMS: [String: Double]?
     }
 
@@ -25,10 +26,14 @@ struct NativeLaunchProbe {
         var bounds: [Int]
     }
 
-    private struct IdleObservation: Encodable {
+    private struct ProcessObservation: Encodable {
         let ms: Double
         let desktop: ProcessCounters
         let helper: ProcessCounters
+
+        func matchesProcesses(in earlier: Self) -> Bool {
+            desktop.startTime == earlier.desktop.startTime && helper.startTime == earlier.helper.startTime
+        }
     }
 
     private struct CPUTimebase: Encodable {
@@ -243,14 +248,17 @@ struct NativeLaunchProbe {
             } else {
                 route = duplicateNavigation ? .duplicates : .browse
             }
+            if sample.cpuTimebase == nil { sample.cpuTimebase = try CPUTimebase() }
+            let beforeNavigation = try observeProcesses(process, helperPID: helperPID, launchAt: start)
             sample.navigation = try await NativeNavigationProbe.measure(pid: process.pid, cycles: navigationCycles, route: route)
+            let afterNavigation = try observeProcesses(process, helperPID: helperPID, launchAt: start)
+            guard afterNavigation.matchesProcesses(in: beforeNavigation) else { throw Failure.processChangedDuringSampling }
+            sample.navigationResources = [beforeNavigation, afterNavigation]
             if let before = sample.idle?.first {
                 let after = try sampleIdle(process, helperPID: helperPID,
                                            startAt: ProcessInfo.processInfo.systemUptime + 3,
                                            seconds: idleSeconds, launchAt: start)
-                guard let first = after.first,
-                      first.desktop.startTime == before.desktop.startTime,
-                      first.helper.startTime == before.helper.startTime
+                guard let first = after.first, first.matchesProcesses(in: before)
                 else { throw Failure.processChangedDuringSampling }
                 sample.afterNavigationIdle = after
             }
@@ -323,20 +331,22 @@ struct NativeLaunchProbe {
         return timings
     }
 
+    private static func observeProcesses(_ process: DesktopProcess, helperPID: Int32, launchAt: Double) throws -> ProcessObservation {
+        guard process.isRunning else { throw Failure.processChangedDuringSampling }
+        return ProcessObservation(ms: elapsed(since: launchAt), desktop: try ProcessCounters(pid: process.pid),
+                                  helper: try ProcessCounters(pid: helperPID))
+    }
+
     private static func sampleIdle(_ process: DesktopProcess, helperPID: Int32, startAt: Double,
-                                   seconds: Int, launchAt: Double) throws -> [IdleObservation] {
-        var observations: [IdleObservation] = []
+                                   seconds: Int, launchAt: Double) throws -> [ProcessObservation] {
+        var observations: [ProcessObservation] = []
         for offset in 0...seconds {
             let nextSample = startAt + Double(offset)
             while process.isRunning, ProcessInfo.processInfo.systemUptime < nextSample {
                 RunLoop.current.run(until: Date(timeIntervalSinceNow: min(0.1, nextSample - ProcessInfo.processInfo.systemUptime)))
             }
-            guard process.isRunning else { throw Failure.processChangedDuringSampling }
-            let observation = IdleObservation(ms: elapsed(since: launchAt),
-                                              desktop: try ProcessCounters(pid: process.pid),
-                                              helper: try ProcessCounters(pid: helperPID))
-            if let first = observations.first,
-               observation.desktop.startTime != first.desktop.startTime || observation.helper.startTime != first.helper.startTime {
+            let observation = try observeProcesses(process, helperPID: helperPID, launchAt: launchAt)
+            if let first = observations.first, !observation.matchesProcesses(in: first) {
                 throw Failure.processChangedDuringSampling
             }
             observations.append(observation)
