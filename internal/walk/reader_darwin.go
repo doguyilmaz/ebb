@@ -19,14 +19,6 @@ import (
 	"github.com/doguyilmaz/ebb/internal/tree"
 )
 
-func setIOPolicy(gentle bool) {
-	throttle := 0
-	if gentle {
-		throttle = 1
-	}
-	C.ebb_set_iopolicy(C.int(throttle))
-}
-
 // benchReader overrides the reader in benchmarks.
 var benchReader reader
 

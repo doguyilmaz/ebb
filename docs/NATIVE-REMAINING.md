@@ -786,6 +786,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 823 keeps normal and gentle disk scheduling on the scanner worker threads. A Darwin fixture reproduces the earlier process-wide change during and after scanning. The new scope preserves the process policy and the exact saved trees. Signed selected-location scans report elapsed time, CPU and memory across both modes. Reader count and alternate open-wrapper experiments are recorded. [Measurements and limits](qa/native-scan-worker-policy-823.md).
+
 - [x] Build 822 has paired empty and saved startup, three 55,032-file scan layouts, verified exact review and restoration, wide Browse capture, repeated photo preview and menu-bar idle measurements. Pixel deltas show one substantial sample for each folder transition in the diagnostic and a later 1/255 signature tail. The dense scan profiles concentrate CPU under the directory-opening call. Two 822 preview runs show post-warmup footprint growth that still needs allocation attribution. [Release baseline and limits](qa/native-release-performance-822.md).
 
 - [x] Build 805 builds size groups only for repeated sizes and reuses read buffers within each matching worker. Seven signed paired folder searches reduce API time and helper CPU and peak physical footprint for an unchanged 2,243-file fixture. The same first/last samples still require exact full hashes to validate matches. [Measurements and limits](qa/native-folder-content-805.md).

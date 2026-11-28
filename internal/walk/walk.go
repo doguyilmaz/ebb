@@ -317,7 +317,6 @@ func newSession(ctx context.Context, opt Options, t *tree.Tree, root, ioRoot str
 
 // run queues the first jobs, then starts the readers and the builder.
 func (s *Session) run(jobs []job) {
-	setIOPolicy(s.opt.Gentle)
 	r := newReader(s.opt.Reader)
 	s.pending = len(jobs)
 	s.initialDirs = uint64(len(jobs))
@@ -339,11 +338,13 @@ func (s *Session) run(jobs []job) {
 }
 
 func (s *Session) work(r reader) {
-	for {
-		j, ok := s.q.pop()
-		if !ok {
-			return
-		}
+	j, ok := s.q.pop()
+	if !ok {
+		return
+	}
+	restoreIOPolicy := beginReaderIOPolicy(s.opt.Gentle)
+	defer restoreIOPolicy()
+	for ; ok; j, ok = s.q.pop() {
 		if j.child != "" {
 			j.path = childPath(j.path, []byte(j.child))
 		}

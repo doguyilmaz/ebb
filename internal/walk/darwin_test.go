@@ -49,6 +49,43 @@ func TestDarwinScanReaderCounts(t *testing.T) {
 	}
 }
 
+func TestDarwinReaderDiskPolicyLeavesOtherThreadsAlone(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	original := currentReaderIOPolicy()
+	if original < 0 {
+		t.Skip("macOS thread disk policy is unavailable")
+	}
+	applied, finished := make(chan struct{}), make(chan struct{})
+	samples := make(chan int)
+	go func() {
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+		samples <- int(currentReaderIOPolicy())
+		<-applied
+		samples <- int(currentReaderIOPolicy())
+		<-finished
+		samples <- int(currentReaderIOPolicy())
+	}()
+	otherPolicy := <-samples
+	restore := beginReaderIOPolicy(true)
+	if actual := currentReaderIOPolicy(); actual != readerThrottlePolicy {
+		t.Errorf("reader policy = %d, want %d", actual, readerThrottlePolicy)
+	}
+	close(applied)
+	if during := <-samples; during != otherPolicy {
+		t.Errorf("another thread's disk policy changed from %d to %d", otherPolicy, during)
+	}
+	restore()
+	if restored := currentReaderIOPolicy(); restored != original {
+		t.Errorf("restored disk policy = %d, want %d", restored, original)
+	}
+	close(finished)
+	if after := <-samples; after != otherPolicy {
+		t.Errorf("another thread's disk policy ended at %d, want %d", after, otherPolicy)
+	}
+}
+
 func TestBulkMatchesGeneric(t *testing.T) {
 	root := fixture(t)
 	g := scan(t, root, generic)

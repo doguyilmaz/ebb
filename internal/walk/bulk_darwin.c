@@ -167,10 +167,6 @@ int ebb_prevent_materialization(void) {
 	return 0;
 }
 
-int ebb_set_iopolicy(int throttle) {
-	return setiopolicy_np(IOPOL_TYPE_DISK, IOPOL_SCOPE_PROCESS, throttle ? IOPOL_THROTTLE : IOPOL_UTILITY);
-}
-
 int ebb_openat(int dirfd, const char *name, int flags) {
 	int fd = openat(dirfd, name, flags);
 	return fd < 0 ? -errno : fd;
