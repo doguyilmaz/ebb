@@ -13,6 +13,10 @@ struct StoragePickerDetail: View {
         VStack(alignment: .leading, spacing: 12) {
             if let source {
                 VStack(alignment: .leading, spacing: 5) {
+                    if availability == .missing {
+                        Text("Previously selected").font(EbbTheme.caption.weight(.medium))
+                            .foregroundStyle(EbbTheme.secondary)
+                    }
                     Text(source.name).font(EbbTheme.title).lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true).help(source.name)
                         .accessibilityAddTraits(.isHeader)

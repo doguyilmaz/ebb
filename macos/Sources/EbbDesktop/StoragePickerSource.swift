@@ -88,15 +88,18 @@ enum StoragePickerSource: Equatable, Identifiable {
         path == mount || path.hasPrefix(mount + "/")
     }
 
-    func availability(unmountedVolumes: Set<String>, unavailableIDs: Set<String>) -> StoragePickerAvailability {
+    func availability(unmountedVolumes: Set<String>, unavailableLocations: [String: StoragePickerAvailability]) -> StoragePickerAvailability {
         if unmountedVolumes.contains(where: isOnVolume) { return .disconnected }
-        return unavailableIDs.contains(id) ? .unavailable : .listed
+        return unavailableLocations[id] ?? .listed
     }
 
     func explanation(for availability: StoragePickerAvailability) -> String {
         switch (availability, self) {
         case (.listed, _): explanation
         case (.disconnected, _): "Reconnect this disk or choose another location. ebb checks the disk again before scanning."
+        case (.missing, .disk): "Reconnect this disk, then refresh locations. ebb will check that it’s the same disk."
+        case (.missing, .folder): "Open the folder in Finder when it returns, then refresh locations. ebb will check that it’s the same folder."
+        case (.diagnosed(let failure), _): failure.advice
         case (.unavailable, .disk(let disk)) where disk.network:
             "Reconnect to this network location in Finder, then refresh locations."
         case (.unavailable, .disk): "Reconnect this disk or choose another location, then refresh."

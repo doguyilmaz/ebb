@@ -1071,6 +1071,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 6. Cloud and external storage — open
 
+- [x] Build 845 keeps the name and path of the previously verified source when a fresh catalogue omits it. The signed CloudStorage fixture recovers only the original after a fresh check and leaves a same-path replacement unselected. A real APFS-image detach and replacement replay covers the disk route. [Comparison and verification](qa/native-picker-missing-selection-845.md).
+
 - [x] Build 837 distinguishes a denied directory from a replaced or disconnected scan location. The chooser retains the chosen folder and keeps scanning unavailable while access is denied. A saved scan remains readable, and its actions recover only after the service confirms the original folder is readable. [Permission replay and provider limits](qa/native-storage-access-837.md).
 
 - [x] Build 829 distinguishes a changed macOS device assignment from a different filesystem or directory. The saved Workspace stays readable while Storage offers an explicit full rescan. The packaged APFS fixture refuses approval of the older review and refuses a full scan with the earlier device identity. Signed foreground tests exercise the replacement, remount and rescan at both window sizes. The observed live provider was listed as access needed and kept. [Evidence and remaining provider checks](qa/native-remounted-location-829.md).

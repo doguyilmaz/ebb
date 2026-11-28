@@ -15,6 +15,7 @@ final class StoragePickerState: ObservableObject {
             if oldValue != selectedID {
                 selectionRequest = UUID()
                 capturedSelection = nil; prepared = nil; checking = false; actionMessage = nil
+                missingSelection = nil
             }
         }
     }
@@ -23,7 +24,8 @@ final class StoragePickerState: ObservableObject {
     @Published private(set) var refreshing = false
     @Published private(set) var actionMessage: String?
     @Published private(set) var unmountedVolumes: Set<String> = []
-    @Published private(set) var unavailableIDs: Set<String> = []
+    @Published private(set) var unavailableLocations: [String: StoragePickerAvailability] = [:]
+    @Published private(set) var missingSelection: StoragePickerSource?
     private var request = UUID()
     private var selectionRequest = UUID()
     // Retain the selected root identity across list refreshes. The catalog's
@@ -32,7 +34,7 @@ final class StoragePickerState: ObservableObject {
     private var unmountedDuringRead: Set<String> = []
     private weak var sourceClient: EbbClient?
 
-    var selected: StoragePickerSource? { phase.sources.first { $0.id == selectedID } }
+    var selected: StoragePickerSource? { phase.sources.first { $0.id == selectedID } ?? missingSelection }
 
     func load(client: EbbClient?) async {
         let current = UUID(); request = current
@@ -40,12 +42,12 @@ final class StoragePickerState: ObservableObject {
         unmountedDuringRead.removeAll()
         let previous = sourceClient === client ? selected : nil
         let previousCatalog = sourceClient === client ? phase.catalog : nil
-        if sourceClient !== client { phase = .loading; selectedID = nil; unmountedVolumes = []; unavailableIDs = [] }
+        if sourceClient !== client { phase = .loading; selectedID = nil; unmountedVolumes = []; unavailableLocations = [:] }
         else if previousCatalog == nil { phase = .loading }
         sourceClient = client
         actionMessage = nil; checking = false; refreshing = true; prepared = nil
         defer { if request == current { refreshing = false } }
-        guard let client else { selectedID = nil; phase = .disconnected; unmountedVolumes = []; unavailableIDs = []; return }
+        guard let client else { selectedID = nil; phase = .disconnected; unmountedVolumes = []; unavailableLocations = [:]; return }
         do {
             let loaded = try await read(client)
             try Task.checkCancellation()
@@ -56,14 +58,17 @@ final class StoragePickerState: ObservableObject {
             let listedMounts = Set(loaded.catalog?.disks.map(\.path) ?? [])
             let absentMounts = unmountedVolumes.subtracting(listedMounts)
             unmountedVolumes = unmountedDuringRead.union(absentMounts)
-            unavailableIDs = []
+            unavailableLocations = [:]
             phase = loaded
-            if let previous {
+            if let previous, selectedID == previous.id {
                 if let current = sources.first(where: { $0.id == previous.id }) {
+                    missingSelection = nil
                     if current.canScan, !previous.matchesCurrent(current), !current.matchesBinding(capturedSelection) {
                         selectedID = nil
                         actionMessage = "This location changed. Select it again after checking the details."
                     }
+                } else if capturedSelection != nil {
+                    missingSelection = previous
                 } else {
                     selectedID = nil
                     actionMessage = "This location is no longer listed. Reconnect it or choose another location."
@@ -133,8 +138,7 @@ final class StoragePickerState: ObservableObject {
                 actionMessage = "This location changed. Refresh and choose it again."
             } else if case EbbClientError.http(_, _, let code) = error,
                       code == "scan-location-unavailable" || ScanLocationFailure(code: code) != nil {
-                unavailableIDs.insert(selected.id)
-                actionMessage = ScanLocationFailure(code: code)?.advice
+                unavailableLocations[selected.id] = ScanLocationFailure(code: code).map(StoragePickerAvailability.diagnosed) ?? .unavailable
             } else { actionMessage = "Couldn’t verify this location. Check access, then refresh and try again." }
             return nil
         }
@@ -148,7 +152,8 @@ final class StoragePickerState: ObservableObject {
     }
 
     private func isListed(_ source: StoragePickerSource) -> Bool {
-        source.availability(unmountedVolumes: unmountedVolumes, unavailableIDs: unavailableIDs) == .listed
+        missingSelection == nil &&
+            source.availability(unmountedVolumes: unmountedVolumes, unavailableLocations: unavailableLocations) == .listed
     }
 
     func volumeUnmounted(at mount: String) {
@@ -168,7 +173,7 @@ final class StoragePickerState: ObservableObject {
         if unmountedVolumes.contains(mount) || unmountedDuringRead.contains(mount) { return true }
         guard let listed = phase.catalog?.disks.first(where: { $0.path == mount }) else { return true }
         if !listed.boot, selected?.isOnVolume(mount) == true, prepared != nil || checking || refreshing { return true }
-        return phase.sources.contains { unavailableIDs.contains($0.id) && $0.isOnVolume(mount) }
+        return phase.sources.contains { unavailableLocations[$0.id] != nil && $0.isOnVolume(mount) }
     }
 
     func volumeMounted(at mount: String) -> Bool {
@@ -196,6 +201,7 @@ final class StoragePickerState: ObservableObject {
     func invalidate() {
         request = UUID(); selectionRequest = UUID()
         checking = false; refreshing = false; capturedSelection = nil; prepared = nil
+        missingSelection = nil
     }
 
     private func read(_ client: EbbClient) async throws -> StoragePickerPhase {

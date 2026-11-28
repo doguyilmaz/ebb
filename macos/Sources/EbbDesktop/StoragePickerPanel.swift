@@ -19,7 +19,8 @@ struct StoragePickerPanel: View {
     var refreshing = false
     var selectionReady = true
     var unmountedVolumes: Set<String> = []
-    var unavailableIDs: Set<String> = []
+    var unavailableLocations: [String: StoragePickerAvailability] = [:]
+    var missingSelection: StoragePickerSource?
     let actionMessage: String?
     let busy: Bool
     let refresh: () -> Void
@@ -30,7 +31,10 @@ struct StoragePickerPanel: View {
     @State var showingDetails = false
     @State private var scope: Scope = .all
 
-    private var selected: StoragePickerSource? { phase.sources.first { $0.id == selectedID && scope.includes($0) } }
+    private var selected: StoragePickerSource? {
+        if let missingSelection, missingSelection.id == selectedID, scope.includes(missingSelection) { return missingSelection }
+        return phase.sources.first { $0.id == selectedID && scope.includes($0) }
+    }
     private var selectedAvailability: StoragePickerAvailability { selected.map(availability) ?? .listed }
 
     private var status: String {
@@ -39,6 +43,7 @@ struct StoragePickerPanel: View {
         if selectedAvailability == .disconnected { return "Disk disconnected. Reconnect it or choose another location." }
         if let actionMessage { return actionMessage }
         if selectedAvailability == .unavailable { return "Location unavailable. Refresh when it’s available again." }
+        if selectedAvailability.offersRefresh { return "Scanning is paused for this location." }
         return phase.status
     }
 
@@ -66,7 +71,7 @@ struct StoragePickerPanel: View {
                 Text(status)
                     .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if selectedAvailability == .unavailable && !showingDetails {
+                if selectedAvailability.offersRefresh && !showingDetails {
                     Button("Refresh locations", action: refresh).disabled(refreshing)
                 }
                 if phase.hasDetails && !showingDetails {
@@ -154,7 +159,8 @@ struct StoragePickerPanel: View {
     }
 
     private func availability(_ source: StoragePickerSource) -> StoragePickerAvailability {
-        source.availability(unmountedVolumes: unmountedVolumes, unavailableIDs: unavailableIDs)
+        if missingSelection?.id == source.id { return .missing }
+        return source.availability(unmountedVolumes: unmountedVolumes, unavailableLocations: unavailableLocations)
     }
 
     private func placeholder(_ title: String, symbol: String, detail: String = "You can still choose a folder yourself.") -> some View {

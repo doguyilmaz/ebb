@@ -476,7 +476,7 @@ final class StoragePickerStateTests: XCTestCase {
             data: Data(#"{"code":"scan-location-unavailable","error":"Fixture provider is offline"}"#.utf8))
         await state.inspectSelection(client: client)
         XCTAssertEqual(state.selected, folder)
-        XCTAssertEqual(state.unavailableIDs, [folder.id])
+        XCTAssertEqual(state.unavailableLocations[folder.id], .unavailable)
         XCTAssertNil(state.preparedSelection(client: client))
 
         await transport.respondWith(token, method: "POST", path: "/storage/selection", data: captured)
@@ -486,7 +486,7 @@ final class StoragePickerStateTests: XCTestCase {
         await state.load(client: client)
         await state.inspectSelection(client: client)
         XCTAssertEqual(state.selected, folder)
-        XCTAssertEqual(state.unavailableIDs, [folder.id])
+        XCTAssertEqual(state.unavailableLocations[folder.id], .unavailable)
         XCTAssertNil(state.preparedSelection(client: client))
         let attempts = await transport.writes(token)
         XCTAssertEqual(attempts, ["selection", "selection"])
@@ -494,7 +494,7 @@ final class StoragePickerStateTests: XCTestCase {
         await transport.respondWith(token, path: "/storage/locations", data: catalog)
         await state.load(client: client)
         XCTAssertEqual(state.selected, folder)
-        XCTAssertTrue(state.unavailableIDs.isEmpty)
+        XCTAssertTrue(state.unavailableLocations.isEmpty)
         XCTAssertNil(state.preparedSelection(client: client), "A catalog response cannot authorize a scan")
         await state.inspectSelection(client: client)
         XCTAssertEqual(state.preparedSelection(client: client)?.identity, "fixture")
@@ -516,8 +516,7 @@ final class StoragePickerStateTests: XCTestCase {
             data: Data(#"{"code":"scan-location-online-only","error":"became a placeholder"}"#.utf8))
         await state.inspectSelection(client: client)
         XCTAssertEqual(state.selected, folder)
-        XCTAssertEqual(state.actionMessage, "Download this folder in Finder, then choose it again.")
-        XCTAssertEqual(state.unavailableIDs, [folder.id])
+        XCTAssertEqual(state.unavailableLocations[folder.id], .diagnosed(.onlineOnly))
         XCTAssertNil(state.preparedSelection(client: client))
         await state.inspectSelection(client: client)
         let attempts = await transport.writes(token)
@@ -581,6 +580,100 @@ final class StoragePickerStateTests: XCTestCase {
         await state.load(client: client)
         XCTAssertNil(state.selectedID, "A new directory at the earlier path needs an explicit choice")
         XCTAssertNil(state.scanAttempt(client: client))
+    }
+
+    func testPreviouslyVerifiedCloudFolderKeepsItsPathAndBindingWhileMissing() async throws {
+        let token = "ebb.storage-missing-folder.\(UUID())"
+        let transport = ReviewFixtureTransport.shared
+        await transport.register(token, reviews: [])
+        let (client, session) = try client(token)
+        addTeardownBlock { session.invalidateAndCancel(); await transport.unregister(token) }
+        let catalog = try StoragePickerFixture.data(count: 1, cleanupProtected: true)
+        let absent = try StoragePickerFixture.data(count: 0)
+        await transport.respondWith(token, path: "/storage/locations", data: catalog)
+        let state = StoragePickerState()
+        await state.load(client: client)
+        let folder = try XCTUnwrap(state.phase.sources.last)
+        let object = try XCTUnwrap(folder.objectIdentity)
+        let root = "mac1:1:2:0:owned-root"
+        let oldCapture = try JSONSerialization.data(withJSONObject: ["path": folder.path, "identity": root, "objectIdentity": object])
+        await transport.respondWith(token, method: "POST", path: "/storage/selection", data: oldCapture)
+        state.selectedID = folder.id
+        await state.inspectSelection(client: client)
+        let oldAttempt = try XCTUnwrap(state.scanAttempt(client: client))
+
+        await transport.respondWith(token, path: "/storage/locations", data: absent)
+        for _ in 0..<2 {
+            await state.load(client: client)
+            XCTAssertEqual(state.missingSelection, folder)
+            XCTAssertEqual(state.selected, folder)
+            XCTAssertFalse(state.phase.sources.contains(folder))
+            XCTAssertNil(state.scanAttempt(client: client))
+            await state.inspectSelection(client: client)
+            let earlier = await state.confirmSelection(oldAttempt)
+            XCTAssertNil(earlier)
+        }
+        let offlineRequests = await transport.writes(token)
+        XCTAssertEqual(offlineRequests, ["selection"])
+
+        await transport.respondWith(token, path: "/storage/locations", data: catalog)
+        await state.load(client: client)
+        XCTAssertNil(state.missingSelection)
+        XCTAssertNil(state.scanAttempt(client: client))
+        await state.inspectSelection(client: client)
+        XCTAssertEqual(state.scanAttempt(client: client)?.selection.identity, root)
+        let onlineRequests = await transport.requests(token)
+        let check = try XCTUnwrap(onlineRequests.last)
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: check.body) as? [String: Any])
+        XCTAssertEqual(body["expectedRootIdentity"] as? String, root)
+        XCTAssertEqual(body["expectedObjectIdentity"] as? String, object)
+
+        await transport.respondWith(token, path: "/storage/locations", data: absent)
+        await state.load(client: client)
+        await transport.respondWith(token, path: "/storage/locations",
+            data: try StoragePickerFixture.data(identity: "9:9", count: 1, cleanupProtected: true))
+        await state.load(client: client)
+        await state.inspectSelection(client: client)
+        XCTAssertNil(state.selectedID)
+        XCTAssertNil(state.missingSelection)
+        XCTAssertNil(state.scanAttempt(client: client))
+        XCTAssertTrue(state.actionMessage?.contains("changed") == true)
+        let requestsAfterReplacement = await transport.writes(token)
+        XCTAssertEqual(requestsAfterReplacement, ["selection", "selection"])
+    }
+
+    func testVerifiedEjectedDiskKeepsItsPathWithoutGrantingAReplacementScan() async throws {
+        let token = "ebb.storage-missing-disk.\(UUID())"
+        let transport = ReviewFixtureTransport.shared
+        await transport.register(token, reviews: [])
+        let (client, session) = try client(token)
+        addTeardownBlock { session.invalidateAndCancel(); await transport.unregister(token) }
+        await transport.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data())
+        let state = StoragePickerState()
+        await state.load(client: client)
+        let disk = try XCTUnwrap(state.phase.sources.first { $0.path == "/Volumes/Studio Archive" })
+        let root = try XCTUnwrap(disk.rootIdentity)
+        await transport.respondWith(token, method: "POST", path: "/storage/selection",
+            data: try JSONSerialization.data(withJSONObject: ["path": disk.path, "identity": root]))
+        state.selectedID = disk.id
+        await state.inspectSelection(client: client)
+        XCTAssertEqual(state.scanAttempt(client: client)?.selection.identity, root)
+
+        state.volumeUnmounted(at: disk.path)
+        await transport.respondWith(token, path: "/storage/locations",
+            data: try StoragePickerFixture.data(includeExternalDisk: false))
+        await state.load(client: client)
+        XCTAssertEqual(state.missingSelection, disk)
+        XCTAssertNil(state.scanAttempt(client: client))
+        XCTAssertTrue(state.volumeMounted(at: disk.path))
+        await transport.respondWith(token, path: "/storage/locations",
+            data: try StoragePickerFixture.data(diskIdentity: "mac1:1:2:0:replacement"))
+        await state.load(client: client)
+        await state.inspectSelection(client: client)
+        XCTAssertNil(state.selectedID)
+        XCTAssertNil(state.scanAttempt(client: client))
+        let writes = await transport.writes(token)
+        XCTAssertEqual(writes, ["selection"])
     }
 
     func testAbsentEjectedVolumeStillRefreshesOnMountAndNeedsAnExplicitNewChoice() async throws {

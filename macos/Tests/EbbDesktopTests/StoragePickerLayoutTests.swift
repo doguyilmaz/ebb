@@ -302,20 +302,20 @@ final class StoragePickerLayoutTests: XCTestCase {
         let folder = try XCTUnwrap(catalog.folders.first)
         let id = StoragePickerSource.folder(folder).id
         for scheme in [ColorScheme.light, .dark] {
-            func panel(unavailable: Bool, advice: String? = nil) -> some View {
+            func panel(availability: StoragePickerAvailability? = nil) -> some View {
                 StoragePickerPanel(phase: .ready(catalog, legacy: false), selectedID: .constant(id), checking: false,
-                    unavailableIDs: unavailable ? [id] : [], actionMessage: advice, busy: false,
+                    unavailableLocations: availability.map { [id: $0] } ?? [:], actionMessage: nil, busy: false,
                     refresh: {}, cancel: {}, chooseFolder: {}, scan: {})
                 .environment(\.colorScheme, scheme)
             }
-            let (host, window) = AppLibraryFixture.mount(panel(unavailable: false), size: CGSize(width: 740, height: 548),
+            let (host, window) = AppLibraryFixture.mount(panel(), size: CGSize(width: 740, height: 548),
                 appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
             defer { window.contentView = nil }
             let controls = ["Choose folder", "Cancel", "Scan location"]
             let before = try RenderedViewText.frames(in: host, labels: controls)
             let scanBefore = try RenderedHeadingPixels.topEdges(in: host,
                 headings: [XCTUnwrap(before["Scan location"])], minimumContrast: 0.12)
-            host.rootView = AnyView(panel(unavailable: true).frame(width: 740, height: 548))
+            host.rootView = AnyView(panel(availability: .unavailable).frame(width: 740, height: 548))
             host.layoutSubtreeIfNeeded()
             let labels = ["Location unavailable", "available in Finder", "Refresh locations", "working documents"]
             let after = try RenderedViewText.frames(in: host, labels: controls + labels)
@@ -334,14 +334,49 @@ final class StoragePickerLayoutTests: XCTestCase {
             }
 
             for (failure, advice) in [(ScanLocationFailure.onlineOnly, "Download this folder in Finder"),
-                                      (.identityUnavailable, "Choose another location"),
+                                      (.identityUnavailable, "verifiable identity"),
                                       (.accessDenied, "Check access to this location")] {
-                host.rootView = AnyView(panel(unavailable: true, advice: failure.advice).frame(width: 740, height: 548))
+                host.rootView = AnyView(panel(availability: .diagnosed(failure)).frame(width: 740, height: 548))
                 host.layoutSubtreeIfNeeded()
-                let specific = try RenderedViewText.frames(in: host, labels: [advice, "Choose folder"])
+                let specific = try RenderedViewText.frames(in: host, labels: [failure.title, advice, "Choose folder"])
+                XCTAssertNotNil(specific[failure.title], failure.title)
                 XCTAssertTrue(host.bounds.contains(try XCTUnwrap(specific[advice], advice)))
                 XCTAssertEqual(try XCTUnwrap(specific["Choose folder"]).midY,
                                try XCTUnwrap(before["Choose folder"]).midY, accuracy: 1)
+            }
+        }
+    }
+
+    func testMissingFolderKeepsItsLocationBesideTheLiveListAndTheFooterDoesNotMove() throws {
+        let catalog = try StoragePickerFixture.catalog(count: 1, cleanupProtected: true)
+        let absent = try StoragePickerFixture.catalog(count: 0, cleanupProtected: true)
+        let folder = StoragePickerSource.folder(try XCTUnwrap(catalog.folders.first))
+        let controls = ["Choose folder", "Cancel", "Scan location"]
+        for scheme in [ColorScheme.light, .dark] {
+            func panel(missing: Bool) -> some View {
+                StoragePickerPanel(phase: .ready(missing ? absent : catalog, legacy: false), selectedID: .constant(folder.id),
+                    checking: false, selectionReady: !missing, missingSelection: missing ? folder : nil,
+                    actionMessage: nil, busy: false, refresh: {}, cancel: {}, chooseFolder: {}, scan: {
+                        XCTFail("Presenting a disconnected folder cannot begin a scan")
+                    }).environment(\.colorScheme, scheme)
+            }
+            let (host, window) = AppLibraryFixture.mount(panel(missing: false), size: CGSize(width: 740, height: 548),
+                appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let before = try RenderedViewText.frames(in: host, labels: controls)
+            host.rootView = AnyView(panel(missing: true).frame(width: 740, height: 548))
+            host.layoutSubtreeIfNeeded()
+            let labels = ["Previously selected", "Location no longer listed", "working documents", "Refresh locations", "Studio Archive"]
+            let after = try RenderedViewText.frames(in: host, labels: labels + controls)
+            for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(after[label], label)), label) }
+            for label in controls {
+                XCTAssertEqual(try XCTUnwrap(after[label], label).midY, try XCTUnwrap(before[label], label).midY, accuracy: 2)
+            }
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                let path = URL(fileURLWithPath: directory).appendingPathComponent("storage-picker-missing-\(scheme).png")
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: path)
             }
         }
     }
