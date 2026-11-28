@@ -49,7 +49,7 @@ struct ExploreFolderList: View {
                 }))
                 // Retire the AppKit field editor when a new folder arrives.
                 .id(base).disabled(root == nil)
-            WorkspaceScrollView {
+            ExploreContentsScroll {
                 LazyVStack(spacing: 4) {
                     ForEach(rows) { entry in
                         let node = entry.node, path = entry.path
@@ -77,6 +77,7 @@ struct ExploreFolderList: View {
                     .background(ScrollBottomFadeAnchor(color: EbbTheme.nativePanel, bottomPadding: 24))
                     .background(ContentsScrollAnchor(store: store, path: base, filter: filter, sort: sort).frame(width: 0, height: 0))
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
