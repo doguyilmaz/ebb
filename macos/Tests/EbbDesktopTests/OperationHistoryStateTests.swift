@@ -137,19 +137,19 @@ struct OperationHistoryStateTests {
                 "older": .init(ops: [north], source: "log")
             ])
             #expect(state.showResult(result, selecting: north, client: client))
-            let request = try #require(state.resultSelectionRequest)
+            let request = try #require(state.selectionRevealRequest)
             await state.load(client: client, paged: true)
             #expect(state.selection == nil && state.pendingResultOperation == north)
             #expect(!state.showResult(result, selecting: unsaved, client: client))
             #expect(!state.showResult(result, selecting: unrelated, client: client))
             #expect(!state.showResult(.init(planId: result.planId, ops: [south]), selecting: north, client: client))
-            #expect(state.resultSelectionRequest == request && state.pendingResultOperation == north)
+            #expect(state.selectionRevealRequest == request && state.pendingResultOperation == north)
 
             await state.load(client: client, paged: true, older: true)
             let receipt = try #require(state.selection)
             #expect(receipt.operation == north && state.canRestore(receipt, client: client))
             #expect(state.showResult(result, selecting: south, client: client))
-            #expect(state.resultSelectionRequest != request && state.selection?.operation == south)
+            #expect(state.selectionRevealRequest != request && state.selection?.operation == south)
             #expect(!state.canRestore(receipt, client: client))
         }
     }

@@ -18,7 +18,7 @@ final class OperationHistoryState: ObservableObject {
     @Published private(set) var source = ""
     @Published private(set) var legacyLimited = false
     @Published private(set) var resultPlanID: String?
-    @Published private(set) var resultSelectionRequest: UUID?
+    @Published private(set) var selectionRevealRequest: UUID?
     @Published private(set) var restoring: EbbCore.Operation?
     @Published private(set) var restoreFailure: (operation: EbbCore.Operation, message: String)?
     var position: CGFloat = 0
@@ -64,14 +64,14 @@ final class OperationHistoryState: ObservableObject {
         query = ""
         filter = .all
         requestedResultOperation = target
-        resultSelectionRequest = UUID()
+        selectionRevealRequest = UUID()
         selectResultReceiptIfLoaded()
         return true
     }
 
     func selectReceipt(_ id: String?) {
         requestedResultOperation = nil
-        resultSelectionRequest = nil
+        selectionRevealRequest = nil
         selectedID = id
     }
 
@@ -93,7 +93,7 @@ final class OperationHistoryState: ObservableObject {
         resultClient = nil
         resultPlanID = nil
         requestedResultOperation = nil
-        resultSelectionRequest = nil
+        selectionRevealRequest = nil
         guard let fullHistory else { return }
         self.fullHistory = nil
         query = fullHistory.query
@@ -117,13 +117,22 @@ final class OperationHistoryState: ObservableObject {
         if owner === client, restoring == operation { restoring = nil }
     }
 
-    func finishRestore(_ operation: EbbCore.Operation, client: EbbClient, result: Result<Void, Error>) {
+    func finishRestore(_ operation: EbbCore.Operation, client: EbbClient, result: Result<Void, Error>, revealRestored: Bool = false) {
         guard owner === client, restoring == operation else { return }
         restoring = nil
         switch result {
         case .success:
+            let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            // A history refresh can already contain the Undo receipt while the restore request is still finishing.
+            let followSelection = revealRestored && filter == .restorable && selectedID == operation.id && receipts.contains {
+                $0.operation == operation && (query.isEmpty || $0.matches(query))
+            }
             acknowledgedRestores[operation.id] = operation
             updateReceipts()
+            if followSelection {
+                filter = .restored
+                selectionRevealRequest = UUID()
+            }
         case .failure(let error):
             restoreFailure = (operation, error.localizedDescription)
         }

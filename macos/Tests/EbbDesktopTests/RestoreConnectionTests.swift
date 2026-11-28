@@ -51,35 +51,83 @@ struct RestoreConnectionTests {
             #expect(store.error == nil && store.busyAction == nil)
         }
     }
-    @Test func acceptedRestoreRetiresTheExactReceiptBeforeHistoryReturnsIt() async throws {
+    @Test func acceptedRestoreFollowsTheSelectedReceiptWhenHistoryReturnsFirst() async throws {
         try await fixture { store, _, token, _ in
             let client = try #require(store.client)
             await ReviewFixtureTransport.shared.setOperations(token, operations: [operation])
+            #expect(store.operationHistory.showResult(.init(planId: operation.planId, ops: [operation]), client: client))
             await store.operationHistory.load(client: client, paged: false)
+            store.operationHistory.filter = .restorable
+            store.operationHistory.query = "Archive"
             let original = try #require(store.operationHistory.selection)
+            let revealRequest = store.operationHistory.selectionRevealRequest
             let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "undo")
             let restore = Task { await store.restoreReceipt(original, from: client) }
             await gate.waitUntilHeld()
             #expect(store.operationHistory.restoring == original.operation)
+            let reversal = EbbCore.Operation(id: "undo-" + operation.id, planId: operation.planId, path: operation.path,
+                action: "undo", time: "2026-11-14T10:01:00Z", bytes: operation.bytes, result: "done")
+            await ReviewFixtureTransport.shared.setOperations(token, operations: [reversal, operation])
+            await store.operationHistory.load(client: client, paged: false)
+            #expect(store.operationHistory.selectedID == operation.id && store.operationHistory.selection == nil)
             await gate.release()
             await restore.value
             #expect(store.operationHistory.selection?.restored == true && store.operationHistory.restoring == nil)
+            #expect(store.operationHistory.filter == .restored)
+            #expect(store.operationHistory.selection?.operation == operation)
+            #expect(store.operationHistory.query == "Archive" && store.operationHistory.resultPlanID == operation.planId)
+            #expect(store.operationHistory.selectionRevealRequest != revealRequest)
             #expect(!store.operationHistory.canRestore(original, client: client))
             await store.restoreReceipt(original, from: client)
             #expect(await ReviewFixtureTransport.shared.writes(token) == ["undo"])
         }
     }
+
+    @Test func aCompletedRestoreDoesNotReplaceALaterReceiptFilterOrWorkspaceVisit() async throws {
+        for change in ["receipt", "filter", "visit"] {
+            try await fixture { store, _, token, _ in
+                let client = try #require(store.client)
+                let history = store.operationHistory
+                let second = OperationHistoryFixture.operation("other")
+                await ReviewFixtureTransport.shared.setOperations(token, operations: [operation, second])
+                await history.load(client: client, paged: false)
+                history.filter = .restorable
+                let receipt = try #require(history.selection)
+                let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "undo")
+                let restoring = Task { await store.restoreReceipt(receipt, from: client) }
+                await gate.waitUntilHeld()
+                switch change {
+                case "receipt": history.selectReceipt(second.id)
+                case "filter": history.filter = .all
+                default:
+                    store.section = .overview
+                    store.section = .activity
+                }
+                await gate.release()
+                await restoring.value
+
+                #expect(history.filter == (change == "filter" ? .all : .restorable))
+                #expect(history.selectedID == (change == "receipt" ? second.id : receipt.id))
+                #expect(history.selectionRevealRequest == nil)
+                #expect(!history.canRestore(receipt, client: client))
+                #expect(await ReviewFixtureTransport.shared.writes(token) == ["undo"])
+            }
+        }
+    }
+
     @Test func aRestoreRefusalStaysOnTheReceiptAndAnOldSelectionCannotRetryIt() async throws {
         try await fixture { store, newer, token, _ in
             let client = try #require(store.client)
             let other = OperationHistoryFixture.operation("other")
             await ReviewFixtureTransport.shared.setOperations(token, operations: [operation, other])
             await store.operationHistory.load(client: client, paged: false)
+            store.operationHistory.filter = .restorable
             let original = try #require(store.operationHistory.selection)
             await ReviewFixtureTransport.shared.failWrites(token, message: "Destination already exists")
             await store.restoreReceipt(original, from: client)
             #expect(store.operationHistory.restoreFailure?.operation == original.operation)
             #expect(store.operationHistory.restoreFailure?.message == "Destination already exists")
+            #expect(store.operationHistory.filter == .restorable)
             #expect(store.error == nil && store.operationHistory.selection?.canRestore == true)
             store.operationHistory.selectedID = other.id
             await store.restoreReceipt(original, from: client)

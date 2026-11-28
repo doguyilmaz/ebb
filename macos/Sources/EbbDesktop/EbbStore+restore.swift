@@ -30,6 +30,7 @@ extension EbbStore {
     func undo(_ operation: EbbCore.Operation, inHistory: Bool = false) async {
         guard let client, !working else { return }
         let request = UUID(); restoreRequest = request
+        let originatingVisit = workspaceVisit
         busyAction = "Restoring files…"
         if inHistory { operationHistory.beginRestore(operation) }
         defer {
@@ -42,7 +43,10 @@ extension EbbStore {
         do {
             let outcome = try await client.restoreOperation(operation)
             guard self.client === client, !Task.isCancelled else { return }
-            if inHistory { operationHistory.finishRestore(operation, client: client, result: .success(())) }
+            if inHistory {
+                operationHistory.finishRestore(operation, client: client, result: .success(()),
+                                               revealRestored: section == .activity && workspaceVisit == originatingVisit)
+            }
             if case .needsAttention(let result) = outcome {
                 restoreNotice = RestoreNotice(client: client, result: result)
                 showRestoreNotice = false
