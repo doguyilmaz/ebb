@@ -5,6 +5,66 @@ import XCTest
 
 @MainActor
 final class VerifiedDuplicatePlanTests: XCTestCase {
+    func testReviewChecksTheActionAndEveryCopyThatStays() async throws {
+        await DesktopTransport.shared.reset()
+        await DesktopTransport.shared.setCapabilities(["verified-duplicate-removal-v1", "duplicate-copy-selection-v1"])
+        addTeardownBlock { await DesktopTransport.shared.setPlanResponse(nil) }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [DesktopURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+        let store = EbbStore()
+        store.connection = .ready(try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47340/api/v1")),
+                                                 token: "fixture", session: session))
+        addTeardownBlock { await store.stop() }
+        let keeper = "/scan/Originals/Montréal.mov"
+        let archive = "/scan/Archive/Montréal.mov"
+        let extra = "/scan/Inbox/Montréal.mov"
+        let group = DuplicateGroup(size: 2_000_000, copies: [.init(path: keeper), .init(path: archive), .init(path: extra)])
+        let result = DuplicateResult(root: "/scan", time: "shown", groups: [group], verification: "stable-files-v1")
+        store.duplicates = .init(result: result)
+        let choices = store.duplicateChoices
+        choices.keep(keeper, in: group)
+        choices.includeCopy(false, path: archive, in: group, revision: choices.resultRevision)
+        func item(_ action: String, path: String? = nil) -> PlanItem {
+            .init(path: path ?? extra, safety: "caution", action: .init(kind: action), duplicateKeeperPath: keeper)
+        }
+        func reply(items: [PlanItem], keeps: [String], approved: Bool = false) -> Plan {
+            .init(id: "review-plan", created: "", expires: "2100-01-01T00:00:00Z", source: "ui", items: items,
+                  needsApproval: true, approved: approved, duplicateKeepPaths: keeps)
+        }
+        let wrong: [(String, Plan)] = [
+            ("permanent deletion", reply(items: [item("delete")], keeps: [keeper, archive])),
+            ("missing unchecked copy", reply(items: [item("trash")], keeps: [keeper])),
+            ("unrelated retained file", reply(items: [item("trash")], keeps: [keeper, "/scan/Other/Montréal.mov"])),
+            ("earlier approval", reply(items: [item("trash")], keeps: [keeper, archive], approved: true)),
+            ("different path bytes", reply(items: [item("trash", path: extra.decomposedStringWithCanonicalMapping)], keeps: [keeper, archive]))
+        ]
+        for (index, mismatch) in wrong.enumerated() {
+            await DesktopTransport.shared.setPlanResponse(mismatch.1)
+            await store.reviewDuplicateMatches(result, groups: [group.id], draft: choices.reviewDraft)
+            XCTAssertNil(store.reviewPlan, mismatch.0)
+            XCTAssertTrue(store.reviews.isEmpty, mismatch.0)
+            let discards = await DesktopTransport.shared.count("discard")
+            XCTAssertEqual(discards, index + 1, mismatch.0)
+            store.reviewPlan = nil
+            store.reviews = []
+        }
+
+        choices.includeCopy(true, path: archive, in: group, revision: choices.resultRevision)
+        await DesktopTransport.shared.setPlanResponse(reply(items: [item("trash", path: archive)], keeps: [keeper]))
+        await store.reviewDuplicateMatches(result, groups: [group.id], draft: choices.reviewDraft)
+        XCTAssertNil(store.reviewPlan, "The full-match request expects both extra copies")
+        XCTAssertTrue(store.reviews.isEmpty)
+        let discards = await DesktopTransport.shared.count("discard")
+        XCTAssertEqual(discards, wrong.count + 1)
+
+        await DesktopTransport.shared.setPlanResponse(reply(items: [item("trash", path: archive), item("trash")], keeps: [keeper]))
+        await store.reviewDuplicateMatches(result, groups: [group.id], draft: choices.reviewDraft)
+        XCTAssertEqual(store.reviewPlan?.items.map(\.path), [archive, extra])
+        XCTAssertEqual(store.reviewPlan?.duplicateKeepPaths, [keeper])
+    }
+
     func testAnUnrelatedKeeperInTheReturnedReviewRetiresThatReview() async throws {
         await DesktopTransport.shared.reset()
         await DesktopTransport.shared.setCapabilities(["verified-duplicate-removal-v1", "duplicate-copy-selection-v1"])
@@ -23,9 +83,11 @@ final class VerifiedDuplicatePlanTests: XCTestCase {
         let choices = store.duplicateChoices
         choices.keep(kept, in: group)
         choices.includeCopy(false, path: unchecked, in: group, revision: choices.resultRevision)
-        await DesktopTransport.shared.setDuplicateKeeperOverride(unchecked)
+        let wrongPair = PlanItem(path: extra, safety: "caution", action: .init(kind: "trash"), duplicateKeeperPath: unchecked)
+        await DesktopTransport.shared.setPlanResponse(Plan(id: "review-plan", created: "", expires: "2100-01-01T00:00:00Z",
+            source: "ui", items: [wrongPair], needsApproval: true, duplicateKeepPaths: [kept, unchecked]))
         await store.reviewDuplicateMatches(result, groups: [group.id], draft: choices.reviewDraft)
-        await DesktopTransport.shared.setDuplicateKeeperOverride(nil)
+        await DesktopTransport.shared.setPlanResponse(nil)
         XCTAssertNil(store.reviewPlan)
         XCTAssertTrue(store.error?.contains("didn’t match the selected copies") == true)
         let discardCount = await DesktopTransport.shared.count("discard")

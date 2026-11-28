@@ -518,7 +518,7 @@ final class EbbStore: ObservableObject {
     }
 
     func plan(_ request: PlanRequest, appEntry: ApplicationLibraryEntry? = nil, duplicateDraft: DuplicateReviewDraft? = nil,
-              browseDetailReview: BrowseDetailReview? = nil) async {
+              duplicateExpectation: DuplicateReviewExpectation? = nil, browseDetailReview: BrowseDetailReview? = nil) async {
         guard !Task.isCancelled, let client, !working, ownsAppReview(request, entry: appEntry),
               browseDetailReview?.owns(in: self) != false else { return }
         let usesSavedFiles = request.folderSearch == nil && request.app == nil && request.appInspection == nil &&
@@ -551,6 +551,7 @@ final class EbbStore: ObservableObject {
         }
         busyAction = "Preparing cleanup…"
         defer { if self.client === client { busyAction = nil } }
+        var allowsMissingRetainedPaths = false
         do {
             if request.source == "native-left-behind" {
                 try await removedApps.waitForCurrentRead()
@@ -578,10 +579,12 @@ final class EbbStore: ObservableObject {
                     error = "Duplicate removal needs the updated ebb engine. Update the running ebb, then reconnect and search again."
                     return
                 }
-                if duplicateSelection.copyGroups != nil, health.capabilities?.contains("duplicate-copy-selection-v1") != true {
+                let supportsCopySelection = health.capabilities?.contains("duplicate-copy-selection-v1") == true
+                if duplicateSelection.copyGroups != nil, !supportsCopySelection {
                     error = "Reviewing selected copies needs the updated ebb engine. Reconnect and try again."
                     return
                 }
+                allowsMissingRetainedPaths = !supportsCopySelection
             }
             reviewOnly = false
             let prepared: Plan = try await client.post("/plans", body: request)
@@ -589,17 +592,8 @@ final class EbbStore: ObservableObject {
             let ownsBrowseScan = request.pathScanId.map { status?.last?.id == $0 } ?? true
             let ownsFindingScan = request.findingScanId.map { status?.last?.id == $0 } ?? true
             let ownsDuplicates = request.duplicates == nil || ownsDuplicateSelection()
-            let agreesWithCopies = request.duplicates?.copyGroups.map { groups in
-                var expectedKeepers: [String: String] = [:]
-                for group in groups {
-                    for path in group.targetPaths { expectedKeepers[path] = group.keepPath }
-                }
-                return prepared.needsApproval && prepared.items.count == expectedKeepers.count &&
-                    Set(prepared.items.map(\.path)) == Set(expectedKeepers.keys) &&
-                    prepared.items.allSatisfy { item in
-                        item.duplicateKeeperPath.map { $0 == expectedKeepers[item.path] } ?? true
-                    }
-            } ?? true
+            let agreesWithCopies = duplicateExpectation?.matches(prepared, allowsMissingRetainedPaths: allowsMissingRetainedPaths)
+                ?? (request.duplicates?.copyGroups == nil)
             let locationAvailable = !usesSavedFiles || currentSavedLocationIssue == nil
             let ownsBrowseDetail = browseDetailReview?.owns(in: self) != false
             guard self.client === client, !Task.isCancelled, ownsBrowseScan, ownsFindingScan, ownsFolder, ownsDuplicates, agreesWithCopies, locationAvailable,

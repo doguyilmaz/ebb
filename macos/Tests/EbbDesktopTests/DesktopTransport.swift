@@ -11,7 +11,7 @@ actor DesktopTransport {
     private var comparisonFailure = false
     private var scanRequest: ScanRequest?
     private var planRequest: PlanRequest?
-    private var duplicateKeeperOverride: String?
+    private var planResponse: Plan?
     private var duplicateRequest: DuplicatesRequest?
     private var folderDuplicateRequest: FolderDuplicatesRequest?
     private var imageCatalogRequest: ImageCatalogRequest?
@@ -37,7 +37,7 @@ actor DesktopTransport {
     private var listingFailureCode: String?
     private var listingResponsePath: String?
 
-    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; comparisonFailure = false; scanRequest = nil; planRequest = nil; duplicateRequest = nil; folderDuplicateRequest = nil; imageCatalogRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; stalePlanCode = "duplicates-changed"; holdsPlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; heldOverviewEndpoint = nil; ageFailure = false; treeFailure = false; treeResponsePath = nil; failedFilesPath = nil; filesResponsePath = nil; emptyDirectoryPath = nil; failedListingPath = nil; listingFailureCode = nil; listingResponsePath = nil; directoryItems = [:] }
+    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; comparisonFailure = false; scanRequest = nil; planRequest = nil; planResponse = nil; duplicateRequest = nil; folderDuplicateRequest = nil; imageCatalogRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; stalePlanCode = "duplicates-changed"; holdsPlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; heldOverviewEndpoint = nil; ageFailure = false; treeFailure = false; treeResponsePath = nil; failedFilesPath = nil; filesResponsePath = nil; emptyDirectoryPath = nil; failedListingPath = nil; listingFailureCode = nil; listingResponsePath = nil; directoryItems = [:] }
     func holdDetail(_ endpoint: String) { heldDetailEndpoint = endpoint }
     func holdOverviewRead(_ endpoint: String) {
         if held == nil { isHeld = false }
@@ -62,7 +62,7 @@ actor DesktopTransport {
     func retainOldScan() { retainsOldScan = true }
     func lastScanRequest() -> ScanRequest? { scanRequest }
     func lastPlanRequest() -> PlanRequest? { planRequest }
-    func setDuplicateKeeperOverride(_ path: String?) { duplicateKeeperOverride = path }
+    func setPlanResponse(_ plan: Plan?) { planResponse = plan }
     func lastDuplicateRequest() -> DuplicatesRequest? { duplicateRequest }
     func lastFolderDuplicateRequest() -> FolderDuplicatesRequest? { folderDuplicateRequest }
     func rejectStalePlan(code: String = "duplicates-changed") { stalePlan = true; stalePlanCode = code }
@@ -147,9 +147,10 @@ actor DesktopTransport {
             if request.httpMethod == "POST" {
                 planRequest = try JSONDecoder().decode(PlanRequest.self, from: body(of: request))
                 if stalePlan { return try JSONSerialization.data(withJSONObject: ["code": stalePlanCode, "error": "The duplicate result is stale."]) }
+                if let planResponse { return try JSONEncoder().encode(planResponse) }
                 let paths = planRequest?.duplicates?.copyGroups?.flatMap(\.targetPaths) ?? []
                 let items = paths.map {
-                    PlanItem(path: $0, safety: "caution", action: .init(kind: "trash"), duplicateKeeperPath: duplicateKeeperOverride)
+                    PlanItem(path: $0, safety: "caution", action: .init(kind: "trash"))
                 }
                 return try JSONEncoder().encode(Plan(id: "review-plan", created: "2026-11-14T03:00:00Z", expires: "2026-11-14T03:10:00Z", source: "ui", items: items, needsApproval: true))
             }

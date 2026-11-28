@@ -900,6 +900,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 5. Duplicate discovery and comparison — partial
 
+- [x] Build 757 verifies the Trash effect, byte-exact targets and retained copies against the displayed duplicate selection before opening a review. Six controlled inconsistencies are refused. The native store verifies selected-folder scope and exact Undo against both retained helpers. [Comparison and verification](qa/native-duplicate-review-scope-757.md).
+
 - [x] Build 750 retains the mounted reference and its image while a different Similar PDFs candidate is verified. The same page and result are required. A count-sized rail gutter leaves filenames more room. The 12-page fixture checks the digit pixels themselves. [Verification and comparison](qa/native-pdf-reference-750.md).
 
 - [x] Build 748 carries the verified keeper relationship into exact-copy review. Details show which copy a proposed Trash item matches, and the retained list distinguishes the selected keeper from unchecked copies. The client discards a review with a contradictory keeper. [Verification and comparison](qa/native-duplicate-keeper-748.md).

@@ -138,6 +138,13 @@ final class FolderDuplicateStoreTests: XCTestCase {
         let group = try XCTUnwrap(ready.result.groups.first)
         let keeper = try XCTUnwrap(group.copies.last?.path)
         store.duplicateChoices.kept[group.id] = keeper
+        let extras = group.copies.filter { $0.path != keeper }.map {
+            PlanItem(path: $0.path, safety: "caution", action: .init(kind: "trash"))
+        }
+        // The older folder helper supplies targets but no retained-path metadata.
+        await DesktopTransport.shared.setPlanResponse(Plan(id: "review-plan", created: "", expires: "2100-01-01T00:00:00Z",
+            source: "ui", items: extras, needsApproval: true))
+        addTeardownBlock { await DesktopTransport.shared.setPlanResponse(nil) }
         await store.reviewDuplicateMatches(ready.result, groups: [group.id], draft: store.duplicateChoices.reviewDraft)
         let sent = await DesktopTransport.shared.lastPlanRequest()
         let request = try XCTUnwrap(sent)

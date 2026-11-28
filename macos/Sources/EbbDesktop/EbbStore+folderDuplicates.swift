@@ -80,15 +80,20 @@ extension EbbStore {
     func reviewDuplicateMatches(_ result: DuplicateResult, groups: Set<String>, draft: DuplicateReviewDraft) async {
         guard !Task.isCancelled, !working, duplicateChoices.reviewDraft == draft, displayedDuplicates?.result == result,
               staleDuplicateResultTime != result.time else { return }
-        let selection = result.removalSelection(keeping: draft.keepers, including: groups.subtracting(draft.skippedGroups),
-            leaving: draft.leftCopies)
+        let included = groups.subtracting(draft.skippedGroups)
+        let selection = result.removalSelection(keeping: draft.keepers, including: included, leaving: draft.leftCopies)
         guard selection.hasTargets else { return }
+        guard let expected = DuplicateReviewExpectation(result: result, selection: selection, groups: included) else {
+            error = "The selected copies could not be matched to this search. Search again before reviewing them."
+            return
+        }
         if duplicateChoices.independentFolder != nil {
             guard !duplicateChoices.independentFolderDisconnected,
                   let ready = folderDuplicateSearch.phase.ready, ready.result == result else { return }
-            await plan(.init(folderSearch: ready.id, source: "ui", duplicates: selection), duplicateDraft: draft)
+            await plan(.init(folderSearch: ready.id, source: "ui", duplicates: selection), duplicateDraft: draft,
+                       duplicateExpectation: expected)
         } else {
-            await plan(.init(source: "ui", duplicates: selection), duplicateDraft: draft)
+            await plan(.init(source: "ui", duplicates: selection), duplicateDraft: draft, duplicateExpectation: expected)
         }
     }
 }
