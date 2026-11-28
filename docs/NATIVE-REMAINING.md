@@ -768,6 +768,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 775 updates only affected Duplicates estimates for indexed keeper changes and leaves valid existing rank order in place. A differential fixture checks exact ordering and bytes, and paired optimized probes measure stable and moving ranks in a 16,384-group result. [Measurements and limits](qa/native-duplicate-keeper-ranking-775.md).
+
 - [x] Build 768 avoids building a full path for a live Browse row that cannot enter the requested top results. Six alternating Go benchmark pairs record 54.8% fewer allocated bytes for 120 rows from 12,000 small files. The wall-time ranges overlap. [Measurements and verification](qa/native-directory-ranked-paths-768.md).
 
 - [x] Three isolated pairs of 753 and 754 measure startup and short idle on the same 28-file saved scan. Opening-time ranges overlap, and the recorded source fingerprints and helper shutdown checks pass. The foreground probe stopped before input when a system notification overlapped the window. [Measurements and limits](qa/native-browse-map-readability-754.md#isolated-startup-and-idle-resources).

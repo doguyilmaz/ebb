@@ -18,6 +18,7 @@ struct DuplicateProjectionRequest: Equatable, Sendable {
 
 struct PreparedDuplicateProjection: Sendable {
     let matches: [DuplicateResultMatch]
+    let positionsByGroup: [String: Int]?
     let projection: DuplicateResultProjection
 
     init(_ request: DuplicateProjectionRequest, keeping: [String: String], checkCancellation: () throws -> Void) rethrows {
@@ -31,13 +32,26 @@ struct PreparedDuplicateProjection: Sendable {
             }
         }
         try checkCancellation()
-        let groups = matches.map(\.group)
-        let extraCopyCount = groups.reduce(0) { $0 + DuplicateReviewScope.extraCopies(in: $1) }
-        let filterHits = matches.reduce(into: [String: DuplicateFilterHit]()) { hits, match in
-            if let hit = match.filterHit { hits[match.group.id] = hit }
+        var groups: [DuplicateGroup] = []
+        groups.reserveCapacity(matches.count)
+        var positions: [String: Int]? = Dictionary(minimumCapacity: matches.count)
+        var filterHits: [String: DuplicateFilterHit] = [:]
+        var extraCopyCount = 0
+        var extraBytes: UInt64 = 0
+        for (index, match) in matches.enumerated() {
+            if index.isMultiple(of: 128) { try checkCancellation() }
+            let id = match.group.id
+            // Earlier results can contain a repeated ID. Preserve every row
+            // and use the full membership check for those results.
+            if positions?.updateValue(index, forKey: id) != nil { positions = nil }
+            if let hit = match.filterHit { filterHits[id] = hit }
+            groups.append(match.group)
+            extraCopyCount += DuplicateReviewScope.extraCopies(in: match.group)
+            extraBytes += match.extraBytes
         }
+        positionsByGroup = positions
         projection = .init(groups: groups, filterHits: filterHits,
-            extraBytes: matches.reduce(0) { $0 + $1.extraBytes }, extraCopyCount: extraCopyCount)
+            extraBytes: extraBytes, extraCopyCount: extraCopyCount)
     }
 }
 

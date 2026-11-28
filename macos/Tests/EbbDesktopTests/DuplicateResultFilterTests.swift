@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import EbbCore
 import SwiftUI
 import XCTest
@@ -372,6 +373,53 @@ import XCTest
         XCTAssertEqual(cache.buildCount, 6)
     }
 
+    func testLargeKeeperChangeBenchmark() throws {
+        guard ProcessInfo.processInfo.environment["EBB_DUPLICATE_KEEPER_BENCH"] == "1" else {
+            throw XCTSkip("Enable the paired keeper projection benchmark explicitly.")
+        }
+        let count = 16_384
+        let target = count / 2
+        let repetitions = 96
+        for (name, order, gap) in [("name", DuplicateMatchOrder.name, UInt64(16)),
+                                   ("space-stable", .space, 16),
+                                   ("space-close", .space, 6_160),
+                                   ("space-far", .space, 3_500_000)] {
+            let groups = (0..<count).map { index in
+                let allocated = UInt64(index) * 512 + 5_000_000
+                return DuplicateGroup(size: allocated, copies: [
+                    .init(path: "/scan/Primary/Project-\(index).mov", bytes: allocated),
+                    .init(path: "/scan/Archive/Project-\(index).mov", bytes: allocated - (index == target ? gap : 16))
+                ])
+            }
+            let result = DuplicateResult(root: "/scan", time: "keeper-benchmark", groups: groups)
+            let filter = DuplicateResultFilter(query: "", category: .all, order: order)
+            let choices = [groups[target].id: groups[target].copies[1].path]
+            let cache = DuplicateResultProjectionCache()
+            let prepareStart = ProcessInfo.processInfo.systemUptime
+            let initial = cache.project(result, filter: filter, keeping: [:])
+            let prepareMS = (ProcessInfo.processInfo.systemUptime - prepareStart) * 1000
+            let alternate = cache.project(result, filter: filter, keeping: choices)
+            let changedIndex = try XCTUnwrap(alternate.groups.firstIndex(of: groups[target]))
+            let originalIndex = try XCTUnwrap(initial.groups.firstIndex(of: groups[target]))
+            let fresh = PreparedDuplicateProjection(.init(result: result, filter: filter), keeping: choices, checkCancellation: {}).projection
+            XCTAssertEqual(alternate.groups, fresh.groups)
+            XCTAssertEqual(alternate.extraBytes, initial.extraBytes + gap)
+            XCTAssertEqual(alternate.extraCopyCount, initial.extraCopyCount)
+
+            let cpu = clock_gettime_nsec_np(CLOCK_PROCESS_CPUTIME_ID)
+            let started = ProcessInfo.processInfo.systemUptime
+            var checksum: UInt64 = 0
+            for index in 0..<repetitions {
+                checksum += cache.project(result, filter: filter, keeping: index.isMultiple(of: 2) ? [:] : choices).extraBytes
+            }
+            let wall = (ProcessInfo.processInfo.systemUptime - started) * 1000
+            let cpuMS = Double(clock_gettime_nsec_np(CLOCK_PROCESS_CPUTIME_ID) - cpu) / 1_000_000
+            XCTAssertEqual(checksum, (initial.extraBytes + alternate.extraBytes) * UInt64(repetitions / 2))
+            XCTAssertEqual(cache.buildCount, 1)
+            print("KEEPER_BENCH workload=\(name) groups=\(count) updates=\(repetitions) rankChange=\(abs(originalIndex - changedIndex)) prepareMS=\(prepareMS) wallMS=\(wall) cpuMS=\(cpuMS) checksum=\(checksum)")
+        }
+    }
+
     func testKeepChangesAdjustTheExactEstimateAndOnlyReorderBySpace() {
         let group = DuplicateGroup(size: 10, copies: [
             .init(path: "/scan/A", bytes: 10),
@@ -420,6 +468,35 @@ import XCTest
         let filtered = cache.project(result, filter: pdf, keeping: firstChoice)
         XCTAssertEqual(filtered.groups, [second])
         XCTAssertEqual(filtered.extraBytes, 2)
+    }
+
+    func testKeeperRankMovesAndRollbacksAgreeWithAFreshFilter() {
+        let groups = (0..<64).map { index in
+            let bytes = UInt64(index * 7 + 1000)
+            return DuplicateGroup(size: bytes, copies: [
+                .init(path: "/scan/Main/Project \(index).mov", bytes: bytes + (index.isMultiple(of: 3) ? 77 : 7)),
+                .init(path: "/scan/Originals/Project \(index).mov", bytes: bytes)
+            ])
+        }
+        let result = DuplicateResult(root: "/scan", time: "ranking", groups: groups)
+        func keeping(_ indices: [Int]) -> [String: String] {
+            Dictionary(uniqueKeysWithValues: indices.map { (groups[$0].id, groups[$0].copies[1].path) })
+        }
+        for order in DuplicateMatchOrder.allCases {
+            let filter = DuplicateResultFilter(query: "Project", category: .all, order: order)
+            let request = DuplicateProjectionRequest(result: result, filter: filter)
+            let cache = DuplicateResultProjectionCache()
+            for indices in [[], [2], [2, 6, 63], [6], [6, 1], [0, 30, 63], [], [63]] {
+                let choices = keeping(indices)
+                let incremental = cache.project(result, filter: filter, keeping: choices)
+                let rebuilt = PreparedDuplicateProjection(request, keeping: choices, checkCancellation: {}).projection
+                XCTAssertEqual(incremental.groups, rebuilt.groups, "\(order) \(indices)")
+                XCTAssertEqual(incremental.filterHits, rebuilt.filterHits)
+                XCTAssertEqual(incremental.extraBytes, rebuilt.extraBytes)
+                XCTAssertEqual(incremental.extraCopyCount, rebuilt.extraCopyCount)
+            }
+            XCTAssertEqual(cache.buildCount, 1)
+        }
     }
 }
 

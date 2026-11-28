@@ -24,6 +24,7 @@ struct DuplicateProjectionDisplay {
     private var pendingGeneration = 0
     private var keeping: [String: String] = [:]
     private var matches: [DuplicateResultMatch] = []
+    private var positionsByGroup: [String: Int]?
     private var projection: DuplicateResultProjection = .empty
     private let prepare: Prepare
     private(set) var buildCount = 0
@@ -77,6 +78,7 @@ struct DuplicateProjectionDisplay {
         publishedRequest = request
         self.keeping = keeping
         matches = prepared.matches
+        positionsByGroup = prepared.positionsByGroup
         projection = prepared.projection
         buildCount += 1
     }
@@ -84,40 +86,72 @@ struct DuplicateProjectionDisplay {
     private func adjustEstimates(_ keeping: [String: String]) {
         var previousBytes: UInt64 = 0
         var adjustedBytes: UInt64 = 0
-        var estimateChanged = false
         var changedIDs = Set(keeping.keys.filter { self.keeping[$0] != keeping[$0] })
         changedIDs.formUnion(self.keeping.keys.filter { keeping[$0] == nil })
+        let affected = positionsByGroup.map { positions in
+            changedIDs.compactMap { positions[$0] }
+        } ?? matches.indices.filter { changedIDs.contains(matches[$0].group.id) }
 
-        for index in matches.indices {
+        var changedRows: [Int] = []
+        for index in affected {
             let group = matches[index].group
-            guard changedIDs.contains(group.id) else { continue }
             let updated = group.extraBytes(keeping: keeping[group.id])
             guard matches[index].extraBytes != updated else { continue }
             previousBytes += matches[index].extraBytes
             adjustedBytes += updated
             matches[index].extraBytes = updated
-            estimateChanged = true
+            changedRows.append(index)
         }
         self.keeping = keeping
-        guard estimateChanged else { return }
-        let groups: [DuplicateGroup]
-        if publishedRequest?.filter?.order == .space {
-            // Start with the current order so a single changed weight makes
-            // only a small change. Ties still follow the original result.
-            matches.sort(by: DuplicateResultMatch.bySpace)
-            groups = matches.map(\.group)
-        } else {
-            groups = projection.groups
-        }
+        guard !changedRows.isEmpty else { return }
+        let groups = publishedRequest?.filter?.order == .space ? rankedGroups(afterChanging: changedRows) : projection.groups
         projection = .init(groups: groups, filterHits: projection.filterHits,
             extraBytes: projection.extraBytes - previousBytes + adjustedBytes,
             extraCopyCount: projection.extraCopyCount)
+    }
+
+    private func rankedGroups(afterChanging changedRows: [Int]) -> [DuplicateGroup] {
+        let precedes = DuplicateResultMatch.bySpace
+        let orderChanged = changedRows.contains { index in
+            (index > 0 && precedes(matches[index], matches[index - 1])) ||
+                (index + 1 < matches.count && precedes(matches[index + 1], matches[index]))
+        }
+        guard orderChanged else { return projection.groups }
+        guard changedRows.count == 1, let origin = changedRows.first else {
+            matches.sort(by: precedes)
+            refreshPositions(in: matches.indices)
+            return matches.map(\.group)
+        }
+
+        // The other rows are still ordered. Locate the moved row without
+        // comparing every match and update only the indices it crosses.
+        let moved = matches.remove(at: origin)
+        var lower = 0
+        var upper = matches.count
+        while lower < upper {
+            let middle = lower + (upper - lower) / 2
+            if precedes(matches[middle], moved) { lower = middle + 1 }
+            else { upper = middle }
+        }
+        let destination = lower
+        matches.insert(moved, at: destination)
+        refreshPositions(in: min(origin, destination)..<max(origin, destination) + 1)
+        var groups = projection.groups
+        groups.remove(at: origin)
+        groups.insert(moved.group, at: destination)
+        return groups
+    }
+
+    private func refreshPositions(in range: Range<Int>) {
+        guard positionsByGroup != nil else { return }
+        for index in range { positionsByGroup?[matches[index].group.id] = index }
     }
 
     func clear() {
         pendingGeneration &+= 1
         guard publishedRequest != nil else { return }
         publishedRequest = nil; keeping.removeAll(); matches.removeAll()
+        positionsByGroup = nil
         projection = .empty
     }
 }
