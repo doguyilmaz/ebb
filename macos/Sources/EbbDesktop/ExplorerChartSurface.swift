@@ -34,7 +34,7 @@ struct ExplorerChartSurface: View {
                 NativeDiskMap(configuration: DiskMapConfiguration(root: root, base: base, mode: mode,
                     unique: unique, age: age, now: now, canGoUp: store.browseParentPath != nil, reduceMotion: reduceMotion,
                     interactionRevision: revision), open: open, cleanupSelection: cleanupSelection, inspect: inspect,
-                    escape: escape, showContents: showContents, hoverLink: store.exploreState.mapHover,
+                    escape: escape, showContents: showContents, locateContents: locateContents, hoverLink: store.exploreState.mapHover,
                     allowsLiveFileActions: { store.canUseSavedLocation },
                     keyboardFocus: mapFocusRequest.map { request in { map in restoreFocus(request, on: map) } })
             }
@@ -57,4 +57,12 @@ struct ExplorerChartSurface: View {
         store.exploreState.detailTarget = PathDetailTarget(path: path, root: root, base: base)
     }
     private func showContents(_ path: String) { Task { if admitsInput { await store.showFolderContents(path) } } }
+    private func locateContents(_ item: DiskMapHoverItem) {
+        guard admitsInput, (store.expandedChart == .explorer) == expanded else { return }
+        if expanded {
+            store.expandedChart = nil
+            store.exploreState.mapFocusRequest = nil
+        }
+        store.exploreState.contentsReveal = .init(path: base, revision: revision, item: item)
+    }
 }

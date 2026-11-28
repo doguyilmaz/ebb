@@ -20,6 +20,11 @@ final class DiskMapNSView: NSView {
             if (oldValue == nil) != (showContents == nil) { accessibilityChanged = true; needsLayout = true }
         }
     }
+    var locateContents: ((DiskMapHoverItem) -> Void)? {
+        didSet {
+            if (oldValue == nil) != (locateContents == nil) { accessibilityChanged = true; needsLayout = true }
+        }
+    }
     private(set) var geometryBuilds = 0
     private(set) var regions: [DiskMapRegion] = []
     private(set) var hitIndex = DiskMapHitIndex()
@@ -356,6 +361,9 @@ final class DiskMapNSView: NSView {
     }
     private func updateAccessibility() {
         retireAccessibility(); accessibilityChanged = false
+        setAccessibilityHelp(locateContents == nil ?
+            "With keyboard focus on the map, use the arrow keys to highlight an item. Press Space to change its cleanup selection." :
+            "Use the arrow keys to highlight an item. Press Shift-Return to show its row in Contents, or Space to change its cleanup selection.")
         accessibleRegions = regions.map { region in
             let action = DiskMapAction(generation: generation, item: region.part.hoverItem)
             let element = DiskMapAccessibilityElement { [weak self] in self?.perform(action, keyboard: true) }
@@ -418,6 +426,7 @@ final class DiskMapNSView: NSView {
         pathMorph = nil
         cleanupSelection = .constant([])
         open = { _ in }; inspect = { _ in }; hover = { _ in }; reveal = { _ in }; escape = nil; showContents = nil
+        locateContents = nil
         dismissCoveredDetails = nil
         allowsLiveFileActions = { false }
     }

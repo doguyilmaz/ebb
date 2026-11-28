@@ -344,6 +344,100 @@ final class ExploreFolderListLayoutTests: XCTestCase {
         }
     }
 
+    func testShowingNestedMapItemInContentsKeepsTheFilterAndTheDraft() async throws {
+        let suite = "ebb.contents-from-map." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let folder = "Zulu Workshop"
+        let tree = try DenseDiskMapFixture.slice(folders: (1...18).map { "Panel \($0)" } + [folder])
+        let branch = tree.path + "/" + folder
+        for mode in [ExplorerMode.treemap, .icicle] {
+            let dark = mode == .icicle
+            let store = try OverviewFixture.store(slice: tree)
+            store.section = .explore
+            store.slice = tree
+            store.exploreState.folderOrder = .name
+            let checked = tree.path + "/Panel 2"
+            store.selectedPaths = [checked]
+            defaults.set(mode.rawValue, forKey: "explore.mode")
+            let content = EbbWorkspaceView(store: store).defaultAppStorage(defaults)
+                .environment(\.colorScheme, dark ? .dark : .light)
+            let (host, window) = AppLibraryFixture.mount(content, size: CGSize(width: 1112, height: 704),
+                appearance: NSAppearance(named: dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            func settle() async {
+                host.layoutSubtreeIfNeeded()
+                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+                host.layoutSubtreeIfNeeded()
+            }
+            await settle()
+            let map = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DiskMapNSView }.first)
+            let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }
+                .first { $0.accessibilityLabel() == "Map contents" })
+            let scroll = try XCTUnwrap(table.enclosingScrollView)
+            let initialFrame = scroll.convert(scroll.bounds, to: host)
+            let nested = try XCTUnwrap(map.regions.firstIndex { $0.part.depth > 1 && $0.part.path.hasPrefix(branch + "/") })
+            let action = DiskMapAction(generation: map.generation, item: map.regions[nested].part.hoverItem)
+            let branchRow = table.numberOfRows - 1
+            XCTAssertFalse(scroll.documentVisibleRect.intersects(table.rect(ofRow: branchRow)))
+            map.highlight(nested, animated: false)
+            XCTAssertFalse(scroll.documentVisibleRect.intersects(table.rect(ofRow: branchRow)))
+
+            let builds = map.geometryBuilds
+            map.locateContentsRow(action)
+            await settle()
+            XCTAssertTrue(scroll.documentVisibleRect.contains(table.rect(ofRow: branchRow)))
+            XCTAssertEqual((window.firstResponder as? ExploreContentsButton)?.representedItem?.path, branch)
+            XCTAssertEqual(store.exploreState.mapHover.current?.part.path, branch)
+            XCTAssertEqual(map.geometryBuilds, builds)
+
+            store.exploreState.setContentsFilter("Panel 1", at: tree.path)
+            await settle()
+            let matching = table.numberOfRows
+            map.locateContentsRow(action)
+            await settle()
+            XCTAssertEqual(store.exploreState.contentsFilter(at: tree.path), "Panel 1")
+            XCTAssertEqual(table.numberOfRows, matching + 1)
+            XCTAssertEqual((window.firstResponder as? ExploreContentsButton)?.representedItem?.path, branch)
+            let row = try XCTUnwrap(table.view(atColumn: 0, row: 0, makeIfNecessary: false))
+            let labels = AppLibraryFixture.views(row).compactMap { ($0 as? NSButton)?.accessibilityLabel() }
+            XCTAssertTrue(labels.contains { $0.contains("Outside filter") })
+            XCTAssertEqual(scroll.convert(scroll.bounds, to: host), initialFrame)
+            XCTAssertEqual(store.selectedPaths, [checked])
+            XCTAssertEqual(store.browsePath, tree.path)
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_BROWSE_LOCATE_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                let image = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+                try image.write(to: URL(fileURLWithPath: directory).appendingPathComponent("located-\(mode.rawValue).png"))
+            }
+
+            store.exploreState.setContentsFilter("No matching branch", at: tree.path)
+            await settle()
+            XCTAssertNil(store.exploreState.contentsReveal)
+            let empty = try RenderedViewText.frames(in: host, labels: ["No matches on this map"])
+            XCTAssertNotNil(empty["No matches on this map"])
+
+            store.expandedChart = .explorer
+            await settle()
+            let expanded = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DiskMapNSView }
+                .first { $0 !== map && $0.isInteractive })
+            let expandedPart = try XCTUnwrap(expanded.regions.first { $0.part.depth > 1 && $0.part.path.hasPrefix(branch + "/") }).part
+            expanded.locateContentsRow(DiskMapAction(generation: expanded.generation, item: expandedPart.hoverItem))
+            await settle()
+            XCTAssertNil(store.expandedChart)
+            XCTAssertEqual((window.firstResponder as? ExploreContentsButton)?.representedItem?.path, branch)
+            XCTAssertEqual(store.exploreState.contentsFilter(at: tree.path), "No matching branch")
+            XCTAssertEqual(scroll.convert(scroll.bounds, to: host), initialFrame)
+
+            store.exploreState.setContentsFilter("", at: tree.path)
+            await settle()
+            map.setInteractive(false)
+            map.locateContentsRow(action)
+            XCTAssertNil(store.exploreState.contentsReveal)
+        }
+    }
+
     func testReturningFromADeepChartBranchRevealsItsContentsRow() async throws {
         let parent = "/SampleDisk"
         let branch = "Zürich Studio — Präsentationen und bearbeitete Projektarchive"

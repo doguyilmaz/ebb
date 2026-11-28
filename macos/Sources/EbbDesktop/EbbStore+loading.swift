@@ -103,6 +103,9 @@ extension EbbStore {
     func updateBrowseHover() {
         // Link the visible map and its Contents, including the shared Storage root.
         let map = section == .explore && client != nil && !browseChartIsStale ? browseChartSlice : nil
+        if let reveal = exploreState.contentsReveal, map?.path != reveal.path || browseChartRevision != reveal.revision {
+            exploreState.contentsReveal = nil
+        }
         exploreState.mapHover.configure(map)
     }
 

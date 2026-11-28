@@ -25,6 +25,8 @@ struct ExploreContentsScroll: NSViewRepresentable {
     let rows: [ExploreFolderEntry]
     let reading: Reading
     let appearance: Appearance
+    var reveal: ExploreState.ContentsReveal? = nil
+    var outsideFilter: DiskMapHoverItem? = nil
     let openFolder: (String) -> Void
 
     func makeCoordinator() -> ExploreContentsTableCoordinator { ExploreContentsTableCoordinator() }

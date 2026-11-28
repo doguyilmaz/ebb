@@ -83,7 +83,8 @@ final class ExploreContentsCell: NSTableCellView {
     }
 
     func configure(entry: ExploreFolderEntry, appearance: ExploreContentsScroll.Appearance,
-                   hover: DiskMapHoverState, enabled: Bool, open: @escaping () -> Void, select: @escaping () -> Bool) {
+                   hover: DiskMapHoverState, enabled: Bool, outsideFilter: Bool = false,
+                   open: @escaping () -> Void, select: @escaping () -> Bool) {
         let node = entry.node
         let value = appearance.unique ? node.unique : node.alloc
         let chosen = appearance.selectedPaths.contains(entry.path)
@@ -101,7 +102,8 @@ final class ExploreContentsCell: NSTableCellView {
         else { tint = EbbTheme.nativeMapBranchColor(entry.paletteIndex, mode: appearance.mode) }
         let kind = node.kind == 0 ? "\(node.files.formatted()) \(node.files == 1 ? "file" : "files")" : "File"
         let fraction = Double(value) / Double(max(1, appearance.total))
-        let detail = node.isMapSummary ? "Browse contents" : kind + " · " + fraction.formatted(Self.percent)
+        let counts = node.isMapSummary ? "Browse contents" : kind + " · " + fraction.formatted(Self.percent)
+        let detail = outsideFilter ? "Outside filter · " + counts : counts
         name.stringValue = node.mapTitle
         name.textColor = enabled ? .labelColor : .disabledControlTextColor
         caption.stringValue = detail
@@ -135,6 +137,8 @@ final class ExploreContentsCell: NSTableCellView {
                             keyboardFocused: openButton.keyboardFocused || checkbox.keyboardFocused)
         needsLayout = true
     }
+
+    func focusFromMap() -> Bool { openButton.focusFromMap() }
 
     func showEmpty(_ message: String) {
         releaseFocus(from: openButton)
@@ -200,6 +204,13 @@ final class ExploreContentsButton: NSButton {
     var focusChanged: ((Bool) -> Void)?
     var representedItem: DiskMapHoverItem?
     private(set) var keyboardFocused = false
+
+    func focusFromMap() -> Bool {
+        guard isEnabled, let window, window.makeFirstResponder(self), window.firstResponder === self else { return false }
+        keyboardFocused = true
+        focusChanged?(true)
+        return true
+    }
 
     override func becomeFirstResponder() -> Bool {
         guard super.becomeFirstResponder() else { return false }

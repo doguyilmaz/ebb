@@ -180,6 +180,28 @@ struct DiskMapInteractionTests {
         }
     }
 
+    @Test func mapMenuAndShiftReturnLocateTheCurrentBranchWithoutOpeningIt() throws {
+        for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
+            let view = try makeView(mode: mode)
+            let folder = "/SampleDisk/Work"
+            let file = folder + "/report.bin"
+            var located: [String] = []
+            view.locateContents = { located.append($0.path) }
+            view.open = { _ in Issue.record("Locating a branch should leave the folder open") }
+            view.inspect = { _ in Issue.record("Locating a branch should not open file details") }
+            view.layoutSubtreeIfNeeded()
+            let menu = try menu(for: file, in: view)
+            let locate = try #require(menu.items.firstIndex { $0.title == "Show Branch in Contents" })
+            menu.performActionForItem(at: locate)
+            view.highlight(try #require(view.regions.firstIndex { $0.part.path == file }), animated: false)
+            #expect(view.handleKey(try key(36, modifiers: .shift)))
+            #expect(located == [folder, folder])
+            view.setInteractive(false)
+            menu.performActionForItem(at: locate)
+            #expect(located == [folder, folder])
+        }
+    }
+
     @Test func storageAndBrowseMapsChangeWorkspaceSelectionWithoutRebuildingGeometry() throws {
         let store = try OverviewFixture.store()
         let snapshot = try #require(store.status?.last)
@@ -203,7 +225,8 @@ struct DiskMapInteractionTests {
             let location = "/SampleDisk/Projects"
             let before = map.geometryBuilds
             let menu = try menu(for: location, in: map)
-            menu.performActionForItem(at: 1)
+            let add = try #require(menu.items.firstIndex { $0.title == "Add to cleanup" })
+            menu.performActionForItem(at: add)
             #expect(store.selectedPaths == [location])
             host.layoutSubtreeIfNeeded()
             #expect(map.geometryBuilds == before)

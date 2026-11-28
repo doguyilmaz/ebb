@@ -28,4 +28,6 @@ struct ContentsProjection {
         match = (filter, rows)
         return rows
     }
+
+    func entry(for item: DiskMapHoverItem) -> ExploreFolderEntry? { ordered.first { $0.id == item } }
 }

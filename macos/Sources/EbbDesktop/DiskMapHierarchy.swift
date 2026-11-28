@@ -30,4 +30,10 @@ struct DiskMapHierarchy {
         }
         return related
     }
+
+    func topLevelAncestor(of index: Int) -> Int {
+        var root = index
+        while parents[root] >= 0 { root = parents[root] }
+        return root
+    }
 }

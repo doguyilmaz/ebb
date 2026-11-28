@@ -119,6 +119,10 @@ extension DiskMapNSView {
         } else if part.node.kind < 3 {
             let include = !cleanupSelection.wrappedValue.contains(part.path)
             addItem("Details", action: #selector(showDetails(_:)), command: target)
+            if locateContents != nil {
+                let label = part.depth == 1 ? "Show in Contents" : "Show Branch in Contents"
+                addItem(label, action: #selector(showContentsRow(_:)), command: target)
+            }
             if include, let protection = part.node.cleanupProtection {
                 menu.addItem(NSMenuItem(title: protection.title, action: nil, keyEquivalent: ""))
             } else if !include || allowsLiveFileActions() {
@@ -134,6 +138,15 @@ extension DiskMapNSView {
     }
     @objc private func showDetails(_ item: NSMenuItem) {
         if let action = item.representedObject as? DiskMapAction, let part = currentPart(action), part.node.kind < 3 { inspect(part.path) }
+    }
+    @objc private func showContentsRow(_ item: NSMenuItem) {
+        if let action = item.representedObject as? DiskMapAction { locateContentsRow(action) }
+    }
+    func locateContentsRow(_ action: DiskMapAction) {
+        guard currentPart(action) != nil, let index = hoverIndices[action.item], let locateContents else { return }
+        let ancestor = regions[hierarchy.topLevelAncestor(of: index)].part
+        guard ancestor.node.kind < 3 else { return }
+        locateContents(ancestor.hoverItem)
     }
     @objc private func changeCleanup(_ item: NSMenuItem) {
         guard let command = item.representedObject as? CleanupCommand, let part = currentPart(command.target),
@@ -164,7 +177,13 @@ extension DiskMapNSView {
         switch event.keyCode {
         case 123, 126: highlight(max(0, (hovered ?? 1) - 1), animated: false, controlsCursor: false)
         case 124, 125: if !regions.isEmpty { highlight(min(regions.count - 1, (hovered ?? -1) + 1), animated: false, controlsCursor: false) }
-        case 36: if let hovered { perform(DiskMapAction(generation: generation, item: regions[hovered].part.hoverItem), keyboard: true) }
+        case 36:
+            if let hovered {
+                let action = DiskMapAction(generation: generation, item: regions[hovered].part.hoverItem)
+                if locateContents != nil, event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .shift {
+                    locateContentsRow(action)
+                } else { perform(action, keyboard: true) }
+            }
         case 49:
             guard event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
                   let hovered, regions.indices.contains(hovered), regions[hovered].part.node.kind < 3 else { return false }

@@ -17,17 +17,25 @@ struct ExploreFolderList: View {
         let filter = state.contentsFilter(at: base)
         let sort = ContentsSort(order: state.folderOrder, unique: unique)
         let rows = state.contentsRows(root: root, at: base, sort: sort, filter: filter)
+        let reveal = state.contentsReveal.flatMap { $0.path == base && $0.revision == revision ? $0 : nil }
+        let outsideFilter: ExploreFolderEntry? = reveal.flatMap { request in
+            guard root != nil, !filter.isEmpty, !rows.visible.contains(where: { $0.id == request.item }) else { return nil }
+            return state.contentsEntry(for: request.item)
+        }
+        let visible = outsideFilter.map { [$0] + rows.visible } ?? rows.visible
         let hoverContext = root.flatMap { state.mapHover.contextID(root: $0, base: base) }
         let total = root.map { unique ? $0.unique : $0.alloc } ?? 0
         return VStack(spacing: 0) {
-            contents(rows: rows.visible, total: total, base: base, revision: revision, hoverContext: hoverContext, filter: filter, sort: sort)
+            contents(rows: visible, total: total, base: base, revision: revision, hoverContext: hoverContext, filter: filter, sort: sort,
+                     reveal: reveal, outsideFilter: outsideFilter?.id)
                 .padding(.leading, 18).padding(.trailing, 18).padding(.top, 18)
             WorkspaceDivider()
             footer(count: rows.visible.count, total: rows.total, matching: filter, base: base, revision: revision)
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private func contents(rows: [ExploreFolderEntry], total: UInt64, base: String, revision: Int, hoverContext: UUID?, filter: String, sort: ContentsSort) -> some View {
+    private func contents(rows: [ExploreFolderEntry], total: UInt64, base: String, revision: Int, hoverContext: UUID?, filter: String,
+                          sort: ContentsSort, reveal: ExploreState.ContentsReveal?, outsideFilter: DiskMapHoverItem?) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("Contents").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
@@ -54,7 +62,7 @@ struct ExploreFolderList: View {
                     emptyMessage: root == nil ? nil : filter.isEmpty ? "No entries on this map" : "No matches on this map"),
                 appearance: .init(mode: mode, unique: unique, age: age, now: now, total: total,
                     hoverContext: hoverContext, selectedPaths: store.selectedPaths,
-                    allowsLiveFileActions: allowsLiveFileActions), openFolder: open)
+                    allowsLiveFileActions: allowsLiveFileActions), reveal: reveal, outsideFilter: outsideFilter, openFolder: open)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }

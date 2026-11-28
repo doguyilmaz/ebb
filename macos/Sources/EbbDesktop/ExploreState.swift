@@ -17,6 +17,13 @@ final class ExploreState: ObservableObject {
         let highlight: DiskMapHoverItem?
     }
 
+    struct ContentsReveal: Equatable {
+        let id = UUID()
+        let path: String
+        let revision: Int
+        let item: DiskMapHoverItem
+    }
+
     private enum LocalFileSource: Equatable {
         case recorded(DirectoryQuery)
         case largeFiles(LargeFilesQuery)
@@ -25,6 +32,7 @@ final class ExploreState: ObservableObject {
     private var localFileMatches: (source: LocalFileSource, locale: Locale, items: [FileItem])?
     let mapHover = DiskMapHoverState()
     var mapFocusRequest: MapFocusRequest?
+    @Published var contentsReveal: ContentsReveal?
     var tableSortColumn = "size"
     var tableSortAscending = false
     var tablePositions: [String: CGFloat] = [:]
@@ -125,12 +133,15 @@ final class ExploreState: ObservableObject {
         return contentsProjection?.rows(matching: filter) ?? ContentsRows(visible: [], total: 0)
     }
 
+    func contentsEntry(for item: DiskMapHoverItem) -> ExploreFolderEntry? { contentsProjection?.entry(for: item) }
+
     func contentsPosition(for path: String, sort: ContentsSort) -> CGFloat { contentsPositions[path]?[sort] ?? 0 }
 
     func contentsFilter(at path: String) -> String { contentsFilters[path] ?? "" }
 
     func setContentsFilter(_ filter: String, at path: String) {
         guard !path.isEmpty, contentsFilter(at: path) != filter else { return }
+        if contentsReveal?.path == path { contentsReveal = nil }
         contentsFilters[path] = filter.isEmpty ? nil : filter
         rememberContentsFolder(path)
     }
@@ -154,6 +165,7 @@ final class ExploreState: ObservableObject {
 
     func reset() {
         mapFocusRequest = nil
+        contentsReveal = nil
         mapHover.configure(nil)
         invalidateLargeFiles()
         invalidateDirectory()

@@ -10,6 +10,7 @@ final class ExploreContentsTableCoordinator: NSObject, NSTableViewDataSource, NS
     private var replacingRows = false
     private var titleWidths: [String: CGFloat] = [:]
     private var columnWidth: CGFloat = 0
+    private var completedReveal: UUID?
 
     func mount(_ table: NSTableView, in scroll: NativeFileScrollView) {
         self.table = table
@@ -29,11 +30,21 @@ final class ExploreContentsTableCoordinator: NSObject, NSTableViewDataSource, NS
             self.enabled != enabled
         contents = next
         self.enabled = enabled
-        if rowsChanged {
+        let target = next.reveal.flatMap { request -> Int? in
+            guard enabled, completedReveal != request.id else { return nil }
+            return next.rows.firstIndex { $0.id == request.item }
+        }
+        if !rowsChanged, presentationChanged {
+            table.enumerateAvailableRowViews { _, index in
+                guard let cell = table.view(atColumn: 0, row: index, makeIfNecessary: false) as? ExploreContentsCell else { return }
+                self.configure(cell, at: index, with: next)
+            }
+        }
+        if rowsChanged || target != nil {
             replacingRows = true
             let position = viewportChanged ? savedPosition(for: next) : scroll.retainedPosition
-            let returnRow = previous.flatMap { departedBranchRow(from: $0, in: next) }
-            table.reloadData()
+            let returnRow = target ?? previous.flatMap { departedBranchRow(from: $0, in: next) }
+            if rowsChanged { table.reloadData() }
             scroll.restore(to: position, revealingRow: returnRow, bottomClearance: scroll.contentInsets.bottom)
             if scroll.window != nil {
                 scroll.layoutSubtreeIfNeeded()
@@ -45,10 +56,10 @@ final class ExploreContentsTableCoordinator: NSObject, NSTableViewDataSource, NS
                 }
             }
             replacingRows = false
-        } else if presentationChanged {
-            table.enumerateAvailableRowViews { _, index in
-                guard let cell = table.view(atColumn: 0, row: index, makeIfNecessary: false) as? ExploreContentsCell else { return }
-                self.configure(cell, at: index, with: next)
+            if let target, let cell = table.view(atColumn: 0, row: target, makeIfNecessary: false) as? ExploreContentsCell,
+               cell.focusFromMap() {
+                completedReveal = next.reveal?.id
+                remember(scroll.retainedPosition)
             }
         }
     }
@@ -142,7 +153,8 @@ final class ExploreContentsTableCoordinator: NSObject, NSTableViewDataSource, NS
         let entry = contents.rows[index]
         let reading = contents.reading
         cell.configure(entry: entry, appearance: contents.appearance, hover: contents.store.exploreState.mapHover,
-                       enabled: enabled, open: { [weak self] in self?.open(entry, reading: reading) },
+                       enabled: enabled, outsideFilter: contents.outsideFilter == entry.id,
+                       open: { [weak self] in self?.open(entry, reading: reading) },
                        select: { [weak self] in self?.toggle(entry, reading: reading) ?? false })
     }
 
