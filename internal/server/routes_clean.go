@@ -139,6 +139,8 @@ func (s *Server) cleanRoutes() {
 
 func planError(err error) error {
 	switch {
+	case errors.Is(err, walk.ErrScanRootAccessDenied):
+		return coded(http.StatusConflict, "scan-location-access-denied", "Access to the reviewed location was denied.")
 	case errors.Is(err, walk.ErrScanRootChanged):
 		return pathError(err)
 	case errors.Is(err, app.ErrReviewSyncScope), errors.Is(err, app.ErrReviewDirectoryChanged):

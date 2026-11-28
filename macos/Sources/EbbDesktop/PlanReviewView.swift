@@ -394,7 +394,7 @@ struct PlanReviewView: View {
                         .disabled(busy || invalidReview || !store.supportsReviewLifecycle)
                         .help("Forget this review. Files and your selections stay unchanged.")
                 }
-                if !finished && searchIsPending && !readingKeptLocations {
+                if !finished && locationIssue == nil && searchIsPending && !readingKeptLocations {
                     Text("Checking hidden actions…").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                     clearItemSearch(requiredForConfirmation: false)
                 } else if canOfferConfirmation, let hidden = actions.actionsOutsideSearch(filter) {
@@ -415,7 +415,15 @@ struct PlanReviewView: View {
                         store.section = .duplicates
                         dismiss()
                     }.disabled(busy || store.working)
-                } else if let locationIssue, !locationIssue.isChecking, !finished {
+                } else if let locationIssue, !locationIssue.isChecking, !finished, !reviewExpired, !invalidReview {
+                    if !approvedElsewhere && store.canRecheckReviewLocation(for: plan, issue: locationIssue) {
+                        SavedLocationRetryButton(live: store.liveScan) {
+                            guard !busy, !store.working, plan.isUnexpired, store.reviewPlan?.id == plan.id,
+                                  store.canRecheckReviewLocation(for: plan, issue: locationIssue) else { return }
+                            store.recheckSavedLocation()
+                        }.disabled(busy || store.working || store.client == nil)
+                            .accessibilityIdentifier("review.location.recheck")
+                    }
                     Button("Choose location…") {
                         store.reviewLocationOwner = store.client
                         dismiss()
@@ -693,8 +701,9 @@ struct PlanReviewView: View {
                 if let outcome { showResult(outcome, from: client) }
                 else { finished = true }
             }
-        } catch PlanReviewError.location(let issue) where issue.isChecking {
-            // A check can start between the click and the store's next admission.
+        } catch PlanReviewError.location(let issue) {
+            // Location checks can start between the click and store admission.
+            if !issue.isChecking { confirmed = false }
         } catch EbbClientError.http(_, let message, let code) where code == "app-inspection-changed" || code == "app-inspection-expired" {
             confirmed = false
             appReviewRejection = message

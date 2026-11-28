@@ -10,6 +10,7 @@ enum PlanReviewError: LocalizedError {
         case .unsupported: "This engine cannot discard reviews. Reconnect with the updated ebb engine or let this review expire."
         case .unavailable: "This review is no longer available. Prepare a new review from your selection."
         case .duplicatePreviewChanged: "A copy changed. Search again in Duplicates before reviewing it."
+        case .location(let issue) where issue.failure == .accessDenied: issue.title + ". " + issue.cleanupRecoveryAdvice
         case .location(let issue): issue.title + ". " + (issue.recoveryAdvice ?? "Choose a location and prepare a new review.")
         }
     }

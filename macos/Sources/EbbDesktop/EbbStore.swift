@@ -718,6 +718,10 @@ final class EbbStore: ObservableObject {
             if let issue = reviewLocationIssue(for: plan, observedIssue: currentSavedLocationIssue) { throw PlanReviewError.location(issue) }
             outcome = try await client.executePlan(plan.id)
         } catch let failure as EbbClientError {
+            if case .http(409, _, let code) = failure, code == ScanLocationFailure.accessDenied.rawValue,
+               let issue = recordReviewAccessDenial(for: plan, on: client) {
+                throw PlanReviewError.location(issue)
+            }
             if case .http(_, _, let code) = failure, FolderDuplicateReviewIssue(rawValue: code ?? "") != nil, self.client === client {
                 folderDuplicateSearch.invalidate(reviewID: plan.id)
                 rejectPreparedReview(plan)

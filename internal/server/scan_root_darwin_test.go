@@ -1,12 +1,16 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/doguyilmaz/ebb/internal/app"
+	"github.com/doguyilmaz/ebb/internal/walk"
 )
 
 func TestStorageAccessDenialKeepsTheSavedScanAndRecoversTheSameRoot(t *testing.T) {
@@ -76,6 +80,68 @@ func TestStorageAccessDenialKeepsTheSavedScanAndRecoversTheSameRoot(t *testing.T
 	}
 	if last, err := c.app.Last(); err != nil || last.Meta.ID != previous.Meta.ID || c.app.ScanState().Running {
 		t.Fatalf("permission failure or recovery changed the last scan: %v", err)
+	}
+}
+
+func TestOpenReviewKeepsItsTargetsWhenScanAccessIsDenied(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can read directories regardless of their mode")
+	}
+	c, root := scanned(t)
+	t.Cleanup(func() { <-c.app.BeginShutdown() })
+	root, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity, err := walk.CaptureScanRootIdentity(context.Background(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.app.Scan(context.Background(), app.ScanOptions{Root: root, ExpectedRootIdentity: identity, Full: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(root, "a/note.txt")
+	request, _ := json.Marshal(map[string]any{"source": "ui", "paths": []string{target}})
+	code, plan := c.post("/api/v1/plans", "", true, string(request))
+	if code != 200 || plan["approved"] != false {
+		t.Fatalf("expected an unapproved review: %d %+v", code, plan)
+	}
+	review := "/api/v1/plans/" + plan["id"].(string)
+	deny := func() {
+		t.Helper()
+		if err := os.Chmod(root, 0111); err != nil {
+			t.Fatal(err)
+		}
+	}
+	restore := func() {
+		t.Helper()
+		if err := os.Chmod(root, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(restore)
+	deny()
+	if code, response := c.post(review+"/approve", "", true, ""); code != 409 || response["code"] != "scan-location-access-denied" {
+		t.Fatalf("failed approval lost its permission diagnosis: %d %+v", code, response)
+	}
+	persisted, err := c.app.GetPlan(plan["id"].(string))
+	if err != nil || persisted.Approved || len(persisted.Items) != 1 || persisted.Items[0].Path != target {
+		t.Fatalf("refusal changed the pending review: %+v %v", persisted, err)
+	}
+	restore()
+	if code, response := c.post(review+"/approve", "", true, ""); code != 200 || response["approved"] != true {
+		t.Fatalf("approval after read access returned failed: %d %+v", code, response)
+	}
+	deny()
+	if code, response := c.post(review+"/execute", "", true, ""); code != 409 || response["code"] != "scan-location-access-denied" {
+		t.Fatalf("execution after permission loss reported %d %+v", code, response)
+	}
+	restore()
+	if data, err := os.ReadFile(target); err != nil || len(data) != 100 {
+		t.Fatalf("permission refusal changed the file: %d bytes, %v", len(data), err)
+	}
+	if operations, err := c.app.Ops(10); err != nil || len(operations) != 0 {
+		t.Fatalf("permission refusal recorded operations: %+v %v", operations, err)
 	}
 }
 

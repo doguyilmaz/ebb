@@ -28,6 +28,53 @@ struct BoundScanCommandTests {
         await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
     }
 
+    @Test(arguments: ["approve", "execute"])
+    func permissionRefusalPausesTheSameReviewUntilReadableProofReturns(_ endpoint: String) async throws {
+        try await fixture { store, _, token in
+            let transport = ReviewFixtureTransport.shared
+            let saved = try #require(store.status?.last)
+            let identity = try #require(saved.rootIdentity)
+            let plan = Plan(id: "owned-bound-review", created: "", expires: "2100-01-01T00:00:00Z", source: "ui",
+                            items: [.init(path: saved.root + "/preview.bin", safety: "caution", action: .init(kind: "trash"))],
+                            needsApproval: true, scanLocation: .init(path: saved.root, identity: identity))
+            await transport.register(token, reviews: [PendingReview(plan: plan)])
+            await transport.respondWith(token, method: "POST", path: "/plans/\(plan.id)/\(endpoint)", status: 409,
+                data: Data(#"{"code":"scan-location-access-denied","error":"Owned fixture denied access"}"#.utf8))
+            store.engineCapabilities.insert("bound-scan-root-v1")
+            store.reviewPlan = plan
+            let denied = SavedLocationIssue.diagnosed(saved.root, .accessDenied)
+            for _ in 0..<2 {
+                do {
+                    _ = try await store.execute(plan, approveOnly: false)
+                    Issue.record("Performed a review while its saved folder was unreadable")
+                } catch PlanReviewError.location(let issue) {
+                    #expect(issue == denied)
+                }
+            }
+            #expect(await transport.writes(token) == (endpoint == "approve" ? ["approve"] : ["approve", "execute"]))
+            #expect(store.reviewPlan == plan && store.status?.last == saved)
+            #expect(store.canRecheckReviewLocation(for: plan, issue: denied))
+
+            for readable in [false, true] {
+                var response: [String: Any] = ["path": saved.root, "identity": identity]
+                if readable { response["readable"] = true }
+                await transport.respondWith(token, method: "POST", path: "/storage/selection",
+                    data: try JSONSerialization.data(withJSONObject: response))
+                store.recheckSavedLocation()
+                await (try #require(store.savedLocationCheck)).value
+                #expect(store.currentSavedLocationIssue == (readable ? nil : denied))
+                #expect(store.reviewPlan == plan && store.status?.last == saved)
+            }
+            let checks = await transport.requests(token).filter { $0.path == "/api/v1/storage/selection" }
+            #expect(checks.count == 2)
+            for check in checks {
+                let body = try #require(JSONSerialization.jsonObject(with: check.body) as? [String: Any])
+                #expect(body["expectedRootIdentity"] as? String == identity)
+                #expect(body["requireReadable"] as? Bool == true)
+            }
+        }
+    }
+
     @Test func boundScansAndRescansUseOnlyTheDedicatedRouteWithTheChosenIdentity() async throws {
         for (supplied, supportsChanges) in [(false, false), (true, false), (false, true), (true, true)] {
             try await fixture { store, _, token in

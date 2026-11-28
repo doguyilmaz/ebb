@@ -6,6 +6,49 @@ import XCTest
 
 @MainActor
 final class PlanReviewSearchTests: XCTestCase {
+    func testOpenReviewKeepsItsGeometryWhileCheckingTheOriginalLocation() throws {
+        let root = "/Studio"
+        let identity = "original"
+        let plan = Plan(id: "open-bound-review", created: "", expires: "2100-01-01T00:00:00Z", source: "ui",
+                        items: [.init(path: root + "/Preview.bin", safety: "caution", action: .init(kind: "trash"))],
+                        bytes: 4096, needsApproval: true, scanLocation: .init(path: root, identity: identity))
+        for scheme in [ColorScheme.light, .dark] {
+            let store = EbbStore()
+            store.connection = .ready(try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: "owned-review-layout"))
+            store.engineCapabilities.formUnion(["bound-scan-root-v1", "review-lifecycle-v1"])
+            store.status = Status(version: "0.8.593", scan: .init(running: false),
+                last: .init(id: "owned", time: "", root: root, rootIdentity: identity), defaultRoot: root,
+                fullDiskAccess: true, access: .init(kind: "app"), askAvailable: false, sandboxed: true)
+            store.reviewPlan = plan
+            let (host, window) = AppLibraryFixture.mount(
+                PlanReviewView(store: store, plan: plan, approveOnly: false).environment(\.colorScheme, scheme),
+                size: CGSize(width: 820, height: 450), appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let labels = ["Preview.bin", "Check connection", "Checking", "Choose location", "Move 1 item to Trash"]
+            let initial = try RenderedViewText.frames(in: host, labels: labels)
+            let initialItem = try XCTUnwrap(initial["Preview.bin"])
+            let initialConfirm = try XCTUnwrap(initial["Move 1 item to Trash"])
+            for phase in ["denied", "checking", "replaced", "ready"] {
+                store.liveScan.savedLocationIssue = switch phase {
+                case "denied", "checking": .diagnosed(root, .accessDenied)
+                case "replaced": .changed(root)
+                default: nil
+                }
+                store.liveScan.checkingSavedLocation = phase == "checking"
+                host.layoutSubtreeIfNeeded()
+                let frames = try RenderedViewText.frames(in: host, labels: labels)
+                XCTAssertEqual(try XCTUnwrap(frames["Preview.bin"]).midY, initialItem.midY, accuracy: 2)
+                XCTAssertEqual(try XCTUnwrap(frames["Move 1 item to Trash"]).midY, initialConfirm.midY, accuracy: 2)
+                XCTAssertEqual(frames["Check connection"] != nil, phase == "denied", phase)
+                if phase == "checking" { XCTAssertNotNil(frames["Checking"]) }
+                if phase == "denied" || phase == "replaced" {
+                    XCTAssertLessThan(try XCTUnwrap(frames["Choose location"]).maxX,
+                                      try XCTUnwrap(frames["Move 1 item to Trash"]).minX)
+                }
+            }
+        }
+    }
+
     func testFindsRecordedPathsAndTitlesWithoutMergingSameNamedItems() {
         let items = [
             PlanItem(path: "/Studio/North/Résumé.pdf", safety: "caution", action: .init(kind: "trash")),

@@ -41,6 +41,18 @@ extension EbbStore {
         return (checking ?? liveScan.checkingSavedLocation) ? .checking(saved.root) : nil
     }
 
+    func canRecheckReviewLocation(for plan: Plan, issue: SavedLocationIssue) -> Bool {
+        plan.folderLocation == nil && plan.scanLocation != nil && issue.canRecheck && currentSavedLocationIssue == issue &&
+            reviewLocationIssue(for: plan, observedIssue: issue) == issue && engineCapabilities.contains("bound-scan-root-v1")
+    }
+
+    func recordReviewAccessDenial(for plan: Plan, on owner: EbbClient) -> SavedLocationIssue? {
+        guard client === owner, let saved = status?.last, let source = plan.scanLocation,
+              saved.root == source.path, saved.rootIdentity == source.identity else { return nil }
+        markSavedLocationUnavailable(saved, failure: .accessDenied)
+        return currentSavedLocationIssue
+    }
+
     func finishReviewDismissal() {
         let owner = reviewLocationOwner
         reviewLocationOwner = nil

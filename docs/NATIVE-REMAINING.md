@@ -586,6 +586,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 1. UI and UX — open
 
+- [x] Build 840 keeps the same file review open after a denied confirmation, checks the original directory from its footer, and requires acknowledgement again. The signed light and dark replays keep the exact target, saved snapshot and same-name neighbor unchanged. [Comparison and verification](qa/native-open-review-location-840.md).
+
 - [x] Build 839 verifies a saved folder from the Clean up selection footer. The native replay recovers the checked file and its inspector, then verifies the exact Trash review, scoped receipt and Put back in both appearances. Rules without an explanation keep the recorded location and action visible without an empty explanation section. [Signed comparison and verification](qa/native-cleanup-location-recovery-839.md).
 
 - [x] Build 834 starts a live Apps review with only the verified installation selected. Separate application and related-file measures, shared selectors and named file presets distinguish the available choices from the current Trash scope. Signed replays verify the one-path default, explicit three-path routine-data choice, recheck continuity and an excluded preference file belonging to another installation. [Verification and light/dark comparison](qa/native-app-removal-default-834.md).
