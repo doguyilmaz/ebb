@@ -72,7 +72,7 @@ func (r *bulkReader) takeScratch() *scratch {
 		return sc
 	}
 	r.scratchMu.Unlock()
-	return &scratch{attr: make([]byte, attrBufSize), names: make([]byte, attrBufSize), out: make([]C.ebb_entry, maxEntries)}
+	return newDirectoryScratch(attrBufSize)
 }
 
 func (r *bulkReader) putScratch(sc *scratch) {

@@ -70,7 +70,7 @@ func checkCleanupDirectory(ctx context.Context, path string, device, inode uint6
 			return &os.PathError{Op: "check folder", Path: file.Name(), Err: ErrCleanupDirectorySynced}
 		}
 		if buffers == nil {
-			buffers = newDirectoryScratch()
+			buffers = newDirectoryScratch(attrBufSize)
 		}
 		if err := visit(ctx, file, buffers, false, func(name []byte, entry DirectoryEntry) error {
 			if entry.Err != nil {

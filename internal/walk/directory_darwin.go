@@ -18,6 +18,8 @@ import (
 
 var preventMaterialization = disableMaterialization
 
+const smallDirectoryBuffer = 64 << 10
+
 func disableMaterialization() error {
 	if code := C.ebb_prevent_materialization(); code != 0 {
 		return fmt.Errorf("verify automatic cloud downloads are disabled: %w", syscall.Errno(code))
@@ -39,30 +41,36 @@ func visitBoundDirectory(ctx context.Context, root *boundScanRoot, relative stri
 	if uint64(st.Dev) != root.device || st.Flags&sfDataless != 0 {
 		return ErrScanRootChanged
 	}
-	return visitDirectory(ctx, nil, f, visit)
+	return readDirectoryEntries(ctx, f, st.Size, visit)
 }
 
-func visitDirectory(ctx context.Context, unbound *os.Root, f *os.File, visit func(DirectoryEntry) error) error {
-	// A bound caller has already checked the opened descriptor.
-	if unbound != nil {
-		var info syscall.Stat_t
-		if err := syscall.Fstat(int(f.Fd()), &info); err != nil {
-			return err
-		}
-		if info.Flags&sfDataless != 0 {
-			return ErrStorageMetadataUnavailable
-		}
+func visitDirectory(ctx context.Context, _ *os.Root, f *os.File, visit func(DirectoryEntry) error) error {
+	var info syscall.Stat_t
+	if err := syscall.Fstat(int(f.Fd()), &info); err != nil {
+		return err
 	}
-	// A per-request fixed scratch avoids retaining one entire directory and
-	// bounds memory even when clients browse different folders concurrently.
-	return visitDirectoryMetadata(ctx, f, newDirectoryScratch(), true, func(name []byte, entry DirectoryEntry) error {
+	if info.Flags&sfDataless != 0 {
+		return ErrStorageMetadataUnavailable
+	}
+	return readDirectoryEntries(ctx, f, info.Size, visit)
+}
+
+func readDirectoryEntries(ctx context.Context, f *os.File, directorySize int64, visit func(DirectoryEntry) error) error {
+	// Directory size is only a hint. A filesystem that reports no size
+	// keeps the full buffer, and each read still continues through EOF.
+	size := attrBufSize
+	if directorySize > 0 && directorySize <= 4<<10 {
+		size = smallDirectoryBuffer
+	}
+	return visitDirectoryMetadata(ctx, f, newDirectoryScratch(size), true, func(name []byte, entry DirectoryEntry) error {
 		entry.Name = string(name)
 		return visit(entry)
 	})
 }
 
-func newDirectoryScratch() *scratch {
-	return &scratch{attr: make([]byte, attrBufSize), names: make([]byte, attrBufSize), out: make([]C.ebb_entry, maxEntries)}
+func newDirectoryScratch(size int) *scratch {
+	// Reserve the same output slots per attribute byte at either batch size.
+	return &scratch{attr: make([]byte, size), names: make([]byte, size), out: make([]C.ebb_entry, size*maxEntries/attrBufSize)}
 }
 
 // Name bytes are borrowed for the duration of the callback.
@@ -77,8 +85,7 @@ func visitDirectoryMetadata(ctx context.Context, f *os.File, sc *scratch, readCl
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		var used C.size_t
-		n := C.ebb_bulk(C.int(f.Fd()), (*C.char)(unsafe.Pointer(&sc.attr[0])), C.size_t(len(sc.attr)), &sc.out[0], C.int(len(sc.out)), (*C.char)(unsafe.Pointer(&sc.names[0])), C.size_t(len(sc.names)), &used, wantClone)
+		n := C.ebb_bulk(C.int(f.Fd()), (*C.char)(unsafe.Pointer(&sc.attr[0])), C.size_t(len(sc.attr)), &sc.out[0], C.int(len(sc.out)), (*C.char)(unsafe.Pointer(&sc.names[0])), C.size_t(len(sc.names)), &sc.used, wantClone)
 		if n == -C.int(syscall.EINVAL) && wantClone == 1 {
 			wantClone = 0
 			continue
@@ -106,6 +113,11 @@ func visitDirectoryMetadata(ctx context.Context, f *os.File, sc *scratch, readCl
 			if err := visit(name, e); err != nil {
 				return err
 			}
+		}
+		// Some filesystems underreport directory size. If a small batch
+		// already holds many entries or long names, widen subsequent reads.
+		if len(sc.attr) == smallDirectoryBuffer && (n >= 256 || sc.used >= smallDirectoryBuffer/2) {
+			sc = newDirectoryScratch(attrBufSize)
 		}
 	}
 }

@@ -805,6 +805,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 857 reduces scratch allocation for small live folder reads and retains large batches for wide folders. Seven signed bound-scan pairs verify all 12,032 file entries and equal ranked results. Small-folder median helper CPU moves from 1.74 to 1.22 ms per request. The unfiltered wide medians are similar, and the filtered wide ranges overlap. [Measurements and scope](qa/native-directory-buffers-857.md).
+
 - [x] Build 849 releases pending directory jobs on Stop and waits for active readers to close. Seven signed APFS pairs with 60,000 folders lower median observed Stop time from 48.19 to 26.88 ms and helper CPU from 103.70 to 18.39 ms. The previous scan files are preserved and full retry fingerprints match. Full-scan time varies with run order. [Measurements, correctness and remaining scope](qa/native-scan-stop-849.md).
 
 - [x] Build 833 shares the verified saved-root map between Storage and Browse. The pointer-only signed comparison records one material change on first Browse entry, down from two. The last material frame arrives 43.1 ms earlier in the median. Tests cover wrong-root rejection, held child reads and a fresh tree after scan invalidation. [Paired startup, navigation and resource measurements](qa/native-shared-root-map-833.md).

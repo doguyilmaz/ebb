@@ -85,18 +85,27 @@ func TestVisitDirectoryStreamsBatchesAndCancels(t *testing.T) {
 		}
 		f.Close()
 	}
-	count := 0
+	seen := make(map[string]struct{}, 9000)
 	if err := VisitDirectory(context.Background(), root, ".", func(e DirectoryEntry) error {
 		if e.Err != nil {
 			t.Fatal(e.Err)
 		}
-		count++
+		if _, duplicate := seen[e.Name]; duplicate {
+			t.Fatalf("duplicate entry %q", e.Name)
+		}
+		seen[e.Name] = struct{}{}
 		return nil
-	}); err != nil || count != 9000 {
-		t.Fatalf("%d entries: %v", count, err)
+	}); err != nil || len(seen) != 9000 {
+		t.Fatalf("%d distinct entries: %v", len(seen), err)
+	}
+	for i := range 9000 {
+		name := fmt.Sprintf("entry-%05d", i)
+		if _, ok := seen[name]; !ok {
+			t.Fatalf("missing %q", name)
+		}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	count = 0
+	count := 0
 	err := VisitDirectory(ctx, root, ".", func(DirectoryEntry) error {
 		count++
 		if count == 150 {
