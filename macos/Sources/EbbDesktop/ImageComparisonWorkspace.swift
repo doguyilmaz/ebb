@@ -14,6 +14,8 @@ struct ImageComparisonWorkspace: View {
     @StateObject private var pdfPreview = PDFComparisonPreviewState()
     @State private var pageRetry = 0
     @State private var showsPhotoWipe = false
+    @State private var sendsFocusToDivider = false
+    @FocusState private var overlayFocused: Bool
     private struct PDFLoad: Equatable {
         let request: PDFComparisonPreviewRequest?
         let retry: Int
@@ -108,7 +110,10 @@ struct ImageComparisonWorkspace: View {
                         .overlay {
                             if let photoWipe {
                                 PhotoWipeComparison(request: photoWipe, available: canLoad, root: result.summary.root,
-                                    showLocation: { path, role in location = .init(path: path, title: role + " file") }, load: owner.loadPhotoPair)
+                                    showLocation: { path, role in location = .init(path: path, title: role + " file") },
+                                    exit: closePhotoWipe,
+                                    takeDividerFocus: sendsFocusToDivider && overlayFocused ? { sendsFocusToDivider = false } : nil,
+                                    load: owner.loadPhotoPair)
                                     .id(photoWipe)
                             }
                         }
@@ -121,7 +126,7 @@ struct ImageComparisonWorkspace: View {
             DuplicateLocationSheet(selection: value) { location = nil }
         }.onExitCommand {
             if location != nil { location = nil }
-            else if showsPhotoWipe { showsPhotoWipe = false }
+            else if showsPhotoWipe { closePhotoWipe() }
             else { choices.expanded = false }
         }
             .onChange(of: candidate) { incoming in
@@ -158,6 +163,7 @@ struct ImageComparisonWorkspace: View {
 
     private func photoWipeButton(available: Bool) -> some View {
         Button {
+            sendsFocusToDivider = !showsPhotoWipe && overlayFocused
             showsPhotoWipe.toggle()
         } label: {
             Label("Overlay", systemImage: "rectangle.split.2x1")
@@ -167,11 +173,18 @@ struct ImageComparisonWorkspace: View {
                 .background(showsPhotoWipe ? EbbTheme.selected : Color.clear, in: RoundedRectangle(cornerRadius: 6))
         }.buttonStyle(.borderless)
             .fixedSize()
+            .focused($overlayFocused)
             .disabled(!showsPhotoWipe && !available)
             .accessibilityLabel(showsPhotoWipe ? "Return to side-by-side photos" : "Compare photos with a divider")
             .accessibilityValue(showsPhotoWipe ? "On" : "Off")
             .accessibilityIdentifier("duplicates.photo-wipe")
-            .help(showsPhotoWipe ? "Return to side by side" : "Drag a divider to compare photos in one frame")
+            .help(showsPhotoWipe ? "Return to side by side · Esc" : "Drag a divider to compare photos in one frame")
+    }
+
+    private func closePhotoWipe() {
+        sendsFocusToDivider = false
+        showsPhotoWipe = false
+        overlayFocused = true
     }
     private func pageControls(count: Int, showing shownPage: Int, largestChange: Int?) -> some View {
         HStack(spacing: 8) {

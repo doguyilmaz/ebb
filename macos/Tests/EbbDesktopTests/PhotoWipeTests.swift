@@ -6,6 +6,40 @@ import XCTest
 
 @MainActor
 final class PhotoWipeTests: XCTestCase {
+    func testReadyDividerFocusAcceptsArrowAndBoundaryKeys() async throws {
+        let time = "2026-11-27T10:00:00Z"
+        let request = PhotoWipeRequest(resultID: "keyboard",
+            reference: ImageSearchLayoutFixture.preview("/SampleDisk/North/Coast.png", index: 0, time: time),
+            candidate: ImageSearchLayoutFixture.preview("/SampleDisk/South/Coast.png", index: 2, time: time))
+        let pair = try [0, 2].map { index in
+            let image = try ImageSearchLayoutFixture.image(index)
+            let bitmap = try XCTUnwrap(image.representations.first as? NSBitmapImageRep)
+            return DuplicatePreview(image: try XCTUnwrap(bitmap.cgImage), detail: "512 × 384")
+        }
+        let (host, window) = AppLibraryFixture.mount(PhotoWipeComparison(request: request, available: true) { _ in pair },
+            size: CGSize(width: 630, height: 476))
+        defer { window.contentView = nil }
+        var canvas: PhotoWipeCanvasView?
+        for _ in 0..<50 where canvas == nil {
+            try await Task.sleep(for: .milliseconds(10))
+            host.layoutSubtreeIfNeeded()
+            canvas = AppLibraryFixture.views(host).compactMap { $0 as? PhotoWipeCanvasView }.first
+        }
+        let view = try XCTUnwrap(canvas)
+        let slider = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSSlider }.first)
+        XCTAssertTrue(window.makeFirstResponder(slider))
+        XCTAssertTrue(window.firstResponder === slider)
+        for (keyCode, chars, fraction) in [(124, "\u{f703}", 0.55), (123, "\u{f702}", 0.5), (115, "\u{f729}", 0), (119, "\u{f72b}", 1)] {
+            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: chars, charactersIgnoringModifiers: chars,
+                isARepeat: false, keyCode: UInt16(keyCode)))
+            window.firstResponder?.keyDown(with: event)
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(slider.doubleValue, fraction, accuracy: 0.001)
+            XCTAssertEqual(view.fraction, fraction, accuracy: 0.001)
+        }
+    }
+
     func testPairReplacesLoadingInPlaceAndCanBeDraggedInBothAppearances() async throws {
         let time = "2026-11-27T10:00:00Z"
         let common = "/SampleDisk/Client Archive for Coastal Documentary"

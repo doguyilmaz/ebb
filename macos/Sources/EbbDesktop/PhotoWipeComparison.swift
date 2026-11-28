@@ -13,6 +13,8 @@ struct PhotoWipeComparison: View {
     let available: Bool
     var root = "/"
     var showLocation: ((String, String) -> Void)? = nil
+    var exit: (() -> Void)? = nil
+    var takeDividerFocus: (() -> Void)? = nil
     let load: (PhotoWipeRequest) async throws -> [DuplicatePreview]
 
     private struct LoadID: Equatable {
@@ -44,10 +46,8 @@ struct PhotoWipeComparison: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12))
             HStack(spacing: 12) {
                 Text("Divider").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
-                Slider(value: $fraction, in: 0...1).labelsHidden().tint(EbbTheme.tide)
-                    .accessibilityLabel("Photo comparison divider")
-                    .accessibilityValue("Reference share " + fraction.formatted(.percent))
-                    .disabled(!canMove)
+                PhotoDividerSlider(fraction: $fraction, available: canMove, exit: exit, takeFocus: takeDividerFocus)
+                    .frame(minWidth: 0, maxWidth: .infinity)
                 Text("Reference \(fraction.formatted(.percent))").font(EbbTheme.caption).monospacedDigit()
                     .foregroundStyle(EbbTheme.secondary).frame(width: 106, alignment: .trailing)
                     .accessibilityHidden(true)
