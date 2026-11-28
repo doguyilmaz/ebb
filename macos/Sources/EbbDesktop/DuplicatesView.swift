@@ -9,11 +9,9 @@ struct DuplicatesView: View {
                 HStack {
                     Text("Duplicates").font(EbbTheme.title)
                     Spacer(minLength: 16)
-                    Picker("Comparison kind", selection: $store.duplicateMode) {
-                        ForEach(DuplicateMode.allCases, id: \.self) { mode in
-                            Text(mode.title).tag(mode)
-                        }
-                    }.pickerStyle(.segmented).labelsHidden().frame(width: 366)
+                    EbbSegmentedControl(label: "Comparison kind", selection: $store.duplicateMode,
+                                        options: DuplicateMode.allCases, title: \.title)
+                        .frame(width: 366)
                 }.frame(height: 32)
                 Text(store.duplicateMode.detail)
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1)

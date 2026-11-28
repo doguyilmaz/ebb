@@ -24,11 +24,10 @@ struct DuplicateSearchTarget: View {
                     .buttonStyle(.borderless).accessibilityLabel("Clear selected file").help("Search all duplicates instead")
             } else {
                 Text("At least").font(.system(size: 12, weight: .medium)).foregroundStyle(EbbTheme.secondary).fixedSize()
-                Picker("Minimum size", selection: $minimum) {
-                    ForEach(DuplicateSearchSelection.minimumOptions, id: \.self) { size in
-                        Text(size == 1 ? "1 MiB" : "\(size) MB").tag(size)
-                    }
-                }.labelsHidden().pickerStyle(.segmented).frame(width: 180)
+                EbbSegmentedControl(label: "Minimum size", selection: $minimum,
+                                    options: DuplicateSearchSelection.minimumOptions, compact: true) { size in
+                    size == 1 ? "1 MiB" : "\(size) MB"
+                }.frame(width: 180)
             }
         }.font(.system(size: 13)).frame(maxWidth: reference == nil ? nil : 365, alignment: .leading)
             .disabled(store.duplicateContextRoot == nil || store.working || choices.choosingFolder || choices.independentFolderDisconnected)

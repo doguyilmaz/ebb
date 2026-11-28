@@ -20,9 +20,8 @@ struct DuplicateResultControls: View {
     }
 
     private var category: some View {
-        Picker("File type", selection: $choices.category) {
-            ForEach(DuplicateFileCategory.allCases) { Text($0.title).tag($0) }
-        }.pickerStyle(.segmented).labelsHidden()
+        EbbSegmentedControl(label: "File type", selection: $choices.category,
+                            options: DuplicateFileCategory.allCases, compact: true, title: \.title)
             .help("Filter by filename type. Every copy of a matching file stays available; identical files can have different extensions.")
     }
     private var ordering: some View {

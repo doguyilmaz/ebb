@@ -786,6 +786,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 824 replaces three Duplicates selectors and removes the measured cumulative AppKit segmented-control teardown roots on both fixed-pair preview routes. Signed keyboard and pointer replays cover both appearances. A separate 823 control confirms that the variable late physical-footprint rise can occur without Accessibility queries when switching copies. Wider Accessibility teardown and the multi-MiB footprint variation remain open. [Measurements and limits](qa/native-duplicate-preview-lifetime-823.md).
+
 - [x] Build 823 keeps normal and gentle disk scheduling on the scanner worker threads. A Darwin fixture reproduces the earlier process-wide change during and after scanning. The new scope preserves the process policy and the exact saved trees. Signed selected-location scans report elapsed time, CPU and memory across both modes. Reader count and alternate open-wrapper experiments are recorded. [Measurements and limits](qa/native-scan-worker-policy-823.md).
 
 - [x] Build 822 has paired empty and saved startup, three 55,032-file scan layouts, verified exact review and restoration, wide Browse capture, repeated photo preview and menu-bar idle measurements. Pixel deltas show one substantial sample for each folder transition in the diagnostic and a later 1/255 signature tail. The dense scan profiles concentrate CPU under the directory-opening call. Two 822 preview runs show post-warmup footprint growth that still needs allocation attribution. [Release baseline and limits](qa/native-release-performance-822.md).
