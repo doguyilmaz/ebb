@@ -209,18 +209,24 @@ final class PlanReviewSearchTests: XCTestCase {
             let field = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSSearchField }.first)
             let action = try XCTUnwrap(field.action)
             let controls = ["File and location", "Run 13 actions", "Review later"]
-            let before = try RenderedViewText.frames(in: host, labels: controls + ["14 items in review", firstTitle])
+            let trashEstimate = "\(DiskFormat.bytes(12 * 4096)) estimated"
+            let singleEstimate = "\(DiskFormat.bytes(4096)) estimated"
+            let before = try RenderedViewText.frames(in: host, labels: controls + ["14 items in review", firstTitle, "12 items", trashEstimate])
             XCTAssertNotNil(before["14 items in review"])
             XCTAssertNotNil(before[firstTitle])
+            XCTAssertNotNil(before["12 items"])
+            XCTAssertNotNil(before[trashEstimate])
 
             field.stringValue = "Render Cache"
             XCTAssertTrue(NSApp.sendAction(action, to: field.target, from: field))
             host.layoutSubtreeIfNeeded()
             let shown = "remain in this review"
-            let filtered = try RenderedViewText.frames(in: host, labels: controls + [shown, "Proxy-Target.mov", "Delete permanently", firstTitle, "Show all to continue"])
+            let filtered = try RenderedViewText.frames(in: host, labels: controls + [shown, "Proxy-Target.mov", "Delete permanently", firstTitle, "Show all to continue", singleEstimate, trashEstimate])
             XCTAssertNotNil(filtered[shown])
             XCTAssertNotNil(filtered["Proxy-Target.mov"])
             XCTAssertNotNil(filtered["Delete permanently"])
+            XCTAssertNotNil(filtered[singleEstimate])
+            XCTAssertNil(filtered[trashEstimate])
             XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: ["12 actions outside search"])["12 actions outside search"])
             XCTAssertNil(filtered[firstTitle])
             XCTAssertNil(filtered["Show all to continue"], "The permanent action is already shown")
@@ -234,6 +240,9 @@ final class PlanReviewSearchTests: XCTestCase {
             field.stringValue = "Opening Shot"
             XCTAssertTrue(NSApp.sendAction(action, to: field.target, from: field))
             host.layoutSubtreeIfNeeded()
+            let visibleSize = try RenderedViewText.frames(in: host, labels: [singleEstimate, trashEstimate])
+            XCTAssertNotNil(visibleSize[singleEstimate])
+            XCTAssertNil(visibleSize[trashEstimate])
             let footer = CGRect(x: 0, y: host.isFlipped ? 566 : 0, width: 820, height: 74)
             let scope = try RenderedViewText.frames(in: host, labels: ["12 hidden", "1 permanent deletion", "Run 13 actions", "Show all to continue"], region: footer)
             XCTAssertNotNil(scope["12 hidden"])

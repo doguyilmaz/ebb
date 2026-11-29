@@ -23,6 +23,30 @@ final class PlanActionSummaryTests: XCTestCase {
         XCTAssertEqual(summary.itemIndices, [.trash: [0], .permanent: [1, 2], .tool: [4], .other: [6], .kept: [3, 5]])
     }
 
+    func testEstimatedSizesFollowTheVisibleGroupAndExcludeKeptAndToolItems() throws {
+        let items = [
+            PlanItem(path: "/North/Preview.bin", bytes: 1024, safety: "caution", action: .init(kind: "trash")),
+            PlanItem(path: "/South/Preview.bin", bytes: 2048, safety: "caution", action: .init(kind: "trash")),
+            PlanItem(path: "/North/Cache", bytes: 0, safety: "regenerable", action: .init(kind: "delete")),
+            PlanItem(path: "/South/.Trash", bytes: 4096, safety: "caution", action: .init(kind: "empty-trash")),
+            PlanItem(path: "/North/Protected", bytes: 8192, safety: "caution", action: .init(kind: "delete"), blocked: "Protected"),
+            PlanItem(path: "/North/Tool", bytes: 16384, safety: "caution", action: .init(kind: "command")),
+        ]
+        let plan = Plan(id: "fixture", created: "", expires: "", source: "ui", items: items)
+        let summary = PlanActionSummary(plan: plan)
+        XCTAssertEqual(summary.groupSizes[.trash], 3072)
+        XCTAssertEqual(summary.groupSizes[.permanent], 4096)
+        XCTAssertNil(summary.groupSizes[.tool])
+        XCTAssertNil(summary.groupSizes[.kept])
+
+        let north = try XCTUnwrap(PlanReviewFilter(query: "/North/", items: items))
+        XCTAssertEqual(north.groupSizes[.trash], 1024)
+        XCTAssertEqual(north.groupSizes[.permanent], 0)
+        XCTAssertNil(north.groupSizes[.kept])
+        XCTAssertNil(north.groupSizes[.tool])
+        XCTAssertTrue(summary.actionsOutsideSearch(north)?.blocksConfirmation == true)
+    }
+
     func testResultCountsTrashOnlyWithACompletedTrashOperation() {
         let result = PlanResult(planId: "fixture", freed: 60, done: 2, refused: 1, failed: 1, manual: 1, unprocessed: 1, ops: [
             Operation(id: "trash", planId: "fixture", path: "/owned/installer.dmg", action: "trash", time: "", bytes: 50, result: "done"),

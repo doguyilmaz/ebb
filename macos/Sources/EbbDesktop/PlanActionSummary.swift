@@ -51,6 +51,7 @@ struct PlanActionSummary {
     let runnableCount: Int
     let tallies: [PlanReviewTally]
     let itemIndices: [PlanReviewAction: [Int]]
+    let groupSizes: PlanReviewGroupSizes
     let uniformSafety: String?
     private let deleteCount: Int
     private let kinds: Set<String>
@@ -72,16 +73,19 @@ struct PlanActionSummary {
     init(plan: Plan) {
         var kinds: Set<String> = []
         var itemIndices: [PlanReviewAction: [Int]] = [:]
+        var groupSizes = PlanReviewGroupSizes()
         var deleteCount = 0
         for (index, item) in plan.items.enumerated() {
             let action = PlanReviewAction(item: item)
             itemIndices[action, default: []].append(index)
+            groupSizes.add(item.bytes, for: action)
             if action != .kept {
                 kinds.insert(item.action.kind)
                 if item.action.kind == "delete" { deleteCount += 1 }
             }
         }
         self.itemIndices = itemIndices
+        self.groupSizes = groupSizes
         self.kinds = kinds
         self.deleteCount = deleteCount
         runnableCount = plan.items.count - (itemIndices[.kept]?.count ?? 0)

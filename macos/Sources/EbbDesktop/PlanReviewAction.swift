@@ -35,3 +35,15 @@ enum PlanReviewAction: String, CaseIterable, Sendable {
         }
     }
 }
+
+struct PlanReviewGroupSizes: Sendable {
+    private var values: [PlanReviewAction: UInt64] = [:]
+
+    subscript(action: PlanReviewAction) -> UInt64? { values[action] }
+
+    mutating func add(_ bytes: UInt64, for action: PlanReviewAction) {
+        guard action == .trash || action == .permanent else { return }
+        let (total, overflow) = values[action, default: 0].addingReportingOverflow(bytes)
+        values[action] = overflow ? .max : total
+    }
+}

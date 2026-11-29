@@ -505,6 +505,7 @@ struct PlanReviewView: View {
                         Text("No matching files or locations").foregroundStyle(EbbTheme.secondary).padding(.vertical, 16)
                     } else if groupsActions {
                         let groups = filter?.groups ?? actions.itemIndices
+                        let sizes = filter?.groupSizes ?? actions.groupSizes
                         ForEach(PlanReviewAction.allCases, id: \.self) { action in
                             if let indices = groups[action] {
                                 Section {
@@ -512,7 +513,7 @@ struct PlanReviewView: View {
                                         itemRow(index, showsSafety: actions.uniformSafety == nil)
                                     }
                                 } header: {
-                                    actionHeading(action).id(action)
+                                    actionHeading(action, count: indices.count, bytes: sizes[action], filtered: filter != nil).id(action)
                                 }
                             }
                         }
@@ -595,13 +596,21 @@ struct PlanReviewView: View {
         }.padding(.horizontal, 24)
     }
 
-    private func actionHeading(_ action: PlanReviewAction) -> some View {
-        Text(action.title).font(EbbTheme.caption.weight(.semibold))
-            .foregroundStyle(action.tone == .caution ? EbbTheme.warning : EbbTheme.secondary)
-            .accessibilityAddTraits(.isHeader)
-            .padding(.horizontal, 10)
-            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
-            .background(EbbTheme.raised)
+    private func actionHeading(_ action: PlanReviewAction, count: Int, bytes: UInt64?, filtered: Bool) -> some View {
+        HStack(spacing: 10) {
+            Text(action.title).fontWeight(.semibold)
+                .foregroundStyle(action.tone == .caution ? EbbTheme.warning : EbbTheme.ink)
+            Text(filtered ? "\(count.formatted()) shown" : "\(count.formatted()) \(count == 1 ? "item" : "items")")
+            Spacer(minLength: 0)
+            if let bytes {
+                Text("\(DiskFormat.bytes(bytes)) estimated")
+            }
+        }
+        .font(EbbTheme.caption).monospacedDigit().foregroundStyle(EbbTheme.secondary)
+        .padding(.horizontal, 10).frame(minHeight: 28)
+        .background(EbbTheme.raised)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 
     private func itemRow(_ index: Int, showsSafety: Bool, unprocessed: Bool = false) -> some View {

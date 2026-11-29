@@ -7,6 +7,7 @@ struct PlanReviewFilter: Sendable {
     let query: String
     let indices: [Int]
     let groups: [PlanReviewAction: [Int]]
+    let groupSizes: PlanReviewGroupSizes
     let attentionIndices: [Int]
     let outcomeIndices: [PlanReviewOutcome: [Int]]
 
@@ -31,6 +32,7 @@ struct PlanReviewFilter: Sendable {
         guard !query.isEmpty else { return nil }
         var indices: [Int] = []
         var groups: [PlanReviewAction: [Int]] = [:]
+        var groupSizes = PlanReviewGroupSizes()
         var attentionIndices: [Int] = []
         var outcomeIndices: [PlanReviewOutcome: [Int]] = [:]
         for index in 0..<source.count {
@@ -40,7 +42,9 @@ struct PlanReviewFilter: Sendable {
                 let item = items[index]
                 guard Self.matches(item, query: query) else { continue }
                 indices.append(index)
-                groups[PlanReviewAction(item: item), default: []].append(index)
+                let action = PlanReviewAction(item: item)
+                groups[action, default: []].append(index)
+                groupSizes.add(item.bytes, for: action)
             case .results(let results):
                 let row = results[index]
                 if row.matches(query) {
@@ -53,6 +57,7 @@ struct PlanReviewFilter: Sendable {
         self.query = query
         self.indices = indices
         self.groups = groups
+        self.groupSizes = groupSizes
         self.attentionIndices = attentionIndices
         self.outcomeIndices = outcomeIndices
     }
