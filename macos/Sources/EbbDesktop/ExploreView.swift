@@ -426,6 +426,14 @@ struct ExploreView: View {
         return HStack(spacing: 12) {
             if mode == .list { directoryStatus }
             Spacer(minLength: 8)
+            if !viewingSavedList, sourceIssue == nil, fileResultsReady {
+                let hiddenPaths = store.selectedPaths.isEmpty ? [] : store.selectedPaths.subtracting(visible.lazy.map(\.path))
+                BrowseHiddenSelection(paths: hiddenPaths) { path in
+                    // Unchecking never adds a path, even if the draft changed while the popover was open.
+                    store.selectedPaths.remove(path)
+                }
+                .layoutPriority(1)
+            }
             if showSelectionHint {
                 Label("Check files to include them", systemImage: "checkmark.square")
                     .help("Click a checkbox or press Space on a highlighted row. Return opens a folder or file details.")

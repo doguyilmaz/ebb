@@ -586,6 +586,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 1. UI and UX — open
 
+- [x] Build 860 exposes checked paths outside List and Large files with individual uncheck actions before review. The signed same-name replay excludes the earlier Archive copy, prepares the Current copy and preserves both files and the saved scan after Discard. Live checks keep the popover within the workspace and the review button at the same position. [Comparison and verification](qa/native-browse-hidden-selection-860.md).
+
 - [x] Build 852 carries the checked Clean up selection from estimates by action to exact review and specific outcomes. Mixed results open at the rows needing attention, with the full results and restoration still available. Signed light and dark replays refuse a changed same-named file, Trash the other and restore only that file. [Verification and comparison](qa/native-cleanup-checked-journey-852.md).
 
 - [x] Build 848 distinguishes proposed changes from findings that stay in place in the Clean up summary. The summary names the consequences of Trash and actions without Undo, and shows protected locations within reviewable findings. All seven rows fit the minimum workspace in both appearances. The signed foreground replay verifies the protected filter, exact Trash review, receipt, Put back and return to the filter. [Verification and comparison](qa/native-cleanup-action-summary-848.md).
