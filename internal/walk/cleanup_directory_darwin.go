@@ -80,7 +80,7 @@ func checkCleanupDirectory(ctx context.Context, path string, device, inode uint6
 				!utf8.Valid(name) || bytes.ContainsAny(name, "/\x00") {
 				return os.ErrInvalid
 			}
-			if entry.syncRoot || entry.dataless {
+			if entry.syncRoot || entry.OnlineOnly {
 				return &os.PathError{Op: "check folder", Path: filepath.Join(file.Name(), string(name)), Err: ErrCleanupDirectorySynced}
 			}
 			if entry.mount {

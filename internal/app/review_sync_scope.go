@@ -15,6 +15,7 @@ import (
 
 var ErrReviewSyncScope = errors.New("macOS reports a synced location in this review. Scan again to update protection, or choose a local folder to clean.")
 var ErrReviewDirectoryChanged = errors.New("A folder in this review could not be verified. Scan it again before reviewing the whole folder.")
+var ErrReviewOnlineOnly = errors.New("macOS reports an online-only item in this review. ebb kept it in place.")
 
 func onlyKeptOrManual(items []clean.Item) bool {
 	return !slices.ContainsFunc(items, func(item clean.Item) bool { return item.Blocked == "" && item.Action.Kind != "manual" })
@@ -68,6 +69,9 @@ func (a *App) verifyCleanupTarget(ctx context.Context, source reviewScanSource, 
 	// A directory can be a sync root itself. For a file or a leaf link,
 	// cleanup changes an entry in the containing directory's namespace.
 	info, err := os.Lstat(real)
+	if err == nil && walk.IsOnlineOnly(info) {
+		return fmt.Errorf("%w (%s)", ErrReviewOnlineOnly, item.Path)
+	}
 	isDirectory := err == nil && info.IsDir()
 	if isDirectory {
 		location = real

@@ -143,7 +143,7 @@ func planError(err error) error {
 		return coded(http.StatusConflict, "scan-location-access-denied", "Access to the reviewed location was denied.")
 	case errors.Is(err, walk.ErrScanRootChanged):
 		return pathError(err)
-	case errors.Is(err, app.ErrReviewSyncScope), errors.Is(err, app.ErrReviewDirectoryChanged):
+	case errors.Is(err, app.ErrReviewSyncScope), errors.Is(err, app.ErrReviewDirectoryChanged), errors.Is(err, app.ErrReviewOnlineOnly):
 		return coded(http.StatusConflict, "scan-location-protected", err.Error())
 	case errors.Is(err, app.ErrProtectionBusy):
 		return coded(http.StatusConflict, "cleanup-protection-busy", err.Error())
@@ -189,7 +189,7 @@ func (s *Server) makePlan(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if errors.Is(err, app.ErrPathScanChanged) {
 		return nil, coded(http.StatusConflict, "path-scan-changed", err.Error())
 	}
-	if errors.Is(err, walk.ErrScanRootChanged) || errors.Is(err, app.ErrReviewSyncScope) || errors.Is(err, app.ErrReviewDirectoryChanged) || errors.Is(err, app.ErrNoAppInspection) || errors.Is(err, app.ErrAppInspectionChanged) || errors.Is(err, app.ErrNoFolderSearch) || errors.Is(err, app.ErrFolderDuplicatesChanged) {
+	if errors.Is(err, walk.ErrScanRootChanged) || errors.Is(err, app.ErrReviewSyncScope) || errors.Is(err, app.ErrReviewDirectoryChanged) || errors.Is(err, app.ErrReviewOnlineOnly) || errors.Is(err, app.ErrNoAppInspection) || errors.Is(err, app.ErrAppInspectionChanged) || errors.Is(err, app.ErrNoFolderSearch) || errors.Is(err, app.ErrFolderDuplicatesChanged) {
 		return nil, planError(err)
 	}
 	if errors.Is(err, clean.ErrDuplicateResultChanged) {

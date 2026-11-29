@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
+	"syscall"
 	"unicode/utf8"
 
 	"github.com/doguyilmaz/ebb/internal/tree"
@@ -22,16 +24,33 @@ type DirectoryEntry struct {
 	Modified            int64
 	Nlink               uint32
 	Shared              bool
-	mount, dataless     bool
+	OnlineOnly          bool
+	mount               bool
 	syncRoot            bool
 	Err                 error
 }
 
 func (e DirectoryEntry) Reclaimable() uint64 {
-	if e.Nlink > 1 || e.Shared {
+	if e.OnlineOnly || e.Nlink > 1 || e.Shared {
 		return 0
 	}
 	return e.Alloc
+}
+
+// IsOnlineOnly checks the leaf's native flag using existing stat metadata.
+func IsOnlineOnly(info os.FileInfo) bool {
+	st, ok := info.Sys().(*syscall.Stat_t)
+	return ok && statFields(st).flags&sfDataless != 0
+}
+
+// ObserveOnlineOnly reports positive metadata evidence without opening the
+// item or requesting that the provider download it.
+func ObserveOnlineOnly(ctx context.Context, path string) bool {
+	if runtime.GOOS != "darwin" || ctx.Err() != nil || !validStoragePath(path) || preventMaterialization() != nil {
+		return false
+	}
+	info, err := os.Lstat(path)
+	return err == nil && IsOnlineOnly(info)
 }
 
 // VisitDirectory streams one directory in bounded batches. Root-relative file

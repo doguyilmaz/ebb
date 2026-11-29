@@ -274,6 +274,30 @@ final class PathDetailLayoutTests: XCTestCase {
         }
     }
 
+    func testOnlineOnlyDetailsShowLocationAndKeepOfflineActionsOutOfReach() throws {
+        let payload = #"{"path":"/SampleDisk/Cloud/Arşiv 東京","name":"Arşiv 東京","kind":"dir","alloc":7340032,"bytes":0,"files":7,"modified":1794613234,"onlineOnly":true}"#
+        let item = try JSONDecoder().decode(FileItem.self, from: Data(payload.utf8))
+        XCTAssertEqual(item.cleanupProtection, .onlineOnly)
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        PathDetailLocation(path: item.path).copy(to: pasteboard)
+        XCTAssertEqual(pasteboard.string(forType: .string), item.path)
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            let state = PathDetailState()
+            state.showRecorded(item)
+            let panel = PathDetailPanel(store: EbbStore(), state: state, path: item.path, dismiss: {}, retry: {}, recordedOnly: true)
+            let (host, window) = AppLibraryFixture.mount(panel, size: CGSize(width: 560, height: 408), appearance: NSAppearance(named: appearance))
+            defer { window.contentView = nil }
+            let shown = ["Online only", "Local size unavailable", "Copy location"]
+            let hidden = ["on disk", "Show in Finder", "Browse folder", "Add to cleanup"]
+            let positions = try RenderedViewText.frames(in: host, labels: shown + hidden)
+            for label in shown {
+                XCTAssertTrue(host.bounds.contains(try XCTUnwrap(positions[label], label)))
+            }
+            for label in hidden { XCTAssertNil(positions[label], label) }
+        }
+    }
+
     func testRootFolderShowsItsNameInTheHeaderAndKeepsTheExactPathInLocation() throws {
         let path = "/private/tmp/Studio Archive"
         let physicalPath = "/System/Volumes/Data" + path

@@ -5,8 +5,38 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 )
+
+type directoryFlagInfo struct {
+	os.FileInfo
+	stat syscall.Stat_t
+}
+
+func (i directoryFlagInfo) Sys() any { return &i.stat }
+
+func TestNativeOnlineOnlyIsIndependentOfAllocatedSize(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "Empty but local.txt")
+	if err := os.WriteFile(path, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if IsOnlineOnly(info) || ObserveOnlineOnly(t.Context(), path) {
+		t.Fatal("a local empty file was mistaken for a placeholder")
+	}
+	stamp := *info.Sys().(*syscall.Stat_t)
+	stamp.Flags |= sfDataless
+	if !IsOnlineOnly(directoryFlagInfo{FileInfo: info, stat: stamp}) {
+		t.Fatal("the native placeholder flag was lost")
+	}
+	if got := (DirectoryEntry{OnlineOnly: true, Alloc: 4096, Nlink: 1}).Reclaimable(); got != 0 {
+		t.Fatalf("placeholder contributed %d bytes of reclaimable data", got)
+	}
+}
 
 func TestDarwinDirectoryKeepsItsPlaceWhenTheSizeHintIsTooSmall(t *testing.T) {
 	root := t.TempDir()

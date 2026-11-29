@@ -13,6 +13,7 @@ import (
 
 	"github.com/doguyilmaz/ebb/internal/sys"
 	"github.com/doguyilmaz/ebb/internal/volume"
+	"github.com/doguyilmaz/ebb/internal/walk"
 )
 
 var (
@@ -231,6 +232,9 @@ func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot
 	}
 	if !same(fi, it) {
 		return "", refuse("changed since the plan was made")
+	}
+	if walk.IsOnlineOnly(fi) {
+		return "", refuse("this item is online only and was kept in place")
 	}
 	if it.fileVersion != nil && !it.fileVersion.Matches(fi) {
 		return "", refuse("file changed since the plan was made; review it again before removal")

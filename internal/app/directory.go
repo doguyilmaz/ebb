@@ -15,14 +15,18 @@ import (
 // Directory adds live small-file metadata to the scan's stored children. The
 // result is bounded; filtering happens before the limit, across the full folder.
 func (a *App) Directory(ctx context.Context, path, query string, limit int) (api.DirectoryResponse, error) {
-	r, id, err := a.Resolve(path)
+	r, id, err := a.resolve(ctx, path)
 	if err != nil {
 		return api.DirectoryResponse{}, err
 	}
 	if r.Tree.Node(id).Kind != tree.KindDir {
 		return api.DirectoryResponse{}, ErrNotInScan
 	}
-	limit = max(1, min(limit, 5000))
+	return a.directory(ctx, r, id, query, max(1, min(limit, 5000)), r.visitDirectory)
+}
+
+func (a *App) directory(ctx context.Context, r *ScanResult, id tree.ID, query string, limit int,
+	visit func(context.Context, string, func(walk.DirectoryEntry) error) error) (api.DirectoryResponse, error) {
 	real := r.Tree.Path(id)
 	out := api.DirectoryResponse{Path: a.Links.Display(real), Items: []api.Item{}}
 	livePrefix := strings.TrimSuffix(filepath.Clean(out.Path), "/") + "/"
@@ -88,20 +92,40 @@ func (a *App) Directory(ctx context.Context, path, query string, limit int) (api
 	if err != nil {
 		return out, err
 	}
-	err = r.visitDirectory(ctx, rel, func(e walk.DirectoryEntry) error {
+	// Only the retained recorded candidates can appear in the response. Build
+	// this bounded lookup on demand when the folder contains placeholders.
+	var recordedOnlineOnly map[string]bool
+	err = visit(ctx, rel, func(e walk.DirectoryEntry) error {
 		if e.Err != nil {
 			out.Unreadable++
 			return nil
 		}
 		if _, seen := stored[e.Name]; seen {
+			if e.OnlineOnly {
+				if recordedOnlineOnly == nil {
+					recordedOnlineOnly = make(map[string]bool, kept.Len())
+					for _, candidate := range *kept {
+						if candidate.node != tree.None {
+							recordedOnlineOnly[r.Tree.Node(candidate.node).Name] = false
+						}
+					}
+				}
+				if _, retained := recordedOnlineOnly[e.Name]; retained {
+					recordedOnlineOnly[e.Name] = true
+				}
+			}
 			return nil
 		}
-		if e.Kind != tree.KindFile || e.Alloc >= 1<<20 {
+		if !canListLiveDirectoryItem(e) {
 			out.Changed++
 			return nil
 		}
-		if matches(e.Name) && canRank(e.Alloc, e.Name) {
-			add(api.Item{Path: filepath.Join(out.Path, e.Name), Name: e.Name, Kind: "file", Alloc: e.Alloc, Bytes: e.Reclaimable(), Files: 1, Modified: e.Modified}, tree.None)
+		alloc := e.Alloc
+		if e.OnlineOnly {
+			alloc = 0
+		}
+		if matches(e.Name) && canRank(alloc, e.Name) {
+			add(liveDirectoryItem(filepath.Join(out.Path, e.Name), e), tree.None)
 		}
 		return nil
 	})
@@ -120,6 +144,10 @@ func (a *App) Directory(ctx context.Context, path, query string, limit int) (api
 		} else {
 			// Only rows selected for the response need findings and notes.
 			item = a.item(r, node, notes)
+			if recordedOnlineOnly[item.Name] {
+				item.OnlineOnly = true
+				item.Bytes = 0
+			}
 		}
 		out.Items = append(out.Items, protection.item(item, r.Tree, node))
 	}

@@ -9,7 +9,9 @@ import (
 	"testing"
 
 	"github.com/doguyilmaz/ebb/internal/api"
+	"github.com/doguyilmaz/ebb/internal/tree"
 	"github.com/doguyilmaz/ebb/internal/volume"
+	"github.com/doguyilmaz/ebb/internal/walk"
 )
 
 func TestChildrenReportsAnUnavailableLiveFolderAndKeepsTheSavedChildren(t *testing.T) {
@@ -40,6 +42,66 @@ func TestChildrenReportsAnUnavailableLiveFolderAndKeepsTheSavedChildren(t *testi
 	recorded, err := a.ChildrenContext(ctx, folder, 10, false)
 	if err != nil || len(recorded.Items) != 1 || recorded.Items[0].Name != "recorded.bin" || len(recorded.Small) != 0 {
 		t.Fatalf("saved children: %+v, %v", recorded, err)
+	}
+}
+
+func TestDirectoryKeepsOnlineOnlyEvidenceAcrossSavedAndLiveRows(t *testing.T) {
+	a, root := testApp(t)
+	t.Cleanup(func() { <-a.BeginShutdown() })
+	ctx := context.Background()
+	root = filepath.Join(root, "Owned fixtures")
+	write(t, filepath.Join(root, "Recorded", "Scanned.bin"), 2<<20)
+	saved, err := a.Scan(ctx, ScanOptions{Root: root, Full: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	visit := func(_ context.Context, relative string, receive func(walk.DirectoryEntry) error) error {
+		if relative != "." {
+			t.Fatalf("read a different folder: %s", relative)
+		}
+		for _, entry := range []walk.DirectoryEntry{
+			{Name: "Online file", Kind: tree.KindFile, OnlineOnly: true, Alloc: 2 << 20},
+			{Name: "Recorded", Kind: tree.KindDir, OnlineOnly: true},
+			{Name: "Online folder", Kind: tree.KindDir, OnlineOnly: true},
+			{Name: "Local", Kind: tree.KindFile, Alloc: 4096, Nlink: 1},
+			{Name: "New local folder", Kind: tree.KindDir},
+			{Name: "Unreadable placeholder", Kind: tree.KindFile, OnlineOnly: true, Err: os.ErrPermission},
+		} {
+			if err := receive(entry); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	for _, limit := range []int{1, 4} {
+		result, err := a.directory(ctx, saved, saved.Tree.Root(), "", limit, visit)
+		if err != nil || len(result.Items) != limit || result.Truncated != (limit < 4) ||
+			result.Total != 4 || result.Changed != 1 || result.Unreadable != 1 {
+			t.Fatalf("online-only listing with limit %d: %+v, %v", limit, result, err)
+		}
+		for _, item := range result.Items {
+			switch item.Name {
+			case "Recorded":
+				if !item.OnlineOnly || item.Alloc == 0 || item.Bytes != 0 || item.Kind != "dir" {
+					t.Fatalf("saved row lost its live protection or recorded size: %+v", item)
+				}
+			case "Online file", "Online folder":
+				isFile := item.Name == "Online file"
+				if !item.OnlineOnly || item.Alloc != 0 || item.Bytes != 0 || (item.Files == 1) != isFile || (item.Kind == "file") != isFile {
+					t.Fatalf("new placeholder implies local contents: %+v", item)
+				}
+			case "Local":
+				if item.OnlineOnly || item.Bytes != 4096 {
+					t.Fatalf("local file was incorrectly marked online-only: %+v", item)
+				}
+			default:
+				t.Fatalf("unexpected row: %+v", item)
+			}
+		}
+	}
+	result, err := a.directory(ctx, saved, saved.Tree.Root(), "online folder", 1, visit)
+	if err != nil || len(result.Items) != 1 || result.Items[0].Name != "Online folder" || !result.Items[0].OnlineOnly {
+		t.Fatalf("filtered listing dropped the placeholder: %+v, %v", result, err)
 	}
 }
 

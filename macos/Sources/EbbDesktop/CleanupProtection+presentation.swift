@@ -9,6 +9,7 @@ extension CleanupProtection {
 
     var reason: String {
         switch self {
+        case .onlineOnly: "Online only"
         case .cloud: "Cloud location"
         case .containsCloud: "Contains synced items"
         case .folderRule: "Folder rule"
@@ -20,6 +21,7 @@ extension CleanupProtection {
 
     var explanation: String {
         switch self {
+        case .onlineOnly: "This item hasn’t been downloaded. ebb keeps it in place."
         case .cloud: "Cleanup keeps files in this cloud location."
         case .containsCloud: "Removing this folder would also remove synced files."
         case .folderRule: "A rule in Settings → Protection keeps this item in place."

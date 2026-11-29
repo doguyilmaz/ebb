@@ -114,7 +114,7 @@ func (a *App) Explain(path string) (api.Explain, error) {
 }
 
 func (a *App) ExplainContext(ctx context.Context, path string) (api.Explain, error) {
-	r, id, err := a.Resolve(path)
+	r, id, err := a.resolve(ctx, path)
 	var item api.Item
 	protection := a.browseProtection()
 	stored := err == nil
@@ -127,6 +127,10 @@ func (a *App) ExplainContext(ctx context.Context, path string) (api.Explain, err
 	notes := a.Notes()
 	if stored {
 		item = protection.item(a.item(r, id, notes), r.Tree, id)
+		if walk.ObserveOnlineOnly(ctx, r.Tree.Path(id)) {
+			item.OnlineOnly = true
+			item.Bytes = 0
+		}
 	} else {
 		item.Note = notes["path:"+item.Path]
 	}
@@ -141,7 +145,7 @@ func (a *App) ExplainContext(ctx context.Context, path string) (api.Explain, err
 		}
 	}
 	var kids []tree.ID
-	if stored {
+	if stored && !item.OnlineOnly {
 		kids = r.Tree.Children(id)
 	}
 	for _, c := range kids[:min(10, len(kids))] {

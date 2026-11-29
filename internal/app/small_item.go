@@ -35,10 +35,10 @@ func (a *App) smallItem(ctx context.Context, path string, protection browseProte
 	var item api.Item
 	found := errors.New("small file found")
 	err = r.visitDirectory(ctx, rel, func(e walk.DirectoryEntry) error {
-		if e.Name != filepath.Base(real) || e.Err != nil || e.Kind != tree.KindFile || e.Alloc >= 1<<20 {
+		if e.Name != filepath.Base(real) || e.Err != nil || !canListLiveDirectoryItem(e) {
 			return nil
 		}
-		item = api.Item{Path: a.Links.Display(real), Name: e.Name, Kind: "file", Alloc: e.Alloc, Bytes: e.Reclaimable(), Files: 1, Modified: e.Modified}
+		item = liveDirectoryItem(a.Links.Display(real), e)
 		return found
 	})
 	if errors.Is(err, found) {
@@ -48,4 +48,23 @@ func (a *App) smallItem(ctx context.Context, path string, protection browseProte
 		return nil, api.Item{}, err
 	}
 	return nil, api.Item{}, ErrNotInScan
+}
+
+func canListLiveDirectoryItem(entry walk.DirectoryEntry) bool {
+	if entry.OnlineOnly {
+		return entry.Kind == tree.KindFile || entry.Kind == tree.KindDir
+	}
+	return entry.Kind == tree.KindFile && entry.Alloc < 1<<20
+}
+
+func liveDirectoryItem(path string, entry walk.DirectoryEntry) api.Item {
+	item := api.Item{Path: path, Name: entry.Name, Kind: kindName(entry.Kind), Alloc: entry.Alloc, Bytes: entry.Reclaimable(),
+		Modified: entry.Modified, OnlineOnly: entry.OnlineOnly}
+	if entry.Kind == tree.KindFile {
+		item.Files = 1
+	}
+	if entry.OnlineOnly {
+		item.Alloc = 0
+	}
+	return item
 }

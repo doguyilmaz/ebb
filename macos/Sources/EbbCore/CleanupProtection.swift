@@ -1,5 +1,5 @@
 public enum CleanupProtection: Sendable, Equatable {
-    case cloud, containsCloud, folderRule, containsRule, readOnlyVolume, unknown
+    case onlineOnly, cloud, containsCloud, folderRule, containsRule, readOnlyVolume, unknown
 
     init?(cloud: Bool, rule: String?, readOnlyVolume: Bool = false) {
         if readOnlyVolume || rule == "read-only" { self = .readOnlyVolume; return }

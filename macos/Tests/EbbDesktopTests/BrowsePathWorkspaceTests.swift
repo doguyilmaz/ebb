@@ -6,6 +6,50 @@ import XCTest
 
 @MainActor
 final class BrowsePathWorkspaceTests: XCTestCase {
+    func testOnlineOnlyRowGoesToDetailsWithoutReadingContentsOrResizingBrowse() async throws {
+        await DesktopTransport.shared.reset()
+        let store = try makeStore(root: "/scan")
+        let missing = FileItem(path: "/scan/Cloud archive", name: "Cloud archive", kind: "dir", alloc: 8_388_608,
+                               bytes: 0, files: 3, modified: 1, onlineOnly: true)
+        let local = FileItem(path: "/scan/Local copy", name: "Local copy", kind: "file", alloc: 4096,
+                             bytes: 4096, files: 1, modified: 1)
+        await DesktopTransport.shared.listDirectory("/scan", items: [missing, local])
+        let (host, window) = try mount(store, mode: .list, size: CGSize(width: 1200, height: 740), dark: true)
+        defer { window.contentView = nil }
+        await settle(host) { self.table(in: host)?.numberOfRows == 2 }
+        let table = try XCTUnwrap(table(in: host))
+        let scroll = try XCTUnwrap(table.enclosingScrollView)
+        let frame = scroll.convert(scroll.bounds, to: host)
+        let windowFrame = window.frame
+        table.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
+        XCTAssertTrue(window.makeFirstResponder(table))
+        store.selectedPaths = [local.path]
+
+        XCTAssertEqual(table.keyHandler?(try key(in: window, code: 36, text: "\r")), true)
+        XCTAssertEqual(store.exploreState.detailTarget?.path, missing.path)
+        let expected = ["Online only", "Copy location"]
+        await settle(host) {
+            (try? RenderedViewText.frames(in: host, labels: expected))?.count == expected.count
+        }
+        XCTAssertEqual(try RenderedViewText.frames(in: host, labels: expected).count, expected.count)
+        let detailReads = await DesktopTransport.shared.count("explain")
+        let ageReads = await DesktopTransport.shared.count("ages")
+        XCTAssertEqual(detailReads, 0)
+        XCTAssertEqual(ageReads, 0)
+        XCTAssertEqual(window.frame, windowFrame)
+        XCTAssertEqual(store.selectedPaths, [local.path])
+
+        window.sendEvent(try key(in: window, code: 53, text: "\u{1b}"))
+        await settle(host) { store.exploreState.detailTarget == nil && window.firstResponder === table }
+        XCTAssertTrue(self.table(in: host) === table)
+        XCTAssertTrue(window.firstResponder === table)
+        XCTAssertEqual(table.selectedRow, 1)
+        XCTAssertEqual(scroll.convert(scroll.bounds, to: host), frame)
+        XCTAssertEqual(window.frame, windowFrame)
+        XCTAssertEqual(store.selectedPaths, [local.path])
+        await store.stop()
+    }
+
     func testFileDetailsKeepTheScrolledListAndCleanupDraftInTheWindow() async throws {
         await DesktopTransport.shared.reset()
         let store = try makeStore(root: "/scan")

@@ -81,7 +81,7 @@ func TestCleanupDirectoryReadsOnlyLocalMetadata(t *testing.T) {
 				return visitDirectoryMetadata(ctx, file, buffers, clones, func(name []byte, entry DirectoryEntry) error {
 					if filepath.Join(file.Name(), string(name)) == protected {
 						entry.syncRoot = marker == "sync root"
-						entry.dataless = marker == "online-only"
+						entry.OnlineOnly = marker == "online-only"
 						entry.mount = marker == "mount"
 					}
 					return next(name, entry)
@@ -147,7 +147,7 @@ func TestCleanupDirectoryChecksNamesAndOnlineOnlyFilesWithoutOpeningThem(t *test
 		{name: "Préférences 東京.bin", dataless: true, want: ErrCleanupDirectorySynced},
 	} {
 		err := checkCleanupDirectory(t.Context(), root, stamp.device, stamp.inode, func(_ context.Context, _ *os.File, _ *scratch, _ bool, visit directoryMetadataVisitor) error {
-			return visit([]byte(entry.name), DirectoryEntry{Kind: tree.KindFile, dataless: entry.dataless})
+			return visit([]byte(entry.name), DirectoryEntry{Kind: tree.KindFile, OnlineOnly: entry.dataless})
 		})
 		if !errors.Is(err, entry.want) {
 			t.Fatalf("metadata for %q: expected %v, got %v", entry.name, entry.want, err)

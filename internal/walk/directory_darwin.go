@@ -103,7 +103,7 @@ func visitDirectoryMetadata(ctx context.Context, f *os.File, sc *scratch, readCl
 			ce := &sc.out[i]
 			e := DirectoryEntry{Kind: tree.Kind(ce.kind), Alloc: uint64(ce.alloc), Logical: uint64(ce.logical), Ino: uint64(ce.ino), Modified: int64(ce.mtime), Nlink: uint32(ce.nlink), Shared: uint32(ce.ext)&efMayShareBlocks != 0 && (wantClone == 0 || ce.clone_refs != 1)}
 			e.mount = ce.mount != 0
-			e.dataless = uint32(ce.flags)&sfDataless != 0
+			e.OnlineOnly = uint32(ce.flags)&sfDataless != 0
 			e.syncRoot = uint32(ce.ext)&efIsSyncRoot != 0
 			if ce.err != 0 {
 				e.Err = syscall.Errno(ce.err)

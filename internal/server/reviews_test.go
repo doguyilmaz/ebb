@@ -42,7 +42,7 @@ func TestReviewQueueIncludesLocalAndApprovedRequestsAndCanDiscard(t *testing.T) 
 }
 
 func TestReviewSyncScopeConflictOffersARescan(t *testing.T) {
-	for _, cause := range []error{app.ErrReviewSyncScope, app.ErrReviewDirectoryChanged} {
+	for _, cause := range []error{app.ErrReviewSyncScope, app.ErrReviewDirectoryChanged, app.ErrReviewOnlineOnly} {
 		var response *httpError
 		if !errors.As(planError(cause), &response) || response.status != http.StatusConflict ||
 			response.code != "scan-location-protected" || response.msg != cause.Error() {

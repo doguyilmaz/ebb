@@ -39,9 +39,10 @@ struct PathDetailPanel: View {
         recordedOnly || store.currentSavedLocationIssue != nil || savedLocationIssue.map { $0.root == store.status?.last?.root } == true
     }
     private var allowsLiveActions: Bool {
-        !showingSavedData && state.ownsCurrentDetails(client: store.client, path: path)
+        item?.onlineOnly != true && !showingSavedData && state.ownsCurrentDetails(client: store.client, path: path)
     }
     private var subtitle: String {
+        if item?.onlineOnly == true { return "Metadata available" }
         if recordedOnly { return "Saved scan · Recorded details" }
         if showingSavedData { return "Saved scan · Location unavailable" }
         if state.phase.refreshError != nil { return "Showing last details · Refresh failed" }
@@ -113,7 +114,7 @@ struct PathDetailPanel: View {
 
     @ViewBuilder private func contents(_ details: PathExplanation) -> some View {
         if details.item.kind == "dir" {
-            if !recordedOnly {
+            if !recordedOnly, !details.item.onlineOnly {
                 PathFolderAnalysis(state: state, client: store.client, path: path, resultsRevision: store.resultsRevision)
                     .padding(16).modifier(StorageWorkspacePanel())
             }
@@ -138,7 +139,7 @@ struct PathDetailPanel: View {
                 }
             }
         }
-        if !recordedOnly, store.status?.askAvailable == true {
+        if !recordedOnly, !details.item.onlineOnly, store.status?.askAvailable == true {
             DisclosureGroup {
                 AskView(client: store.client, target: ["path": path]).padding(.top, 14)
             } label: { Label("Ask about this", systemImage: "sparkles") }
@@ -165,9 +166,10 @@ struct PathDetailPanel: View {
     }
 
     private func evidence(_ item: FileItem) -> some View {
-        let openFolder: (() -> Void)? = item.kind == "dir" ? { browseFolder() } : nil
+        let openFolder: (() -> Void)? = item.kind == "dir" && !item.onlineOnly ? { browseFolder() } : nil
+        let reveal: (() -> Void)? = item.onlineOnly ? nil : { if allowsLiveActions { store.revealSavedPath(path) } }
         return VStack(alignment: .leading, spacing: 0) {
-            PathDetailLocation(path: path, showInFinder: { if allowsLiveActions { store.revealSavedPath(path) } },
+            PathDetailLocation(path: path, showInFinder: reveal,
                 openFolder: openFolder,
                 canReveal: allowsLiveActions, canBrowse: canBrowseFolder)
                 .padding(.horizontal, 16).padding(.vertical, 12)

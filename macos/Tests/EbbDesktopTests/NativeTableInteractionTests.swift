@@ -64,6 +64,38 @@ final class NativeTableInteractionTests: XCTestCase {
         withExtendedLifetime(container) {}
     }
 
+    func testOnlineOnlyFolderKeepsItsDetailsAndStopsLiveActions() throws {
+        var selected: Set<String> = []
+        let offline = FileItem(path: "/scan/Archive", name: "Archive", kind: "dir", alloc: 8192, bytes: 0,
+                               files: 9, modified: 1, cloudProtected: true, onlineOnly: true)
+        let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))
+        let container = NativeFileTable.makeContainer(coordinator: coordinator)
+        let table = try XCTUnwrap(coordinator.table)
+        coordinator.state.tableSortColumn = "size"
+        coordinator.open = { _ in XCTFail("Online-only folder should show details first") }
+        coordinator.reveal = { _ in XCTFail("Online-only folder should stay in place") }
+        var inspected: String?
+        coordinator.inspect = { inspected = $0 }
+        coordinator.update(items: [offline, item("Local")], key: "/scan")
+        let name = try XCTUnwrap(table.tableColumn(withIdentifier: .init("name")))
+        let size = try XCTUnwrap(table.tableColumn(withIdentifier: .init("size")))
+        let finder = try XCTUnwrap(table.tableColumn(withIdentifier: .init("finder")))
+        let cell = try XCTUnwrap(coordinator.tableView(table, viewFor: name, row: 1) as? NativeFileCell)
+        let amount = try XCTUnwrap(coordinator.tableView(table, viewFor: size, row: 1) as? NativeFileValueCell)
+        let reveal = try XCTUnwrap(coordinator.tableView(table, viewFor: finder, row: 1) as? NativeFileActionButton)
+        XCTAssertTrue(cell.detail.stringValue.contains("Online only"))
+        XCTAssertEqual(amount.value.stringValue, "—")
+        XCTAssertFalse(reveal.isEnabled)
+        XCTAssertFalse(try XCTUnwrap(coordinator.menu(row: 1)).items.contains { $0.title == "Show in Finder" })
+        table.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
+        XCTAssertTrue(coordinator.handleKey(try key(36)))
+        XCTAssertEqual(inspected, offline.path)
+        XCTAssertTrue(coordinator.handleKey(try key(49)))
+        XCTAssertEqual(selected, [])
+        XCTAssertEqual(PathDetailTarget(item: offline).recordedItem, offline)
+        withExtendedLifetime(container) {}
+    }
+
     func testReturnNavigatesWithoutAddingCleanupAndContextChangeDropsOnlyHighlight() throws {
         var selected: Set<String> = ["/scan/A"]
         var opened: [String] = []

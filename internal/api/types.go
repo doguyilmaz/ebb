@@ -118,6 +118,7 @@ type Item struct {
 	Findings       []string `json:"findings,omitempty"`
 	Note           string   `json:"note,omitempty"`
 	CloudProtected bool     `json:"cloudProtected,omitempty"`
+	OnlineOnly     bool     `json:"onlineOnly,omitempty"`     // observed live; alloc may be from the scan
 	RuleProtection string   `json:"ruleProtection,omitempty"` // rule | contains-rule
 	ReadOnlyVolume bool     `json:"readOnlyVolume,omitempty"`
 }
