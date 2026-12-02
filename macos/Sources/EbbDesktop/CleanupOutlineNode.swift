@@ -11,21 +11,32 @@ final class CleanupOutlineNode {
 
     let key: String
     let content: CleanupOutlineContent
-    let children: [CleanupOutlineNode]
+    var childCount: Int {
+        if case .category(let group) = content { return group.findings.count }
+        return 0
+    }
+    private(set) var children: [CleanupOutlineNode]?
+
     let eligibleIDs: Set<String>
 
     init(group: CleanupGroup) {
         key = "category:" + group.category
         content = .category(group)
-        children = group.findings.map { CleanupOutlineNode(finding: $0) }
         eligibleIDs = group.eligibleIDs
     }
 
     init(finding: FindingView) {
         key = "finding:" + finding.id
         content = .finding(finding)
-        children = []
         eligibleIDs = finding.canReview ? [finding.id] : []
+    }
+
+    func loadChildren() -> [CleanupOutlineNode] {
+        if let children { return children }
+        guard case .category(let group) = content else { return [] }
+        let rows = group.findings.map(CleanupOutlineNode.init(finding:))
+        children = rows
+        return rows
     }
 
     var title: String {

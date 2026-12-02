@@ -36,8 +36,8 @@ struct CleanupOutlineTests {
         let finding = try #require(CleanupWorkspaceFixture.findings(long: true).first)
         let category = CleanupOutlineNode(group: CleanupGroup(category: finding.category, findings: [finding]))
         #expect(category.subtitle().text == "Trash · 1 item")
-        #expect(category.children.first?.title == finding.title)
-        #expect(category.children.first?.subtitle().text == "Trash · App-generated")
+        #expect(category.loadChildren().first?.title == finding.title)
+        #expect(category.loadChildren().first?.subtitle().text == "Trash · App-generated")
         let ignored = try #require(CleanupWorkspaceFixture.findings().first { $0.ignored })
         #expect(CleanupOutlineNode(group: CleanupGroup(category: ignored.category, findings: [ignored])).subtitle().text == "Ignored · 1 item")
         let manual = try #require(CleanupWorkspaceFixture.findings().first { $0.id == "system" })
@@ -47,7 +47,7 @@ struct CleanupOutlineTests {
         let managed = CleanupOutlineNode(group: CleanupGroup(category: manual.category, findings: [manual, system]))
         #expect(managed.eligibleIDs.isEmpty)
         #expect(managed.subtitle().text == "2 items · 0 to review")
-        #expect(managed.children.allSatisfy { $0.subtitle().text == "Guidance only" && !$0.subtitle().warns })
+        #expect(managed.loadChildren().allSatisfy { $0.subtitle().text == "Guidance only" && !$0.subtitle().warns })
     }
 
     @Test func permanentCaptionKeepsItsFullWidthAndBaselineAsSafetyContextMoves() {
@@ -221,6 +221,36 @@ struct CleanupOutlineTests {
         let current = try #require(owner.menu(row: 0))
         current.performActionForItem(at: 0)
         #expect(selection == [finding.id])
+    }
+
+    @Test func collapsedCategoryCanReviewItsEligibleItemsBeforeExpanding() throws {
+        let findings = (0..<10000).map { index in
+            FindingView(id: String(index), ruleId: "cache", title: "Preview \(index)", category: "app-cache",
+                safety: "regenerable", bytes: UInt64(index), alloc: UInt64(index), why: "", impact: "",
+                actions: [.init(kind: "trash")], ignored: index.isMultiple(of: 10))
+        }
+        let groups = CleanupGroup.grouped(findings)
+        var selection: Set<String> = ["outside"]
+        let owner = CleanupOutlineCoordinator(selection: .init(get: { selection }, set: { selection = $0 }), expanded: .constant([]))
+        let scroll = CleanupOutline.makeScrollView(coordinator: owner)
+        defer { CleanupOutline.dismantleNSView(scroll, coordinator: owner) }
+        let table = try #require(owner.table)
+        let start = ProcessInfo.processInfo.systemUptime
+        owner.update(groups, highlightedKey: nil)
+        let elapsed = (ProcessInfo.processInfo.systemUptime - start) * 1000
+        let root = try #require(table.item(atRow: 0) as? CleanupOutlineNode)
+        #expect(table.numberOfRows == 1)
+        #expect(root.children == nil)
+        owner.toggle(root.key)
+        #expect(root.children == nil)
+        #expect(selection.count == 9001 && selection.contains("outside") && !selection.contains("0"))
+        table.expandItem(root)
+        #expect(table.numberOfRows == 10001)
+        let last = try #require(table.item(atRow: 10000) as? CleanupOutlineNode)
+        #expect(last.key == "finding:9999")
+        owner.toggle(last.key)
+        #expect(selection.count == 9000 && !selection.contains("9999"))
+        print("CLEANUP_COLLAPSED_ENTRY findings=10000 ms=\(elapsed)")
     }
 
     @Test func tenThousandItemsStayVirtualAndMetadataRefreshKeepsScrollAndHighlight() throws {

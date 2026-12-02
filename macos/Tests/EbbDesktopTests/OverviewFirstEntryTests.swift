@@ -19,6 +19,80 @@ final class OverviewFirstEntryTests: XCTestCase {
         return store
     }
 
+    func testCleanupEntryReusesOnlyTheVerifiedStorageRead() async throws {
+        let transport = DesktopTransport.shared
+        for scanID in ["owned", "other", nil] as [String?] {
+            await transport.reset()
+            let findings = CleanupWorkspaceFixture.findings().filter { !$0.ignored }
+            await transport.returnFindings(.init(findings: findings, scanId: scanID))
+            let store = try fixture()
+            await store.load()
+            let original = store.findingsState.read.id
+            store.section = .findings
+            await store.load()
+            let reads = await transport.count("findings")
+            XCTAssertEqual(reads, scanID == "owned" ? 1 : 2)
+            XCTAssertEqual(store.findingsState.read.id == original, scanID == "owned")
+            XCTAssertEqual(store.findings, findings)
+            if scanID == "other" { XCTAssertFalse(store.canReviewCleanupFindings) }
+            await store.stop()
+        }
+    }
+
+    func testLeavingStorageDuringRefreshRequiresANewCleanupRead() async throws {
+        let transport = DesktopTransport.shared
+        await transport.reset()
+        await transport.returnFindings(.init(scanId: "owned"))
+        let store = try fixture()
+        await store.load()
+        let previous = store.findingsState.read.id
+        await transport.holdOverviewRead("findings")
+        let refresh = Task { await store.load(force: true) }
+        await transport.waitUntilHeld()
+        store.section = .findings
+        await store.load()
+        let current = store.findingsState.read.id
+        await transport.release()
+        await refresh.value
+        let reads = await transport.count("findings")
+        XCTAssertEqual(reads, 3)
+        XCTAssertNotEqual(previous, current)
+        XCTAssertEqual(store.findingsState.read.id, current)
+        XCTAssertTrue(store.canReviewCleanupFindings)
+        await store.stop()
+    }
+
+    func testSharedCleanupReadHonorsIgnoredScopeAndRefreshesAfterFailure() async throws {
+        let transport = DesktopTransport.shared
+        await transport.reset()
+        let entries = CleanupWorkspaceFixture.findings()
+        await transport.returnFindings(.init(findings: entries.filter { !$0.ignored }, scanId: "owned"))
+        let store = try fixture()
+        await store.load()
+        let original = store.findingsState.read.id
+        store.section = .findings
+        store.findingsState.showIgnored = true
+        await transport.returnFindings(.init(findings: entries, scanId: "owned"))
+        await store.load()
+        XCTAssertNotEqual(store.findingsState.read.id, original)
+        XCTAssertTrue(store.findingsState.read.includesIgnored)
+        XCTAssertTrue(store.findingsState.all.contains(where: \.ignored))
+        store.findingsState.showIgnored = false
+        store.section = .overview
+        await transport.failFindings(true)
+        await store.load(force: true)
+        XCTAssertFalse(store.canReviewCleanupFindings)
+        XCTAssertFalse(store.findings.isEmpty)
+        store.section = .findings
+        await transport.failFindings(false)
+        await store.load()
+        let reads = await transport.count("findings")
+        XCTAssertEqual(reads, 4)
+        XCTAssertTrue(store.canReviewCleanupFindings)
+        XCTAssertFalse(store.findingsState.read.includesIgnored)
+        await store.stop()
+    }
+
     func testSavedStorageFirstFrameAndAnIndependentSlowSummaryRead() async throws {
         await DesktopTransport.shared.reset()
         await DesktopTransport.shared.holdOverviewRead("ages")

@@ -27,6 +27,8 @@ actor DesktopTransport {
     private var scanFailure: (status: Int, code: String)?
     private var heldDetailEndpoint: String?
     private var heldOverviewEndpoint: String?
+    private var findingsResponse = FindingsResponse()
+    private var findingsFailure = false
     private var ageFailure = false
     private var treeFailure = false
     private var treeResponsePath: String?
@@ -38,12 +40,14 @@ actor DesktopTransport {
     private var listingFailureCode: String?
     private var listingResponsePath: String?
 
-    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; comparisonFailure = false; scanRequest = nil; planRequest = nil; planResponse = nil; duplicateRequest = nil; folderDuplicateRequest = nil; imageCatalogRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; stalePlanCode = "duplicates-changed"; executionRejection = nil; holdsPlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; heldOverviewEndpoint = nil; ageFailure = false; treeFailure = false; treeResponsePath = nil; failedFilesPath = nil; filesResponsePath = nil; emptyDirectoryPath = nil; failedListingPath = nil; listingFailureCode = nil; listingResponsePath = nil; directoryItems = [:] }
+    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; comparisonFailure = false; scanRequest = nil; planRequest = nil; planResponse = nil; duplicateRequest = nil; folderDuplicateRequest = nil; imageCatalogRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; stalePlanCode = "duplicates-changed"; executionRejection = nil; holdsPlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; heldOverviewEndpoint = nil; findingsResponse = .init(); findingsFailure = false; ageFailure = false; treeFailure = false; treeResponsePath = nil; failedFilesPath = nil; filesResponsePath = nil; emptyDirectoryPath = nil; failedListingPath = nil; listingFailureCode = nil; listingResponsePath = nil; directoryItems = [:] }
     func holdDetail(_ endpoint: String) { heldDetailEndpoint = endpoint }
     func holdOverviewRead(_ endpoint: String) {
         if held == nil { isHeld = false }
         heldOverviewEndpoint = endpoint
     }
+    func returnFindings(_ value: FindingsResponse) { findingsResponse = value }
+    func failFindings(_ value: Bool) { findingsFailure = value }
     func failAges(_ value: Bool) { ageFailure = value }
     func failComparison(_ value: Bool) { comparisonFailure = value }
     func failTree(_ value: Bool) { treeFailure = value }
@@ -72,6 +76,7 @@ actor DesktopTransport {
     func statusCode(for request: URLRequest) -> Int {
         if request.httpMethod == "POST", request.url?.lastPathComponent == "execute", let executionRejection { return executionRejection.status }
         if request.url?.lastPathComponent == "diff", comparisonFailure { return 503 }
+        if request.url?.lastPathComponent == "findings", findingsFailure { return 503 }
         if request.url?.lastPathComponent == "ages", ageFailure { return 503 }
         if request.url?.lastPathComponent == "tree", treeFailure { return 503 }
         if let url = request.url, url.lastPathComponent == "files", let failedFilesPath,
@@ -167,7 +172,7 @@ actor DesktopTransport {
             throw URLError(.badURL)
         case "apps": return try JSONEncoder().encode(AppsResponse())
         case "volume": return try JSONEncoder().encode(StorageBreakdown(capacity: 1000, used: 400, free: 600, scanned: 100))
-        case "findings": return try JSONEncoder().encode(FindingsResponse())
+        case "findings": return try JSONEncoder().encode(findingsResponse)
         case "presets": return Data("[]".utf8)
         case "explain": object = ["item": ["path": path, "name": URL(fileURLWithPath: path).lastPathComponent, "kind": path.hasSuffix(".bin") ? "file" : "dir", "alloc": 4096, "bytes": 4096, "files": 1, "modified": 1], "findings": [], "biggest": []]
         case "ages": object = ageFailure ? ["code": "age-fixture-failure", "error": "Fixture age read failed"] : ["path": path, "buckets": []]

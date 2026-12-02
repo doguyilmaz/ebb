@@ -65,10 +65,10 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
             roots = isFlat ? input.flatMap { $0.map(CleanupOutlineNode.init(finding:)) } :
                 groups.map(CleanupOutlineNode.init(group:))
             nodes = [:]
-            for root in roots { nodes[root.key] = root; for child in root.children { nodes[child.key] = child } }
+            for root in roots { nodes[root.key] = root }
             table.reloadData()
         }
-        for root in roots where !root.children.isEmpty {
+        for root in roots where root.childCount > 0 {
             let wanted = expanded.wrappedValue.contains(root.category)
             if wanted != table.isItemExpanded(root) {
                 if wanted { table.expandItem(root) } else { table.collapseItem(root) }
@@ -82,9 +82,15 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
         refreshChecks()
     }
 
-    func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int { (item as? CleanupOutlineNode)?.children.count ?? roots.count }
-    func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any { ((item as? CleanupOutlineNode)?.children ?? roots)[index] }
-    func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { (item as? CleanupOutlineNode)?.children.isEmpty == false }
+    func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int { (item as? CleanupOutlineNode)?.childCount ?? roots.count }
+    func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
+        guard let parent = item as? CleanupOutlineNode else { return roots[index] }
+        if let children = parent.children { return children[index] }
+        let children = parent.loadChildren()
+        for child in children { nodes[child.key] = child }
+        return children[index]
+    }
+    func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { ((item as? CleanupOutlineNode)?.childCount ?? 0) > 0 }
     func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { NativeFileRowView() }
 
     func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
@@ -94,7 +100,7 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
             cell.identifier = id; cell.key = node.key
             cell.name.stringValue = node.title
             cell.name.textColor = .labelColor
-            let category = !node.children.isEmpty
+            let category = node.childCount > 0
             cell.name.font = .systemFont(ofSize: category ? 15 : 14, weight: category ? .semibold : .medium)
             let checked = reviewScope.selectedIDs != nil
             let subtitle = node.subtitle(checked: checked)
@@ -127,8 +133,8 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
         guard !updating, !isDetached, let node = notification.userInfo?["NSObject"] as? CleanupOutlineNode else { return }
         if !value { menuRevision += 1 }
         if value { expanded.wrappedValue.insert(node.category) } else { expanded.wrappedValue.remove(node.category) }
-        if !value, node.children.contains(where: { $0.key == highlightedKey }) {
-            highlightedKey = node.key
+        if !value, let highlightedKey, let child = nodes[highlightedKey], child.childCount == 0, child.category == node.category {
+            self.highlightedKey = node.key
             if let table { table.selectRowIndexes(IndexSet(integer: table.row(forItem: node)), byExtendingSelection: false) }
             inspect(node.key)
         }
@@ -164,7 +170,7 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
     @objc func openLocations(_ sender: Any?) {
         guard !isDetached, let table, let node = table.item(atRow: table.selectedRow) as? CleanupOutlineNode else { return }
         if case .finding = node.content { showLocations() }
-        else if node.children.count == 1 { showLocations() }
+        else if node.childCount == 1 { showLocations() }
         else if table.isItemExpanded(node) { table.collapseItem(node) } else { table.expandItem(node) }
     }
     func menu(row: Int) -> NSMenu? {

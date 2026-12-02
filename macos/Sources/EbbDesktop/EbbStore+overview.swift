@@ -41,6 +41,7 @@ extension EbbStore {
     func loadOverview(client: EbbClient, request: UUID, force: Bool) async -> Bool {
         guard let snapshot = status?.last else { return false }
         let parts = OverviewReadPart.allCases.filter { $0 != .comparison && (force || overviewPhase($0) != .ready) }
+        if parts.contains(.findings) { pages.loadedSections.remove(.findings) }
         for part in parts where overviewPhase(part).error != nil {
             overviewReads[part] = .pending
         }
@@ -116,11 +117,15 @@ extension EbbStore {
         case .capacity(let disk): volume = disk
         case .findings(let response):
             acceptCleanupFindings(response, includesIgnored: false)
+            if let scanID = response.scanId, scanID == status?.last?.id {
+                pages.loadedSections.insert(.findings)
+            }
         case .ages(let response): ages = response
         case .presets(let response): presets = response
         case .comparison(let diff): latestDiff = diff
         case .map(let tree): overviewSlice = tree
         case .failed(let error):
+            if part == .findings { findingsState.read.error = error }
             overviewReads[part] = .failed(error)
             return
         }
