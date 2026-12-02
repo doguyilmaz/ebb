@@ -37,8 +37,7 @@ final class DuplicateMatchListCoordinator: NSObject, NSTableViewDataSource, NSTa
             } else { table.scroll(.zero) }
         } else if keeps != choices.kept || self.filterHits != filterHits || skippedGroups != skipped || leftCopies != leaving || rootChanged {
             let updated = choices.kept
-            let changedRows = IndexSet(groups.indices.filter { index in
-                let group = groups[index]
+            func needsReload(_ group: DuplicateGroup) -> Bool {
                 let hit = filterHits[group.id]?.first
                 if self.filterHits[group.id]?.first != hit || (rootChanged && hit != nil) { return true }
                 if skippedGroups.contains(group.id) != skipped.contains(group.id) { return true }
@@ -47,7 +46,12 @@ final class DuplicateMatchListCoordinator: NSObject, NSTableViewDataSource, NSTa
                 guard previous != current || priorCopies != newCopies else { return false }
                 return group.extraBytes(keeping: previous, leaving: priorCopies)
                     != group.extraBytes(keeping: current, leaving: newCopies)
-            })
+            }
+            // Include AppKit's prefetched views. Other rows read the latest choices when materialized.
+            var changedRows = IndexSet()
+            table.enumerateAvailableRowViews { _, index in
+                if groups.indices.contains(index), needsReload(groups[index]) { changedRows.insert(index) }
+            }
             keeps = updated
             skippedGroups = skipped
             leftCopies = leaving

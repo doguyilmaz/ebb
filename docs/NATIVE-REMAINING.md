@@ -808,6 +808,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 863 shortens the return to a 5,000-file, name-sorted AppKit table from 48.1 to 21.2 ms and limits Duplicates and Apps status updates to materialized rows. Scrolling materialized at most eight rows. A first unprepared mount still took 61.8 ms. The signed foreground comparison predates the final cell-reuse correction. [File workloads, CPU, memory and limits](qa/native-list-navigation-863.md).
+
 - [x] Build 862 restores a selected file without materializing two full histories. With 50,000 other receipts, the median newest restore took 29.5 ms at 20.7 MiB peak RSS. The oldest restore took 137.4 ms at 23.3 MiB. [Paired results and limits](qa/native-restore-history-862.md).
 
 - [x] Build 861 verified exact scan results, duplicate review, Trash and byte-for-byte restore across two paired 55,032-file runs. A separate three-launch sample records desktop and helper CPU and physical footprint. [Measurements and remaining limits](qa/native-app-preset-preview-861.md#scan-and-recovery-measurements).

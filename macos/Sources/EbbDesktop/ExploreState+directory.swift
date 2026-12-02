@@ -7,10 +7,8 @@ extension ExploreState {
         let request = UUID()
         directoryRequest = request
         if directory.response(for: query) != nil { return }
-        if let index = scannedDirectories.firstIndex(where: { $0.query == query }) {
-            let cached = scannedDirectories.remove(at: index)
-            scannedDirectories.append(cached)
-            directory = .loaded(query, .scanned(cached.response))
+        if let cached = scannedDirectories.first(where: { $0.query == query }) {
+            await showDirectory(.scanned(cached.response), for: query, request: request)
             return
         }
         let previous = directory.latest.flatMap { query.sharesScope(with: $0.query) ? $0 : nil }
@@ -36,11 +34,7 @@ extension ExploreState {
                 directory = .failed(query, "The engine returned a different folder.", previous: earlierFolder)
                 return
             }
-            if case .scanned(let response) = listing {
-                scannedDirectories.append((query, response))
-                if scannedDirectories.count > 12 { scannedDirectories.removeFirst() }
-            }
-            directory = .loaded(query, listing)
+            await showDirectory(listing, for: query, request: request)
         } catch EbbClientError.http(_, _, let code) where code == "scan-location-changed" {
             guard directoryRequest == request else { return }
             directory = Task.isCancelled ? .idle : .sourceChanged(query)
@@ -48,6 +42,22 @@ extension ExploreState {
             guard directoryRequest == request else { return }
             directory = Task.isCancelled ? .idle : .failed(query, error.localizedDescription, previous: earlierFolder)
         }
+    }
+
+    private func showDirectory(_ listing: DirectoryListing, for query: DirectoryQuery, request: UUID) async {
+        // A live response is already filtered by the engine. A saved listing can have a local filter.
+        switch listing {
+        case .scanned where !fileFilter(at: query.path).isEmpty: break
+        default: await prepareFileTable(for: listing.items) { directoryRequest == request }
+        }
+        guard directoryRequest == request else { return }
+        guard !Task.isCancelled else { directory = .idle; return }
+        if case .scanned(let response) = listing {
+            scannedDirectories.removeAll { $0.query == query }
+            scannedDirectories.append((query, response))
+            if scannedDirectories.count > 12 { scannedDirectories.removeFirst() }
+        }
+        directory = .loaded(query, listing)
     }
 
     func restoreDirectoryAfterCancelling(to query: DirectoryQuery) {
@@ -62,6 +72,7 @@ extension ExploreState {
     }
 
     func invalidateDirectory() {
+        cachedFileRows = nil
         directoryRequest = UUID()
         directoryRevision &+= 1
         scannedDirectories.removeAll()

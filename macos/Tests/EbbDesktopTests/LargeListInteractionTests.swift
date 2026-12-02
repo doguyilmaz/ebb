@@ -1,0 +1,82 @@
+import AppKit
+import EbbCore
+import SwiftUI
+import XCTest
+@testable import EbbDesktop
+
+@MainActor
+final class LargeListInteractionTests: XCTestCase {
+    func testReturningToNameSortedFilesPreservesNaturalOrderAndUsesCurrentProtection() throws {
+        let state = ExploreState()
+        state.tableSortColumn = "name"
+        state.tableSortAscending = true
+        var files = (0..<5000).map { index in
+            let n = (index * 1093) % 5000
+            let name = "Recording \(n).mov"
+            return FileItem(path: "/scan/" + name, name: name, kind: "file", alloc: UInt64(n), bytes: UInt64(n), files: 1, modified: 1)
+        }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 850, height: 440), styleMask: [.borderless], backing: .buffered, defer: false)
+        let repetitions = ProcessInfo.processInfo.environment["EBB_BENCH_NATIVE_LISTS"] == "1" ? 8 : 2
+        var samples: [Double] = []
+        for pass in 0...repetitions {
+            if pass == repetitions {
+                let file = files[0]
+                files[0] = FileItem(path: file.path, name: file.name, kind: file.kind, alloc: file.alloc, bytes: file.bytes, files: 1, modified: 1, cloudProtected: true)
+            }
+            let coordinator = NativeFileTableCoordinator(state: state, selection: .constant([]))
+            let container = NativeFileTable.makeContainer(coordinator: coordinator)
+            coordinator.basePath = "/scan"
+            window.contentView = container
+            let table = try XCTUnwrap(coordinator.table)
+            let start = ProcessInfo.processInfo.systemUptime
+            coordinator.update(items: files, key: "/scan|list")
+            window.layoutIfNeeded()
+            container.layoutSubtreeIfNeeded()
+            samples.append((ProcessInfo.processInfo.systemUptime - start) * 1000)
+            XCTAssertEqual(table.numberOfRows, files.count)
+            let first = try XCTUnwrap(table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? NativeFileCell)
+            let tenth = try XCTUnwrap(table.view(atColumn: 0, row: 10, makeIfNecessary: true) as? NativeFileCell)
+            XCTAssertEqual(first.name.stringValue, "Recording 0.mov")
+            XCTAssertEqual(tenth.name.stringValue, "Recording 10.mov")
+            XCTAssertEqual(first.protectedMark.isHidden, pass != repetitions)
+            var available = 0
+            table.enumerateAvailableRowViews { _, _ in available += 1 }
+            XCTAssertGreaterThan(available, 0)
+            XCTAssertLessThan(available, 45)
+            coordinator.close()
+            window.contentView = nil
+        }
+        print("BROWSE_LIST_MS fresh=\(samples.first!) return=\(Array(samples.dropFirst().dropLast())) changed=\(samples.last!)")
+    }
+
+    func testLargeMatchListReflectsOffscreenChoicesWhenRowsAreReused() throws {
+        let groups = (0..<16384).map { n in
+            DuplicateGroup(size: 80, copies: [.init(path: "/scan/\(n)/original", bytes: 80), .init(path: "/scan/\(n)/other", bytes: 80)], wasted: 80)
+        }
+        let choices = DuplicateChoices()
+        let (host, window) = AppLibraryFixture.mount(DuplicateMatchList(groups: groups, choices: choices), size: .init(width: 300, height: 440))
+        defer { window.contentView = nil }
+        let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first)
+        let native = try XCTUnwrap(table.delegate as? DuplicateMatchListCoordinator)
+        let revision = choices.resultRevision
+        let visible = groups[1], last = try XCTUnwrap(groups.last)
+        choices.include(false, group: last, revision: revision)
+        native.update(groups)
+        let start = ProcessInfo.processInfo.systemUptime
+        for iteration in 0..<24 {
+            choices.include(iteration.isMultiple(of: 2) == false, group: visible, revision: revision)
+            native.update(groups)
+        }
+        let elapsed = (ProcessInfo.processInfo.systemUptime - start) * 1000
+        XCTAssertEqual(table.selectedRow, 1)
+        XCTAssertEqual(table.numberOfRows, groups.count)
+        table.scrollRowToVisible(groups.count - 1)
+        table.layoutSubtreeIfNeeded()
+        let cell = try XCTUnwrap(table.view(atColumn: 0, row: groups.count - 1, makeIfNecessary: true) as? DuplicateMatchCell)
+        XCTAssertTrue(cell.summary.stringValue.contains("Skipped"))
+        var available = 0
+        table.enumerateAvailableRowViews { _, _ in available += 1 }
+        XCTAssertLessThan(available, 30)
+        print("DUPLICATE_LIST_MS groups=\(groups.count) realized=\(available) updates=24 total=\(elapsed)")
+    }
+}

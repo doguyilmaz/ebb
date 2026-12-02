@@ -147,6 +147,11 @@ struct DuplicateProjectionDisplay {
         for index in range { positionsByGroup?[matches[index].group.id] = index }
     }
 
+    func position(of groupID: String, in groups: [DuplicateGroup]) -> Int? {
+        if let positionsByGroup, projection.groups == groups { return positionsByGroup[groupID] }
+        return groups.firstIndex { $0.id == groupID }
+    }
+
     func clear() {
         pendingGeneration &+= 1
         guard publishedRequest != nil else { return }

@@ -29,14 +29,21 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
         let anchor = self.listing.entries.indices.contains(top) ? self.listing.entries[top].path : nil
         let offset = position - CGFloat(top) * height
         let dataChanged = self.listing !== listing
-        let statusChanged = self.running != running || self.captions != captions
+        let previousRunning = self.running, previousCaptions = self.captions
         let requested = selection.wrappedValue
         let selectionChanged = requested != lastSelection
         let contextChanged = context != self.context
         self.context = context
         self.listing = listing; self.running = running; self.captions = captions
         if dataChanged { table?.reloadData() }
-        else if statusChanged { refreshRunning() }
+        else if previousRunning != running || previousCaptions != captions {
+            table?.enumerateAvailableRowViews { rowView, row in
+                guard listing.entries.indices.contains(row), let cell = rowView.view(atColumn: 0) as? InstalledAppListCell else { return }
+                let entry = listing.entries[row]
+                if previousCaptions[entry.path] != captions[entry.path] { self.configure(cell, for: entry) }
+                else if previousRunning.contains(entry.path) != running.contains(entry.path) { cell.setRunning(running.contains(entry.path)) }
+            }
+        }
         let index = listing.row(for: requested) ?? -1
         if table?.selectedRow != index { table?.selectRowIndexes(index < 0 ? [] : IndexSet(integer: index), byExtendingSelection: false) }
         if index >= 0 && (selectionChanged || contextChanged) {
@@ -51,20 +58,8 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
         lastSelection = requested
     }
 
-    private func refreshRunning() {
-        guard let table else { return }
-        let visible = table.rows(in: table.visibleRect)
-        guard visible.location != NSNotFound else { return }
-        for row in visible.location..<visible.upperBound where listing.entries.indices.contains(row) {
-            let entry = listing.entries[row]
-            if let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? InstalledAppListCell {
-                configure(cell, for: entry)
-            }
-        }
-    }
-
     func setInteractive(_ value: Bool) {
-        guard !isDetached else { return }
+        guard !isDetached, isInteractive != value else { return }
         isInteractive = value; table?.isEnabled = value
     }
     func selectionShouldChange(in tableView: NSTableView) -> Bool { isInteractive && !isDetached }

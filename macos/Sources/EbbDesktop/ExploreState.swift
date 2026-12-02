@@ -35,6 +35,7 @@ final class ExploreState: ObservableObject {
     @Published var contentsReveal: ContentsReveal?
     var tableSortColumn = "size"
     var tableSortAscending = false
+    var cachedFileRows: FileTableRows?
     var tablePositions: [String: CGFloat] = [:]
     private var filteredTablePositions: [String: [String: CGFloat]] = [:]
     private var contentsPositions: [String: [ContentsSort: CGFloat]] = [:]
@@ -66,6 +67,29 @@ final class ExploreState: ObservableObject {
         didSet { if detailTarget != oldValue { detailPresentationID = UUID() } }
     }
     @Published var folderFailure: ExplorerFolderFailure?
+
+    var fileTableSort: FileTableRows.Sort { .init(column: tableSortColumn, ascending: tableSortAscending) }
+
+    func tableRows(for items: [FileItem]) -> FileTableRows {
+        let sort = fileTableSort
+        if let cachedFileRows, cachedFileRows.matches(items, sort: sort) { return cachedFileRows }
+        let rows = FileTableRows(items, sort: sort)
+        cachedFileRows = rows
+        return rows
+    }
+
+    func pendingFileSort(for items: [FileItem]) -> FileTableRows.Sort? {
+        let sort = fileTableSort
+        guard items.count >= 256, sort.column == "name", cachedFileRows?.matches(items, sort: sort) != true else { return nil }
+        return sort
+    }
+
+    func prepareFileTable(for items: [FileItem], whileCurrent: () -> Bool) async {
+        guard let sort = pendingFileSort(for: items),
+              let rows = try? await FileTableRows.prepare(items, sort: sort),
+              !Task.isCancelled, whileCurrent(), fileTableSort == sort else { return }
+        cachedFileRows = rows
+    }
 
     func visibleDirectoryItems(for query: DirectoryQuery?) -> [FileItem]? {
         guard let query, let response = directory.response(for: query) else { return nil }

@@ -144,7 +144,7 @@ final class DuplicateChoices: ObservableObject {
     func visibleMatchIndex(in matches: [DuplicateGroup]) -> Int? {
         guard !matches.isEmpty else { return nil }
         guard let selectedGroupID else { return 0 }
-        return matches.firstIndex { $0.id == selectedGroupID } ?? 0
+        return resultProjection.position(of: selectedGroupID, in: matches) ?? 0
     }
 
     func handoffToGroups(_ matches: [DuplicateGroup], filterHits: [String: DuplicateFilterHit] = [:], revision: Int) {

@@ -44,10 +44,10 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     weak var table: NativeFileTableView?
     weak var header: NativeFileHeaderView?
     weak var scroll: NativeFileScrollView?
-    private var rows: [FileItem] = []
+    private var rows = FileTableRows()
+    private(set) var pendingSort: Task<Void, Never>?
     private var rowPaths: Set<String> = []
     private var protectedPaths: Set<String> = []
-    private var source: [FileItem] = []
     private var key = ""
     private var displayedBasePath = ""
     private var displayedDirectory: DirectoryQuery?
@@ -81,7 +81,9 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         let filterChanged = displayedFilter != filter
         displayedFilter = filter
         if filterChanged { pendingReturnBranch = nil }
-        if !sameContext || displayedBasePath != basePath || columnsChanged || source != items {
+        if !sameContext || displayedBasePath != basePath || columnsChanged || !rows.hasSource(items) {
+            pendingSort?.cancel()
+            pendingSort = nil
             let position = self.key == key && !filterChanged ? (scroll?.retainedPosition ?? 0)
                 : state.tablePosition(for: key, path: basePath, filter: filter)
             if !sameContext {
@@ -95,13 +97,12 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             protectedPaths = Set(items.lazy.filter { $0.cleanupProtection != nil }.map(\.path))
             highlightedPaths = sameContext ? highlightedPaths.intersection(rowPaths) : []
             updating = true
-            source = items
             displayedBasePath = basePath
             displayedDirectory = directory
             showsCountColumn = countsVisible
             listedBytes = items.reduce(0.0) { $0 + ($1.onlineOnly ? 0 : Double($1.alloc)) }
             self.key = key
-            rows = sorted(items)
+            rows = state.tableRows(for: items)
             table?.reloadData()
             let departedRow = pendingReturnBranch.flatMap { path in rows.firstIndex { $0.path == path && $0.kind == "dir" } }
             if let departedRow { highlightedPaths = [rows[departedRow].path] }
@@ -277,34 +278,34 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         let column = tableColumn.identifier.rawValue
         state.tableSortAscending = column == state.tableSortColumn ? !state.tableSortAscending : column == "name"
         state.tableSortColumn = column
+        pendingSort?.cancel()
+        pendingSort = nil
+        header?.showSort(column, ascending: state.tableSortAscending)
+        let items = rows.source
+        if let sort = state.pendingFileSort(for: items) {
+            pendingSort = Task { [weak self] in
+                guard let ordered = try? await FileTableRows.prepare(items, sort: sort), !Task.isCancelled,
+                      let self, let table = self.table, self.state.fileTableSort == sort else { return }
+                self.pendingSort = nil
+                self.state.cachedFileRows = ordered
+                self.applySort(ordered, to: table)
+            }
+        } else {
+            applySort(state.tableRows(for: items), to: tableView)
+        }
+    }
+
+    private func applySort(_ ordered: FileTableRows, to tableView: NSTableView) {
         updating = true
-        rows = sorted(source)
+        rows = ordered
         tableView.reloadData()
         updating = false
         restoreHighlight()
         refreshChecks(force: true)
-        header?.showSort(column, ascending: state.tableSortAscending)
     }
 
     func tableViewColumnDidResize(_ notification: Notification) {
         header?.invalidateColumns()
-    }
-
-    private func sorted(_ items: [FileItem]) -> [FileItem] {
-        let sortColumn = state.tableSortColumn
-        let comparesRecordedSize = sortColumn != "name" && sortColumn != "modified"
-        return items.sorted { first, second in
-            if comparesRecordedSize, first.onlineOnly != second.onlineOnly { return !first.onlineOnly }
-            let comparison: ComparisonResult
-            switch sortColumn {
-            case "name": comparison = first.name.localizedStandardCompare(second.name)
-            case "files": comparison = first.files == second.files ? .orderedSame : first.files < second.files ? .orderedAscending : .orderedDescending
-            case "modified": comparison = first.modified == second.modified ? .orderedSame : first.modified < second.modified ? .orderedAscending : .orderedDescending
-            default: comparison = first.alloc == second.alloc ? .orderedSame : first.alloc < second.alloc ? .orderedAscending : .orderedDescending
-            }
-            if comparison == .orderedSame { return first.path < second.path }
-            return state.tableSortAscending ? comparison == .orderedAscending : comparison == .orderedDescending
-        }
     }
 
     @objc func openRow(_ sender: NSTableView) {
@@ -406,6 +407,8 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     }
 
     func close() {
+        pendingSort?.cancel()
+        pendingSort = nil
         setInteractive(false)
         table?.delegate = nil
         table?.dataSource = nil
@@ -418,7 +421,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         open = { _ in }; inspect = { _ in }; reveal = { _ in }
         allowsLiveFileActions = { false }
         displayedCleanupSelection = nil
-        rows = []; rowPaths = []; protectedPaths = []; source = []; highlightedPaths = []
+        rows = FileTableRows(); rowPaths = []; protectedPaths = []; highlightedPaths = []
     }
 
     func setInteractive(_ enabled: Bool) {

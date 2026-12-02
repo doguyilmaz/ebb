@@ -11,6 +11,7 @@ final class AppGridTile: NSView {
     var highlighted = false { didSet { needsDisplay = true } }
     private var hovered = false
     private var running = false
+    private var accessibilityName = ""
     private var tracking: NSTrackingArea?
     private(set) var representedPath: String?
     override var isFlipped: Bool { true }
@@ -36,7 +37,7 @@ final class AppGridTile: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     func configure(_ app: ApplicationLibraryEntry, running: Bool, caption: String?, installationHint: String? = nil) {
-        representedPath = app.path; self.running = running
+        representedPath = app.path
         name.stringValue = app.name
         let parent = URL(fileURLWithPath: app.path).deletingLastPathComponent().lastPathComponent
         let size = app.measuredBytes.map(DiskFormat.bytes)
@@ -50,8 +51,14 @@ final class AppGridTile: NSView {
         icon.configure(path: app.path, name: app.name, revision: app.iconRevision, bundleID: app.bundleId)
         toolTip = app.name + "\n" + app.path
         let labels = [app.name, detail.stringValue, detailStatus.stringValue, app.path].filter { !$0.isEmpty }
-        setAccessibilityLabel(labels.joined(separator: ", ") + (running ? ", Running" : ""))
-        needsDisplay = true; needsLayout = true
+        accessibilityName = labels.joined(separator: ", ")
+        setRunning(running)
+        needsLayout = true
+    }
+    func setRunning(_ value: Bool) {
+        running = value
+        setAccessibilityLabel(accessibilityName + (value ? ", Running" : ""))
+        needsDisplay = true
     }
     override func layout() {
         super.layout()
@@ -91,7 +98,7 @@ final class AppGridTile: NSView {
         icon.clear(); representedPath = nil; choose = nil; toolTip = nil
         name.stringValue = ""; detail.stringValue = ""; detailStatus.stringValue = ""
         running = false; hovered = false; selected = false; highlighted = false
-        setAccessibilityLabel(nil)
+        accessibilityName = ""; setAccessibilityLabel(nil)
     }
     func detach() { clear(); icon.detach() }
 }

@@ -211,7 +211,7 @@ final class NativeTableTests: XCTestCase {
         XCTAssertEqual(selected, ["/another-folder/keep"])
     }
 
-    func testSortingKeepsSelectedPathsAndVirtualDataSourceHandlesLargeLists() {
+    func testSortingKeepsSelectedPathsAndVirtualDataSourceHandlesLargeLists() async {
         var selected: Set<String> = ["/scan/item-9"]
         let state = ExploreState()
         let coordinator = NativeFileTableCoordinator(state: state, selection: Binding(get: { selected }, set: { selected = $0 }))
@@ -229,9 +229,51 @@ final class NativeTableTests: XCTestCase {
         let before = table.selectedRowIndexes
         XCTAssertEqual(before, IndexSet(integer: 1990))
         coordinator.tableView(table, didClick: NSTableColumn(identifier: NSUserInterfaceItemIdentifier("name")))
+        await coordinator.pendingSort?.value
         XCTAssertEqual(selected, ["/scan/item-9"])
         XCTAssertNotEqual(table.selectedRowIndexes, before)
         XCTAssertTrue(state.tableSortAscending)
+    }
+
+    func testRetiredNameSortCannotReplaceANewFolderOrRepopulateAClosedTable() async throws {
+        let state = ExploreState()
+        let (container, coordinator, table) = try scrollFixture(state: state)
+        defer { container.scroll.documentView = nil }
+        let name = try XCTUnwrap(table.tableColumn(withIdentifier: .init("name")))
+        let large = (0..<2000).map { item("file-\($0)", size: UInt64(2000 - $0)) }
+        coordinator.update(items: large, key: "/first")
+        coordinator.tableView(table, didClick: name)
+        let firstSort = try XCTUnwrap(coordinator.pendingSort)
+        coordinator.update(items: [item("second", size: 17)], key: "/second")
+        await firstSort.value
+        XCTAssertTrue(firstSort.isCancelled)
+        XCTAssertEqual(state.cachedFileRows?.first?.name, "second")
+        XCTAssertEqual(table.numberOfRows, 1)
+
+        coordinator.update(items: large, key: "/first")
+        coordinator.tableView(table, didClick: name)
+        let lastSort = try XCTUnwrap(coordinator.pendingSort)
+        coordinator.close()
+        state.reset()
+        await lastSort.value
+        XCTAssertTrue(lastSort.isCancelled)
+        XCTAssertNil(state.cachedFileRows)
+        XCTAssertEqual(coordinator.numberOfRows(in: table), 0)
+    }
+
+    func testReplacingCanonicallyEquivalentFilenamesUsesTheIncomingFilesystemSpelling() throws {
+        let state = ExploreState()
+        let (container, coordinator, table) = try scrollFixture(state: state)
+        let column = try XCTUnwrap(table.tableColumns.first)
+        for name in ["caf\u{e9}.txt", "cafe\u{301}.txt"] {
+            let file = item(name, size: 17)
+            coordinator.update(items: [file], key: "/scan")
+            let cell = try XCTUnwrap(coordinator.tableView(table, viewFor: column, row: 0) as? NativeFileCell)
+            XCTAssertEqual(Array(cell.check.filePath.utf8), Array(file.path.utf8))
+            XCTAssertEqual(Array(try XCTUnwrap(state.cachedFileRows?.first).path.utf8), Array(file.path.utf8))
+        }
+        coordinator.close()
+        container.scroll.documentView = nil
     }
 
     func testHidingTheFileCountColumnFallsBackToSizeWithoutChangingSelectedPaths() {

@@ -262,13 +262,19 @@ import XCTest
         ])
         let groups = [result().groups[0], group]
         let table = MatchReloadRecordingTable()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = table
+        defer { window.contentView = nil }
         let native = DuplicateMatchListCoordinator(choices: choices)
         table.addTableColumn(NSTableColumn(identifier: .init("match")))
         table.dataSource = native
+        table.delegate = native
         native.table = table
         choices.selectedGroupID = group.id
 
         native.update(groups)
+        window.layoutIfNeeded()
+        XCTAssertNotNil(table.rowView(atRow: 1, makeIfNecessary: true))
         let initialLoads = table.fullReloads
         choices.kept[group.id] = group.copies[1].path
         native.update(groups)

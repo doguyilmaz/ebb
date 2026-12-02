@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class InstalledAppsGridCoordinator: NSObject, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout {
+final class InstalledAppsGridCoordinator: NSObject, NSCollectionViewDataSource, NSCollectionViewDelegate {
     var selection: Binding<String?>
     weak var grid: InstalledAppsGridView?
     private var listing = InstalledAppsListing(apps: [])
@@ -21,36 +21,41 @@ final class InstalledAppsGridCoordinator: NSObject, NSCollectionViewDataSource, 
         guard !isDetached, let grid else { return }
         updating = true; defer { updating = false }
         let scroll = grid.enclosingScrollView as? NativeFileScrollView
-        let position = scroll?.retainedPosition ?? 0
-        let visible = grid.indexPathsForVisibleItems().filter {
-            guard self.listing.entries.indices.contains($0.item), let frame = grid.layoutAttributesForItem(at: $0)?.frame else { return false }
-            return frame.maxY > position
-        }.sorted { $0.item < $1.item }
-        let anchor = visible.first
-        let anchorPath = anchor.map { self.listing.entries[$0.item].path }
-        let offset = anchor.flatMap { grid.layoutAttributesForItem(at: $0)?.frame.minY }.map { position - $0 } ?? 0
         let dataChanged = self.listing !== listing
-        let statusChanged = self.running != running || self.captions != captions
+        let previousRunning = self.running, previousCaptions = self.captions
         let contextChanged = self.context != context
         let requested = selection.wrappedValue
-        let selectionChanged = requested != lastSelection
+        let selected = listing.row(for: requested).map { IndexPath(item: $0, section: 0) }
+        let reveal = selected != nil && (requested != lastSelection || contextChanged)
+        let position = dataChanged ? scroll?.retainedPosition ?? 0 : 0
+        let anchor = dataChanged && !contextChanged && !reveal ? readingAnchor(in: grid, at: position) : nil
         self.listing = listing; self.running = running; self.captions = captions; self.context = context
         if dataChanged { grid.reloadData(); grid.layoutSubtreeIfNeeded() }
-        else if statusChanged { refreshVisible() }
-        let selected = listing.row(for: requested).map { IndexPath(item: $0, section: 0) }
+        else if previousRunning != running || previousCaptions != captions {
+            for index in grid.indexPathsForVisibleItems() {
+                guard listing.entries.indices.contains(index.item), let item = grid.item(at: index) as? AppGridItem else { continue }
+                let path = listing.entries[index.item].path
+                if previousCaptions[path] != captions[path] { configure(item, at: index) }
+                else if previousRunning.contains(path) != running.contains(path) { item.tile.setRunning(running.contains(path)) }
+            }
+        }
         let indexes: Set<IndexPath> = selected.map { [$0] } ?? []
         if grid.selectionIndexPaths != indexes { grid.selectionIndexPaths = indexes }
-        if let selected, selectionChanged || contextChanged {
+        if let selected, reveal {
             scroll?.cancelRestoration(); grid.reveal(selected)
         } else if dataChanged {
-            let next = anchorPath.flatMap { listing.row(for: $0) }.flatMap { grid.layoutAttributesForItem(at: IndexPath(item: $0, section: 0))?.frame.minY }
-            scroll?.restore(to: contextChanged ? 0 : next.map { $0 + offset } ?? position)
+            let next = anchor.flatMap { anchor -> CGFloat? in
+                guard let row = listing.row(for: anchor.path),
+                      let frame = grid.layoutAttributesForItem(at: IndexPath(item: row, section: 0))?.frame else { return nil }
+                return frame.minY + anchor.offset
+            }
+            scroll?.restore(to: contextChanged ? 0 : next ?? position)
         }
         lastSelection = requested
     }
 
     func setInteractive(_ enabled: Bool) {
-        guard !isDetached else { return }
+        guard !isDetached, interactive != enabled else { return }
         interactive = enabled; grid?.isSelectable = enabled
         for item in grid?.visibleItems() ?? [] { item.view.setAccessibilityEnabled(enabled) }
     }
@@ -59,13 +64,6 @@ final class InstalledAppsGridCoordinator: NSObject, NSCollectionViewDataSource, 
         let item = collectionView.makeItem(withIdentifier: NSUserInterfaceItemIdentifier("app"), for: indexPath) as! AppGridItem
         items.add(item); configure(item, at: indexPath)
         return item
-    }
-    func collectionView(_ collectionView: NSCollectionView, layout collectionViewLayout: NSCollectionViewLayout, sizeForItemAt indexPath: IndexPath) -> NSSize {
-        let scroll = collectionView.enclosingScrollView
-        // AppKit asks for sizes before it narrows the document to the inset viewport.
-        let viewport = scroll.map { $0.contentView.bounds.width - $0.contentInsets.left - $0.contentInsets.right }
-        let width = min(collectionView.bounds.width, viewport ?? collectionView.bounds.width)
-        return NSSize(width: max(100, floor((width - 28) / 2)), height: 156)
     }
     func collectionView(_ collectionView: NSCollectionView, shouldSelectItemsAt indexPaths: Set<IndexPath>) -> Set<IndexPath> {
         interactive && !isDetached ? indexPaths : []
@@ -98,11 +96,14 @@ final class InstalledAppsGridCoordinator: NSObject, NSCollectionViewDataSource, 
             return true
         }
     }
-    private func refreshVisible() {
-        guard let grid else { return }
+    private func readingAnchor(in grid: NSCollectionView, at position: CGFloat) -> (path: String, offset: CGFloat)? {
+        var first: (row: Int, top: CGFloat)?
         for index in grid.indexPathsForVisibleItems() {
-            if let item = grid.item(at: index) as? AppGridItem { configure(item, at: index) }
+            guard index.item < (first?.row ?? Int.max), listing.entries.indices.contains(index.item),
+                  let frame = grid.layoutAttributesForItem(at: index)?.frame, frame.maxY > position else { continue }
+            first = (index.item, frame.minY)
         }
+        return first.map { (listing.entries[$0.row].path, position - $0.top) }
     }
     func detach() {
         guard !isDetached else { return }

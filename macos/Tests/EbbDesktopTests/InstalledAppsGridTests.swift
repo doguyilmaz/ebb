@@ -48,6 +48,23 @@ final class InstalledAppsGridTests: XCTestCase {
         XCTAssertEqual(fixture.grid.selectionIndexPaths, [IndexPath(item: 700, section: 0)])
     }
 
+    func testResizingTheIconViewportReflowsBothColumnsWithTheSelectionIntact() throws {
+        let apps = (0..<120).map { AppLibraryFixture.app($0) }
+        let fixture = AppGridFixture(selection: .constant(apps[11].path))
+        defer { fixture.close() }
+        fixture.coordinator.update(listing: InstalledAppsListing(apps: apps), running: [], context: nil, captions: [:])
+        for width in [330, 550, 370] {
+            fixture.window.setContentSize(NSSize(width: width, height: 400))
+            fixture.layout()
+            let first = try XCTUnwrap(fixture.grid.layoutAttributesForItem(at: IndexPath(item: 10, section: 0))?.frame)
+            let second = try XCTUnwrap(fixture.grid.layoutAttributesForItem(at: IndexPath(item: 11, section: 0))?.frame)
+            XCTAssertEqual(first.minY, second.minY)
+            XCTAssertEqual(second.minX - first.maxX, 8, accuracy: 1)
+            XCTAssertEqual(first.width, CGFloat(width - 38) / 2, accuracy: 1)
+            XCTAssertEqual(fixture.grid.selectionIndexPaths, [IndexPath(item: 11, section: 0)])
+        }
+    }
+
     func testPassiveInsertRetainsReadingAnchorInsteadOfSelectedApp() throws {
         let apps = (0..<160).map { AppLibraryFixture.app($0) }
         let fixture = AppGridFixture(selection: .constant(apps[0].path))
