@@ -808,6 +808,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 865 reuses folder context when returning to an exact-copy comparison. Preparing eight row captions in a 2,400-copy match used 5.34 ms of CPU, down from 74.39 ms. The All copies outline keeps its rows, selection and scroll position while the user edits the review. [Comparison and verification](qa/native-duplicate-inspection-865.md).
+
 - [x] Build 864 reduces median Browse folder entry from 193.7 to 137.3 ms across 24 visits per build to a real scan of 1,750 generated projects with cleanup findings. Browse, Cleanup and Apps retain native row checkboxes with less construction work. [Packaged UI, helper CPU, memory and verification](qa/native-browse-navigation-864.md).
 
 - [x] Build 863 shortens the return to a 5,000-file, name-sorted AppKit table from 48.1 to 21.2 ms and limits Duplicates and Apps status updates to materialized rows. Scrolling materialized at most eight rows. A first unprepared mount still took 61.8 ms. A later replay on the final signed executable measured 128.4 ms to return to the correct row from Storage, compared with 136.8 ms on 862. [File workloads, CPU, memory and limits](qa/native-list-navigation-863.md).
@@ -1022,6 +1024,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 - [ ] Complete native chooser/drop/Open With, menu-bar and remaining host-level journeys. Never remove real user data for QA.
 
 ## 5. Duplicate discovery and comparison — partial
+
+- [x] Build 865 restores the zoom and focal point of a previously inspected photo while its verified preview remains in memory. Fit clears the position. Evicting the preview also removes the saved position. [Native inspection checks](qa/native-duplicate-inspection-865.md).
 
 - [x] Build 854 makes the exact-copy details sheet editable as a review draft. The two paths and dates keep their columns during a keeper swap. The highlighted folder names distinguish copies with a common filename and directory suffix, and the footer counts the whole match. Signed photo and data replays leave the two visible paths in place and review only the third. [Verification and comparison](qa/native-duplicate-details-draft-854.md).
 
