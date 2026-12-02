@@ -6,6 +6,45 @@ import XCTest
 
 @MainActor
 final class NativeTableTests: XCTestCase {
+    func testRowCheckboxKeepsNativeStatesAndAccessibility() throws {
+        let frame = CGRect(x: 0, y: 0, width: 48, height: 48)
+        let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        let host = NSView(frame: frame)
+        window.contentView = host
+        let checkbox = NativeFileCell().check
+        let reference = TideBezelButton(checkboxWithTitle: "", target: nil, action: nil)
+        reference.controlSize = .small
+        for button in [checkbox, AppFileNameCell().check, CleanupNameCell().check] {
+            XCTAssertEqual(button.accessibilityRole(), reference.accessibilityRole())
+            XCTAssertEqual(button.acceptsFirstResponder, reference.acceptsFirstResponder)
+            XCTAssertEqual(button.intrinsicContentSize, reference.intrinsicContentSize)
+        }
+
+        func image(_ button: NSButton, state: NSControl.StateValue, enabled: Bool) throws -> Data {
+            button.frame = CGRect(x: 15, y: 15, width: 18, height: 18)
+            button.allowsMixedState = true
+            button.isEnabled = enabled
+            button.state = state
+            host.addSubview(button)
+            defer { button.removeFromSuperview() }
+            window.layoutIfNeeded()
+            return try RenderedViewPixels.bytes(in: host, region: host.bounds)
+        }
+
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            window.appearance = NSAppearance(named: appearance)
+            for enabled in [true, false] {
+                var states = Set<Data>()
+                for state in [NSControl.StateValue.off, .on, .mixed] {
+                    let expected = try image(reference, state: state, enabled: enabled)
+                    XCTAssertEqual(try image(checkbox, state: state, enabled: enabled), expected)
+                    states.insert(expected)
+                }
+                XCTAssertEqual(states.count, 3)
+            }
+        }
+    }
+
     private func item(_ name: String, size: UInt64) -> FileItem { FileItem(path: "/scan/" + name, name: name, kind: "file", alloc: size, bytes: size, files: 1, modified: 1) }
 
     private func scrollFixture(state: ExploreState, selection: Binding<Set<String>> = .constant([])) throws -> (NativeFileTableContainer, NativeFileTableCoordinator, NativeFileTableView) {

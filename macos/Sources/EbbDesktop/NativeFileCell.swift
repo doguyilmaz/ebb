@@ -2,7 +2,7 @@ import AppKit
 import EbbCore
 
 final class NativeFileCell: NSTableCellView {
-    let check = NativeFileActionButton(checkboxWithTitle: "", target: nil, action: nil)
+    let check = NativeFileActionButton(rowCheckboxSize: .small)
     let protectedMark = NSImageView()
     let symbol = NSImageView()
     let name = NSTextField(labelWithString: "")
@@ -10,7 +10,6 @@ final class NativeFileCell: NSTableCellView {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        check.controlSize = .small
         protectedMark.image = NSImage(systemSymbolName: CleanupProtection.symbol, accessibilityDescription: nil)
         protectedMark.contentTintColor = .secondaryLabelColor
         protectedMark.isHidden = true

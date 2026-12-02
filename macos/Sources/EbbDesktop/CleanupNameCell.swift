@@ -2,7 +2,7 @@ import AppKit
 
 final class CleanupNameCell: NSTableCellView {
     var key: String?
-    let check = TideBezelButton(checkboxWithTitle: "", target: nil, action: nil)
+    let check = TideBezelButton(rowCheckboxSize: .small)
     let symbol = NSImageView()
     let name = NSTextField(labelWithString: "")
     let detail = NSTextField(labelWithString: "")
@@ -12,7 +12,6 @@ final class CleanupNameCell: NSTableCellView {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        check.controlSize = .small
         check.allowsMixedState = true
         name.lineBreakMode = .byTruncatingMiddle
         detail.lineBreakMode = .byTruncatingTail

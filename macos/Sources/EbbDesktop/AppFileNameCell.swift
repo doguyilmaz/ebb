@@ -2,14 +2,13 @@ import AppKit
 
 final class AppFileNameCell: NSTableCellView {
     var node: AppFileNode?
-    let check = TideBezelButton(checkboxWithTitle: "", target: nil, action: nil)
+    let check = TideBezelButton(rowCheckboxSize: .small)
     let symbol = NSImageView()
     let name = NSTextField(labelWithString: "")
     let detail = NSTextField(labelWithString: "")
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        check.controlSize = .small
         name.lineBreakMode = .byTruncatingMiddle
         detail.lineBreakMode = .byTruncatingMiddle
         detail.font = .systemFont(ofSize: 13)
