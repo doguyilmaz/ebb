@@ -7,6 +7,7 @@ package tree
 import (
 	"bytes"
 	"cmp"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -313,14 +314,19 @@ func (t *Tree) node(id ID) Node {
 }
 
 func (t *Tree) Children(id ID) []ID {
-	t.mu.RLock()
-	defer t.mu.RUnlock()
-	return t.children(id)
+	return t.FirstChildren(id, math.MaxInt)
 }
 
-func (t *Tree) children(id ID) []ID {
+// FirstChildren reads at most limit entries in the tree's stored child order.
+func (t *Tree) FirstChildren(id ID, limit int) []ID {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	return t.children(id, limit)
+}
+
+func (t *Tree) children(id ID, limit int) []ID {
 	var out []ID
-	for c := ID(t.first[id]); c != None; c = ID(t.next[c]) {
+	for c := ID(t.first[id]); c != None && len(out) < limit; c = ID(t.next[c]) {
 		out = append(out, c)
 	}
 	return out

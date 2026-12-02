@@ -65,14 +65,8 @@ func (a *App) item(r *ScanResult, id tree.ID, notes map[string]string) api.Item 
 	t := r.Tree
 	n := t.Node(id)
 	path := a.Links.Display(t.Path(id))
-	it := api.Item{Path: path, Name: n.Name, Kind: kindName(n.Kind), Alloc: n.Alloc, Bytes: t.Reclaimable(id), Files: n.Files, Modified: n.MaxMtime,
+	return api.Item{Path: path, Name: n.Name, Kind: kindName(n.Kind), Alloc: n.Alloc, Bytes: t.Reclaimable(id), Files: n.Files, Modified: n.MaxMtime,
 		Note: notes["path:"+path]}
-	for _, f := range a.findings(r) {
-		if slices.ContainsFunc(f.Targets, func(tg finding.Target) bool { return within(tg.Path, path) }) {
-			it.Findings = append(it.Findings, f.ID)
-		}
-	}
-	return it
 }
 
 func (a *App) Slice(path string, depth int, minShare float64, maxNodes int) (api.SliceResponse, error) {
@@ -125,8 +119,10 @@ func (a *App) ExplainContext(ctx context.Context, path string) (api.Explain, err
 		return api.Explain{}, err
 	}
 	notes := a.Notes()
+	findings := a.findings(r)
 	if stored {
 		item = protection.item(a.item(r, id, notes), r.Tree, id)
+		item.Findings = pathFindingIDs(item.Path, findings)
 		if walk.ObserveOnlineOnly(ctx, r.Tree.Path(id)) {
 			item.OnlineOnly = true
 			item.Bytes = 0
@@ -138,7 +134,7 @@ func (a *App) ExplainContext(ctx context.Context, path string) (api.Explain, err
 	findingPolicy := findingProtection{policy: protection, tree: r.Tree, links: a.Links}
 	display := out.Item.Path
 	ig := a.ignores()
-	for _, f := range a.findings(r) {
+	for _, f := range findings {
 		if slices.ContainsFunc(f.Targets, func(tg finding.Target) bool { return within(tg.Path, display) || within(display, tg.Path) }) {
 			f.UserNote = notes["finding:"+f.ID]
 			out.Findings = append(out.Findings, findingPolicy.project(api.FindingView{Finding: f, Ignored: ignored(ig, f)}))
@@ -146,10 +142,13 @@ func (a *App) ExplainContext(ctx context.Context, path string) (api.Explain, err
 	}
 	var kids []tree.ID
 	if stored && !item.OnlineOnly {
-		kids = r.Tree.Children(id)
+		kids = r.Tree.FirstChildren(id, 10)
 	}
-	for _, c := range kids[:min(10, len(kids))] {
+	for _, c := range kids {
 		out.Biggest = append(out.Biggest, protection.item(a.item(r, c, notes), r.Tree, c))
+	}
+	if err := attachItemFindings(ctx, out.Biggest, findings); err != nil {
+		return api.Explain{}, err
 	}
 	return out, nil
 }
@@ -183,7 +182,7 @@ func (a *App) FilesContext(ctx context.Context, path string, minSize uint64, old
 		}
 		out.Items = append(out.Items, protection.item(a.item(r, f, notes), r.Tree, f))
 	}
-	if err := ctx.Err(); err != nil {
+	if err := attachItemFindings(ctx, out.Items, a.findings(r)); err != nil {
 		return api.FilesResponse{}, err
 	}
 	return out, nil
@@ -207,25 +206,43 @@ func (a *App) Children(path string, limit int, small bool) (api.ChildrenResponse
 }
 
 func (a *App) ChildrenContext(ctx context.Context, path string, limit int, small bool) (api.ChildrenResponse, error) {
-	r, id, err := a.Resolve(path)
+	r, id, err := a.resolve(ctx, path)
 	if err != nil {
 		return api.ChildrenResponse{}, err
 	}
 	t := r.Tree
-	out := api.ChildrenResponse{Path: a.Links.Display(t.Path(id)), Items: []api.Item{}}
-	stored := map[string]bool{}
 	notes := a.Notes()
 	protection := a.browseProtection()
-	for _, c := range t.Children(id) {
-		stored[t.Node(c).Name] = true
-		if len(out.Items) < limit {
-			out.Items = append(out.Items, protection.item(a.item(r, c, notes), t, c))
-		}
+	limit = max(0, limit)
+	live := small && t.Node(id).Kind == tree.KindDir
+	var children []tree.ID
+	if live {
+		children = t.Children(id)
+	} else {
+		children = t.FirstChildren(id, limit)
 	}
-	if small && t.Node(id).Kind == tree.KindDir {
+	visible := children[:min(len(children), limit)]
+	out := api.ChildrenResponse{Path: a.Links.Display(t.Path(id)), Items: make([]api.Item, 0, len(visible))}
+	for _, c := range visible {
+		if err := ctx.Err(); err != nil {
+			return api.ChildrenResponse{}, err
+		}
+		out.Items = append(out.Items, protection.item(a.item(r, c, notes), t, c))
+	}
+	if err := attachItemFindings(ctx, out.Items, a.findings(r)); err != nil {
+		return api.ChildrenResponse{}, err
+	}
+	if live {
 		rel, err := filepath.Rel(t.RootPath(), t.Path(id))
 		if err != nil {
 			return api.ChildrenResponse{}, err
+		}
+		stored := make(map[string]bool, len(children))
+		for _, c := range children {
+			if err := ctx.Err(); err != nil {
+				return api.ChildrenResponse{}, err
+			}
+			stored[t.Node(c).Name] = true
 		}
 		err = r.visitDirectory(ctx, rel, func(e walk.DirectoryEntry) error {
 			if e.Err == nil && e.Kind != tree.KindDir && !stored[e.Name] {
@@ -262,6 +279,9 @@ func (a *App) Search(ctx context.Context, q string, limit int) (api.SearchRespon
 			return api.SearchResponse{}, err
 		}
 		out.Items = append(out.Items, protection.item(a.item(r, id, notes), r.Tree, id))
+	}
+	if err := attachItemFindings(ctx, out.Items, a.findings(r)); err != nil {
+		return api.SearchResponse{}, err
 	}
 	return out, nil
 }

@@ -1,5 +1,7 @@
 package tree
 
+import "math"
+
 // Edits for incremental rescans: a changed folder is cleared of its own files
 // and listed again, gone folders are removed, and the arena is compacted so
 // nothing removed is found again.
@@ -56,7 +58,7 @@ func (w *Writer) ClearOwn(dir ID, directoryMtime int64) []ID {
 }
 
 // Children and Node read the tree while writing, where the locking readers would deadlock.
-func (w *Writer) Children(id ID) []ID { return w.t.children(id) }
+func (w *Writer) Children(id ID) []ID { return w.t.children(id, math.MaxInt) }
 func (w *Writer) Node(id ID) Node     { return w.t.node(id) }
 
 func (w *Writer) groups(link bool) map[uint64]*group {

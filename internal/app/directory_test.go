@@ -20,12 +20,15 @@ func TestChildrenReportsAnUnavailableLiveFolderAndKeepsTheSavedChildren(t *testi
 	ctx := context.Background()
 	folder := filepath.Join(root, "Current")
 	write(t, filepath.Join(folder, "recorded.bin"), 2<<20)
+	write(t, filepath.Join(folder, "also-recorded.bin"), 1<<20)
 	write(t, filepath.Join(folder, "small.txt"), 128)
 	saved, err := a.Scan(ctx, ScanOptions{Root: root, Full: true}, nil)
 	if err != nil || saved.Meta.RootIdentity != "" {
 		t.Fatalf("expected an unbound fixture: %v", err)
 	}
-	children, err := a.ChildrenContext(ctx, folder, 10, true)
+	// The second recorded file falls outside the row limit. It still must
+	// be excluded from the live list of folded files.
+	children, err := a.ChildrenContext(ctx, folder, 1, true)
 	if err != nil || len(children.Items) != 1 || len(children.Small) != 1 || children.Small[0].Name != "small.txt" {
 		t.Fatalf("live children: %+v, %v", children, err)
 	}
@@ -39,7 +42,7 @@ func TestChildrenReportsAnUnavailableLiveFolderAndKeepsTheSavedChildren(t *testi
 	if err != nil || current.Meta.ID != saved.Meta.ID {
 		t.Fatalf("saved scan changed after a failed read: %v", err)
 	}
-	recorded, err := a.ChildrenContext(ctx, folder, 10, false)
+	recorded, err := a.ChildrenContext(ctx, folder, 1, false)
 	if err != nil || len(recorded.Items) != 1 || recorded.Items[0].Name != "recorded.bin" || len(recorded.Small) != 0 {
 		t.Fatalf("saved children: %+v, %v", recorded, err)
 	}

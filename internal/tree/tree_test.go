@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"encoding/binary"
 	"io"
+	"slices"
 	"testing"
 )
 
@@ -87,6 +88,11 @@ func TestChildrenSortedBySize(t *testing.T) {
 	c := tr.Children(tr.Root())
 	if len(c) != 3 || tr.Node(c[0]).Name != "l" || tr.Node(c[1]).Name != "m" || tr.Node(c[2]).Name != "s" {
 		t.Fatal("not sorted by size")
+	}
+	for _, limit := range []int{-1, 0, 1, 2, 3, 10} {
+		if first := tr.FirstChildren(tr.Root(), limit); !slices.Equal(first, c[:min(len(c), max(0, limit))]) {
+			t.Fatalf("first %d children: %v, full order: %v", limit, first, c)
+		}
 	}
 }
 

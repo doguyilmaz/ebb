@@ -133,23 +133,29 @@ func (a *App) directory(ctx context.Context, r *ScanResult, id tree.ID, query st
 		return out, err
 	}
 	protection := a.browseProtection()
-	out.Items = make([]api.Item, 0, kept.Len())
+	out.Items = make([]api.Item, kept.Len())
+	// Only recorded rows carry findings. Keep them together until the final sort.
+	recorded, live := 0, len(out.Items)
 	for _, candidate := range *kept {
 		if err := ctx.Err(); err != nil {
-			return out, err
+			return api.DirectoryResponse{}, err
 		}
 		item, node := candidate.Item, candidate.node
 		if node == tree.None {
-			node = id
-		} else {
-			// Only rows selected for the response need findings and notes.
-			item = a.item(r, node, notes)
-			if recordedOnlineOnly[item.Name] {
-				item.OnlineOnly = true
-				item.Bytes = 0
-			}
+			live--
+			out.Items[live] = protection.item(item, r.Tree, id)
+			continue
 		}
-		out.Items = append(out.Items, protection.item(item, r.Tree, node))
+		item = a.item(r, node, notes)
+		if recordedOnlineOnly[item.Name] {
+			item.OnlineOnly = true
+			item.Bytes = 0
+		}
+		out.Items[recorded] = protection.item(item, r.Tree, node)
+		recorded++
+	}
+	if err := attachItemFindings(ctx, out.Items[:recorded], a.findings(r)); err != nil {
+		return api.DirectoryResponse{}, err
 	}
 	slices.SortFunc(out.Items, func(a, b api.Item) int {
 		if directoryBefore(a, b) {
