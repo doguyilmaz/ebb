@@ -808,6 +808,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [ ] Determine whether real VoiceOver navigation through Apps exhibits the allocation growth measured under automated Accessibility queries. After six additional trips, build 868 reported 45,776 more leaked bytes with Accessibility and 528 more with mouse input and OCR. The growing root stacks include AppKit accessibility observer teardown. [Allocation evidence](qa/native-app-library-entry-868.md#allocations-over-repeated-returns).
+- [x] Build 868 preserves an in-flight catalogue refresh when Apps opens from cache. Direct entry to Updates and Left behind postpones the Library table and inspector until first use. [Checks and measured navigation](qa/native-app-library-entry-868.md).
 - [x] Build 867 restores the visible app and its in-row offset when the user returns to the library. The signed comparison covers Apps → Storage → Apps and List → Icons → List. The mounted-window regression also changes the inventory order while the user is away. [Comparison and resource measurements](qa/native-app-library-return-867.md).
 - [x] Build 865 reuses folder context when returning to an exact-copy comparison. Preparing eight row captions in a 2,400-copy match used 5.34 ms of CPU, down from 74.39 ms. The All copies outline keeps its rows, selection and scroll position while the user edits the review. [Comparison and verification](qa/native-duplicate-inspection-865.md).
 
