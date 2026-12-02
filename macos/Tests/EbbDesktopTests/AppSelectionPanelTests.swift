@@ -44,6 +44,8 @@ final class AppSelectionPanelTests: XCTestCase {
         XCTAssertFalse(files.removablePaths.contains(shared))
         XCTAssertTrue(AppSelectionPreset.applicationAndData.paths(in: inventory(includeChoices: false)).isEmpty)
         XCTAssertTrue(AppSelectionPreset.applicationAndData.paths(in: inventory(includeApp: false)).isEmpty)
+        XCTAssertEqual(files.measuredBytes(in: AppSelectionPreset.applicationAndData.paths(in: files)), 130)
+        XCTAssertNil(files.measuredBytes(in: [app.path, shared]))
     }
 
     func testFullAndIndividualOnlyPanelsFitBothAppearances() throws {
@@ -52,7 +54,7 @@ final class AppSelectionPanelTests: XCTestCase {
             for hasChoices in [true, false] {
                 let files = inventory(includeApp: hasChoices, includeChoices: hasChoices)
                 let view = AppSelectionPanel(inventory: files, selection: hasChoices ? [app.path, settings, caches] : [browser],
-                                             input: .init(), choose: { _ in XCTFail("Rendering must not change the draft") })
+                                             input: .init(), cancel: {}, choose: { _ in XCTFail("Rendering must not change the draft") })
                     .environment(\.colorScheme, scheme)
                 let natural = NSHostingView(rootView: view)
                 let height = natural.fittingSize.height
@@ -61,7 +63,7 @@ final class AppSelectionPanelTests: XCTestCase {
                     size: CGSize(width: AppSelectionPanel.width, height: height.rounded(.up)), appearance: aqua)
                 defer { window.contentView = nil }
                 let presets = AppSelectionPreset.allCases
-                let labels = ["Choose files for review", "Deselect all"] + (hasChoices ?
+                let labels = ["Choose files for review", "Deselect all", "Cancel", "Use selection", "Preview a selection"] + (hasChoices ?
                     presets.flatMap { [$0.title, $0.detail] } + ["3 currently checked"] : ["Check individual files", "1 currently checked"])
                 let frames = try RenderedViewText.frames(in: host, labels: labels)
                 for label in labels {

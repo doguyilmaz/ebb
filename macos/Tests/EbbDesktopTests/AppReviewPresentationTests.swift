@@ -254,7 +254,9 @@ final class AppReviewPresentationTests: XCTestCase {
                     let headerLabels = try RenderedViewText.frames(in: host, labels: [pathLabel], region: header)
                     let path = try XCTUnwrap(headerLabels[pathLabel], "\(scheme) selected app location")
                     XCTAssertLessThan(path.maxX, other.minX)
-                    XCTAssertEqual(path.midY, other.midY, accuracy: 2)
+                    // OCR returns glyph bounds for labels with different descenders. Both must sit on the same row.
+                    XCTAssertTrue(path.minY...path.maxY ~= other.midY)
+                    XCTAssertTrue(other.minY...other.maxY ~= path.midY)
                 }
             }
             let (host, window) = AppLibraryFixture.mount(
@@ -351,8 +353,8 @@ final class AppReviewPresentationTests: XCTestCase {
                     appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
                 defer { window.contentView = nil }
                 try recordReview(host, name: "app-installation-\(index)", scheme: scheme)
-                // Vision sometimes interprets the leading slash and V of /Volumes as a single letter.
-                let location = index == 0 ? active : "Studio Archive/Apps/Harbor Studio.app"
+                // Vision may merge the leading slash with the next glyph. Match the distinctive location in the rendered header.
+                let location = index == 0 ? String(active.dropFirst()) : "Studio Archive/Apps/Harbor Studio.app"
                 let labels = [name, location, "The app stays installed", "Partial check", "Review items", "Outside this review"]
                 let frames = try RenderedViewText.frames(in: host, labels: labels)
                 for label in labels { XCTAssertNotNil(frames[label], label) }
@@ -494,8 +496,9 @@ final class AppReviewPresentationTests: XCTestCase {
                 PlanReviewView(store: store, plan: plan, approveOnly: false).environment(\.colorScheme, scheme),
                 size: CGSize(width: 820, height: 502), appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
             defer { window.contentView = nil }
-            let starting = try RenderedViewText.frames(in: host, labels: [app, "Move 1 item to Trash"])
-            XCTAssertNotNil(starting[app])
+            let visiblePath = String(app.dropFirst())
+            let starting = try RenderedViewText.frames(in: host, labels: [visiblePath, "Move 1 item to Trash"])
+            XCTAssertNotNil(starting[visiblePath])
             try sendKey("\r", code: 36, window: window)
             for _ in 0..<80 {
                 if await ReviewFixtureTransport.shared.reads(token).contains("reviews"), !store.cleaning { break }
@@ -503,11 +506,11 @@ final class AppReviewPresentationTests: XCTestCase {
             }
             host.layoutSubtreeIfNeeded()
             try recordReview(host, name: "changed-app-review", scheme: scheme)
-            let labels = [app, "App check required", "This review is out of date", "files moved", "Back to Apps", "Move 1 item to Trash"]
+            let labels = [visiblePath, "App check required", "This review is out of date", "files moved", "Back to Apps", "Move 1 item to Trash"]
             let changed = try RenderedViewText.frames(in: host, labels: labels + ["The app moves to Trash"])
             for label in labels { XCTAssertNotNil(changed[label], label) }
             XCTAssertNil(changed["The app moves to Trash"])
-            XCTAssertEqual(try XCTUnwrap(changed[app]).midY, try XCTUnwrap(starting[app]).midY, accuracy: 2)
+            XCTAssertEqual(try XCTUnwrap(changed[visiblePath]).midY, try XCTUnwrap(starting[visiblePath]).midY, accuracy: 2)
             try sendKey("\r", code: 36, window: window)
             try await Task.sleep(for: .milliseconds(50))
             let writes = await ReviewFixtureTransport.shared.writes(token)

@@ -42,10 +42,28 @@ final class AppInitialSelectionTests: XCTestCase {
         let saved = InstalledApp(name: app.name, bundleId: app.bundleId, path: app.path, bytes: 100, alloc: 100, apple: false, rootOwned: false, executable: "Archive", leftovers: [.init(path: named, bytes: 50, alloc: 50)])
         let state = AppRemovalState(app: saved)
         XCTAssertEqual(state.selected, [app.path])
-        XCTAssertTrue(state.inventory.resetPaths.contains(named))
+        XCTAssertFalse(state.inventory.resetPaths.contains(named))
+        XCTAssertEqual(state.inventory.file(at: named)?.evidence.title, "Matches the app name")
         let explicit = AppRemovalState(app: saved, selection: [named, "/unrelated"])
         XCTAssertEqual(explicit.selected, [named])
         explicit.update(saved); XCTAssertEqual(explicit.selected, [named])
+    }
+
+    func testSavedBulkChoicesKeepNameMatchesSeparateFromIdentifierMatches() throws {
+        let root = "/Users/sample/Library"
+        let named = [root + "/Application Support/Archive", root + "/Caches/archive editor", root + "/Logs/ARCHIVE"]
+        let cache = root + "/Caches/org.example.Archive"
+        let targets = (named + [cache]).map { Target(path: $0, bytes: 64, alloc: 4096) }
+        let saved = InstalledApp(name: "Archive", bundleId: "org.example.Archive", path: "/Applications/Archive Editor.app",
+                                 bytes: 100, alloc: 4096, apple: false, rootOwned: false, executable: "Archive", leftovers: targets)
+        let files = AppFileInventory(app: saved)
+        XCTAssertEqual(files.cachePaths, [cache])
+        XCTAssertEqual(files.ordinarySelection, [saved.path, cache])
+        for path in named {
+            let node = try XCTUnwrap(files.file(at: path))
+            XCTAssertEqual(files.changingSelection([], file: node, included: true), [path])
+            XCTAssertTrue(node.groupSelectionPaths.isEmpty)
+        }
     }
 
     func testLiveDefaultsStayNarrowAndManualNameSelectionSurvivesARecheck() async throws {

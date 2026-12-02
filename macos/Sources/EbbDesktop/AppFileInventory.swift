@@ -17,13 +17,25 @@ struct AppFileInventory {
     init(app: InstalledApp) {
         let application = AppFileNode(key: app.path, title: URL(fileURLWithPath: app.path).lastPathComponent, detail: "Application · " + Self.location(of: app.path), symbol: "app.fill", bytes: app.bytes, path: app.path, keptReason: app.apple ? "Included with Apple software" : app.requiresAuthorization ? "Authorization required · remove this bundle in Finder" : nil)
         let shared = Set(app.sharedPaths)
+        let bundleName = URL(fileURLWithPath: app.path).deletingPathExtension().lastPathComponent
+        let names = Set([app.name.lowercased(), bundleName.lowercased()])
+        let identifier = app.bundleId.lowercased()
         var groups: [AppFileGroup: [AppFileNode]] = [:]
         var sizes = [app.path: app.bytes]
         for target in app.leftovers where sizes[target.path] == nil {
             let group = AppFileGroup.containing(target.path)
             let reason = app.apple ? "Apple app data · kept" : shared.contains(target.path) ? "Shared app data · kept" : nil
-            let node = AppFileNode(key: target.path, title: URL(fileURLWithPath: target.path).lastPathComponent, detail: Self.location(of: target.path), symbol: group.symbol,
-                bytes: target.bytes, path: target.path, keptReason: reason, allowsGroupSelection: !group.requiresDeliberateSelection)
+            let url = URL(fileURLWithPath: target.path)
+            let leaf = url.lastPathComponent.lowercased()
+            let parent = url.deletingLastPathComponent()
+            // The saved scanner admits display-name matches in these three Library directories.
+            let nameOnly = names.contains(leaf) && leaf != identifier &&
+                !(identifier.split(separator: ".").count >= 3 && leaf.hasPrefix(identifier + ".")) &&
+                ["Application Support", "Caches", "Logs"].contains(parent.lastPathComponent) &&
+                parent.deletingLastPathComponent().lastPathComponent == "Library"
+            let node = AppFileNode(key: target.path, title: url.lastPathComponent, detail: Self.location(of: target.path), symbol: group.symbol,
+                bytes: target.bytes, path: target.path, keptReason: reason, evidence: .init(savedNameMatch: nameOnly),
+                allowsGroupSelection: !group.requiresDeliberateSelection && !nameOnly)
             groups[group, default: []].append(node)
             sizes[target.path] = target.bytes
         }
@@ -82,6 +94,17 @@ struct AppFileInventory {
 
     func bytes(in selection: Set<String>) -> UInt64 {
         selection.intersection(removablePaths).reduce(0) { $0 + (bytesByPath[$1] ?? 0) }
+    }
+
+    func measuredBytes(in paths: Set<String>) -> UInt64? {
+        var total: UInt64 = 0
+        for path in paths {
+            guard let bytes = bytesByPath[path] else { return nil }
+            let sum = total.addingReportingOverflow(bytes)
+            guard !sum.overflow else { return nil }
+            total = sum.partialValue
+        }
+        return total
     }
 
     func contains(_ node: AppFileNode) -> Bool {

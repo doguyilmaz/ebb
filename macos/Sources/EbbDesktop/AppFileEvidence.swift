@@ -129,8 +129,9 @@ struct AppFileEvidence {
         }
     }
 
-    init() {
-        effect = nil; selectionNote = nil
+    init(savedNameMatch: Bool = false) {
+        effect = nil
+        selectionNote = savedNameMatch ? "Choose this location individually to include it in a review." : nil
         target = nil
         identifier = nil
         serviceLabel = nil
@@ -138,7 +139,7 @@ struct AppFileEvidence {
         otherApplication = nil
         targetTitle = "Connects to"
         source = "Disk scan"
-        title = "Found in the disk scan"
-        explanation = "This size inventory has no selected-app ownership explanation. Related data isn’t selected by default. Use the live library for a fresh app check."
+        title = savedNameMatch ? "Matches the app name" : "Found in the disk scan"
+        explanation = savedNameMatch ? "This location has the same name as the app. The saved scan does not establish who uses its contents." : "This size inventory has no selected-app ownership explanation. Related data isn’t selected by default. Use the live library for a fresh app check."
     }
 }

@@ -19,28 +19,39 @@ struct AppFileFilterBar: View {
             }.frame(width: 218)
             EbbSearchField(prompt: "Find a file or location", text: $filter.query)
                 .frame(minWidth: 120, maxWidth: .infinity)
-            Button {
-                guard canChoose else { return }
-                selectionInput.forwardingWindow = NSApp.keyWindow
-                selectionInput.usesKeyboard = NSApp.currentEvent?.type == .keyDown || NSApp.currentEvent?.type == .keyUp
-                showsSelection.toggle()
-            } label: {
-                Label("Choose files…", systemImage: "checklist")
-            }.buttonStyle(EbbButtonStyle()).fixedSize().disabled(!canChoose)
-                .help("Choose whether to review the app, its data or both.")
-                .accessibilityIdentifier("apps.selection.open")
+            selectionTrigger
                 .onChange(of: showsSelection) { if !$0 { selectionInput.forwardingWindow = nil } }
                 .popover(isPresented: $showsSelection, arrowEdge: .leading) {
                     if canChoose, let inventory {
-                        AppSelectionPanel(inventory: inventory, selection: selection, input: selectionInput) { preset in
+                        AppSelectionPanel(inventory: inventory, selection: selection, input: selectionInput,
+                                          cancel: { showsSelection = false }) { preset in
                             guard showsSelection, canChoose else { return }
                             choose(preset)
                             showsSelection = false
                         }
+                        .onExitCommand { showsSelection = false }
                     }
                 }
         }.padding(.horizontal, AppWorkspaceMetrics.inset)
             .frame(height: AppWorkspaceMetrics.fileControlsHeight)
             .onChange(of: canChoose) { if !$0 { showsSelection = false } }
+    }
+
+    @ViewBuilder private var selectionTrigger: some View {
+        if showsSelection { selectionButton.keyboardShortcut(.cancelAction) }
+        else { selectionButton }
+    }
+
+    private var selectionButton: some View {
+        Button {
+            guard canChoose else { return }
+            selectionInput.forwardingWindow = NSApp.keyWindow
+            selectionInput.usesKeyboard = NSApp.currentEvent?.type == .keyDown || NSApp.currentEvent?.type == .keyUp
+            showsSelection.toggle()
+        } label: {
+            Label("Choose files…", systemImage: "checklist")
+        }.buttonStyle(EbbButtonStyle()).fixedSize().disabled(!canChoose)
+            .help("Choose whether to review the app, its data or both.")
+            .accessibilityIdentifier("apps.selection.open")
     }
 }
