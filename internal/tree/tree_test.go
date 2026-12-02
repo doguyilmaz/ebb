@@ -2,12 +2,76 @@ package tree
 
 import (
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"encoding/binary"
 	"io"
 	"slices"
 	"testing"
 )
+
+func TestFinishPreservesStableOrderForEverySmallListing(t *testing.T) {
+	items := []struct {
+		name string
+		size uint64
+	}{{"a", 5}, {"a", 2}, {"\xff", 2}}
+	// Repeated choices give distinct node IDs with equal sort keys. Enumerate
+	// all listings up to six entries, including strict reversals and late ties.
+	patterns := 1
+	for width := range 7 {
+		for pattern := range patterns {
+			tr := New("/r")
+			parent := tr.Root()
+			tr.Write(func(w *Writer) {
+				parent = w.AddDir(parent, []byte("folder"), 1, 0)
+				code := pattern
+				for range width {
+					item := items[code%len(items)]
+					w.AddFile(parent, []byte(item.name), KindFile, item.size, item.size, item.size, 1, 0)
+					code /= len(items)
+				}
+			})
+			expected := tr.Children(parent)
+			slices.SortStableFunc(expected, func(a, b ID) int {
+				left, right := tr.Node(a), tr.Node(b)
+				if left.Alloc != right.Alloc {
+					return cmp.Compare(right.Alloc, left.Alloc)
+				}
+				return cmp.Compare(left.Name, right.Name)
+			})
+			tr.FinishDirs([]ID{parent})
+			if actual := tr.Children(parent); !slices.Equal(actual, expected) {
+				t.Fatalf("incremental finish %d: %v, want %v", pattern, actual, expected)
+			}
+			tr.Finish()
+			if actual := tr.Children(parent); !slices.Equal(actual, expected) {
+				t.Fatalf("full finish %d: %v, want %v", pattern, actual, expected)
+			}
+		}
+		patterns *= len(items)
+	}
+}
+
+func TestFinishDirsKeepsPriorOrderWhenSizesBecomeEqual(t *testing.T) {
+	tr := New("/r")
+	var older, newer, last ID
+	tr.Write(func(w *Writer) {
+		older = w.AddDir(tr.Root(), []byte("same"), 1, 0)
+		newer = w.AddDir(tr.Root(), []byte("same"), 1, 0)
+		last = w.AddDir(tr.Root(), []byte("last"), 1, 0)
+		w.AddFile(older, []byte("one"), KindFile, 2, 2, 2, 1, 0)
+		w.AddFile(newer, []byte("two"), KindFile, 1, 1, 1, 1, 0)
+	})
+	tr.Finish()
+	tr.Write(func(w *Writer) {
+		w.AddFile(newer, []byte("three"), KindFile, 1, 1, 1, 1, 0)
+		w.AddFile(last, []byte("four"), KindFile, 3, 3, 3, 1, 0)
+	})
+	tr.FinishDirs([]ID{last, newer})
+	if got := tr.Children(tr.Root()); !slices.Equal(got, []ID{last, older, newer}) {
+		t.Fatalf("the updated sibling list lost its earlier tie order: %v", got)
+	}
+}
 
 func build(t *testing.T) (*Tree, ID, ID) {
 	t.Helper()

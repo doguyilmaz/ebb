@@ -260,19 +260,75 @@ func (t *Tree) FinishDirs(dirs []ID) {
 }
 
 func (t *Tree) sortChildren(p ID, kids []ID) []ID {
-	if t.first[p] == uint32(None) || t.next[t.first[p]] == uint32(None) {
+	first := ID(t.first[p])
+	if first == None || ID(t.next[first]) == None {
 		return kids
 	}
-	kids = kids[:0]
-	for c := ID(t.first[p]); c != None; c = ID(t.next[c]) {
-		kids = append(kids, c)
-	}
-	slices.SortStableFunc(kids, func(a, b ID) int {
+	compare := func(a, b ID) int {
 		if c := cmp.Compare(t.alloc[b], t.alloc[a]); c != 0 {
 			return c
 		}
 		return bytes.Compare(t.name(a), t.name(b))
-	})
+	}
+	// New entries are prepended. A name-ordered directory of equal-size
+	// items therefore arrives in reverse order; a revisit may already be sorted.
+	descents, split := 0, None
+	descending := true
+	count := 1
+	for prev, c := first, ID(t.next[first]); c != None; prev, c = c, ID(t.next[c]) {
+		count++
+		if descents > 1 && !descending {
+			continue // mixed order: only the buffer size remains to be determined
+		}
+		if compare(prev, c) > 0 {
+			descents++
+			split = prev
+		} else {
+			descending = false // never reverse equal items
+		}
+	}
+	if descents == 0 {
+		return kids
+	}
+	if descending {
+		prev := None
+		for c := first; c != None; {
+			next := ID(t.next[c])
+			t.next[c] = uint32(prev)
+			prev, c = c, next
+		}
+		t.first[p] = uint32(prev)
+		return kids
+	}
+	if descents == 1 {
+		// One changed size or a newly prepended child can leave two sorted
+		// runs. Merge their links without copying the rest of a wide folder.
+		right := ID(t.next[split])
+		t.next[split] = uint32(None)
+		tail := &t.first[p]
+		for first != None && right != None {
+			var pick ID
+			if compare(first, right) <= 0 {
+				pick, first = first, ID(t.next[first])
+			} else {
+				pick, right = right, ID(t.next[right])
+			}
+			*tail = uint32(pick)
+			tail = &t.next[pick]
+		}
+		if first == None {
+			first = right
+		}
+		*tail = uint32(first)
+		return kids
+	}
+	kids = slices.Grow(kids[:0], count)[:count]
+	c := first
+	for i := range kids {
+		kids[i] = c
+		c = ID(t.next[c])
+	}
+	slices.SortStableFunc(kids, compare)
 	t.first[p] = uint32(kids[0])
 	for i := range kids {
 		nx := None

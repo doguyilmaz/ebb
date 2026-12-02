@@ -812,6 +812,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 878 orders wide folders with less scratch memory and preserves stable ties in full and incremental scans. Paired signed helpers produced matching saved trees and kept the earlier scan on Stop. Balanced tracing identified change-journal confirmation as a larger contributor to refresh latency than sibling ordering on this fixture. [Measurements and scope](qa/native-scan-folder-order-878.md).
+
 - [x] Build 874 ties the permanent Trash confirmation, selected byte estimate and receipt to the reviewed branches. A protected folder no longer inflates the estimate or causes a false execution failure. [Signed helper replay and rendered confirmations](qa/native-trash-review-scope-874.md).
 
 - [x] Build 873 skips Columns branches too small to draw while retaining visible geometry at seven window heights. Dense geometry preparation fell from 96 to 22 µs. In five foreground runs per package, upper-folder return time ranges overlapped. Browse entry still took about 141 ms. [Geometry, foreground timing and process resources](qa/native-browse-columns-873.md).

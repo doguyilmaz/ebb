@@ -1,10 +1,47 @@
 package tree
 
 import (
+	"fmt"
 	"io"
 	"strconv"
 	"testing"
 )
+
+// Cover a previously sorted directory, one resized child, a listing received
+// in name order (the builder prepends it), and mixed allocations.
+func BenchmarkFinishWideFolder(b *testing.B) {
+	for _, order := range []string{"sorted", "resized", "reverse", "mixed"} {
+		b.Run(order, func(b *testing.B) {
+			const width = 32768
+			tr := New("/fixture")
+			tr.Write(func(w *Writer) {
+				for i := range width {
+					size := uint64(4096)
+					if order == "mixed" {
+						size *= uint64(1 + i*173%509)
+					}
+					w.AddFile(tr.Root(), []byte(fmt.Sprintf("entry-%05d", i)), KindFile, size, size, size, 1, 0)
+				}
+			})
+			if order == "sorted" || order == "resized" {
+				tr.Finish()
+			}
+			if order == "resized" {
+				tr.alloc[width/2] *= 2
+			}
+			head := tr.first[tr.Root()]
+			next := append([]uint32(nil), tr.next...)
+			b.ReportAllocs()
+			for b.Loop() {
+				b.StopTimer()
+				tr.first[tr.Root()] = head
+				copy(tr.next, next)
+				b.StartTimer()
+				tr.Finish()
+			}
+		})
+	}
+}
 
 func BenchmarkSave(b *testing.B) {
 	for _, dirs := range []int{5_000, 100_000} {
