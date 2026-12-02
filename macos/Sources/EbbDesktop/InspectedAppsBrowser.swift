@@ -8,11 +8,12 @@ struct InspectedAppsBrowser: View {
     let context: UUID?
     let isLive: Bool
     let layout: AppLibraryLayout
+    let position: AppLibraryReadingPosition
 
     var body: some View {
         switch layout {
-        case .list: InstalledAppsList(listing: listing, running: running, selection: $selection, context: context, captions: captions)
-        case .icons: InstalledAppsGrid(listing: listing, running: running, selection: $selection, context: context, captions: captions)
+        case .list: InstalledAppsList(listing: listing, running: running, selection: $selection, context: context, captions: captions, position: position)
+        case .icons: InstalledAppsGrid(listing: listing, running: running, selection: $selection, context: context, captions: captions, position: position)
         }
     }
 

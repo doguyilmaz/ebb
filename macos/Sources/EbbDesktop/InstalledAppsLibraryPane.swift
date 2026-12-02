@@ -41,7 +41,8 @@ struct InstalledAppsLibraryPane: View {
                     InspectedAppsBrowser(inspection: store.appInspection, listing: listing, running: activity.runningPaths, selection: Binding(get: { selected?.path }, set: {
                         showsInstallerSearch = false
                         state.selectApp($0)
-                    }), context: state.listContext, isLive: state.usesLiveCatalogue, layout: state.layout)
+                    }), context: state.listContext, isLive: state.usesLiveCatalogue, layout: state.layout,
+                        position: state.layout == .list ? state.listPosition : state.gridPosition)
                         .disabled(store.loading)
                 }.frame(maxHeight: .infinity)
                 WorkspaceDivider()

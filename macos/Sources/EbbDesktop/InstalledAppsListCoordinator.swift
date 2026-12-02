@@ -16,7 +16,12 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
     private let cells = NSHashTable<InstalledAppListCell>.weakObjects()
     private(set) var isDetached = false
 
-    init(selection: Binding<String?>) { self.selection = selection }
+    private let readingPosition: AppLibraryReadingPosition?
+
+    init(selection: Binding<String?>, position: AppLibraryReadingPosition? = nil) {
+        self.selection = selection
+        readingPosition = position
+    }
 
     func update(listing: InstalledAppsListing, running: Set<String>, context: UUID? = nil, captions: [String: String] = [:]) {
         guard !isDetached else { return }
@@ -33,6 +38,7 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
         let requested = selection.wrappedValue
         let selectionChanged = requested != lastSelection
         let contextChanged = context != self.context
+        let returning = self.listing.entries.isEmpty ? readingPosition?.row(in: listing, context: context, selection: requested) : nil
         self.context = context
         self.listing = listing; self.running = running; self.captions = captions
         if dataChanged { table?.reloadData() }
@@ -46,7 +52,9 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
         }
         let index = listing.row(for: requested) ?? -1
         if table?.selectedRow != index { table?.selectRowIndexes(index < 0 ? [] : IndexSet(integer: index), byExtendingSelection: false) }
-        if index >= 0 && (selectionChanged || contextChanged) {
+        if let returning, let native = scroll as? NativeFileScrollView {
+            native.restore(to: CGFloat(returning.index) * height + returning.offset)
+        } else if index >= 0 && (selectionChanged || contextChanged) {
             (scroll as? NativeFileScrollView)?.cancelRestoration()
             table?.scrollRowToVisible(index)
         }
@@ -88,6 +96,15 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
 
     func detach() {
         guard !isDetached else { return }
+        if let table, let scroll = table.enclosingScrollView as? NativeFileScrollView {
+            let y = scroll.retainedPosition
+            let height = max(1, table.rowHeight + table.intercellSpacing.height)
+            let index = max(0, Int(y / height))
+            if listing.entries.indices.contains(index) {
+                readingPosition?.remember(context: context, selection: lastSelection, path: listing.entries[index].path,
+                                          offset: y - CGFloat(index) * height)
+            }
+        }
         isDetached = true
         for cell in cells.allObjects { cell.detach() }; cells.removeAllObjects()
         table?.delegate = nil; table?.dataSource = nil

@@ -45,6 +45,8 @@ final class InstalledAppsState: ObservableObject {
         }
     }
     @Published private(set) var chosenPaths: [String] = []
+    let listPosition = AppLibraryReadingPosition()
+    let gridPosition = AppLibraryReadingPosition()
     let installerDiscovery = AppInstallerDiscoverySession()
     var pendingURL: URL? { didSet { pendingInstallerIdentity = nil } }
     var pendingInstallerIdentity: ApplicationMetadata?
@@ -74,13 +76,15 @@ final class InstalledAppsState: ObservableObject {
         return inventoryRows[path].map { .scanned(inventory[$0]) }
     }
 
-    func selectApp(_ path: String?) {
+    func selectApp(_ path: String?, revealing: Bool = false) {
         guard let entry = entry(at: path) else { return }
+        if revealing { listContext = UUID() }
         reviewDestination = nil
         selectedPath = entry.path
     }
 
     func returnToReviewedApp(_ destination: ReviewDestination) {
+        listContext = UUID()
         reviewDestination = destination
         reconcileSelection()
     }
@@ -123,6 +127,7 @@ final class InstalledAppsState: ObservableObject {
         catalogueReadID = UUID()
         let previous = self.catalogue
         guard previous != catalogue else { return }
+        if previous == nil && !showsDiskScan { listContext = UUID() }
         self.catalogue = catalogue
         guard previous?.apps != catalogue.apps else { return }
         catalogueRows = catalogue.apps.reduce(into: [:]) { if $0[$1.path] == nil { $0[$1.path] = $1 } }
@@ -133,6 +138,7 @@ final class InstalledAppsState: ObservableObject {
 
     func resetConnection() {
         if pendingInstallerIdentity != nil { pendingURL = nil }
+        listContext = UUID()
         installerDiscovery.reset()
         catalogue = nil; catalogueRows = [:]; chosenPaths = []; inventory = []; inventoryRows = [:]; showsDiskScan = false
         removalChoices = [:]; reviewDestination = nil; selectedPath = nil

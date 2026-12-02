@@ -76,7 +76,7 @@ extension EbbStore {
                 return
             }
             appsState.filter = ""
-            appsState.selectApp(app.path)
+            appsState.selectApp(app.path, revealing: true)
             inspectApplication(app, force: true)
             return
         }
@@ -84,7 +84,7 @@ extension EbbStore {
         switch ApplicationIntake.match(url, apps: apps) {
         case .found(let path):
             appsState.filter = ""
-            appsState.selectApp(path)
+            appsState.selectApp(path, revealing: true)
         case .notScanned:
             error = "This app is not in the scan. Scan its containing folder, then choose it again."
         case .invalid:

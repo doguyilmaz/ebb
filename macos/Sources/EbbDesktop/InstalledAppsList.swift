@@ -9,13 +9,15 @@ struct InstalledAppsList: NSViewRepresentable {
     let context: UUID?
     let captions: [String: String]
     let accessibilityLabel: String
+    let position: AppLibraryReadingPosition?
 
-    init(listing: InstalledAppsListing, running: Set<String>, selection: Binding<String?>, context: UUID? = nil, captions: [String: String] = [:], accessibilityLabel: String = "Installed applications") {
+    init(listing: InstalledAppsListing, running: Set<String>, selection: Binding<String?>, context: UUID? = nil, captions: [String: String] = [:], position: AppLibraryReadingPosition? = nil, accessibilityLabel: String = "Installed applications") {
+        self.position = position
         self.listing = listing; self.running = running; _selection = selection; self.context = context
         self.captions = captions; self.accessibilityLabel = accessibilityLabel
     }
 
-    func makeCoordinator() -> InstalledAppsListCoordinator { InstalledAppsListCoordinator(selection: $selection) }
+    func makeCoordinator() -> InstalledAppsListCoordinator { InstalledAppsListCoordinator(selection: $selection, position: position) }
 
     func makeNSView(context: Context) -> NSScrollView {
         Self.makeScroll(coordinator: context.coordinator, accessibilityLabel: accessibilityLabel)

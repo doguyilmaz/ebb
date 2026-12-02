@@ -86,6 +86,6 @@ extension EbbStore {
                   $0.path.utf8.elementsEqual(operation.path.utf8) && $0.bundleId == identifier
               }) else { return }
         acceptLiveAppCatalogue(catalogue)
-        appsState.selectApp(app.path)
+        appsState.selectApp(app.path, revealing: true)
     }
 }

@@ -7,8 +7,9 @@ struct InstalledAppsGrid: NSViewRepresentable {
     @Binding var selection: String?
     let context: UUID?
     let captions: [String: String]
+    var position: AppLibraryReadingPosition? = nil
 
-    func makeCoordinator() -> InstalledAppsGridCoordinator { .init(selection: $selection) }
+    func makeCoordinator() -> InstalledAppsGridCoordinator { .init(selection: $selection, position: position) }
     func makeNSView(context: Context) -> NSScrollView { Self.makeScroll(coordinator: context.coordinator) }
 
     static func makeScroll(coordinator: InstalledAppsGridCoordinator) -> NativeFileScrollView {

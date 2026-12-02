@@ -15,7 +15,12 @@ final class InstalledAppsGridCoordinator: NSObject, NSCollectionViewDataSource, 
     private let items = NSHashTable<AppGridItem>.weakObjects()
     private(set) var isDetached = false
 
-    init(selection: Binding<String?>) { self.selection = selection }
+    private let readingPosition: AppLibraryReadingPosition?
+
+    init(selection: Binding<String?>, position: AppLibraryReadingPosition? = nil) {
+        self.selection = selection
+        readingPosition = position
+    }
 
     func update(listing: InstalledAppsListing, running: Set<String>, context: UUID?, captions: [String: String]) {
         guard !isDetached, let grid else { return }
@@ -29,6 +34,7 @@ final class InstalledAppsGridCoordinator: NSObject, NSCollectionViewDataSource, 
         let reveal = selected != nil && (requested != lastSelection || contextChanged)
         let position = dataChanged ? scroll?.retainedPosition ?? 0 : 0
         let anchor = dataChanged && !contextChanged && !reveal ? readingAnchor(in: grid, at: position) : nil
+        let returning = self.listing.entries.isEmpty ? readingPosition?.row(in: listing, context: context, selection: requested) : nil
         self.listing = listing; self.running = running; self.captions = captions; self.context = context
         if dataChanged { grid.reloadData(); grid.layoutSubtreeIfNeeded() }
         else if previousRunning != running || previousCaptions != captions {
@@ -41,7 +47,10 @@ final class InstalledAppsGridCoordinator: NSObject, NSCollectionViewDataSource, 
         }
         let indexes: Set<IndexPath> = selected.map { [$0] } ?? []
         if grid.selectionIndexPaths != indexes { grid.selectionIndexPaths = indexes }
-        if let selected, reveal {
+        if let returning {
+            scroll?.cancelRestoration()
+            grid.reveal(IndexPath(item: returning.index, section: 0), atOffset: returning.offset)
+        } else if let selected, reveal {
             scroll?.cancelRestoration(); grid.reveal(selected)
         } else if dataChanged {
             let next = anchor.flatMap { anchor -> CGFloat? in
@@ -107,6 +116,10 @@ final class InstalledAppsGridCoordinator: NSObject, NSCollectionViewDataSource, 
     }
     func detach() {
         guard !isDetached else { return }
+        if let grid, let scroll = grid.enclosingScrollView as? NativeFileScrollView,
+           let anchor = readingAnchor(in: grid, at: scroll.retainedPosition) {
+            readingPosition?.remember(context: context, selection: lastSelection, path: anchor.path, offset: anchor.offset)
+        }
         isDetached = true
         for item in items.allObjects { item.tile.detach() }; items.removeAllObjects()
         grid?.cancelReveal(); grid?.delegate = nil; grid?.dataSource = nil
