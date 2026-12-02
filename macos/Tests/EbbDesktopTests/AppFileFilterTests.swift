@@ -31,6 +31,36 @@ final class AppFileFilterTests: XCTestCase {
         XCTAssertEqual(inventory.bytes(in: selected), 30)
     }
 
+    func testCachedSearchTracksOnlyTheCurrentInventoryAndSelectionScope() throws {
+        let original = inventory()
+        let filter = AppFileFilter(query: "ByHost")
+        let firstMatch = try XCTUnwrap(original.files(matching: filter, selection: [first]).roots.first)
+        let sameMatch = try XCTUnwrap(original.files(matching: filter, selection: [second]).roots.first)
+        XCTAssertTrue(firstMatch === sameMatch)
+        XCTAssertEqual(filter.hiddenSelectionCount(in: original, selection: [first, shared, "/unverified"]), 1)
+        XCTAssertEqual(filter.hiddenSelectionCount(in: original, selection: [second]), 0)
+
+        let selectedOnly = AppFileFilter(query: "ByHost", scope: .selected)
+        XCTAssertTrue(original.files(matching: selectedOnly, selection: [first]).roots.isEmpty)
+        XCTAssertEqual(original.files(matching: selectedOnly, selection: [second]).removablePaths, [second])
+        XCTAssertTrue(original.files(matching: selectedOnly, selection: []).roots.isEmpty)
+        let refreshed = inventory()
+        let newMatch = try XCTUnwrap(refreshed.files(matching: filter, selection: [second]).roots.first)
+        XCTAssertFalse(newMatch === firstMatch)
+        XCTAssertFalse(refreshed.contains(try XCTUnwrap(firstMatch.children.first)))
+    }
+
+    func testReplacingASearchReleasesItsFilteredGroup() {
+        let inventory = inventory()
+        weak var previousGroup: AppFileNode?
+        autoreleasepool {
+            previousGroup = inventory.files(matching: .init(query: "ByHost"), selection: []).roots.first
+        }
+        XCTAssertNotNil(previousGroup)
+        _ = inventory.files(matching: .init(query: "absent"), selection: [])
+        XCTAssertNil(previousGroup)
+    }
+
     func testHiddenSelectionNavigationPreservesTheDraftAndRestoresTheOriginalFilter() throws {
         let inventory = inventory()
         let filter = AppFileFilter(query: "  ByHost  ", scope: .all)
@@ -219,6 +249,11 @@ final class AppFileFilterTests: XCTestCase {
                     if let initialFrame { XCTAssertEqual(frame, initialFrame) } else { initialFrame = frame }
                     XCTAssertEqual(scroll.bounds.width, width, accuracy: 1)
                     XCTAssertGreaterThanOrEqual(scroll.bounds.height, 348)
+                    if name == "kept" && appearance == "light" && width == 610 {
+                        let labels = ["All files", "Selected", "Protected", "Find files", "Choose files"]
+                        let frames = try RenderedViewText.frames(in: host, labels: labels, retryMissing: true)
+                        for label in labels { XCTAssertNotNil(frames[label], "Missing or clipped control: \(label)") }
+                    }
                     if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                         let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: bitmap)
                         try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("app-file-filter-\(name)-\(Int(width))-\(appearance).png"))
@@ -226,5 +261,13 @@ final class AppFileFilterTests: XCTestCase {
                 }
             }
         }
+    }
+}
+
+extension AppFileFilter {
+    @MainActor
+    func visiblePaths(in inventory: AppFileInventory, selection: Set<String>) -> Set<String> {
+        let roots = inventory.files(matching: self, selection: selection).roots
+        return Set(roots.flatMap { $0.children.isEmpty ? [$0] : $0.children }.compactMap(\.path))
     }
 }

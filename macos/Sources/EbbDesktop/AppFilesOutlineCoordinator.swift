@@ -56,7 +56,7 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
             sourceRoots = inventory.roots
             currentFilter = filter
             filteredSelection = nextSelection
-            roots = filter.visibleRoots(in: inventory, selection: selection.wrappedValue)
+            roots = inventory.files(matching: filter, selection: selection.wrappedValue).roots
             nodesByKey = [:]
             var pending = roots
             while let node = pending.popLast() {
@@ -69,10 +69,15 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
                 else { table?.collapseItem(node) }
             }
             if let table {
-                if let selectedKey, let row = (0..<table.numberOfRows).first(where: { (table.item(atRow: $0) as? AppFileNode)?.key == selectedKey }) {
+                func visibleRow(for key: String) -> Int? {
+                    guard let node = nodesByKey[key] else { return nil }
+                    let row = table.row(forItem: node)
+                    return row >= 0 ? row : nil
+                }
+                if let row = selectedKey.flatMap(visibleRow) {
                     table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
                 } else { table.deselectAll(nil) }
-                let anchorRow = anchor.flatMap { key in (0..<table.numberOfRows).first { (table.item(atRow: $0) as? AppFileNode)?.key == key } }
+                let anchorRow = anchor.flatMap(visibleRow)
                 scroll?.restore(to: filterChanged ? 0 : anchorRow.map { CGFloat($0) * rowHeight + offset } ?? position)
             }
         }
@@ -149,11 +154,11 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
 
     private func configure(_ check: NSButton, node: AppFileNode) {
         let paths = checkPaths(for: node)
-        let picked = selection.wrappedValue.intersection(paths)
+        let picked = selection.wrappedValue
         check.isEnabled = selectionEnabled && !paths.isEmpty
         check.isHidden = paths.isEmpty
         check.allowsMixedState = true
-        check.state = picked.isEmpty ? .off : picked == paths ? .on : .mixed
+        check.state = paths.isDisjoint(with: picked) ? .off : paths.isSubset(of: picked) ? .on : .mixed
         check.setAccessibilityLabel(currentFilter.scope == .selected ? "Deselect \(node.title) from this review" : "Select \(node.title) for removal")
         let help = node.keptReason ?? (!node.children.isEmpty && node.individualSelectionCount > 0 && currentFilter.scope != .selected
             ? "Choose the remaining files individually." : nil)

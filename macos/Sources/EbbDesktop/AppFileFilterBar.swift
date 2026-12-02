@@ -16,9 +16,10 @@ struct AppFileFilterBar: View {
         HStack(spacing: 12) {
             EbbSegmentedControl(label: "Show app files", selection: $filter.scope, options: AppFileScope.allCases) {
                 $0 == .all ? "All files" : $0.rawValue
-            }.frame(width: 218)
-            EbbSearchField(prompt: "Find a file or location", text: $filter.query)
+            }.frame(width: 240)
+            EbbSearchField(prompt: "Find files", text: $filter.query)
                 .frame(minWidth: 120, maxWidth: .infinity)
+                .help("Find a file by name, folder or location")
             selectionTrigger
                 .onChange(of: showsSelection) { if !$0 { selectionInput.forwardingWindow = nil } }
                 .popover(isPresented: $showsSelection, arrowEdge: .leading) {

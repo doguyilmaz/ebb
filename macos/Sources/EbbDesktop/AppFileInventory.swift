@@ -1,7 +1,9 @@
 import EbbCore
 import Foundation
 
-struct AppFileInventory {
+final class AppFileInventory {
+    @MainActor private var lastFilter: (filter: AppFileFilter, selection: Set<String>, result: AppFileFilter.Result)?
+
     let roots: [AppFileNode]
     let removablePaths: Set<String>
     /// Starting choices are narrower than review eligibility. A name-only or
@@ -90,6 +92,21 @@ struct AppFileInventory {
         resetPaths = reset
         cachePaths = Set((groups[.caches] ?? []).lazy.flatMap(\.groupSelectionPaths))
         bytesByPath = sizes
+    }
+
+    @MainActor
+    func files(matching filter: AppFileFilter, selection: Set<String>) -> AppFileFilter.Result {
+        guard filter.isActive else { return .init(roots: roots, removablePaths: removablePaths) }
+        // Only the Selected scope changes its rows when a checkbox changes.
+        let relevantSelection: Set<String> = filter.scope == .selected ? selection : []
+        if let lastFilter, lastFilter.filter == filter, lastFilter.selection == relevantSelection {
+            return lastFilter.result
+        }
+        let matches = filter.filteredRoots(in: self, selection: relevantSelection)
+        let visible = matches.reduce(into: Set<String>()) { $0.formUnion($1.removablePaths) }
+        let result = AppFileFilter.Result(roots: matches, removablePaths: visible)
+        lastFilter = (filter, relevantSelection, result)
+        return result
     }
 
     func bytes(in selection: Set<String>) -> UInt64 {

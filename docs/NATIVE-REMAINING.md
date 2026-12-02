@@ -951,6 +951,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 4. Apps, removal and reference parity — open
 
+- [x] Build 879 reuses the current app file search when the removal draft changes. The file list, empty state and hidden-selection count agree about the visible result. Protected locations have a distinct tab that fits the narrow inspector. [Measurements and removal checks](qa/native-app-file-search-879.md).
+
 - [x] Build 861 previews additions and removals before replacing an Apps draft. Saved folders matched by app name alone require individual selection. Verified on the signed app through the disk scan inventory and exact review paths. [Verification and release checks](qa/native-app-preset-preview-861.md).
 
 - [x] Build 850 finds differently named per-user LaunchAgents by their configured program during a live app check. Verified configurations start unchecked; an independently labelled job stays in Kept with its exact program and reason. Signed replays verify the one-file review, changed-program and competing-label refusal, Trash and Undo. [Source comparison and evidence](qa/native-app-program-reference-850.md).
