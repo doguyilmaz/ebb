@@ -6,7 +6,6 @@ import json
 from pathlib import Path
 import re
 import runpy
-import subprocess
 import tempfile
 import uuid
 
@@ -90,7 +89,7 @@ def measure(app, trials, timing_only=False):
                     "sourceFingerprintChecked": True, "helperExitedAfterEachQuit": True,
                     "allocationInstrumentation": not timing_only, "runs": results}
         finally:
-            subprocess.run(["/usr/bin/defaults", "delete", bundle_id], capture_output=True, check=False)
+            shared["remove_staged_app_data"]([bundle_id])
 
 
 def trial(value):

@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import re
 import shutil
 import socket
 import statistics
@@ -216,6 +217,28 @@ def stage_app(app, scratch, bundle_id, scenarios):
     }
 
 
+def remove_staged_app_data(bundle_ids):
+    """Retire the per-app data macOS creates outside a probe's temporary home."""
+    for bundle_id in bundle_ids:
+        if not re.fullmatch(r"com\.doguyilmaz\.ebb\.(launchqa|allocationqa)\.[0-9a-f]{32}", bundle_id):
+            raise ValueError(f"Unexpected benchmark bundle identifier: {bundle_id}")
+    processes = subprocess.check_output(["/bin/ps", "-Aww", "-o", "comm="], text=True).splitlines()
+    library = Path.home() / "Library"
+    for bundle_id in bundle_ids:
+        suffix = f"/{bundle_id}.app/Contents/MacOS/EbbDesktop"
+        if any(path.endswith(suffix) for path in processes):
+            print(f"Preserving data for the running benchmark copy {bundle_id}", file=sys.stderr)
+            continue
+        preferences = library / "Preferences" / (bundle_id + ".plist")
+        if not preferences.is_symlink():
+            subprocess.run(["/usr/bin/defaults", "delete", bundle_id], capture_output=True, check=False)
+            preferences.unlink(missing_ok=True)
+        for folder in ("Caches", "HTTPStorages"):
+            cache = library / folder / bundle_id
+            if not cache.is_symlink() and cache.is_dir():
+                shutil.rmtree(cache)
+
+
 def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_cycles=0, timed_apps=0,
             without_accessibility=False, navigation_route="browse", observe_window=False, window_idle=False):
     expected_navigation = ["Browse", "Storage"] * navigation_cycles
@@ -321,9 +344,7 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
                     if navigation_cycles:
                         result["navigationResourceSummary"] = resource_summary(result["samples"], "navigationResources")
         finally:
-            for bundle_id in bundle_ids:
-                subprocess.run(["/usr/bin/defaults", "delete", bundle_id],
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+            remove_staged_app_data(bundle_ids)
 
     return {
         "machine": run_command("/usr/sbin/sysctl", "-n", "hw.model").decode().strip(),
