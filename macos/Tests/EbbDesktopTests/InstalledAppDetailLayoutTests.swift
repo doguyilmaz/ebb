@@ -69,7 +69,7 @@ final class InstalledAppDetailLayoutTests: XCTestCase {
         let app = InstalledApp(name: "Archive Studio", bundleId: "com.example.studio", path: "/Applications/Archive Studio.app", bytes: 734_003_200, alloc: 734_003_200, apple: false, rootOwned: false, executable: "Studio")
         for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
             for (name, selection) in [("data-only", Set(["/Users/sample/Library/Caches/com.example.studio"])), ("empty", Set<String>())] {
-                let view = InstalledAppRemovalFooter(app: app, selected: selection, bytes: selection.isEmpty ? 0 : 142_606_336, running: false, working: false, supportsRemoval: true, canReconnect: true, engineVersion: "0.8.15", review: {}, quit: {}, reconnect: {})
+                let view = InstalledAppRemovalFooter(app: app, selected: selection, hasReviewableFiles: true, bytes: selection.isEmpty ? 0 : 142_606_336, running: false, working: false, supportsRemoval: true, canReconnect: true, engineVersion: "0.8.15", review: {}, quit: {}, reconnect: {})
                 let host = NSHostingView(rootView: view.frame(width: 610).environment(\.colorScheme, scheme).background(EbbTheme.paper))
                 XCTAssertEqual(host.fittingSize.height, 88, accuracy: 1)
                 try render(host, name: "app-footer-\(name)-\(appearance)", appearance: appearance)
@@ -78,6 +78,24 @@ final class InstalledAppDetailLayoutTests: XCTestCase {
             XCTAssertEqual(host.fittingSize.width, 360, accuracy: 1)
             XCTAssertLessThan(host.fittingSize.height, 260)
             try render(host, name: "app-connection-help-\(appearance)", appearance: appearance)
+        }
+    }
+
+    func testFullyKeptFilesExplainWhyThereIsNoRemovalEvenWhenTheAppIsRunning() throws {
+        let app = AppLibraryFixture.app(0)
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            let footer = InstalledAppRemovalFooter(app: app, selected: [], hasReviewableFiles: false, bytes: 0,
+                running: true, working: false, supportsRemoval: true, canReconnect: false, engineVersion: "0.8.636",
+                review: {}, quit: {}, reconnect: {})
+            let (host, window) = AppLibraryFixture.mount(footer, size: CGSize(width: 610, height: AppWorkspaceMetrics.footerHeight),
+                appearance: NSAppearance(named: appearance))
+            defer { window.contentView = nil }
+            let labels = ["This app and its files stay on your Mac", "Review removal", "Quit app"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            let message = try XCTUnwrap(frames[labels[0]])
+            XCTAssertTrue(host.bounds.contains(message))
+            XCTAssertFalse(message.intersects(try XCTUnwrap(frames[labels[1]])))
+            XCTAssertNil(frames[labels[2]])
         }
     }
 

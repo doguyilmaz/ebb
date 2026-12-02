@@ -138,7 +138,7 @@ func withSuffix(sfx string) func(string, string, []string) bool {
 func (s Source) library(dir string) string { return filepath.Join(s.Env.Home(), "Library", dir) }
 
 // entries lists each place once, for every app to match against.
-func (s Source) entries(ctx context.Context) map[string][]libraryEntry {
+func (s Source) entries(ctx context.Context, installed []info) savedLibraryEntries {
 	out := map[string][]libraryEntry{}
 	for _, p := range places {
 		dir := s.library(p.dir)
@@ -190,7 +190,7 @@ func (s Source) entries(ctx context.Context) map[string][]libraryEntry {
 			out[p.dir] = append(out[p.dir], libraryEntry{name: name, folded: strings.ToLower(name)})
 		}
 	}
-	return out
+	return indexSavedEntries(out, installed)
 }
 
 // target sizes a path from the tree; a small file the tree only counted in
@@ -250,7 +250,7 @@ func (s Source) Installed(ctx context.Context) (out []App, complete bool) {
 	}
 	wg.Wait()
 	complete = len(bundles) > 0 && s.Tree.Node(s.Tree.Root()).Flags&tree.FlagInspection == 0
-	entries := s.entries(ctx)
+	entries := s.entries(ctx, infos)
 	for i, b := range bundles {
 		in := infos[i]
 		if errs[i] != nil || in.id == "" {
@@ -280,7 +280,7 @@ func (s Source) Installed(ctx context.Context) (out []App, complete bool) {
 	return out, complete
 }
 
-func (s Source) leftovers(entries map[string][]libraryEntry, id string, names []string) []finding.Target {
+func (s Source) leftovers(entries savedLibraryEntries, id string, names []string) []finding.Target {
 	id = strings.ToLower(id)
 	var ln []string
 	for _, n := range names {
@@ -291,7 +291,7 @@ func (s Source) leftovers(entries map[string][]libraryEntry, id string, names []
 	}
 	var out []finding.Target
 	for _, p := range places {
-		for _, e := range entries[p.dir] {
+		for _, e := range entries.candidates(p.dir, id) {
 			if !p.match(e.folded, id, ln) {
 				continue
 			}

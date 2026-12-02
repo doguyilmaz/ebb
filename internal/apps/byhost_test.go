@@ -162,7 +162,7 @@ func TestSavedInventoryByHostRequiresScannedRegularCanonicalFiles(t *testing.T) 
 		t.Fatal(err)
 	}
 	source := Source{Env: &sys.Fake{HomeDir: home, GOOS: "darwin"}, Tree: result.Tree}
-	got := source.leftovers(source.entries(context.Background()), "com.example.Editor", []string{"Editor"})
+	got := source.leftovers(source.entries(context.Background(), []info{{id: "com.example.Editor"}}), "com.example.Editor", []string{"Editor"})
 	if len(got) != 1 || got[0].Path != filepath.Join(root, canonical) {
 		t.Fatalf("saved inventory: %+v", got)
 	}
@@ -174,7 +174,7 @@ func TestSavedInventoryByHostRequiresScannedRegularCanonicalFiles(t *testing.T) 
 		t.Fatal(err)
 	}
 	source.Tree = appScan.Tree
-	if got := source.leftovers(source.entries(context.Background()), "com.example.Editor", nil); len(got) != 0 {
+	if got := source.leftovers(source.entries(context.Background(), []info{{id: "com.example.Editor"}}), "com.example.Editor", nil); len(got) != 0 {
 		t.Fatalf("unscanned preferences entered app inventory: %+v", got)
 	}
 }
