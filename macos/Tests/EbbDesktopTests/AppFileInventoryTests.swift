@@ -55,6 +55,57 @@ final class AppFileInventoryTests: XCTestCase {
         XCTAssertEqual(state.selected, [cache])
     }
 
+    func testSavedProtectionIsExplainedAndExcludedFromEveryPreset() throws {
+        let protected = InstalledApp(name: "Example", bundleId: "com.example.app", path: bundle, bytes: 100, alloc: 100,
+            apple: false, rootOwned: false, executable: "Example", leftovers: [
+                Target(path: cache, bytes: 20, alloc: 20, protection: "rule"),
+                Target(path: data, bytes: 30, alloc: 30, protection: "future-reason")
+            ], protection: "contains-rule")
+        let inventory = AppFileInventory(app: protected)
+        XCTAssertEqual(inventory.file(at: cache)?.keptReason, CleanupProtection.folderRule.explanation)
+        XCTAssertEqual(inventory.file(at: bundle)?.keptReason, CleanupProtection.containsRule.explanation)
+        XCTAssertEqual(inventory.file(at: data)?.keptReason, CleanupProtection.unknown.explanation)
+        XCTAssertTrue(inventory.removablePaths.isEmpty)
+        XCTAssertTrue(inventory.ordinarySelection.isEmpty)
+        XCTAssertTrue(inventory.cachePaths.isEmpty)
+        XCTAssertTrue(inventory.initialSelection.isEmpty)
+        XCTAssertEqual(inventory.bytes(in: [cache, bundle, data]), 0)
+        var draft: Set<String> = []
+        let outline = AppFilesOutlineCoordinator(selection: Binding(get: { draft }, set: { draft = $0 }))
+        let scroll = AppFilesOutline.makeScrollView(coordinator: outline)
+        defer { AppFilesOutline.dismantleNSView(scroll, coordinator: outline) }
+        outline.update(inventory, filter: AppFileFilter(scope: .kept))
+        let table = try XCTUnwrap(outline.table)
+        let rows = (0..<table.numberOfRows).compactMap { table.item(atRow: $0) as? AppFileNode }
+        XCTAssertEqual(Set(rows.compactMap(\.path)), [bundle, cache, data])
+        for row in rows { outline.toggle(row) }
+        XCTAssertTrue(draft.isEmpty)
+        let legacy = try JSONDecoder().decode(InstalledApp.self, from: JSONEncoder().encode(app()))
+        XCTAssertNil(legacy.cleanupProtection)
+        XCTAssertEqual(AppFileInventory(app: legacy).cachePaths, [cache])
+    }
+
+    func testRefreshingChoicesWhileAwayOrMountedDoesNotReviveRemovedSelections() {
+        let original = app()
+        let protected = app(targets: [Target(path: cache, bytes: 20, alloc: 20, protection: "cloud")])
+        let state = InstalledAppsState()
+        state.replaceInventory([original])
+        state.rememberRemovalChoice([cache, data, bundle], for: bundle)
+        let mounted = AppRemovalState(app: original, selection: [cache, data, bundle])
+        for revision in [protected, original] {
+            state.replaceInventory([revision])
+            mounted.update(revision)
+            XCTAssertEqual(state.removalChoice(for: bundle), [bundle])
+            XCTAssertEqual(mounted.selected, [bundle])
+        }
+        let replacement = InstalledApp(name: "Example", bundleId: "org.example.different", path: bundle, bytes: 100,
+            alloc: 100, apple: false, rootOwned: false, executable: "Example", leftovers: original.leftovers)
+        state.replaceInventory([replacement])
+        mounted.update(replacement)
+        XCTAssertEqual(state.removalChoice(for: bundle), [])
+        XCTAssertTrue(mounted.selected.isEmpty)
+    }
+
     func testLargeInventoryRetainsEveryPathAndDeduplicatesRepeatedTargets() {
         let targets = (0..<2000).map { Target(path: "/Users/sample/Library/Preferences/com.example.\($0).plist", bytes: 1, alloc: 1) }
         let inventory = AppFileInventory(app: app(targets: targets + [targets[0]]))

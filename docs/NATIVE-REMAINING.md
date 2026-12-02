@@ -953,6 +953,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 4. Apps, removal and reference parity — open
 
+- [x] Build 881 explains current protection on saved app files and excludes those paths from removal choices and presets. A changed installation clears its draft. The paired 4,096-file inventory measurement fell from 76.6 to 27.7 ms. [Release checks and measurements](qa/native-app-inventory-protection-881.md).
+
 - [x] Build 879 reuses the current app file search when the removal draft changes. The file list, empty state and hidden-selection count agree about the visible result. Protected locations have a distinct tab that fits the narrow inspector. [Measurements and removal checks](qa/native-app-file-search-879.md).
 
 - [x] Build 861 previews additions and removals before replacing an Apps draft. Saved folders matched by app name alone require individual selection. Verified on the signed app through the disk scan inventory and exact review paths. [Verification and release checks](qa/native-app-preset-preview-861.md).

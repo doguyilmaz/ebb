@@ -17,17 +17,18 @@ final class AppFileInventory {
     let bytesByPath: [String: UInt64]
 
     init(app: InstalledApp) {
-        let application = AppFileNode(key: app.path, title: URL(fileURLWithPath: app.path).lastPathComponent, detail: "Application · " + Self.location(of: app.path), symbol: "app.fill", bytes: app.bytes, path: app.path, keptReason: app.apple ? "Included with Apple software" : app.requiresAuthorization ? "Authorization required · remove this bundle in Finder" : nil)
+        let bundle = URL(fileURLWithPath: app.path, isDirectory: true)
+        let application = AppFileNode(key: app.path, title: bundle.lastPathComponent, detail: "Application · " + Self.location(parent: bundle.deletingLastPathComponent().path), symbol: "app.fill", bytes: app.bytes, path: app.path, keptReason: app.bundleKeptReason)
         let shared = Set(app.sharedPaths)
-        let bundleName = URL(fileURLWithPath: app.path).deletingPathExtension().lastPathComponent
+        let bundleName = bundle.deletingPathExtension().lastPathComponent
         let names = Set([app.name.lowercased(), bundleName.lowercased()])
         let identifier = app.bundleId.lowercased()
         var groups: [AppFileGroup: [AppFileNode]] = [:]
         var sizes = [app.path: app.bytes]
         for target in app.leftovers where sizes[target.path] == nil {
-            let group = AppFileGroup.containing(target.path)
-            let reason = app.apple ? "Apple app data · kept" : shared.contains(target.path) ? "Shared app data · kept" : nil
-            let url = URL(fileURLWithPath: target.path)
+            let url = URL(fileURLWithPath: target.path, isDirectory: false)
+            let group = AppFileGroup.containing(url)
+            let reason = app.keptReason(for: target, shared: shared)
             let leaf = url.lastPathComponent.lowercased()
             let parent = url.deletingLastPathComponent()
             // The saved scanner admits display-name matches in these three Library directories.
@@ -35,7 +36,7 @@ final class AppFileInventory {
                 !(identifier.split(separator: ".").count >= 3 && leaf.hasPrefix(identifier + ".")) &&
                 ["Application Support", "Caches", "Logs"].contains(parent.lastPathComponent) &&
                 parent.deletingLastPathComponent().lastPathComponent == "Library"
-            let node = AppFileNode(key: target.path, title: url.lastPathComponent, detail: Self.location(of: target.path), symbol: group.symbol,
+            let node = AppFileNode(key: target.path, title: url.lastPathComponent, detail: Self.location(parent: parent.path), symbol: group.symbol,
                 bytes: target.bytes, path: target.path, keptReason: reason, evidence: .init(savedNameMatch: nameOnly),
                 allowsGroupSelection: !group.requiresDeliberateSelection && !nameOnly)
             groups[group, default: []].append(node)
@@ -44,7 +45,7 @@ final class AppFileInventory {
         roots = [application] + AppFileGroup.allCases.compactMap { group in
             guard let files = groups[group], !files.isEmpty else { return nil }
             let sorted = files.sorted { $0.bytes == $1.bytes ? $0.key < $1.key : ($0.bytes ?? 0) > ($1.bytes ?? 0) }
-            let kept = sorted.allSatisfy { $0.removablePaths.isEmpty } ? app.apple ? "Apple app data · kept" : "Shared app data · kept" : nil
+            let kept = sorted.allSatisfy { $0.removablePaths.isEmpty } ? "These locations are kept" : nil
             return AppFileNode(key: "group:" + group.rawValue, title: group.rawValue, detail: "\(files.count.formatted()) \(files.count == 1 ? "location" : "locations")", symbol: group.symbol, bytes: files.reduce(0) { $0 + ($1.bytes ?? 0) }, keptReason: kept, children: sorted)
         }
         removablePaths = roots.reduce(into: Set<String>()) { $0.formUnion($1.removablePaths) }
@@ -145,11 +146,37 @@ final class AppFileInventory {
         return next
     }
 
-    private static func location(of path: String) -> String {
-        let parent = URL(fileURLWithPath: path).deletingLastPathComponent().path
+    private static func location(parent: String) -> String {
         if let library = parent.range(of: "/Library", options: .backwards) {
             return String(parent[parent.index(after: library.lowerBound)...])
         }
         return parent
+    }
+}
+
+extension InstalledApp {
+    var bundleKeptReason: String? {
+        if apple { return "Included with Apple software" }
+        if let cleanupProtection { return cleanupProtection.explanation }
+        return requiresAuthorization ? "Authorization required · remove this bundle in Finder" : nil
+    }
+
+    func keptReason(for target: Target, shared: Set<String>) -> String? {
+        if apple { return "Apple app data · kept" }
+        if let protection = target.cleanupProtection { return protection.explanation }
+        return shared.contains(target.path) ? "Shared app data · kept" : nil
+    }
+
+    func sameSavedInstallation(as earlier: InstalledApp) -> Bool {
+        path.utf8.elementsEqual(earlier.path.utf8) && bundleId.utf8.elementsEqual(earlier.bundleId.utf8)
+            && executable.utf8.elementsEqual(earlier.executable.utf8)
+    }
+}
+
+extension Set where Element == String {
+    /// Swift strings can compare equal while spelling different filesystem paths.
+    func containsExactPath(_ path: String) -> Bool {
+        guard let index = firstIndex(of: path) else { return false }
+        return self[index].utf8.elementsEqual(path.utf8)
     }
 }

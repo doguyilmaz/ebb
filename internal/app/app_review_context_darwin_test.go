@@ -177,3 +177,55 @@ func TestAppReviewContextPreservesExactAssociationsWithoutGrantingAuthority(t *t
 		}
 	}
 }
+
+func TestSavedAppReviewReflectsCurrentProtection(t *testing.T) {
+	a, bundle, preferences := inspectionApp(t)
+	ctx := context.Background()
+	cache := filepath.Join(a.Env.Home(), "Library/Caches/com.example.Notely")
+	write(t, filepath.Join(cache, "entry"), 256)
+	if _, err := a.Scan(ctx, ScanOptions{Root: a.Env.Home(), Full: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	check := func(bundleProtection, cacheProtection string) {
+		t.Helper()
+		catalogue, err := a.Apps(ctx)
+		if err != nil || len(catalogue.Apps) != 1 {
+			t.Fatalf("saved catalogue: %+v, %v", catalogue, err)
+		}
+		app := catalogue.Apps[0]
+		reasons := make(map[string]string)
+		for _, target := range app.Leftovers {
+			reasons[target.Path] = target.Protection
+		}
+		cacheReason, hasCache := reasons[cache]
+		prefReason, hasPreferences := reasons[preferences]
+		if app.Path != bundle || app.Protection != bundleProtection || !hasCache || cacheReason != cacheProtection || !hasPreferences || prefReason != "" {
+			t.Fatalf("unexpected protection: bundle %q, locations %+v", app.Protection, reasons)
+		}
+	}
+	check("", "")
+	before := a.Settings()
+	changed := before
+	changed.Protect = []string{cache, filepath.Join(bundle, "Contents/Info.plist")}
+	if _, err := a.SaveSettingsIfCurrent(before, changed); err != nil {
+		t.Fatal(err)
+	}
+	check("contains-rule", "rule")
+	paths := []string{cache, preferences}
+	plan, err := a.Plan(clean.Request{App: bundle, AppPaths: &paths, Source: "native-app-reset"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Items) != 2 {
+		t.Fatalf("unexpected review: %+v", plan.Items)
+	}
+	for _, item := range plan.Items {
+		if item.Path == cache && item.Blocked == "" || item.Path == preferences && item.Blocked != "" || !slices.Contains(paths, item.Path) {
+			t.Fatalf("review disagrees with saved catalogue: %+v", item)
+		}
+	}
+	if _, err := a.SaveSettingsIfCurrent(changed, before); err != nil {
+		t.Fatal(err)
+	}
+	check("", "")
+}

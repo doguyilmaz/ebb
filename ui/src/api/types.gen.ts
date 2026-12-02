@@ -310,6 +310,7 @@ export interface App {
   rootOwned: boolean;
   requiresAuthorization: boolean;
   executable: string;
+  protection?: string;
   leftovers: Target[] | null;
   leftoverBytes: number;
   sharedPaths?: string[] | null;

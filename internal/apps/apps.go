@@ -32,6 +32,7 @@ type App struct {
 	RootOwned              bool             `json:"rootOwned"` // installed by root; deletion depends on parent permissions, ACLs and flags
 	RequiresAuthorization  bool             `json:"requiresAuthorization"`
 	Executable             string           `json:"executable"`
+	Protection             string           `json:"protection,omitempty"` // read projection for the saved app bundle
 	Leftovers              []finding.Target `json:"leftovers"`
 	LeftoverBytes          uint64           `json:"leftoverBytes"`
 	SharedPaths            []string         `json:"sharedPaths,omitempty"` // shared or group-container data; never removed automatically

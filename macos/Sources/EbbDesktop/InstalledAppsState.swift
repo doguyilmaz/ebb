@@ -105,11 +105,34 @@ final class InstalledAppsState: ObservableObject {
     }
     func replaceInventory(_ apps: [InstalledApp]) {
         guard inventory != apps else { return }
+        let previous = inventory
+        let previousRows = inventoryRows
         inventory = apps
         inventoryRows = [:]
         inventoryRows.reserveCapacity(apps.count)
         for (index, app) in apps.enumerated() where inventoryRows[app.path] == nil { inventoryRows[app.path] = index }
-        removalChoices = removalChoices.filter { inventoryRows[$0.key] != nil }
+        removalChoices = removalChoices.reduce(into: [:]) { choices, draft in
+            let (path, selected) = draft
+            guard let oldIndex = previousRows[path], let newIndex = inventoryRows[path] else { return }
+            let earlier = previous[oldIndex], current = apps[newIndex]
+            guard !selected.isEmpty, current.sameSavedInstallation(as: earlier) else {
+                choices[path] = []
+                return
+            }
+            if earlier == current {
+                choices[path] = selected
+                return
+            }
+            let shared = Set(current.sharedPaths)
+            var retained = Set<String>()
+            if current.bundleKeptReason == nil, selected.containsExactPath(current.path) {
+                retained.insert(current.path)
+            }
+            for target in current.leftovers where target.path != current.path && selected.containsExactPath(target.path) {
+                if current.keptReason(for: target, shared: shared) == nil { retained.insert(target.path) }
+            }
+            choices[path] = retained
+        }
         guard !usesLiveCatalogue else { return }
         rebuild()
         reconcileSelection()

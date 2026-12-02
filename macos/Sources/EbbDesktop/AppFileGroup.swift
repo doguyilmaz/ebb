@@ -47,8 +47,14 @@ enum AppFileGroup: String, CaseIterable, Identifiable {
     }
 
     static func containing(_ path: String) -> Self {
-        let parts = URL(fileURLWithPath: path).pathComponents
-        if URL(fileURLWithPath: path).deletingLastPathComponent().path.hasSuffix("/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.ApplicationRecentDocuments") { return .personalHistory }
+        containing(URL(fileURLWithPath: path, isDirectory: false))
+    }
+
+    static func containing(_ url: URL) -> Self {
+        let parts = url.pathComponents
+        if parts.dropLast().suffix(4).elementsEqual(["Library", "Application Support", "com.apple.sharedfilelist", "com.apple.LSSharedFileList.ApplicationRecentDocuments"]) {
+            return .personalHistory
+        }
         if parts.contains("NativeMessagingHosts") { return .connections }
         if parts.contains("Application Support") { return .support }
         if parts.contains("Containers") || parts.contains("Group Containers") || parts.contains("Application Scripts") { return .containers }

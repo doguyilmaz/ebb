@@ -14,7 +14,11 @@ struct InstalledAppDetail: View {
         self.app = app
         let state = store.appsState
         let path = app.path
-        _removal = StateObject(wrappedValue: AppRemovalState(app: app, selection: state.removalChoice(for: path), selectionChanged: { [weak state] in state?.rememberRemovalChoice($0, for: path) }))
+        _removal = StateObject(wrappedValue: AppRemovalState(app: app, selection: state.removalChoice(for: path), selectionChanged: { [weak state] source, selected in
+            guard let state, case .scanned(let current) = state.entry(at: source.path),
+                  current.sameSavedInstallation(as: source), current == source else { return }
+            state.rememberRemovalChoice(selected, for: source.path)
+        }))
     }
 
     private var running: Bool { activity.runningPaths.contains(app.path) }
@@ -57,7 +61,7 @@ struct InstalledAppDetail: View {
                 HStack {
                     Label("From your disk scan", systemImage: "internaldrive").font(.system(size: 14, weight: .medium))
                     Spacer()
-                    Text(app.apple ? "Apple app and data stay kept" : "Shared data stays on your Mac")
+                    Text(app.apple ? "Apple app and data stay kept" : app.cleanupProtection?.title ?? "Shared data stays on your Mac")
                         .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                 }
             }
