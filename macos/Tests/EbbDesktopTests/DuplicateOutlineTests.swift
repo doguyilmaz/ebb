@@ -11,6 +11,45 @@ final class DuplicateOutlineTests: XCTestCase {
         })
     }
 
+    func testChangingTheKeeperInTheLastOfManyMatchesUpdatesOnlyItsDraft() throws {
+        let choices = DuplicateChoices()
+        let coordinator = DuplicateOutlineCoordinator(choices: choices)
+        coordinator.startsCollapsed = true
+        let groups = (0..<12_000).map { group($0, copies: 2) }
+        let result = DuplicateResult(root: "/scan", time: "test", groups: groups)
+        let projection = choices.resultProjection.project(result, filter: nil, keeping: [:])
+        let scroll = DuplicateFilesOutline.makeScrollView(coordinator: coordinator)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 960, height: 420), styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = scroll
+        defer { window.contentView = nil }
+        let start = ProcessInfo.processInfo.systemUptime
+        coordinator.update(projection.groups)
+        window.layoutIfNeeded()
+        let mount = ProcessInfo.processInfo.systemUptime - start
+        let table = try XCTUnwrap(coordinator.table)
+        let index = groups.count - 1
+        let match = groups[index]
+        table.expandItem(table.item(atRow: index))
+        table.scrollRowToVisible(index + 2)
+        scroll.layoutSubtreeIfNeeded()
+        table.layoutSubtreeIfNeeded()
+        let rows = try (1...2).map { try XCTUnwrap(table.item(atRow: index + $0) as? DuplicateOutlineNode) }
+        var samples: [Double] = []
+        for turn in 0..<12 {
+            let copyIndex = (turn + 1) % 2
+            let begin = ProcessInfo.processInfo.systemUptime
+            coordinator.keep(rows[copyIndex])
+            coordinator.update(projection.groups)
+            samples.append((ProcessInfo.processInfo.systemUptime - begin) * 1000)
+            XCTAssertEqual(choices.kept, [match.id: match.copies[copyIndex].path])
+            XCTAssertEqual(choices.comparison(in: match)?.path, match.copies[1 - copyIndex].path)
+            let cell = try XCTUnwrap(table.view(atColumn: 0, row: index + 1 + copyIndex, makeIfNecessary: true) as? DuplicateCopyRowCell)
+            XCTAssertEqual(cell.keepCell.button.state, .on)
+        }
+        XCTAssertNil(table.rowView(atRow: index / 2, makeIfNecessary: false))
+        print("DUPLICATE_GROUP_NAVIGATION mountMS=\(mount * 1000) keeperMS=\(samples)")
+    }
+
     func testLargeSingleGroupRemainsCompleteWithOnlyVisibleRowsMaterialized() throws {
         let choices = DuplicateChoices()
         let coordinator = DuplicateOutlineCoordinator(choices: choices)
@@ -248,6 +287,30 @@ final class DuplicateOutlineTests: XCTestCase {
         XCTAssertEqual(cell.name.stringValue, URL(fileURLWithPath: group.copies[0].path).lastPathComponent)
         coordinator.update([])
         XCTAssertEqual(table.numberOfRows, 0)
+    }
+
+    func testReorderingGroupsRetiresOldRowActionsAndKeepsTheVerifiedPath() throws {
+        let choices = DuplicateChoices()
+        let coordinator = DuplicateOutlineCoordinator(choices: choices)
+        let scroll = DuplicateFilesOutline.makeScrollView(coordinator: coordinator)
+        scroll.frame = CGRect(x: 0, y: 0, width: 950, height: 450)
+        let a = group(1, copies: 2), b = group(2, copies: 2)
+        coordinator.update([a, b])
+        let table = try XCTUnwrap(coordinator.table)
+        let original = try XCTUnwrap(table.item(atRow: 5) as? DuplicateOutlineNode)
+        coordinator.keep(original)
+        XCTAssertEqual(choices.kept, [b.id: b.copies[1].path])
+
+        coordinator.update([b, a])
+        let row = try XCTUnwrap(table.item(atRow: 2) as? DuplicateOutlineNode)
+        let cell = try XCTUnwrap(coordinator.outlineView(table, viewFor: table.tableColumns[0], item: row) as? DuplicateCopyRowCell)
+        XCTAssertEqual(cell.keepCell.button.state, .on)
+        choices.kept = [:]
+        coordinator.keep(original)
+        XCTAssertTrue(choices.kept.isEmpty)
+        coordinator.keep(row)
+        XCTAssertEqual(choices.kept, [b.id: b.copies[1].path])
+        XCTAssertEqual(b.extraPaths(keeping: choices.kept[b.id]), [b.copies[0].path])
     }
 
     func testClearedKeepChoiceImmediatelyMatchesTheVisibleControlsAndPlan() throws {

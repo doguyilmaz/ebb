@@ -147,8 +147,14 @@ struct DuplicateProjectionDisplay {
     }
 
     func position(of groupID: String, in groups: [DuplicateGroup]) -> Int? {
-        if let positionsByGroup = projection.positionsByGroup, projection.groups == groups { return positionsByGroup[groupID] }
+        if let positions = indexedPositions(in: groups) { return positions[groupID] }
         return groups.firstIndex { $0.id == groupID }
+    }
+
+    /// Repeated IDs in older results need the full outline lookup.
+    func indexedPositions(in groups: [DuplicateGroup]) -> [String: Int]? {
+        guard projection.groups == groups else { return nil }
+        return projection.positionsByGroup
     }
 
     func clear() {

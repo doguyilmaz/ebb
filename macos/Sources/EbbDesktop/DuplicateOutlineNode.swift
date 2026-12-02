@@ -7,34 +7,37 @@ final class DuplicateOutlineNode: NSObject {
         case copy(group: String, path: String)
     }
     enum Content {
-        case group(index: Int, value: DuplicateGroup)
+        case group(DuplicateGroup)
         case copy(groupID: String, value: DuplicateCopy)
     }
 
+    let groupOffset: Int
     let content: Content
     lazy var children: [DuplicateOutlineNode] = {
-        guard case let .group(_, group) = content else { return [] }
+        guard case let .group(group) = content else { return [] }
         let groupID = group.id
-        return group.copies.map { DuplicateOutlineNode(copy: $0, groupID: groupID) }
+        return group.copies.map { DuplicateOutlineNode(copy: $0, groupID: groupID, groupOffset: groupOffset) }
     }()
 
     var childCount: Int {
-        guard case let .group(_, group) = content else { return 0 }
+        guard case let .group(group) = content else { return 0 }
         return group.copies.count
     }
 
     var rowIdentity: RowIdentity {
         switch content {
-        case .group(_, let group): .group(group.id)
+        case .group(let group): .group(group.id)
         case .copy(let group, let copy): .copy(group: group, path: copy.path)
         }
     }
 
-    init(group: DuplicateGroup, index: Int) {
-        content = .group(index: index, value: group)
+    init(group: DuplicateGroup, groupOffset: Int) {
+        self.groupOffset = groupOffset
+        content = .group(group)
     }
 
-    init(copy: DuplicateCopy, groupID: String) {
+    init(copy: DuplicateCopy, groupID: String, groupOffset: Int) {
+        self.groupOffset = groupOffset
         content = .copy(groupID: groupID, value: copy)
     }
 }
