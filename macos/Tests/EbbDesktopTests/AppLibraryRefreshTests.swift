@@ -36,6 +36,51 @@ final class AppLibraryRefreshTests: XCTestCase {
         let requests = await ReviewFixtureTransport.shared.writes(token); XCTAssertEqual(requests, ["catalogue", "catalogue"])
         await store.stop(); await ReviewFixtureTransport.shared.unregister(token)
     }
+    func testCachedEntryLetsAnInFlightLibraryRefreshPublish() async throws {
+        let (store, client, token, session) = try await workspace()
+        defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
+        store.pages.loadedSections.insert(.apps)
+        let added = ApplicationMetadata(name: "New app", bundleId: "org.example.New", path: "/owned/Apps/New.app")
+        try await respond(token, apps: [app, added])
+        let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "catalogue")
+        let read = Task { try await store.refreshLiveAppLibrary(client: client, paths: []) }
+        await gate.waitUntilHeld()
+        var loadingChanges: [Bool] = []
+        let observation = store.$loading.dropFirst().sink { loadingChanges.append($0) }
+        await store.load()
+        observation.cancel()
+        await gate.release()
+        let outcome = try await read.value
+        XCTAssertTrue(loadingChanges.isEmpty, "Unexpected loading notifications: \(loadingChanges)")
+        XCTAssertEqual(store.appsState.catalogue?.apps, [app, added])
+        let requests = await ReviewFixtureTransport.shared.writes(token)
+        XCTAssertEqual(requests, ["catalogue"])
+        await store.stop()
+        await ReviewFixtureTransport.shared.unregister(token)
+        guard case .updated = outcome else { return XCTFail("A cached presentation discarded a current catalogue") }
+    }
+
+    func testLeavingAnActivePageLoadClearsProgressAndRetiresItsResult() async throws {
+        let (store, _, token, session) = try await workspace()
+        defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
+        try await respond(token, apps: [])
+        let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "catalogue")
+        var loadingChanges: [Bool] = []
+        let observation = store.$loading.dropFirst().sink { loadingChanges.append($0) }
+        let load = Task { await store.load(force: true) }
+        await gate.waitUntilHeld()
+        XCTAssertTrue(store.loading)
+        store.section = .settings
+        XCTAssertFalse(store.loading)
+        await gate.release()
+        await load.value
+        observation.cancel()
+        XCTAssertEqual(loadingChanges, [true, false])
+        XCTAssertEqual(store.appsState.catalogue?.apps, [app])
+        await store.stop()
+        await ReviewFixtureTransport.shared.unregister(token)
+    }
+
     func testAReadRetiredByPageReloadCannotReplaceItsNewerLibrary() async throws {
         let (store, client, token, session) = try await workspace(); defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
         try await respond(token, apps: [])

@@ -189,9 +189,15 @@ extension EbbStore {
             revealDisplayedSectionIfReady()
             return
         }
+        let requested = section
+        if !force && requested != .explore && pages.loadedSections.contains(requested) &&
+            (requested != .findings || canAnnotateCleanupFindings) {
+            if pages.task != nil { cancelPageLoad() }
+            revealDisplayedSectionIfReady()
+            return
+        }
         cancelPageLoad()
         let request = pages.request
-        let requested = section
         if requested == .overview, status?.last == nil {
             revealDisplayedSectionIfReady()
             return
@@ -208,12 +214,6 @@ extension EbbStore {
             if slice != cached || browseChartIsStale { slice = cached }
             if path != cached.path { path = cached.path }
             if pendingFolderPath != nil { pendingFolderPath = nil }
-            revealDisplayedSectionIfReady()
-            return
-        }
-        if !force && requested != .explore && pages.loadedSections.contains(requested) &&
-            (requested != .findings || canAnnotateCleanupFindings) {
-            loading = false
             revealDisplayedSectionIfReady()
             return
         }
@@ -333,7 +333,7 @@ extension EbbStore {
         pages.task = nil
         pages.activeSection = nil
         pages.request = UUID()
-        loading = false
+        if loading { loading = false }
         if sourcePhase.isLoading { sourcePhase = .unloaded }
         if packagePhase.isLoading { packagePhase = .unloaded }
     }

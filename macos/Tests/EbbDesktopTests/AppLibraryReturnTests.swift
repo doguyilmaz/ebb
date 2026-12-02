@@ -5,6 +5,33 @@ import XCTest
 
 @MainActor
 final class AppLibraryReturnTests: XCTestCase {
+    func testOpeningSecondaryPagesDefersLibraryUntilFirstVisit() throws {
+        for firstPage in [AppsPage.updates, .leftovers] {
+            let suite = "ebb.library-entry.\(UUID())"
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let state = InstalledAppsState(preferences: defaults)
+            let store = EbbStore(appsState: state)
+            store.apps = (0..<128).map { AppLibraryFixture.app($0) }
+            store.showAppsPage(firstPage)
+            let (host, window) = AppLibraryFixture.mount(InstalledAppsView(store: store, activity: AppActivity(runningPaths: [])))
+            defer { window.contentView = nil }
+            func libraryTable() -> NSTableView? {
+                host.layoutSubtreeIfNeeded()
+                return AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }
+                    .first { $0.delegate is InstalledAppsListCoordinator }
+            }
+            XCTAssertNil(libraryTable(), firstPage.rawValue)
+            store.showAppsPage(.library)
+            let firstTable = try XCTUnwrap(libraryTable())
+            XCTAssertEqual(firstTable.numberOfRows, 128)
+            store.showAppsPage(firstPage)
+            host.layoutSubtreeIfNeeded()
+            store.showAppsPage(.library)
+            XCTAssertTrue(libraryTable() === firstTable)
+        }
+    }
+
     func testReturnKeepsReadingPositionInListAndIcons() throws {
         for layout in AppLibraryLayout.allCases {
             let suite = "ebb.library-return.\(UUID())"
