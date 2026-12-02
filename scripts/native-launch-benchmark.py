@@ -67,7 +67,7 @@ def seed_fixture(home, leaves, helper, scratch, navigation_route="browse"):
     home.mkdir(mode=0o700)
     if not leaves:
         return []
-    review_pages = navigation_route == "review-pages"
+    review_pages = navigation_route in ("review-pages", "apps-pages")
     source = home / (".npm" if review_pages else "Launch fixture")
     files = []
     for branch_index in range(7):
@@ -265,6 +265,9 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
         expected_navigation = ["Duplicates", "Read kept preview", "Read comparison preview",
                                "Compare copy", "Read alternate preview", "Storage"]
         expected_navigation += ["Duplicates", "Compare copy", "Storage"] * (navigation_cycles - 1)
+    elif navigation_route == "apps-pages":
+        expected_navigation = ["Apps", "Updates", "Storage", "Return to Updates", "Left behind",
+                               "Storage", "Return to Left behind", "Library", "Storage"] * navigation_cycles
     elif navigation_route == "review-pages":
         expected_navigation = ["Clean up", "Apps", "Storage"] * navigation_cycles
     elif navigation_cycles and navigation_route == "browse-pointer":
@@ -293,7 +296,7 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
         baseline = {}
         for scenario in scenarios:
             baseline.update(fingerprint(seed_fixture(homes[scenario], SCENARIOS[scenario], helper, scratch, navigation_route)))
-            if navigation_route == "review-pages":
+            if navigation_route in ("review-pages", "apps-pages"):
                 for _, build in staged:
                     build["scenarios"][scenario].update(files=SCENARIOS[scenario] * 7 + 1, libraryApps=128)
             if navigation_route in DUPLICATE_ROUTES:
@@ -401,7 +404,7 @@ if __name__ == "__main__":
     parser.add_argument("--window-idle", action="store_true",
                         help="sample minimized and closed idle, then reopen the saved workspace in the same process")
     parser.add_argument("--navigation-cycles", type=int, default=0, help="verified round trips from Storage per launch")
-    parser.add_argument("--navigation-route", choices=("browse", "browse-pointer", "review-pages", *DUPLICATE_ROUTES), default="browse",
+    parser.add_argument("--navigation-route", choices=("browse", "browse-pointer", "review-pages", "apps-pages", *DUPLICATE_ROUTES), default="browse",
                         help="visit Browse, Duplicates or the cleanup and app review pages with frame capture, or use duplicates-resources without capture or activation")
     timing = parser.add_mutually_exclusive_group()
     timing.add_argument("--app-timing", action="store_const", const=1, dest="timed_apps",

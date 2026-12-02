@@ -5,7 +5,7 @@ import ScreenCaptureKit
 @MainActor
 enum NativeNavigationProbe {
     enum Route {
-        case browse, browsePointer(root: String), duplicates, reviewPages
+        case browse, browsePointer(root: String), duplicates, reviewPages, appsPages
     }
 
     @MainActor private struct Step {
@@ -206,6 +206,18 @@ enum NativeNavigationProbe {
                     steps = [.init(section: "Browse", heading: "Rings")] +
                         Step.pointerSteps(mode: "Blocks", root: root) +
                         Step.pointerSteps(mode: "Columns", root: root) + [storage]
+                case .appsPages:
+                    let libraryCount = "128 apps", firstApp = "Harbor 000"
+                    let updates = ["Homebrew apps"]
+                    let leftovers = ["Watch for leftover files"]
+                    steps = [
+                        .init(section: "Apps", heading: libraryCount, additionalLabels: [firstApp]),
+                        .init(destination: "Updates", action: "Updates", input: .accessibility, requiredLabels: updates), storage,
+                        .init(destination: "Return to Updates", action: "Apps", input: .accessibility, requiredLabels: updates),
+                        .init(destination: "Left behind", action: "Left behind", input: .accessibility, requiredLabels: leftovers), storage,
+                        .init(destination: "Return to Left behind", action: "Apps", input: .accessibility, requiredLabels: leftovers),
+                        .init(destination: "Library", action: "Library", input: .accessibility, requiredLabels: [libraryCount, firstApp]), storage
+                    ]
                 case .reviewPages:
                     steps = [
                         .init(section: "Clean up", heading: "Cleanup summary"),

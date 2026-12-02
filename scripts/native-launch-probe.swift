@@ -167,13 +167,14 @@ struct NativeLaunchProbe {
         let duplicateNavigation = args.count == 9 && args[8] == "duplicates"
         let backgroundNavigation = args.count == 9 && args[8] == "duplicates-resources"
         let pointerNavigation = args.count == 9 && args[8] == "browse-pointer"
+        let appsPages = args.count == 9 && args[8] == "apps-pages"
         let reviewPages = args.count == 9 && args[8] == "review-pages"
         let windowIdle = args.count == 9 && args[8] == "window-idle"
-        guard ((6...8).contains(args.count) || recordAppTiming || duplicateNavigation || backgroundNavigation || pointerNavigation || reviewPages || windowIdle),
+        guard ((6...8).contains(args.count) || recordAppTiming || duplicateNavigation || backgroundNavigation || pointerNavigation || reviewPages || appsPages || windowIdle),
               let port = Int(args[3]), (1...65535).contains(port), ["empty", "saved"].contains(args[4]),
               let idleSeconds = args.count >= 7 ? Int(args[6]) : 0, idleSeconds >= 0,
               let navigationCycles = args.count >= 8 ? Int(args[7]) : 0, (0...20).contains(navigationCycles),
-              !(duplicateNavigation || backgroundNavigation || pointerNavigation || reviewPages) || navigationCycles > 0,
+              !(duplicateNavigation || backgroundNavigation || pointerNavigation || reviewPages || appsPages) || navigationCycles > 0,
               !windowIdle || (idleSeconds > 0 && navigationCycles == 0 && args[4] == "saved"),
               navigationCycles == 0 || (!recordAppTiming && args[4] == "saved")
         else { throw Failure.usage }
@@ -331,6 +332,8 @@ struct NativeLaunchProbe {
             let route: NativeNavigationProbe.Route
             if pointerNavigation {
                 route = .browsePointer(root: home.appendingPathComponent("Launch fixture").path)
+            } else if appsPages {
+                route = .appsPages
             } else if reviewPages {
                 route = .reviewPages
             } else {
