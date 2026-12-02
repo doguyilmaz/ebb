@@ -20,9 +20,9 @@ final class DuplicateFileNameCell: NSTableCellView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    func configureLocation(_ caption: DistinctFileFolders.Caption?, fallback: String, fullPath: String) {
+    func configureLocation(_ caption: DistinctFileFolders.Caption?, fallback: @autoclosure () -> String, fullPath: String) {
         locationCaption = caption
-        location.stringValue = caption?.title ?? fallback
+        location.stringValue = caption?.title ?? fallback()
         location.lineBreakMode = caption == nil ? .byTruncatingHead : .byTruncatingMiddle
         location.setAccessibilityHelp(fullPath)
         needsLayout = true

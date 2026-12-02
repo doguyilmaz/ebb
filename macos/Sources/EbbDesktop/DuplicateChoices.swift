@@ -272,7 +272,7 @@ final class DuplicateChoices: ObservableObject {
         requestComparisonReveal(in: group, revision: revision, filterHit: filterHit)
     }
 
-    private func comparisonIndex(for group: DuplicateGroup) -> DuplicateComparisonIndex {
+    func comparisonIndex(for group: DuplicateGroup) -> DuplicateComparisonIndex {
         if let activeComparison, activeComparison.group == group { return activeComparison }
         let index = DuplicateComparisonIndex(group)
         activeComparison = index

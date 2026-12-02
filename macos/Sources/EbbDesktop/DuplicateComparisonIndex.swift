@@ -6,6 +6,7 @@ final class DuplicateComparisonIndex {
     let group: DuplicateGroup
     private let offsets: [String: Int]?
     private var estimate: (keeper: String?, left: Set<String>, bytes: UInt64)?
+    private lazy var folders = DistinctFileFolders(group.copies.lazy.map(\.path))
 
     init(_ group: DuplicateGroup) {
         self.group = group
@@ -22,6 +23,10 @@ final class DuplicateComparisonIndex {
 
     func keeperOffset(preferred: String?) -> Int? {
         preferred.flatMap(offset(of:)) ?? group.copies.indices.first
+    }
+
+    func folderCaption(for path: String) -> DistinctFileFolders.Caption? {
+        folders?.caption(for: path)
     }
 
     func recoverableBytes(keeping keeper: String?, leaving left: Set<String>) -> UInt64 {

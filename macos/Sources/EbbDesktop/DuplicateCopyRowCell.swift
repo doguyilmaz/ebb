@@ -12,6 +12,26 @@ final class DuplicateCopyRowCell: NSTableCellView {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
+        let keep = keepCell.button
+        keep.isBordered = false
+        keep.font = .systemFont(ofSize: 13)
+        keep.imagePosition = .imageLeading
+        keep.alignment = .left
+        keep.setButtonType(.radio)
+
+        let review = reviewCell.button
+        review.setButtonType(.switch)
+        review.font = .systemFont(ofSize: 12)
+        review.title = "Review"
+        review.toolTip = "Clear to leave this copy in place. Changes apply to the review draft."
+
+        let finder = finderCell.button
+        finder.isBordered = false
+        finder.title = ""
+        finder.imagePosition = .imageOnly
+        finder.image = NSImage(systemSymbolName: "arrow.up.forward.square", accessibilityDescription: nil)
+        finder.contentTintColor = .secondaryLabelColor
+        finder.toolTip = "Show in Finder"
         comparisonMarker.font = .systemFont(ofSize: 12, weight: .medium)
         comparisonMarker.textColor = EbbTheme.nativeTide
         comparisonMarker.isHidden = true

@@ -72,6 +72,69 @@ final class DuplicateOutlineTests: XCTestCase {
         XCTAssertEqual(first.rowIdentity, .copy(group: match.id, path: keeper.path))
     }
 
+    func testEditingAllCopiesKeepsTheReadingPositionAndTheSameNativeRows() throws {
+        let choices = DuplicateChoices()
+        let coordinator = DuplicateOutlineCoordinator(choices: choices)
+        coordinator.showsGroups = false
+        coordinator.supportsCopyReview = true
+        coordinator.canChangeCopyReview = true
+        let scroll = DuplicateFilesOutline.makeScrollView(coordinator: coordinator)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 950, height: 420),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = scroll
+        defer { window.contentView = nil }
+        let match = group(8, copies: 2_400)
+        let target = match.copies[1000].path
+        func present(_ scope: DuplicateCopyListScope) {
+            coordinator.update([match], copyListFilter: .init(scope: scope,
+                keeper: choices.kept[match.id] ?? match.copies[0].path,
+                leftInPlace: choices.leftCopies[match.id] ?? [], matchSkipped: false))
+            window.layoutIfNeeded()
+            scroll.layoutSubtreeIfNeeded()
+        }
+        present(.all)
+        let table = try XCTUnwrap(coordinator.table)
+        table.scrollRowToVisible(1000)
+        table.selectRowIndexes([1000], byExtendingSelection: false)
+        table.layoutSubtreeIfNeeded()
+        let origin = scroll.contentView.bounds.origin
+        let node = try XCTUnwrap(table.item(atRow: 1000) as? DuplicateOutlineNode)
+        let cell = try XCTUnwrap(table.view(atColumn: 0, row: 1000, makeIfNecessary: true) as? DuplicateCopyRowCell)
+        choices.includeCopy(false, path: target, in: match, revision: choices.resultRevision)
+        present(.all)
+        XCTAssertTrue(table.item(atRow: 1000) as? DuplicateOutlineNode === node)
+        XCTAssertTrue(table.view(atColumn: 0, row: 1000, makeIfNecessary: false) === cell)
+        XCTAssertEqual(cell.reviewCell.button.state, .off)
+        XCTAssertEqual(table.selectedRow, 1000)
+        XCTAssertEqual(scroll.contentView.bounds.origin, origin)
+        coordinator.keep(node)
+        present(.all)
+        XCTAssertEqual(choices.kept[match.id], target)
+        XCTAssertEqual(cell.keepCell.button.state, .on)
+        XCTAssertFalse(cell.reviewCell.button.isEnabled)
+        XCTAssertEqual(scroll.contentView.bounds.origin, origin)
+
+        present(.inReview)
+        XCTAssertEqual(table.numberOfRows, 2_399)
+        XCTAssertEqual((table.item(atRow: 1000) as? DuplicateOutlineNode)?.rowIdentity,
+                       .copy(group: match.id, path: match.copies[1001].path))
+        present(.staying)
+        XCTAssertEqual(table.numberOfRows, 1)
+        XCTAssertEqual((table.item(atRow: 0) as? DuplicateOutlineNode)?.rowIdentity, .copy(group: match.id, path: target))
+    }
+
+    func testFolderCaptionsKeepUniqueBranchesAndSeparatePOSIXPathComponents() throws {
+        let paths = ["/Photos/A/Exports/Final/one.png", "/Photos/B/Exports/Final/two.png",
+                     "/Photos/B/Other/Final/three.png"]
+        let folders = try XCTUnwrap(DistinctFileFolders(paths))
+        XCTAssertEqual(paths.map { folders.caption(for: $0).title }, DistinctFileFolders.labels(for: paths))
+        XCTAssertEqual(paths.map { folders.caption(for: $0).compact }, ["A", nil, nil])
+        XCTAssertEqual(DistinctFileFolders.labels(for: ["/Photos/A/a", "/Photos/A/child/b"]), ["A", "A › child"])
+        XCTAssertEqual(DistinctFileFolders.labels(for: ["/Photos/a", "/Photos/b"]), [])
+        XCTAssertEqual(DistinctFileFolders.labels(for: ["/one", "/Photos/\u{301}Album/file"]),
+                       ["/", "Photos › \u{301}Album"])
+    }
+
     func testKeepChangesRetainTheVisibleCellsAndScrollPosition() throws {
         let choices = DuplicateChoices()
         let coordinator = DuplicateOutlineCoordinator(choices: choices)

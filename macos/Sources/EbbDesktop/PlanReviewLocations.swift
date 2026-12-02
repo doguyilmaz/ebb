@@ -29,7 +29,7 @@ enum PlanReviewLocations {
 
     static func keeperLabel(for path: String, alongside items: [PlanItem]) -> String {
         let targets = items.map(\.path).filter { $0.hasPrefix("/") }
-        guard path.hasPrefix("/"), let folder = DistinctFileFolders.labels(for: [path] + targets).first else { return path }
-        return folder + " › " + (path as NSString).lastPathComponent
+        guard path.hasPrefix("/"), let folders = DistinctFileFolders([path] + targets) else { return path }
+        return folders.caption(for: path).title + " › " + (path as NSString).lastPathComponent
     }
 }
