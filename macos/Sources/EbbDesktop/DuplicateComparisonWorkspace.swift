@@ -276,6 +276,18 @@ struct DuplicateComparisonWorkspace: View {
                             .font(EbbTheme.body.weight(.semibold)).lineLimit(2)
                             .truncationMode(.middle).help(path)
                         PathDetailLocation(path: path)
+                        if let group = result.groups.first, let original = group.copies.first,
+                           original.path.utf8.elementsEqual(path.utf8) {
+                            let keeper = choices.kept[group.id] ?? original.path
+                            if keeper.utf8.elementsEqual(path.utf8) || choices.skippedGroups.contains(group.id) ||
+                                choices.leftCopies[group.id]?.contains(path) == true {
+                                Label("This file stays in place", systemImage: "checkmark.circle")
+                                    .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                            } else {
+                                Label("Selected for Trash review", systemImage: "trash")
+                                    .font(EbbTheme.caption).foregroundStyle(EbbTheme.warning)
+                            }
+                        }
                         Button { reveal?(path) } label: { Label("Show in Finder", systemImage: "arrow.up.forward.square") }
                             .buttonStyle(.borderless).foregroundStyle(reveal == nil ? EbbTheme.muted : EbbTheme.tide)
                             .disabled(reveal == nil)

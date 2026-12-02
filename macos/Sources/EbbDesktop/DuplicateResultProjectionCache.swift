@@ -6,6 +6,7 @@ struct DuplicateResultProjection: Sendable {
     let filterHits: [String: DuplicateFilterHit]
     let extraBytes: UInt64
     let extraCopyCount: Int
+    var positionsByGroup: [String: Int]?
 
     static let empty = Self(groups: [], filterHits: [:], extraBytes: 0, extraCopyCount: 0)
 }
@@ -24,7 +25,6 @@ struct DuplicateProjectionDisplay {
     private var pendingGeneration = 0
     private var keeping: [String: String] = [:]
     private var matches: [DuplicateResultMatch] = []
-    private var positionsByGroup: [String: Int]?
     private var projection: DuplicateResultProjection = .empty
     private let prepare: Prepare
     private(set) var buildCount = 0
@@ -78,7 +78,6 @@ struct DuplicateProjectionDisplay {
         publishedRequest = request
         self.keeping = keeping
         matches = prepared.matches
-        positionsByGroup = prepared.positionsByGroup
         projection = prepared.projection
         buildCount += 1
     }
@@ -88,7 +87,7 @@ struct DuplicateProjectionDisplay {
         var adjustedBytes: UInt64 = 0
         var changedIDs = Set(keeping.keys.filter { self.keeping[$0] != keeping[$0] })
         changedIDs.formUnion(self.keeping.keys.filter { keeping[$0] == nil })
-        let affected = positionsByGroup.map { positions in
+        let affected = projection.positionsByGroup.map { positions in
             changedIDs.compactMap { positions[$0] }
         } ?? matches.indices.filter { changedIDs.contains(matches[$0].group.id) }
 
@@ -107,7 +106,7 @@ struct DuplicateProjectionDisplay {
         let groups = publishedRequest?.filter?.order == .space ? rankedGroups(afterChanging: changedRows) : projection.groups
         projection = .init(groups: groups, filterHits: projection.filterHits,
             extraBytes: projection.extraBytes - previousBytes + adjustedBytes,
-            extraCopyCount: projection.extraCopyCount)
+            extraCopyCount: projection.extraCopyCount, positionsByGroup: projection.positionsByGroup)
     }
 
     private func rankedGroups(afterChanging changedRows: [Int]) -> [DuplicateGroup] {
@@ -143,12 +142,12 @@ struct DuplicateProjectionDisplay {
     }
 
     private func refreshPositions(in range: Range<Int>) {
-        guard positionsByGroup != nil else { return }
-        for index in range { positionsByGroup?[matches[index].group.id] = index }
+        guard projection.positionsByGroup != nil else { return }
+        for index in range { projection.positionsByGroup?[matches[index].group.id] = index }
     }
 
     func position(of groupID: String, in groups: [DuplicateGroup]) -> Int? {
-        if let positionsByGroup, projection.groups == groups { return positionsByGroup[groupID] }
+        if let positionsByGroup = projection.positionsByGroup, projection.groups == groups { return positionsByGroup[groupID] }
         return groups.firstIndex { $0.id == groupID }
     }
 
@@ -156,7 +155,6 @@ struct DuplicateProjectionDisplay {
         pendingGeneration &+= 1
         guard publishedRequest != nil else { return }
         publishedRequest = nil; keeping.removeAll(); matches.removeAll()
-        positionsByGroup = nil
         projection = .empty
     }
 }

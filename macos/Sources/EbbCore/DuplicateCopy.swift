@@ -9,6 +9,11 @@ public struct DuplicateCopy: Codable, Sendable, Equatable, Identifiable {
 
     public var id: String { path }
 
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.mtime == rhs.mtime && lhs.bytes == rhs.bytes && lhs.stamp == rhs.stamp &&
+            lhs.path.utf8.elementsEqual(rhs.path.utf8)
+    }
+
     public init(path: String, mtime: Int64 = 0, bytes: UInt64 = 0, stamp: DuplicateFileStamp? = nil) {
         self.path = path
         self.mtime = mtime

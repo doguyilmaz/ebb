@@ -72,6 +72,41 @@ final class DuplicateReferenceTests: XCTestCase {
         }
     }
 
+    func testChangingKeeperShowsWhetherTheReferenceIsInReview() throws {
+        let reference = "/SampleDisk/Original/Studio.pdf"
+        let backup = "/SampleDisk/Backup/Studio.pdf"
+        let group = DuplicateGroup(size: 100, copies: [.init(path: reference), .init(path: backup)])
+        let result = DuplicateResult(root: "/SampleDisk", time: "saved", groups: [group], referencePath: reference)
+        let choices = DuplicateChoices()
+        let (host, window) = AppLibraryFixture.mount(
+            DuplicateComparisonWorkspace(result: result, matches: [group], choices: choices, reveal: nil,
+                                         supportsCopyReview: true), size: .init(width: 1112, height: 620))
+        defer { window.contentView = nil }
+        let stays = "This file stays in place", proposed = "Selected for Trash review"
+        func check(_ message: String) throws {
+            host.layoutSubtreeIfNeeded()
+            let labels = try RenderedViewText.frames(in: host, labels: [stays, proposed])
+            XCTAssertNotNil(labels[message])
+            XCTAssertNil(labels[message == stays ? proposed : stays])
+        }
+        try check(stays)
+        choices.keep(backup, in: group)
+        try check(proposed)
+        if let directory = ProcessInfo.processInfo.environment["EBB_DUPLICATE_RENDER_DIR"] {
+            let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+                .write(to: URL(fileURLWithPath: directory).appendingPathComponent("reference-selected.png"))
+        }
+        XCTAssertEqual(result.removalSelection(keeping: choices.kept).keepPaths, [backup])
+        choices.includeCopy(false, path: reference, in: group, revision: choices.resultRevision)
+        try check(stays)
+        XCTAssertFalse(result.removalSelection(keeping: choices.kept, leaving: choices.leftCopies).hasTargets)
+        choices.includeCopy(true, path: reference, in: group, revision: choices.resultRevision)
+        choices.include(false, group: group, revision: choices.resultRevision)
+        try check(stays)
+    }
+
     func testReferenceKeepsItsPanesWhileWorkingAndEnlargesToFullWidth() throws {
         for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
             for width: CGFloat in [1112, 1292] {

@@ -5,6 +5,49 @@ import XCTest
 
 @MainActor
 final class DuplicateCopyReviewTests: XCTestCase {
+    func testEditingOneMatchInALargeResultKeepsExactTotalsAndMembership() throws {
+        let count = 16_000
+        let matches = (0..<count).map { index in
+            DuplicateGroup(size: 100, copies: [
+                .init(path: "/a/\(index)", bytes: 100),
+                .init(path: "/b/\(index)", bytes: 30),
+                .init(path: "/c/\(index)", bytes: 20)
+            ])
+        }
+        let projection = DuplicateResultProjectionCache().project(
+            .init(root: "/", time: "saved", groups: matches), filter: nil, keeping: [:])
+        let start = ProcessInfo.processInfo.systemUptime
+        for index in stride(from: 0, to: count, by: 200) {
+            let group = matches[index]
+            let scope = DuplicateReviewScope(projection, skipping: [matches[index + 1].id],
+                keeping: [:], leaving: [group.id: [group.copies[1].path]])
+            XCTAssertEqual(scope.extraCopyCount, count * 2 - 3)
+            XCTAssertEqual(scope.extraBytes, UInt64(count * 50 - 80))
+            XCTAssertEqual(scope.skippedCount, 1)
+            XCTAssertEqual(scope.leftCopyCount, 1)
+        }
+        print("Sparse review, 80 scope updates (ms):", (ProcessInfo.processInfo.systemUptime - start) * 1000)
+        let scope = DuplicateReviewScope(projection, skipping: [matches[2].id], keeping: [:],
+            leaving: [matches[1].id: Set(matches[1].copies.dropFirst().map(\.path))])
+        XCTAssertEqual(scope.includedGroupIDs(), Set([matches[0].id] + matches.dropFirst(3).map(\.id)))
+    }
+
+    func testRepeatedIDsAndHiddenEditsKeepVisibleScopeExact() {
+        let first = DuplicateGroup(size: 10, copies: [.init(path: "/same"), .init(path: "/b", bytes: 10)])
+        let second = DuplicateGroup(size: 20, copies: [.init(path: "/same"), .init(path: "/c", bytes: 20)])
+        let other = DuplicateGroup(size: 40, copies: [.init(path: "/other"), .init(path: "/d", bytes: 40)])
+        let projection = DuplicateResultProjectionCache().project(
+            .init(root: "/", time: "older", groups: [first, second, other]), filter: nil, keeping: [:])
+        let scope = DuplicateReviewScope(projection, skipping: ["/missing", first.id], keeping: [:],
+                                        leaving: [first.id: ["/b"], "/hidden": ["/hidden/copy"]])
+        XCTAssertEqual(scope.includedCount, 1)
+        XCTAssertEqual(scope.includedGroupIDs(), [other.id])
+        XCTAssertEqual(scope.extraBytes, 40)
+        XCTAssertEqual(scope.extraCopyCount, 1)
+        XCTAssertEqual(scope.skippedCount, 2)
+        XCTAssertEqual(scope.leftCopyCount, 0)
+    }
+
     func testUncheckingAnExtraChangesTheFooterAndWireScopeWithoutMovingTheKeeper() throws {
         let choices = DuplicateChoices()
         let group = DuplicateGroup(size: 100, copies: [

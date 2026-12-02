@@ -1,34 +1,32 @@
 import EbbCore
 
 struct DuplicateReviewScope {
-    let groups: [DuplicateGroup]
+    private let visible: [DuplicateGroup]
+    private let excluded: Set<Int>
+    var includedCount: Int { visible.count - excluded.count }
+    var skippedCount: Int { excluded.count }
     let extraBytes: UInt64
     let extraCopyCount: Int
-    let skippedCount: Int
     let leftCopyCount: Int
     var hasExtras: Bool { extraCopyCount > 0 }
 
     init(_ projection: DuplicateResultProjection, skipping skippedGroups: Set<String>, keeping keepers: [String: String],
          leaving copies: [String: Set<String>] = [:]) {
-        if skippedGroups.isEmpty && copies.isEmpty {
-            groups = projection.groups
-            extraBytes = projection.extraBytes
-            extraCopyCount = projection.extraCopyCount
-            skippedCount = 0
-            leftCopyCount = 0
-            return
-        }
+        visible = projection.groups
+        var excluded: Set<Int> = []
         var skippedBytes: UInt64 = 0
         var skippedCopies = 0
         var left = 0
-        groups = projection.groups.filter { group in
-            let extras = Self.extraCopies(in: group)
+
+        func applyChoices(at index: Int) {
+            let group = projection.groups[index]
             if skippedGroups.contains(group.id) {
+                excluded.insert(index)
                 skippedBytes += group.extraBytes(keeping: keepers[group.id])
-                skippedCopies += extras
-                return false
+                skippedCopies += Self.extraCopies(in: group)
+                return
             }
-            guard let paths = copies[group.id] else { return true }
+            guard let paths = copies[group.id] else { return }
             let keep = group.copyToKeep(preferred: keepers[group.id])?.path
             var removed = 0
             for copy in group.copies where copy.path != keep && paths.contains(copy.path) {
@@ -37,12 +35,30 @@ struct DuplicateReviewScope {
             }
             left += removed
             skippedCopies += removed
-            return removed < extras
+            if removed >= Self.extraCopies(in: group) { excluded.insert(index) }
         }
+
+        if !skippedGroups.isEmpty || !copies.isEmpty {
+            if let positions = projection.positionsByGroup {
+                for id in skippedGroups {
+                    if let index = positions[id] { applyChoices(at: index) }
+                }
+                for id in copies.keys where !skippedGroups.contains(id) {
+                    if let index = positions[id] { applyChoices(at: index) }
+                }
+            } else {
+                // Older search results can have more than one row for an ID.
+                for index in projection.groups.indices { applyChoices(at: index) }
+            }
+        }
+        self.excluded = excluded
         extraBytes = projection.extraBytes - skippedBytes
         extraCopyCount = projection.extraCopyCount - skippedCopies
-        skippedCount = projection.groups.count - groups.count
         leftCopyCount = left
+    }
+
+    func includedGroupIDs() -> Set<String> {
+        Set(visible.indices.lazy.filter { !excluded.contains($0) }.map { visible[$0].id })
     }
 
     static func extraCopies(in group: DuplicateGroup) -> Int {

@@ -198,7 +198,7 @@ struct ExactDuplicatesView: View {
                     let matches = resultFiltered ? "\(visible.count.formatted()) of \(groups.count.formatted()) matches" :
                         "\(groups.count.formatted()) \(groups.count == 1 ? "match" : "matches")"
                     let scopeCount = scope.skippedCount == 0 ? matches :
-                        "\(scope.groups.count.formatted()) of \(visible.count.formatted()) included"
+                        "\(scope.includedCount.formatted()) of \(visible.count.formatted()) included"
                     let extra = scope.extraCopyCount == 1 ? "extra copy" : "extra copies"
                     let summary = "\(scopeCount) · \(scope.extraCopyCount.formatted()) \(extra)"
                     Text(presentation.updating ? "Updating matches…" : summary)
@@ -223,10 +223,10 @@ struct ExactDuplicatesView: View {
                         .accessibilityElement(children: .combine)
                         .help("Estimated recoverable space for the extra copies. Files in Trash still use space.")
                 }
-                Button(reviewTitle(count: scope.groups.count, filtered: resultFiltered, skipped: scope.skippedCount > 0,
+                Button(reviewTitle(count: scope.includedCount, filtered: resultFiltered, skipped: scope.skippedCount > 0,
                                    updating: presentation.updating)) {
                     if let committed = presentation.reviewRequest {
-                        requestReview(committed, groups: Set(scope.groups.map(\.id)), draft: draft)
+                        requestReview(committed, groups: scope.includedGroupIDs(), draft: draft)
                     }
                 }.buttonStyle(EbbButtonStyle(tone: .primary)).fixedSize()
                     .disabled(presentation.updating || !scope.hasExtras || store.working || !review.canReview)

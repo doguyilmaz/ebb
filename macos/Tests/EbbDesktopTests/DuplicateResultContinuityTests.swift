@@ -123,6 +123,24 @@ final class DuplicateResultContinuityTests: XCTestCase {
         XCTAssertTrue(choices.changedMatches.isEmpty)
     }
 
+    func testRenamedCopyWithEquivalentUnicodeRequiresFreshInclusion() throws {
+        let store = try OverviewFixture.store()
+        let old = stampedGroup("Caf\u{00e9}", offset: 11)
+        let renamed = stampedGroup("Cafe\u{0301}", offset: 11)
+        XCTAssertEqual(old.id, renamed.id)
+        XCTAssertNotEqual(Array(old.id.utf8), Array(renamed.id.utf8))
+        func result(_ group: DuplicateGroup, time: String) -> DuplicateResult {
+            .init(root: "/SampleDisk", time: time, groups: [group], verification: "stable-files-v1")
+        }
+        store.duplicates = .init(result: result(old, time: "saved"))
+        let choices = store.duplicateChoices
+        choices.keep(old.copies[1].path, in: old)
+        store.duplicates = .init(result: result(renamed, time: "saved"))
+        XCTAssertTrue(choices.kept.isEmpty)
+        XCTAssertEqual(choices.changedMatches, [renamed.id])
+        XCTAssertEqual(choices.skippedGroups, [renamed.id])
+    }
+
     private func stampedGroup(_ name: String, offset: UInt64, modified: Int64 = 1, fileExtension: String = "bin") -> DuplicateGroup {
         let size = UInt64(12_000_000)
         let copies = (0..<3).map { index in

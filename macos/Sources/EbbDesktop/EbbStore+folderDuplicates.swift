@@ -87,7 +87,7 @@ extension EbbStore {
         let selection = result.removalSelection(keeping: draft.keepers, including: included, leaving: draft.leftCopies)
         guard selection.hasTargets else { return }
         guard let expected = DuplicateReviewExpectation(result: result, selection: selection, groups: included) else {
-            error = "The selected copies could not be matched to this search. Search again before reviewing them."
+            error = "ebb couldn’t distinguish the selected paths. Check their locations in Finder before making changes."
             return
         }
         if duplicateChoices.independentFolder != nil {

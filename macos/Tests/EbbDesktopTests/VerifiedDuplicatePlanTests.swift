@@ -5,6 +5,40 @@ import XCTest
 
 @MainActor
 final class VerifiedDuplicatePlanTests: XCTestCase {
+    func testReviewRejectsIndistinguishablePathsOnlyInSelectedMatches() async throws {
+        await DesktopTransport.shared.reset()
+        await DesktopTransport.shared.setCapabilities(["verified-duplicate-removal-v1", "duplicate-copy-selection-v1"])
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [DesktopURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+        let store = EbbStore()
+        store.connection = .ready(try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47340/api/v1")),
+                                                 token: "fixture", session: session))
+        let name = "/scan/Caf\u{00e9}.pdf"
+        let otherSpelling = "/scan/Cafe\u{0301}.pdf"
+        let collision = DuplicateGroup(size: 10, copies: [.init(path: name), .init(path: otherSpelling), .init(path: "/scan/third")])
+        let separate = DuplicateGroup(size: 20, copies: [.init(path: "/scan/original"), .init(path: "/scan/backup")])
+        let result = DuplicateResult(root: "/scan", time: "saved", groups: [collision, separate], verification: "stable-files-v1")
+        XCTAssertNil(DuplicateReviewExpectation(result: result, selection: result.removalSelection(including: [collision.id]),
+                                                 groups: [collision.id]))
+        store.duplicates = .init(result: result)
+        await store.reviewDuplicateMatches(result, groups: [collision.id, separate.id], draft: store.duplicateChoices.reviewDraft)
+        let requests = await DesktopTransport.shared.count("plans")
+        XCTAssertEqual(requests, 0)
+        XCTAssertNil(store.reviewPlan)
+        XCTAssertTrue(store.error?.contains("Finder") == true)
+        XCTAssertNotNil(DuplicateReviewExpectation(result: result, selection: result.removalSelection(including: [separate.id]),
+                                                    groups: [separate.id]))
+        let otherGroup = DuplicateGroup(size: 20, copies: [.init(path: otherSpelling), .init(path: "/scan/elsewhere")])
+        let collidingRows = DuplicateResult(root: "/scan", time: "saved", groups: [
+            .init(size: 10, copies: [.init(path: name), .init(path: "/scan/one")]), otherGroup
+        ])
+        XCTAssertNil(DuplicateReviewExpectation(result: collidingRows, selection: collidingRows.removalSelection(),
+                                                 groups: [name]))
+        await store.stop()
+    }
+
     func testReviewChecksTheActionAndEveryCopyThatStays() async throws {
         await DesktopTransport.shared.reset()
         await DesktopTransport.shared.setCapabilities(["verified-duplicate-removal-v1", "duplicate-copy-selection-v1"])

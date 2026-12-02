@@ -18,7 +18,6 @@ struct DuplicateProjectionRequest: Equatable, Sendable {
 
 struct PreparedDuplicateProjection: Sendable {
     let matches: [DuplicateResultMatch]
-    let positionsByGroup: [String: Int]?
     let projection: DuplicateResultProjection
 
     init(_ request: DuplicateProjectionRequest, keeping: [String: String], checkCancellation: () throws -> Void) rethrows {
@@ -49,9 +48,8 @@ struct PreparedDuplicateProjection: Sendable {
             extraCopyCount += DuplicateReviewScope.extraCopies(in: match.group)
             extraBytes += match.extraBytes
         }
-        positionsByGroup = positions
         projection = .init(groups: groups, filterHits: filterHits,
-            extraBytes: extraBytes, extraCopyCount: extraCopyCount)
+            extraBytes: extraBytes, extraCopyCount: extraCopyCount, positionsByGroup: positions)
     }
 }
 

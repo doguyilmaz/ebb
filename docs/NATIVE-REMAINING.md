@@ -810,6 +810,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 871 uses the visible match index for sparse edits in Exact copies. In a 16,000-match release fixture, 80 footer updates took 0.234 ms at the median, down from 140.78 ms. [Workload and limits](qa/native-duplicate-reference-871.md).
 - [x] Build 870 reuses Storage’s scan-identified cleanup findings and defers closed categories’ native child rows. The signed first-entry median reached the last material frame in 122.6 ms, down from 165.6 ms, across five launches per build. [Measurements and test scope](qa/native-cleanup-entry-870.md).
 
 - [ ] Determine whether real VoiceOver navigation through Apps exhibits the allocation growth measured under automated Accessibility queries. After six additional trips, build 868 reported 45,776 more leaked bytes with Accessibility and 528 more with mouse input and OCR. The growing root stacks include AppKit accessibility observer teardown. [Allocation evidence](qa/native-app-library-entry-868.md#allocations-over-repeated-returns).
@@ -1032,6 +1033,7 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 5. Duplicate discovery and comparison — partial
 
+- [x] Build 871 shows when changing the keeper puts the reference file into the Trash review. A verified rename with different path bytes retires the old choice. Ambiguous selected paths stop review. Native PNG and PDF folder searches check the initial and swapped drafts against the signed helper. [Evidence](qa/native-duplicate-reference-871.md).
 - [x] Build 865 restores the zoom and focal point of a previously inspected photo while its verified preview remains in memory. Fit clears the position. Evicting the preview also removes the saved position. [Native inspection checks](qa/native-duplicate-inspection-865.md).
 
 - [x] Build 854 makes the exact-copy details sheet editable as a review draft. The two paths and dates keep their columns during a keeper swap. The highlighted folder names distinguish copies with a common filename and directory suffix, and the footer counts the whole match. Signed photo and data replays leave the two visible paths in place and review only the third. [Verification and comparison](qa/native-duplicate-details-draft-854.md).

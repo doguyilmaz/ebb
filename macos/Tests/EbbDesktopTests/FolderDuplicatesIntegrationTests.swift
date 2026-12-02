@@ -118,7 +118,8 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
         XCTAssertTrue(choices.changedMatches.isEmpty)
         let projection = DuplicateResultProjectionCache().project(ready.result, filter: filter, keeping: choices.kept)
         let scope = DuplicateReviewScope(projection, skipping: choices.skippedGroups, keeping: choices.kept, leaving: choices.leftCopies)
-        let included = try XCTUnwrap(scope.groups.first)
+        let reviewedIDs = scope.includedGroupIDs()
+        let included = try XCTUnwrap(projection.groups.first { reviewedIDs.contains($0.id) })
         let keeper = try XCTUnwrap(choices.kept[included.id])
         let extra = try XCTUnwrap(included.copies.first { copies.contains($0.path) })
         let archive = try XCTUnwrap(included.copies.first { archives.contains($0.path) })
@@ -127,7 +128,7 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
         XCTAssertEqual(scope.extraBytes, extra.bytes)
         XCTAssertEqual(projection.filterHits[included.id]?.first, keeper)
         XCTAssertFalse(extra.path.localizedCaseInsensitiveContains(filter.query))
-        await store.reviewDuplicateMatches(ready.result, groups: Set(scope.groups.map(\.id)), draft: choices.reviewDraft)
+        await store.reviewDuplicateMatches(ready.result, groups: reviewedIDs, draft: choices.reviewDraft)
         let filteredPlan = try XCTUnwrap(store.reviewPlan)
         XCTAssertEqual(filteredPlan.items.map(\.path), [extra.path])
         XCTAssertEqual(filteredPlan.duplicateKeepPaths, [keeper, archive.path])
@@ -227,6 +228,19 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
             XCTAssertEqual(plan.items.map(\.path), [copy.path])
             XCTAssertEqual(plan.duplicateKeepPaths, [reference.path])
             try await store.discardReview(plan)
+
+            let choices = store.duplicateChoices
+            choices.keep(copy.path, in: group)
+            await store.reviewDuplicateMatches(ready.result, groups: [group.id], draft: choices.reviewDraft)
+            let swapped = try XCTUnwrap(store.reviewPlan)
+            XCTAssertTrue(swapped.needsApproval)
+            XCTAssertEqual(swapped.items.map(\.path), [reference.path])
+            XCTAssertEqual(swapped.duplicateKeepPaths, [copy.path])
+            try await store.discardReview(swapped)
+
+            choices.includeCopy(false, path: reference.path, in: group, revision: choices.resultRevision)
+            await store.reviewDuplicateMatches(ready.result, groups: [group.id], draft: choices.reviewDraft)
+            XCTAssertNil(store.reviewPlan)
             XCTAssertEqual(try Data(contentsOf: reference), data)
             XCTAssertEqual(try Data(contentsOf: copy), data)
         }

@@ -126,7 +126,7 @@ final class DuplicateChoices: ObservableObject {
         for group in result.groups {
             if let old = prior[group.id], let hash = old.contentHash, !hash.isEmpty,
                group.contentHash == hash, group.size == old.size, group.copies.count == old.copies.count,
-               zip(group.copies, old.copies).allSatisfy({ $0.path == $1.path && $0.stamp != nil && $0.stamp == $1.stamp }) {
+               zip(group.copies, old.copies).allSatisfy({ $0.path.utf8.elementsEqual($1.path.utf8) && $0.stamp != nil && $0.stamp == $1.stamp }) {
                 unchanged.insert(group.id)
             } else if group.copies.contains(where: { editedPaths.contains($0.path) }) {
                 // A changed match that touches a prior choice needs deliberate inclusion.

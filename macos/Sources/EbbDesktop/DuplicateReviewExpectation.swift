@@ -21,12 +21,16 @@ struct DuplicateReviewExpectation {
 
         var proposed: [Data: Data] = [:]
         var staying: Set<Data> = []
+        var matchedIDs: Set<String> = []
         for group in result.groups where groups.contains(group.id) {
+            // The selection controls key choices by Swift String. Refuse a review
+            // if those controls could refer to more than one on-disk identity.
+            guard matchedIDs.insert(group.id).inserted,
+                  Set(group.copies.lazy.map(\.path)).count == group.copies.count else { return nil }
             let copies = group.copies.map { Self.pathBytes($0.path) }
             guard let keeper = copies.first(where: remaining.contains) else { continue }
             remaining.remove(keeper)
             let paths = Set(copies)
-            guard paths.count == copies.count else { return nil }
             let targets = explicitTargets[keeper] ?? paths.subtracting([keeper])
             guard !targets.isEmpty, targets.isSubset(of: paths) else { return nil }
             for path in targets {
