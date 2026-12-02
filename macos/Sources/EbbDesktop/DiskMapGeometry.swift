@@ -31,8 +31,20 @@ enum DiskMapGeometry {
             let path = SunburstArc.path(center: center, inner: inner, outer: radius, start: start, end: end)
             let middle = (start + end) / 2
             let distance = (inner + radius) / 2
-            let width = min(110, max(0, (end - start) * distance - 16))
-            let label = width > 60 && radius - inner > 29 ? CGRect(x: center.x + cos(middle) * distance - width / 2, y: center.y + sin(middle) * distance - 10, width: width, height: 20) : .zero
+            // A tangent label must clear both sector edges and the outer curve.
+            // Its inner edge has the smallest angular allowance, its outer corners the least radial room.
+            let halfHeight: CGFloat = 10
+            let angularWidth = (end - start) * (distance - halfHeight) - 8
+            var label = CGRect.zero
+            if radius - inner > 29, angularWidth > 60 {
+                let outerEdge = distance + halfHeight
+                let chord = 2 * sqrt(max(0, radius * radius - outerEdge * outerEdge))
+                let width = min(angularWidth, chord - 8)
+                if width > 60 {
+                    label = CGRect(x: center.x + cos(middle) * distance - width / 2,
+                                   y: center.y + sin(middle) * distance - halfHeight, width: width, height: 2 * halfHeight)
+                }
+            }
             var rotation = middle + .pi / 2
             if cos(rotation) < 0 { rotation += .pi }
             return DiskMapRegion(part: part, shape: path, labelRect: label, showsSize: false, rotation: rotation)

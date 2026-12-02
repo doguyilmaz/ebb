@@ -30,6 +30,125 @@ final class BrowseDetailReviewTests: XCTestCase {
         }
     }
 
+    func testDeferredDetailReviewResumesFromBrowseUntilTheCheckedDraftChanges() async throws {
+        try await fixture { store, token in
+            store.section = .explore
+            store.exploreState.detailTarget = PathDetailTarget(path: file, layout: .file)
+            store.supportsReviewLifecycle = true
+            let detail = try XCTUnwrap(BrowseDetailReview(store: store, path: file))
+            await detail.open(in: store)
+            let plan = try XCTUnwrap(store.reviewPlan)
+            store.reviewPlan = nil
+            store.exploreState.detailTarget = nil
+            let transport = ReviewFixtureTransport.shared
+            await transport.respondWith(token, path: "/reviews/detail-review",
+                                        data: try JSONEncoder().encode(PendingReview(plan: plan)))
+            let footer = try XCTUnwrap(WorkspaceSelectionReview(store: store, section: .explore))
+            await footer.open(in: store)
+            XCTAssertEqual(store.reviewPlan, plan)
+            XCTAssertEqual(store.reviews.count, 1)
+            store.reviewPlan = nil
+            store.togglePath(other)
+            store.togglePath(other)
+            XCTAssertNil(store.resumableSelectionReview)
+            let changed = try XCTUnwrap(WorkspaceSelectionReview(store: store, section: .explore))
+            await changed.open(in: store)
+            let requests = await transport.requests(token)
+            XCTAssertEqual(requests.map { $0.method + " " + $0.path },
+                           ["POST /api/v1/plans", "GET /api/v1/reviews/detail-review", "POST /api/v1/plans"])
+        }
+    }
+
+    func testResumeCanRetryAReadFailureWithoutMakingAnotherPlan() async throws {
+        try await fixture { store, token in
+            store.supportsReviewLifecycle = true
+            let detail = try XCTUnwrap(BrowseDetailReview(store: store, path: file))
+            await detail.open(in: store)
+            let review = PendingReview(plan: try XCTUnwrap(store.reviewPlan))
+            let transport = ReviewFixtureTransport.shared
+            store.reviewPlan = nil
+            await transport.respondWith(token, path: "/reviews",
+                                        data: try JSONEncoder().encode(ReviewsResponse(reviews: [review])))
+            await transport.respondWith(token, path: "/reviews/detail-review", status: 503,
+                                        data: Data(#"{"error":"Try again later"}"#.utf8))
+            await detail.open(in: store)
+            XCTAssertNil(store.reviewPlan)
+            XCTAssertEqual(store.resumableSelectionReview, review)
+            await transport.respondWith(token, path: "/reviews/detail-review", data: try JSONEncoder().encode(review))
+            await detail.open(in: store)
+            XCTAssertEqual(store.reviewPlan, review.plan)
+            store.reviewPlan = nil
+            store.resultsRevision += 1
+            XCTAssertNil(store.resumableSelectionReview)
+            let writes = await transport.writes(token)
+            XCTAssertEqual(writes, ["plans"])
+        }
+    }
+
+    func testAnOlderEmptyQueueReadCannotRetireANewlyPreparedDraft() async throws {
+        try await fixture { store, token in
+            store.supportsReviewLifecycle = true
+            let transport = ReviewFixtureTransport.shared
+            let gate = await transport.hold(token, endpoint: "reviews")
+            let fetching = Task { await store.refreshReviews() }
+            await gate.waitUntilHeld()
+            let detail = try XCTUnwrap(BrowseDetailReview(store: store, path: file))
+            await detail.open(in: store)
+            store.reviewPlan = nil
+            await gate.release()
+            await fetching.value
+            XCTAssertEqual(store.reviews.map(\.id), ["detail-review"])
+            XCTAssertEqual(store.resumableSelectionReview?.id, "detail-review")
+            await store.refreshReviews()
+            XCTAssertNil(store.resumableSelectionReview)
+            XCTAssertTrue(store.reviews.isEmpty)
+        }
+    }
+
+    func testLateResumeNeverOpensAfterSelectionChanges() async throws {
+        try await fixture { store, token in
+            store.supportsReviewLifecycle = true
+            let detail = try XCTUnwrap(BrowseDetailReview(store: store, path: file))
+            await detail.open(in: store)
+            let plan = try XCTUnwrap(store.reviewPlan)
+            store.reviewPlan = nil
+            let transport = ReviewFixtureTransport.shared
+            await transport.respondWith(token, path: "/reviews/detail-review",
+                                        data: try JSONEncoder().encode(PendingReview(plan: plan)))
+            let gate = await transport.hold(token, endpoint: "detail-review")
+            let opening = Task { await detail.open(in: store) }
+            await gate.waitUntilHeld()
+            store.togglePath(other)
+            await gate.release()
+            await opening.value
+            XCTAssertNil(store.reviewPlan)
+            XCTAssertNil(store.error)
+            let writes = await transport.writes(token)
+            XCTAssertEqual(writes, ["plans"])
+        }
+    }
+
+    func testResumeRejectsAChangedPlanAndKeepsTheCheckedDraft() async throws {
+        try await fixture { store, token in
+            store.supportsReviewLifecycle = true
+            let detail = try XCTUnwrap(BrowseDetailReview(store: store, path: file))
+            await detail.open(in: store)
+            store.reviewPlan = nil
+            let changed = Plan(id: "detail-review", created: "", expires: "2100-01-01T00:00:00Z",
+                               source: "ui", bytes: 1000, needsApproval: true)
+            let transport = ReviewFixtureTransport.shared
+            await transport.respondWith(token, path: "/reviews/detail-review",
+                                        data: try JSONEncoder().encode(PendingReview(plan: changed)))
+            await detail.open(in: store)
+            XCTAssertNil(store.reviewPlan)
+            XCTAssertNil(store.resumableSelectionReview)
+            XCTAssertEqual(store.error, PlanReviewError.unavailable.localizedDescription)
+            XCTAssertEqual(store.selectedPaths, [file, other])
+            let writes = await transport.writes(token)
+            XCTAssertEqual(writes, ["plans"])
+        }
+    }
+
     func testMixedDraftWaitsForCurrentCleanupSuggestions() async throws {
         try await fixture { store, token in
             let draft = try XCTUnwrap(BrowseDetailReview(store: store, path: file))

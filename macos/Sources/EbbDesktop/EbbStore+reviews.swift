@@ -98,6 +98,7 @@ extension EbbStore {
     func refreshReviews(clearActionError: Bool = false) async {
         guard !Task.isCancelled, let client else { return }
         let request = UUID(); reviewQueueReadID = request
+        let previousSelectionReviewID = savedSelectionReview?.review.id
         let previous = reviewQueuePhase
         reviewQueuePhase = .loading(snapshot: previous.hasSnapshot)
         if clearActionError { reviewQueueActionError = nil }
@@ -109,7 +110,12 @@ extension EbbStore {
         do {
             let fetched = try await fetchReviews(client)
             guard !Task.isCancelled, self.client === client, reviewQueueReadID == request else { return }
-            let current = fetched.filter { rejectedPreparedReviews[$0.id] == nil }
+            var current = fetched.filter { rejectedPreparedReviews[$0.id] == nil }
+            // A queue read started before preparation can arrive after the new plan.
+            if let added = savedSelectionReview?.review, added.id != previousSelectionReviewID,
+               !current.contains(where: { $0.id == added.id }) {
+                current.append(added)
+            }
             if reviews != current { reviews = current }
             reviewQueuePhase = .ready
         } catch {
@@ -119,9 +125,19 @@ extension EbbStore {
         }
     }
 
-    func openReview(_ review: PendingReview, owner: NSWindow? = nil) async {
+    var resumableSelectionReview: PendingReview? {
+        guard let saved = savedSelectionReview, supportsReviewLifecycle, saved.context.matches(self),
+              rejectedPreparedReviews[saved.review.id] == nil, saved.expires > Date() else { return nil }
+        return saved.review
+    }
+
+    func openReview(_ review: PendingReview, owner: NSWindow? = nil, selectionIsCurrent: (() -> Bool)? = nil) async {
         guard !Task.isCancelled, let client, !working, rejectedPreparedReviews[review.id] == nil,
               owner == nil || reviewQueueOwner === owner else { return }
+        func ownsPresentation() -> Bool {
+            self.client === client && !Task.isCancelled && (owner == nil || reviewQueueOwner === owner) &&
+                selectionIsCurrent?() != false
+        }
         busyAction = "Opening review…"
         reviewQueueError = nil
         defer { if self.client === client { busyAction = nil } }
@@ -129,19 +145,33 @@ extension EbbStore {
             let current: PendingReview
             if supportsReviewLifecycle { current = try await client.get("/reviews/\(review.id)") }
             else { current = PendingReview(plan: try await client.get("/plans/\(review.id)")) }
-            guard !Task.isCancelled, self.client === client, rejectedPreparedReviews[current.id] == nil,
-                  owner == nil || reviewQueueOwner === owner else { return }
+            guard ownsPresentation() else { return }
+            guard current.id == review.id, rejectedPreparedReviews[current.id] == nil else { throw PlanReviewError.unavailable }
+            if selectionIsCurrent != nil {
+                guard resumableSelectionReview?.id == review.id, current == review, !current.plan.approved else {
+                    throw PlanReviewError.unavailable
+                }
+            }
             guard current.canOpen else { throw PlanReviewError.busy }
             guard current.plan.isUnexpired else { throw PlanReviewError.unavailable }
             reviewOnly = current.approvalOnly
             reviewPlan = current.plan
             reviewQueueOwner = nil
         } catch {
-            if !Task.isCancelled, self.client === client, owner == nil || reviewQueueOwner === owner {
+            guard ownsPresentation() else { return }
+            if selectionIsCurrent != nil {
+                switch error {
+                case PlanReviewError.unavailable, EbbClientError.http(404, _, _), EbbClientError.http(410, _, _):
+                    savedSelectionReview = nil
+                    self.error = PlanReviewError.unavailable.localizedDescription
+                default:
+                    self.error = error.localizedDescription
+                }
+            } else {
                 reviewQueueError = error.localizedDescription
                 showReviews = true
-                await refreshReviews()
             }
+            await refreshReviews()
         }
     }
 

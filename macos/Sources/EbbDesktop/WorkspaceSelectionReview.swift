@@ -39,3 +39,28 @@ struct WorkspaceSelectionReview {
         await store.plan(request, workspaceSelection: self)
     }
 }
+
+/// Binds a deferred review to the draft and scan that actually produced it.
+@MainActor
+struct SavedSelectionContext {
+    private weak var client: EbbClient?
+    private let scanID: String
+    private let resultsRevision: Int
+    private let selectionRevision: UInt64
+    private let findingRead: UUID?
+
+    init?(store: EbbStore) {
+        guard store.supportsReviewLifecycle, let client = store.client, let scanID = store.status?.last?.id else { return nil }
+        self.client = client
+        self.scanID = scanID
+        resultsRevision = store.resultsRevision
+        selectionRevision = store.cleanupSelectionRevision
+        findingRead = store.selectedFindings.isEmpty ? nil : store.findingsState.read.id
+    }
+
+    func matches(_ store: EbbStore) -> Bool {
+        client != nil && store.client === client && store.status?.last?.id == scanID &&
+            store.cleanupSelectionRevision == selectionRevision && store.resultsRevision == resultsRevision &&
+            (findingRead == nil || (store.canReviewCleanupFindings && store.findingsState.read.id == findingRead))
+    }
+}

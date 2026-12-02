@@ -19,7 +19,7 @@ struct BrowseSelectionReview: View {
                 .foregroundStyle(EbbTheme.secondary).lineLimit(1)
                 .frame(height: 15).help(scope).accessibilityHidden(true)
             Button(action: openReview) {
-                Text(needsLocation ? "Choose location…" : "Review selection…")
+                Text(needsLocation ? "Choose location…" : store.resumableSelectionReview != nil ? "Resume review…" : "Review selection…")
                     .font(.system(size: 13, weight: .medium)).frame(minWidth: 116)
             }
             .buttonStyle(EbbButtonStyle(tone: .primary))

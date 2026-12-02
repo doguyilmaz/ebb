@@ -6,6 +6,33 @@ import XCTest
 
 @MainActor
 final class DiskMapHitTestingTests: XCTestCase {
+    func testRingLabelsUseTheAvailableSectorAndStayInsideItsEdges() throws {
+        let json = #"{"id":1,"name":"Project Archive","kind":0,"alloc":100,"unique":100,"files":1,"children":[{"id":2,"name":"Campaign Export.mov","kind":1,"alloc":100,"unique":100,"files":1}]}"#
+        let root = try JSONDecoder().decode(DiskNode.self, from: Data(json.utf8))
+        let single = DiskMapConfiguration(root: root, base: "/Studio/Project Archive", mode: .sunburst, unique: false,
+                                          age: false, now: 0, canGoUp: true, reduceMotion: true)
+        let size = CGSize(width: 680, height: 480)
+        let only = try XCTUnwrap(DiskMapGeometry.regions(single, size: size).first)
+        let font = NSFont.systemFont(ofSize: 13, weight: .medium)
+        let fullNameWidth = ("Campaign Export.mov" as NSString).size(withAttributes: [.font: font]).width
+        XCTAssertGreaterThan(only.labelRect.width, fullNameWidth)
+        let dense = try DenseDiskMapFixture.configuration(mode: .sunburst)
+        for configuration in [single, dense] {
+            for dimensions in [size, CGSize(width: 540, height: 430), CGSize(width: 1250, height: 1040)] {
+                let regions = DiskMapGeometry.regions(configuration, size: dimensions)
+                for region in regions where !region.labelRect.isEmpty {
+                    let rect = region.labelRect
+                    let transform = CGAffineTransform(translationX: rect.midX, y: rect.midY).rotated(by: region.rotation)
+                    for x in [-rect.width / 2, rect.width / 2] {
+                        for y in [-rect.height / 2, rect.height / 2] {
+                            XCTAssertTrue(region.contains(CGPoint(x: x, y: y).applying(transform)), region.part.path)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     func testDenseColumnsUseTheWholeMapAndRestoreDepthWhenFilesFit() throws {
         let root = try columnRoot(groups: (1...12).map { ("Workspace-\($0)", 19, 1_048_576) })
         let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))

@@ -322,7 +322,7 @@ final class DiskMapNSView: NSView {
             ? fileLabels.label(node.mapTitle, width: nameWidth, font: font) : node.mapTitle
         label.font = font; label.fontSize = fontSize
         label.isWrapped = wraps
-        label.truncationMode = rectangular ? .middle : .end
+        label.truncationMode = rectangular || node.kind == 1 || node.kind == 2 ? .middle : .end
         label.foregroundColor = ink; label.contentsScale = scale; label.setAffineTransform(.identity)
         let y = compact ? rect.midY - nameHeight / 2 : rect.minY
         label.frame = CGRect(x: rect.minX, y: y, width: nameWidth, height: nameHeight)

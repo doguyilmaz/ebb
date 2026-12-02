@@ -109,7 +109,14 @@ final class EbbStore: ObservableObject {
         get { operationHistory.operations }
         set { operationHistory.operations = newValue }
     }
-    @Published var reviews: [PendingReview] = []
+    @Published var reviews: [PendingReview] = [] {
+        didSet {
+            if let id = savedSelectionReview?.review.id, !reviews.contains(where: { $0.id == id && $0.state == "review" && !$0.plan.approved }) {
+                savedSelectionReview = nil
+            }
+        }
+    }
+    var savedSelectionReview: (context: SavedSelectionContext, review: PendingReview, expires: Date)?
     var rejectedPreparedReviews: [String: Date] = [:]
     @Published var supportsReviewLifecycle = false
     @Published var showReviews = false
@@ -131,10 +138,20 @@ final class EbbStore: ObservableObject {
     }
     private(set) var cleanupSelectionRevision: UInt64 = 0
     @Published var selectedFindings: Set<String> = [] {
-        didSet { if selectedFindings != oldValue { cleanupSelectionRevision &+= 1 } }
+        didSet {
+            if selectedFindings != oldValue {
+                cleanupSelectionRevision &+= 1
+                savedSelectionReview = nil
+            }
+        }
     }
     @Published var selectedPaths: Set<String> = [] {
-        didSet { if selectedPaths != oldValue { cleanupSelectionRevision &+= 1 } }
+        didSet {
+            if selectedPaths != oldValue {
+                cleanupSelectionRevision &+= 1
+                savedSelectionReview = nil
+            }
+        }
     }
     @Published var busyAction: String?
     @Published var cleanupReviewPreparation: CleanupReviewPreparation?
@@ -585,6 +602,15 @@ final class EbbStore: ObservableObject {
             if currentSavedLocationIssue != nil { showStoragePicker = true }
             return
         }
+        let fromSelection = workspaceSelection != nil || browseDetailReview != nil
+        let selectionContext = fromSelection ? SavedSelectionContext(store: self) : nil
+        if fromSelection, let saved = resumableSelectionReview {
+            await openReview(saved, selectionIsCurrent: {
+                ownsSelection() && self.canUseSavedLocation && self.reviewPlan == nil &&
+                    selectionContext?.matches(self) == true
+            })
+            return
+        }
         busyAction = request.appPaths == nil ? "Preparing cleanup…" : "Preparing app review…"
         defer { if self.client === client { busyAction = nil } }
         var allowsMissingRetainedPaths = false
@@ -662,6 +688,10 @@ final class EbbStore: ObservableObject {
             reviewPlan = prepared
             reviews.removeAll { $0.id == prepared.id }
             reviews.append(PendingReview(plan: prepared))
+            if let selectionContext, selectionContext.matches(self), prepared.source == "ui",
+               !prepared.approved, let expires = prepared.expirationDate, PlanRequest.isAddressableReviewID(prepared.id) {
+                savedSelectionReview = (selectionContext, PendingReview(plan: prepared), expires)
+            }
         } catch where !ownsSelection() {
             return
         } catch EbbClientError.http(_, let message, let code) where code == "finding-scan-changed" || code == "path-scan-changed" {

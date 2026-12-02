@@ -246,7 +246,7 @@ struct PathDetailPanel: View {
                 Group {
                     if selectionCount > 0, !selected || protection == nil {
                         Button(action: review) {
-                            Text("Review \(selectionCount.formatted()) selected").frame(minWidth: 144)
+                            Text(store.resumableSelectionReview != nil ? "Resume review…" : "Review \(selectionCount.formatted()) selected").frame(minWidth: 144)
                         }.disabled(!allowsLiveActions || store.status?.last == nil ||
                             store.working || store.reviewPlan != nil || suggestionsNeedCheck)
                             .accessibilityValue(scope)
