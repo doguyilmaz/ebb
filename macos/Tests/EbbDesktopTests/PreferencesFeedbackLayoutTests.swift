@@ -148,7 +148,8 @@ final class PreferencesFeedbackLayoutTests: XCTestCase {
                     let frames = try RenderedViewText.frames(in: host, labels: labels)
                     for label in labels { XCTAssertNotNil(frames[label], "\(variant) / \(width) / \(appearance): \(label)") }
                     let footer = try XCTUnwrap(frames["Discard changes"])
-                    if let footerPosition { XCTAssertEqual(footer.minY, footerPosition, accuracy: 2) } else { footerPosition = footer.minY }
+                    let top = try RenderedHeadingPixels.topEdges(in: host, headings: [footer], minimumContrast: 0.12)[0]
+                    if let footerPosition { XCTAssertEqual(top, footerPosition, accuracy: 2) } else { footerPosition = top }
                     if variant == "offline" {
                         let fields = AppLibraryFixture.views(host).compactMap { $0 as? NSTextField }.filter { $0.isEditable }
                         XCTAssertFalse(fields.isEmpty)

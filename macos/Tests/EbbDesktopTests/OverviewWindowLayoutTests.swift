@@ -150,6 +150,8 @@ final class OverviewWindowLayoutTests: XCTestCase {
                 defer { window.contentView = nil }
                 let anchors = ["Cleanup review", "How old the data is", "Browse files", "Review selection"]
                 let single = try RenderedViewText.frames(in: host, labels: anchors + ["1 item selected", "1 from Browse", "No suggestions"])
+                let browseRect = try XCTUnwrap(single["Browse files"]).insetBy(dx: -1, dy: -1)
+                let browsePixels = try RenderedViewPixels.bytes(in: host, region: browseRect)
                 XCTAssertNotNil(single["1 item selected"])
                 XCTAssertNotNil(single["1 from Browse"])
                 XCTAssertNil(single["No suggestions"])
@@ -165,7 +167,9 @@ final class OverviewWindowLayoutTests: XCTestCase {
                 for label in anchors + [total] + sources {
                     XCTAssertTrue(host.bounds.contains(try XCTUnwrap(mixed[label], label)))
                 }
-                for label in anchors {
+                // Vision can include the adjacent list symbol in the recognized word box.
+                XCTAssertEqual(try RenderedViewPixels.bytes(in: host, region: browseRect), browsePixels)
+                for label in anchors where label != "Browse files" {
                     let before = try XCTUnwrap(single[label])
                     let after = try XCTUnwrap(mixed[label])
                     XCTAssertEqual(before.minX, after.minX, accuracy: 2, label)

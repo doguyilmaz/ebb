@@ -4,11 +4,33 @@ import XCTest
 
 @MainActor
 enum RenderedViewText {
-    static func frames(in view: NSView, labels: [String], region: CGRect? = nil, exact: Bool = false) throws -> [String: CGRect] {
+    static func frames(in view: NSView, labels: [String], region: CGRect? = nil, exact: Bool = false, retryMissing: Bool = false) throws -> [String: CGRect] {
         let bounds = region ?? view.bounds
         let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: bounds))
         view.cacheDisplay(in: bounds, to: bitmap)
         let image = try XCTUnwrap(bitmap.cgImage)
+        var result = try recognize(image, labels: labels, bounds: bounds, flipped: view.isFlipped, exact: exact)
+        if retryMissing {
+            // Vision sometimes merges adjacent glyphs at a particular raster scale. Keep exact
+            // labels and normalized coordinates, and reuse the same captured pixels for retries.
+            for scale in [0.8, 1.4] {
+                let missing = labels.filter { result[$0] == nil }
+                guard !missing.isEmpty else { break }
+                let width = max(1, Int(Double(image.width) * scale))
+                let height = max(1, Int(Double(image.height) * scale))
+                let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                    bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                context.interpolationQuality = .high
+                context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+                let recovered = try recognize(XCTUnwrap(context.makeImage()), labels: missing, bounds: bounds,
+                                              flipped: view.isFlipped, exact: exact)
+                result.merge(recovered) { original, _ in original }
+            }
+        }
+        return result
+    }
+
+    private static func recognize(_ image: CGImage, labels: [String], bounds: CGRect, flipped: Bool, exact: Bool) throws -> [String: CGRect] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.recognitionLanguages = ["en-US"]
@@ -25,7 +47,7 @@ enum RenderedViewText {
                       let rectangle = try text.boundingBox(for: range) else { continue }
                 let box = rectangle.boundingBox
                 frames[label] = CGRect(x: bounds.minX + box.minX * bounds.width,
-                    y: bounds.minY + (view.isFlipped ? 1 - box.maxY : box.minY) * bounds.height,
+                    y: bounds.minY + (flipped ? 1 - box.maxY : box.minY) * bounds.height,
                     width: box.width * bounds.width, height: box.height * bounds.height)
             }
         }

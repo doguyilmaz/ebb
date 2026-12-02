@@ -18,7 +18,7 @@ final class BackgroundInspectorLayoutTests: XCTestCase {
                 appearance: NSAppearance(named: dark ? .darkAqua : .aqua))
             defer { window.contentView = nil }
             let labels = [paths[0], "Projects", "Possible app locations", "com.example.archive-studio"]
-            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            let frames = try RenderedViewText.frames(in: host, labels: labels, retryMissing: true)
             for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label))) }
             if let directory = ProcessInfo.processInfo.environment["EBB_HELPER_RENDER_DIR"] {
                 let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))

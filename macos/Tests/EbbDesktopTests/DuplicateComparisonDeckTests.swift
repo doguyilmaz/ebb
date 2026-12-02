@@ -40,7 +40,7 @@ final class DuplicateComparisonDeckTests: XCTestCase {
                 let amount = estimate.map { $0 == 0 ? "No estimated savings" : "Est. \(DiskFormat.bytes($0)) savings" }
                 let size = "\(DiskFormat.bytes(each)) each"
                 let labels = [size, action] + [amount].compactMap { $0 }
-                let frames = try RenderedViewText.frames(in: host, labels: labels, region: header)
+                let frames = try RenderedViewText.frames(in: host, labels: labels, region: header, retryMissing: true)
                 let sizeFrame = try XCTUnwrap(frames[size], size)
                 let actionFrame = try XCTUnwrap(frames[action], action)
                 XCTAssertLessThan(sizeFrame.maxX, actionFrame.minX)
@@ -116,7 +116,7 @@ final class DuplicateComparisonDeckTests: XCTestCase {
             XCTAssertEqual(table.selectedRow, -1)
             XCTAssertEqual(scroll.convert(scroll.bounds, to: host), outlineFrame)
             let reviewLabels = ["All 32", "In review 30", "Staying 2", "Review 30 extra copies", "Extra copy 1 of 31", "Locate"]
-            let review = try RenderedViewText.frames(in: host, labels: reviewLabels)
+            let review = try RenderedViewText.frames(in: host, labels: reviewLabels, retryMissing: true)
             for label in reviewLabels { XCTAssertNotNil(review[label], label) }
             try captureScope(host, name: "comparison-review-\(dark ? "dark" : "light")")
 
@@ -147,7 +147,7 @@ final class DuplicateComparisonDeckTests: XCTestCase {
             await changeScope(.staying)
             XCTAssertEqual(paths(), [keeper, excluded, third])
             let scopeLabels = ["All 32", "In review 29", "Staying 3"]
-            let scopeCounts = try RenderedViewText.frames(in: host, labels: scopeLabels)
+            let scopeCounts = try RenderedViewText.frames(in: host, labels: scopeLabels, retryMissing: true)
             for label in scopeLabels { XCTAssertNotNil(scopeCounts[label], label) }
             try captureScope(host, name: "comparison-staying-\(dark ? "dark" : "light")")
 
@@ -234,7 +234,7 @@ final class DuplicateComparisonDeckTests: XCTestCase {
         host.layoutSubtreeIfNeeded()
         let names = ["Back to previews", "Include match in review", "Extra copy 1 of 11"]
         let scopes = ["All 12", "In review 11", "Staying 1"]
-        let labels = try RenderedViewText.frames(in: host, labels: names + scopes)
+        let labels = try RenderedViewText.frames(in: host, labels: names + scopes, retryMissing: true)
         let frames = try names.map { try XCTUnwrap(labels[$0], $0) }
         for index in 1..<frames.count {
             XCTAssertLessThan(frames[index - 1].maxX, frames[index].minX)

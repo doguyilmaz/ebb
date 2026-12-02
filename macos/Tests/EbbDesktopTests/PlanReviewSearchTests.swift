@@ -177,7 +177,7 @@ final class PlanReviewSearchTests: XCTestCase {
             let (host, window) = AppLibraryFixture.mount(PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false),
                 size: CGSize(width: 820, height: 640), appearance: NSAppearance(named: name))
             defer { window.contentView = nil }
-            let frames = try RenderedViewText.frames(in: host, labels: ["Harbor cache", "Take-0.mov", "Delete permanently", "Run 321 actions"])
+            let frames = try RenderedViewText.frames(in: host, labels: ["Harbor cache", "Take-0.mov", "Delete permanently", "Run 321 actions"], retryMissing: true)
             let permanent = try XCTUnwrap(frames["Harbor cache"], name.rawValue)
             let trash = try XCTUnwrap(frames["Take-0.mov"], name.rawValue)
             let action = try XCTUnwrap(frames["Delete permanently"])

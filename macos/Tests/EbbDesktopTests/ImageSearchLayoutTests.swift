@@ -68,7 +68,13 @@ final class ImageSearchLayoutTests: XCTestCase {
             XCTAssertTrue(candidateSize.isEmpty, "An unavailable preview must not borrow dimensions from the other file")
             if let north = painted["Archive North"], let south = painted["Archive South"] {
                 XCTAssertLessThan(north.maxX, south.minX)
-                XCTAssertEqual(north.midY, south.midY, accuracy: 2)
+                // Measure the shared “Archive” glyphs at the leading edge of both caption columns.
+                let band = CGRect(x: leftDetails.minX - 2, y: (north.midY + south.midY) / 2 - 9,
+                                  width: 36, height: 18)
+                let leftInk = try RenderedViewPixels.inkBounds(in: host, region: band)
+                let rightInk = try RenderedViewPixels.inkBounds(in: host, region: band.offsetBy(dx: rightDetails.minX - leftDetails.minX, dy: 0))
+                XCTAssertEqual(leftInk.minY, rightInk.minY, accuracy: 1)
+                XCTAssertEqual(leftInk.maxY, rightInk.maxY, accuracy: 1)
             }
             XCTAssertEqual(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateImageInspectionView }.count, 1)
             for x in [261.0, 554.0] {

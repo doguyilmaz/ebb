@@ -52,7 +52,7 @@ final class CleanupSelectionPanelTests: XCTestCase {
             host.layoutSubtreeIfNeeded()
             let labels = ["Check items for review", "Items shown", "All app-generated items", "2 outside current filters",
                           "cleanup tool", "permanent deletion", "Show ignored", "Clear 1 checked"]
-            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            let frames = try RenderedViewText.frames(in: host, labels: labels, retryMissing: true)
             for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label)), label) }
             let shownTitle = try XCTUnwrap(frames["Items shown"])
             let globalTitle = try XCTUnwrap(frames["All app-generated items"])

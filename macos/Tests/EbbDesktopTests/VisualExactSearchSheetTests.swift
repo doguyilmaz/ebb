@@ -18,7 +18,7 @@ final class VisualExactSearchSheetTests: XCTestCase {
                 appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
             defer { window.contentView = nil }
             let labels = ["Find exact copies", "Coastal photos", "Reference file", "Comparison file", "Starting replaces", "Search for copies", "Cancel"]
-            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            let frames = try RenderedViewText.frames(in: host, labels: labels, retryMissing: true)
             for label in labels { XCTAssertTrue(host.bounds.insetBy(dx: -1, dy: -1).contains(try XCTUnwrap(frames[label], label))) }
         }
     }
