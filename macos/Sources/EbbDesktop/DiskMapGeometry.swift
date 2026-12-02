@@ -13,11 +13,10 @@ enum DiskMapGeometry {
                 return DiskMapRegion(part: tile.part, shape: CGPath(roundedRect: rect, cornerWidth: 4, cornerHeight: 4, transform: nil), labelRect: label, showsSize: !tile.hasChildren, isBranch: tile.hasChildren)
             }
         }
-        let parts = SunburstLayout.parts(root: configuration.root, base: configuration.base, unique: configuration.unique,
-                                         includesFolderTints: configuration.mode == .icicle)
         if configuration.mode == .icicle {
-            return columnRegions(parts, bounds: bounds)
+            return columnRegions(configuration, bounds: bounds)
         }
+        let parts = SunburstLayout.parts(root: configuration.root, base: configuration.base, unique: configuration.unique)
         let depth = CGFloat(max(1, parts.map(\.depth).max() ?? 1))
         let outer = max(1, min(size.width, size.height) / 2 - 18)
         let hole = outer * 0.34
@@ -40,27 +39,25 @@ enum DiskMapGeometry {
         }
     }
 
-    private static func columnRegions(_ parts: [DiskChartPart], bounds: CGRect) -> [DiskMapRegion] {
+    private static func columnRegions(_ configuration: DiskMapConfiguration, bounds: CGRect) -> [DiskMapRegion] {
         let inset: CGFloat = 1.5
-        var visible: [(part: DiskChartPart, y: CGFloat, height: CGFloat)] = []
-        var deepest = 0
-        for part in parts {
-            let height = (part.end - part.start) / (.pi * 2) * bounds.height
-            guard height > inset * 2 + 1 else { continue }
-            let y = (part.start + .pi / 2) / (.pi * 2) * bounds.height
-            visible.append((part, y, height))
-            deepest = max(deepest, part.depth)
+        func points(_ span: Double) -> CGFloat { span / (.pi * 2) * bounds.height }
+        let parts = SunburstLayout.parts(root: configuration.root, base: configuration.base,
+                                         unique: configuration.unique, includesFolderTints: true) { span in
+            points(span) > inset * 2 + 1
         }
-        guard deepest > 0 else { return [] }
+        guard let deepest = parts.lazy.map(\.depth).max() else { return [] }
 
         // Leave the widest lane to terminal items. Byte share still maps to
         // height, and short branches can fill the remaining width.
         let ancestorWidth = min(204, bounds.width / CGFloat(deepest + 1))
-        return visible.indices.map { index in
-            let (part, y, height) = visible[index]
+        return parts.indices.map { index in
+            let part = parts[index]
+            let y = points(part.start + .pi / 2)
+            let height = points(part.end - part.start)
             let next = index + 1
             // Parts are in preorder and a child cannot be taller than its parent.
-            let isBranch = next < visible.endIndex && visible[next].part.depth > part.depth
+            let isBranch = next < parts.endIndex && parts[next].depth > part.depth
             let left = CGFloat(part.depth - 1) * ancestorWidth
             let right = isBranch ? CGFloat(part.depth) * ancestorWidth : bounds.maxX
             let rect = CGRect(x: left, y: y, width: right - left, height: height).insetBy(dx: inset, dy: inset)

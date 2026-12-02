@@ -4,6 +4,38 @@ import XCTest
 @testable import EbbDesktop
 
 final class ChartAccuracyTests: XCTestCase {
+    func testColumnsKeepVisibleRegionsInTheirOriginalLanes() throws {
+        let dense = try DenseDiskMapFixture.configuration(mode: .icicle)
+        let mixed = try DiskMapRefinementFixture.configuration(mode: .icicle)
+        for fixture in [dense, mixed] {
+            for unique in [false, true] {
+                let config = DiskMapConfiguration(root: fixture.root, base: fixture.base, mode: .icicle,
+                                                  unique: unique, age: false, now: 0, canGoUp: true, reduceMotion: true)
+                let full = SunburstLayout.parts(root: config.root, base: config.base, unique: unique, includesFolderTints: true)
+                for height: CGFloat in [48, 104, 312, 599.99, 600, 600.01, 960] {
+                    func points(_ angle: Double) -> CGFloat { angle / (2 * .pi) * height }
+                    let visible = full.filter { points($0.end - $0.start) > 4 }
+                    let regions = DiskMapGeometry.regions(config, size: CGSize(width: 800, height: height))
+                    XCTAssertEqual(regions.map(\.part.path), visible.map(\.path))
+                    let maxDepth = visible.map(\.depth).max() ?? 0
+                    let lane = min(204, 800 / CGFloat(maxDepth + 1))
+                    for (index, pair) in zip(regions, visible).enumerated() {
+                        let (region, expected) = pair
+                        let branch = index + 1 < visible.count && visible[index + 1].depth > expected.depth
+                        let x = CGFloat(expected.depth - 1) * lane
+                        let rect = CGRect(x: x, y: points(expected.start + .pi / 2),
+                                          width: branch ? lane : 800 - x, height: points(expected.end - expected.start))
+                        XCTAssertEqual(region.shapeBounds, rect.insetBy(dx: 1.5, dy: 1.5))
+                        XCTAssertEqual(region.isBranch, branch)
+                        XCTAssertEqual(region.part.siblingIndex, expected.siblingIndex)
+                        XCTAssertEqual(region.part.colorIndex, expected.colorIndex)
+                        XCTAssertEqual(region.part.nestedFolderSlot, expected.nestedFolderSlot)
+                    }
+                }
+            }
+        }
+    }
+
     func testAllocatedAndUniqueWeightsConserveACompleteSliceIncludingVirtualRemainders() throws {
         let json = #"{"id":0,"name":"scan","kind":0,"alloc":100,"unique":70,"files":5,"children":[{"id":1,"name":"Actual folder","kind":0,"alloc":60,"unique":40,"files":2,"children":[{"id":4,"name":"one","kind":1,"alloc":30,"unique":10,"files":1},{"id":5,"name":"two","kind":1,"alloc":30,"unique":30,"files":1}]},{"id":2,"name":"other","kind":1,"alloc":20,"unique":0,"files":1},{"id":3,"name":"other","kind":3,"alloc":20,"unique":30,"files":2}]}"#
         let root = try JSONDecoder().decode(DiskNode.self, from: Data(json.utf8))
