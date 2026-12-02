@@ -5,7 +5,7 @@ import ScreenCaptureKit
 @MainActor
 enum NativeNavigationProbe {
     enum Route {
-        case browse, browsePointer(root: String), duplicates
+        case browse, browsePointer(root: String), duplicates, reviewPages
     }
 
     @MainActor private struct Step {
@@ -206,6 +206,12 @@ enum NativeNavigationProbe {
                     steps = [.init(section: "Browse", heading: "Rings")] +
                         Step.pointerSteps(mode: "Blocks", root: root) +
                         Step.pointerSteps(mode: "Columns", root: root) + [storage]
+                case .reviewPages:
+                    steps = [
+                        .init(section: "Clean up", heading: "Cleanup summary"),
+                        .init(section: "Apps", heading: "128 apps", additionalLabels: ["Harbor 000"]),
+                        storage
+                    ]
                 case .duplicates:
                     steps = Step.duplicateSteps(cycle: cycle)
                 }

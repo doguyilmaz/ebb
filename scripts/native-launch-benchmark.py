@@ -67,7 +67,8 @@ def seed_fixture(home, leaves, helper, scratch, navigation_route="browse"):
     home.mkdir(mode=0o700)
     if not leaves:
         return []
-    source = home / "Launch fixture"
+    review_pages = navigation_route == "review-pages"
+    source = home / (".npm" if review_pages else "Launch fixture")
     files = []
     for branch_index in range(7):
         branch = source / f"Fixture branch {branch_index}"
@@ -80,6 +81,20 @@ def seed_fixture(home, leaves, helper, scratch, navigation_route="browse"):
             files.append(file)
 
     growth_file = files[-1]
+    app_metadata = []
+    if review_pages:
+        growth_file = source / "_npx" / "fixture.bin"
+        growth_file.parent.mkdir()
+        growth_file.touch()
+        files.append(growth_file)
+        for index in range(128):
+            name = f"Harbor {index:03}"
+            info = home / "Applications" / (name + ".app") / "Contents" / "Info.plist"
+            info.parent.mkdir(parents=True)
+            info.write_bytes(plistlib.dumps({"CFBundleIdentifier": f"com.example.harbor.app{index}",
+                                             "CFBundleName": name, "CFBundlePackageType": "APPL",
+                                             "CFBundleShortVersionString": "1.0.0"}))
+            app_metadata.append(info)
     photos = seed_duplicate_photos(source) if navigation_route in DUPLICATE_ROUTES else []
     files.extend(photos)
     environment = dict(os.environ, EBB_HOME=str(home), EBB_SANDBOX="1", TMPDIR=str(scratch))
@@ -96,7 +111,7 @@ def seed_fixture(home, leaves, helper, scratch, navigation_route="browse"):
     previous = scan()
     with growth_file.open("wb") as growth:
         block = b"ebb launch history fixture\n".ljust(1024 * 1024, b" ")
-        for _ in range(12):
+        for _ in range(104 if review_pages else 12):
             growth.write(block)
     # The helper's history ID has one-second precision. Space the fixture
     # scans so they cannot replace one another in the history store.
@@ -117,7 +132,7 @@ def seed_fixture(home, leaves, helper, scratch, navigation_route="browse"):
                 or {copy["path"] for copy in copies} != {str(path) for path in photos}):
             raise RuntimeError("saved duplicates did not verify the four generated photos")
         saved.append(state / "duplicates.json")
-    return files + saved
+    return files + app_metadata + saved
 
 
 def distribution(values):
@@ -250,6 +265,8 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
         expected_navigation = ["Duplicates", "Read kept preview", "Read comparison preview",
                                "Compare copy", "Read alternate preview", "Storage"]
         expected_navigation += ["Duplicates", "Compare copy", "Storage"] * (navigation_cycles - 1)
+    elif navigation_route == "review-pages":
+        expected_navigation = ["Clean up", "Apps", "Storage"] * navigation_cycles
     elif navigation_cycles and navigation_route == "browse-pointer":
         rectangle_actions = [f"{mode} {action}" for mode in ("Blocks", "Columns")
                              for action in ("mode", "hover", "enter folder", "parent")]
@@ -276,6 +293,9 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
         baseline = {}
         for scenario in scenarios:
             baseline.update(fingerprint(seed_fixture(homes[scenario], SCENARIOS[scenario], helper, scratch, navigation_route)))
+            if navigation_route == "review-pages":
+                for _, build in staged:
+                    build["scenarios"][scenario].update(files=SCENARIOS[scenario] * 7 + 1, libraryApps=128)
             if navigation_route in DUPLICATE_ROUTES:
                 for _, build in staged:
                     build["scenarios"][scenario]["files"] += 4
@@ -289,7 +309,7 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
                     order = staged if index % 2 == 0 else reversed(staged)
                     for fixture_app, build in order:
                         probe_options = (timing_mode,) if fixture_app in timed_copies else ()
-                        if navigation_route in (*DUPLICATE_ROUTES, "browse-pointer"):
+                        if navigation_route != "browse":
                             probe_options = (navigation_route,)
                         if window_idle:
                             probe_options = ("window-idle",)
@@ -381,8 +401,8 @@ if __name__ == "__main__":
     parser.add_argument("--window-idle", action="store_true",
                         help="sample minimized and closed idle, then reopen the saved workspace in the same process")
     parser.add_argument("--navigation-cycles", type=int, default=0, help="verified round trips from Storage per launch")
-    parser.add_argument("--navigation-route", choices=("browse", "browse-pointer", *DUPLICATE_ROUTES), default="browse",
-                        help="visit Browse or Duplicates with frame capture, or use duplicates-resources without capture or activation")
+    parser.add_argument("--navigation-route", choices=("browse", "browse-pointer", "review-pages", *DUPLICATE_ROUTES), default="browse",
+                        help="visit Browse, Duplicates or the cleanup and app review pages with frame capture, or use duplicates-resources without capture or activation")
     timing = parser.add_mutually_exclusive_group()
     timing.add_argument("--app-timing", action="store_const", const=1, dest="timed_apps",
                         help="record in-process startup phases for the first app")
