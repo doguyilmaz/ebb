@@ -17,13 +17,14 @@ final class BrewPackageListCoordinator: NSObject, NSTableViewDataSource, NSTable
         guard !detached else { return }
         let previousActivity = self.activity
         self.activity = activity
-        if rows != state.listing || context != state.listContext {
-            let position = scroll?.retainedPosition ?? state.position, top = max(0, Int((scroll?.retainedPosition ?? state.position) / 76))
+        let visible = state.visiblePackages
+        if rows != visible.packages || context != state.listContext {
+            let position = scroll?.retainedPosition ?? state.position, top = max(0, Int(position / 76))
             let sameContext = context == state.listContext
             let anchor = sameContext && rows.indices.contains(top) ? rows[top].id : nil
             let offset = position - CGFloat(top) * 76
-            updating = true; rows = state.listing; context = state.listContext; table?.reloadData()
-            let retained = anchor.flatMap { id in rows.firstIndex { $0.id == id } }.map { CGFloat($0) * 76 + offset } ?? (sameContext ? position : state.position)
+            updating = true; rows = visible.packages; context = state.listContext; table?.reloadData()
+            let retained = anchor.flatMap(visible.index(of:)).map { CGFloat($0) * 76 + offset } ?? (sameContext ? position : state.position)
             scroll?.restore(to: retained); updating = false
         } else if previousActivity != activity, let table {
             // Phase changes affect at most the old and new target. Keep visible
@@ -36,7 +37,7 @@ final class BrewPackageListCoordinator: NSObject, NSTableViewDataSource, NSTable
                 cell.updateStatus(for: package, activity: activity)
             }
         }
-        let selected = state.selected.flatMap { package in rows.firstIndex { $0.id == package.id } }.map { IndexSet(integer: $0) } ?? []
+        let selected = state.selected.flatMap { visible.index(of: $0.id) }.map { IndexSet(integer: $0) } ?? []
         if table?.selectedRowIndexes != selected { updating = true; table?.selectRowIndexes(selected, byExtendingSelection: false); updating = false }
     }
     func scrolled(_ y: CGFloat) { if !updating && !detached { state.position = y } }

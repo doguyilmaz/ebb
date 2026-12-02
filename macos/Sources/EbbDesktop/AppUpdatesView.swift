@@ -93,7 +93,7 @@ struct AppUpdatesView: View {
                     BrewLastPackageChangeButton(change: change, title: "Last app result…",
                                                 actionTitle: installed ? "View app" : "View in Homebrew") {
                         store.showAppPackageChange(change)
-                        if state.listing.contains(where: { $0.id == change.package.id }) { listRevealRequest = UUID() }
+                        if state.visiblePackages.index(of: change.package.id) != nil { listRevealRequest = UUID() }
                     }.font(EbbTheme.caption).fixedSize().id(change.id)
                 }
                 Button("Other packages…") { store.section = .homebrew }.buttonStyle(.borderless).font(.system(size: 12)).fixedSize()
@@ -145,7 +145,7 @@ struct AppUpdatesView: View {
     private func viewOperationApp() {
         guard let app = operationApp else { return }
         state.selectedID = app.id
-        if state.listing.contains(where: { $0.id == app.id }) { listRevealRequest = UUID() }
+        if state.visiblePackages.index(of: app.id) != nil { listRevealRequest = UUID() }
     }
 
     private func canChange(_ app: BrewPackage, from executable: String?) -> Bool {

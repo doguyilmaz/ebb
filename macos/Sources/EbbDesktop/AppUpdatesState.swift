@@ -13,8 +13,10 @@ final class AppUpdatesState: ObservableObject, BrewPackageListing {
         }
     }
     @Published private(set) var updateScope: BrewUpdateScope = .all
-    @Published private(set) var listing: [BrewPackage] = []
-    @Published private(set) var packages: [BrewPackage] = []
+    @Published private(set) var visiblePackages = BrewPackageRows()
+    private var installed = BrewPackageRows()
+    var packages: [BrewPackage] { installed.packages }
+    private var uniqueApplicationPaths: [String: Int] = [:]
     @Published private(set) var hasInventory = false
     @Published var selectedID: String?
     private(set) var listContext = UUID()
@@ -24,7 +26,7 @@ final class AppUpdatesState: ObservableObject, BrewPackageListing {
     var selected: BrewPackage? { selectedID.flatMap(installedPackage) ?? listing.first }
     var selectedOutsideResults: Bool {
         guard let selectedID else { return false }
-        return installedPackage(selectedID) != nil && !listing.contains { $0.id == selectedID }
+        return installedPackage(selectedID) != nil && visiblePackages.index(of: selectedID) == nil
     }
     private(set) var updateCounts: BrewUpdateCounts?
     var reportedCount: Int { updateCounts?.reported ?? 0 }
@@ -36,7 +38,8 @@ final class AppUpdatesState: ObservableObject, BrewPackageListing {
             inventoryExecutable = inventory?.executable
             if changedInstallation { selectedID = nil }
             hasInventory = inventory != nil
-            packages = inventory?.packages.filter(\.isApplicationCask) ?? []
+            installed = BrewPackageRows(inventory?.packages.filter(\.isApplicationCask) ?? [])
+            uniqueApplicationPaths = Self.uniquePaths(in: packages)
             updateCounts = inventory.map { _ in BrewUpdateCounts(packages) }
             rebuild(reset: changedInstallation)
         }
@@ -54,21 +57,38 @@ final class AppUpdatesState: ObservableObject, BrewPackageListing {
         query = ""; filter = .managed
         selectedID = id
     }
-    func installedPackage(_ id: String) -> BrewPackage? { packages.first { $0.id == id } }
+    func installedPackage(_ id: String) -> BrewPackage? { installed[id] }
     func package(at path: String) -> BrewPackage? {
         let normalized = URL(fileURLWithPath: path).standardizedFileURL.path
-        let matches = packages.filter { $0.cask?.applicationPaths.contains(normalized) == true }
-        return matches.count == 1 ? matches.first : nil
+        return uniqueApplicationPaths[normalized].map { packages[$0] }
+    }
+
+    private static func uniquePaths(in packages: [BrewPackage]) -> [String: Int] {
+        var owners: [String: Int] = [:]
+        var shared: Set<String> = []
+        for (index, package) in packages.enumerated() {
+            for path in package.cask?.applicationPaths ?? [] {
+                if let previous = owners.updateValue(index, forKey: path), previous != index {
+                    shared.insert(path)
+                }
+            }
+        }
+        for path in shared { owners.removeValue(forKey: path) }
+        return owners
     }
     private func rebuild(reset: Bool, retainSelection: Bool = false) {
         if reset { position = 0; listContext = UUID() }
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        listing = packages.filter { package in
-            (filter == .managed || (package.reportsUpdate && updateScope.includes(package))) &&
-            (text.isEmpty || ([package.name, package.token, package.summary, package.cask?.bundleVersion ?? ""] + package.installed + [package.available ?? ""] + (package.cask?.applicationPaths ?? [])).contains { $0.localizedCaseInsensitiveContains(text) })
+        if filter == .managed && text.isEmpty {
+            visiblePackages = installed
+        } else {
+            visiblePackages = BrewPackageRows(packages.filter { package in
+                (filter == .managed || (package.reportsUpdate && updateScope.includes(package))) &&
+                (text.isEmpty || ([package.name, package.token, package.summary, package.cask?.bundleVersion ?? ""] + package.installed + [package.available ?? ""] + (package.cask?.applicationPaths ?? [])).contains { $0.localizedCaseInsensitiveContains(text) })
+            })
         }
-        let candidates = reset && !retainSelection ? listing : packages
-        if let selectedID, !candidates.contains(where: { $0.id == selectedID }) {
+        let candidates = reset && !retainSelection ? visiblePackages : installed
+        if let selectedID, candidates.index(of: selectedID) == nil {
             self.selectedID = nil
         }
     }

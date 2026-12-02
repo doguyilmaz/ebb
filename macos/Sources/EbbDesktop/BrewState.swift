@@ -29,7 +29,10 @@ final class BrewState: ObservableObject {
     }
 
     @Published private(set) var inventory: BrewInventory? {
-        didSet { updateCounts = inventory.map { BrewUpdateCounts($0.packages) } }
+        didSet {
+            installed = BrewPackageRows(inventory?.packages ?? [])
+            updateCounts = inventory.map { BrewUpdateCounts($0.packages) }
+        }
     }
     private(set) var updateCounts: BrewUpdateCounts?
     @Published private(set) var installations: [BrewInstallation] = []
@@ -52,7 +55,8 @@ final class BrewState: ObservableObject {
         }
     }
     @Published private(set) var updateScope: BrewUpdateScope = .all
-    @Published private(set) var listing: [BrewPackage] = []
+    private var installed = BrewPackageRows()
+    @Published private(set) var visiblePackages = BrewPackageRows()
     @Published private var inspectedID: String?
     private var keepsInspection = false
     var selectedID: String? {
@@ -102,10 +106,10 @@ final class BrewState: ObservableObject {
     }
     var selectedOutsideResults: Bool {
         guard let selected, installedPackage(selected.id) != nil else { return false }
-        return !listing.contains { $0.id == selected.id }
+        return visiblePackages.index(of: selected.id) == nil
     }
 
-    func installedPackage(_ id: String) -> BrewPackage? { inventory?.packages.first { $0.id == id } }
+    func installedPackage(_ id: String) -> BrewPackage? { installed[id] }
 
     private func inspectablePackage(_ id: String) -> BrewPackage? {
         if let installed = installedPackage(id) { return installed }
@@ -138,7 +142,7 @@ final class BrewState: ObservableObject {
 
     private func revealPackage(_ id: String) {
         selectedID = id
-        let listed = listing.contains { $0.id == id }
+        let listed = visiblePackages.index(of: id) != nil
         operationRevealPackageID = listed ? id : nil
         operationRevealRequest = listed ? UUID() : nil
     }
@@ -148,7 +152,7 @@ final class BrewState: ObservableObject {
         let packageID = operationRevealPackageID
         operationRevealPackageID = nil
         operationRevealRequest = nil
-        guard let id = selectedID, id == packageID, listing.contains(where: { $0.id == id }) else { return nil }
+        guard let id = selectedID, id == packageID, visiblePackages.index(of: id) != nil else { return nil }
         return request
     }
 
@@ -459,9 +463,13 @@ final class BrewState: ObservableObject {
     private func rebuild(resetPosition: Bool) {
         if resetPosition { listContext = UUID(); position = 0 }
         let words = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        listing = (inventory?.packages ?? []).filter { package in
-            filter.includes(package) && (filter != .updates || updateScope.includes(package)) &&
-                (words.isEmpty || ([package.name, package.token, package.summary] + package.installed + [package.available ?? ""]).contains { $0.localizedCaseInsensitiveContains(words) })
+        if filter == .all && words.isEmpty {
+            visiblePackages = installed
+        } else {
+            visiblePackages = BrewPackageRows(installed.packages.filter { package in
+                filter.includes(package) && (filter != .updates || updateScope.includes(package)) &&
+                    (words.isEmpty || ([package.name, package.token, package.summary] + package.installed + [package.available ?? ""]).contains { $0.localizedCaseInsensitiveContains(words) })
+            })
         }
         if keepsInspection, let selectedID, inspectablePackage(selectedID) != nil { return }
         keepsInspection = false
