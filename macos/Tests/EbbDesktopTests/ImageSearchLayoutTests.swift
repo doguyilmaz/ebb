@@ -180,6 +180,21 @@ final class ImageSearchLayoutTests: XCTestCase {
         host.layoutSubtreeIfNeeded()
         XCTAssertEqual(table.numberOfRows, 1)
         XCTAssertEqual(table.selectedRow, -1)
+        let filteredCell = try XCTUnwrap(table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? ImageCandidateCell)
+        let labels = AppLibraryFixture.views(filteredCell).compactMap { ($0 as? NSTextField)?.stringValue }
+        XCTAssertTrue(labels.contains("100"), "A name filter must preserve the candidate's similarity rank")
+        let compared = try XCTUnwrap(store.imageSearch.phase.displayed?.comparison.ranked[99].candidate)
+        store.imageChoices.previews.insert(try ImageSearchLayoutFixture.image(1), detail: "512 × 384", for: compared)
+        table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        host.layoutSubtreeIfNeeded()
+        XCTAssertEqual(store.imageChoices.selectedPath, compared.path)
+        let selectedRow = try XCTUnwrap(table.rowView(atRow: 0, makeIfNecessary: false))
+        for label in AppLibraryFixture.views(filteredCell).compactMap({ $0 as? NSTextField }) {
+            XCTAssertLessThanOrEqual(label.convert(label.bounds, to: selectedRow).maxX, selectedRow.bounds.maxX - 7,
+                                     "The selected row background must contain its labels")
+        }
+        XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: ["Result 1 of 1"])["Result 1 of 1"])
+        try render(host, "filtered-rank")
         XCTAssertLessThanOrEqual(store.imageChoices.previews.decodedBytes, 32 * 1_048_576)
         await store.stop()
     }

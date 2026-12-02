@@ -21,6 +21,7 @@ final class ImageCandidateCell: NSTableCellView {
         detail.font = .systemFont(ofSize: 12); detail.textColor = .secondaryLabelColor
         ordinal.font = Self.rankFont; ordinal.textColor = EbbTheme.nativeTide
         ordinal.alignment = .center
+        ordinal.toolTip = "Similarity rank in all results"
         for field in [name, location, detail, ordinal] { field.maximumNumberOfLines = 1; field.lineBreakMode = .byTruncatingMiddle; addSubview(field) }
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
@@ -33,13 +34,13 @@ final class ImageCandidateCell: NSTableCellView {
         self.rankWidth = rankWidth
         needsLayout = true
         toolTip = request.path
-        setAccessibilityLabel("\(position). \(name.stringValue), \(detail.stringValue), \(request.path)")
+        setAccessibilityLabel("Similarity rank \(position), \(name.stringValue), \(detail.stringValue), \(request.path)")
     }
     override func layout() {
         super.layout()
-        ordinal.frame = CGRect(x: 4, y: 35, width: rankWidth, height: 22)
-        let textX = rankWidth + 10
-        let width = max(0, bounds.width - textX - 9)
+        ordinal.frame = CGRect(x: 8, y: 35, width: rankWidth, height: 22)
+        let textX = rankWidth + 11
+        let width = max(0, bounds.width - textX - 14)
         name.frame = CGRect(x: textX, y: 46, width: width, height: 19)
         location.frame = CGRect(x: textX, y: 25, width: width, height: 17)
         detail.frame = CGRect(x: textX, y: 6, width: width, height: 17)

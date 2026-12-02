@@ -2,13 +2,14 @@ import SwiftUI
 
 struct DuplicateComparisonNavigation: View {
     enum Subject {
-        case extraCopy, match, candidate
+        case extraCopy, match, candidate, filteredResult
 
         var title: String {
             switch self {
             case .extraCopy: "Extra copy"
             case .match: "Match"
             case .candidate: "Candidate"
+            case .filteredResult: "Result"
             }
         }
         var actionName: String { self == .extraCopy ? "comparison copy" : title.lowercased() }

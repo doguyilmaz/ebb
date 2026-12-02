@@ -1040,6 +1040,7 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 5. Duplicate discovery and comparison — partial
 
+- [x] Build 877 preserves similarity rank through filtering and uses the other PDF pages to resolve a worst-page tie. In two photo sets, 48 of 48 known transformations appeared among the first three results, up from 40. An altered caption still ranked first in eight close-lookalike searches. Exact-copy verification remains a separate action. [Resources, native captures and limits](qa/native-similarity-ranking-877.md).
 - [x] Build 871 shows when changing the keeper puts the reference file into the Trash review. A verified rename with different path bytes retires the old choice. Ambiguous selected paths stop review. Native PNG and PDF folder searches check the initial and swapped drafts against the signed helper. [Evidence](qa/native-duplicate-reference-871.md).
 - [x] Build 865 restores the zoom and focal point of a previously inspected photo while its verified preview remains in memory. Fit clears the position. Evicting the preview also removes the saved position. [Native inspection checks](qa/native-duplicate-inspection-865.md).
 

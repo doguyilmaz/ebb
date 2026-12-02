@@ -16,4 +16,14 @@ public struct ImageSimilarityComparison: Sendable {
         distance = pdfPageDifferences.maximum
         self.pdfPageDifferences = pdfPageDifferences
     }
+
+    static func closestFirst(_ lhs: Self, _ rhs: Self) -> Bool {
+        if lhs.distance != rhs.distance { return lhs.distance < rhs.distance }
+        // Admitted PDFs have the same page count. Compare the rest of the
+        // document when their largest corresponding page changes are equal.
+        if let left = lhs.pdfPageDifferences, let right = rhs.pdfPageDifferences, left.total != right.total {
+            return left.total < right.total
+        }
+        return lhs.candidate.path < rhs.candidate.path
+    }
 }

@@ -20,8 +20,8 @@ final class ImageCandidateListCoordinator: NSObject, NSTableViewDataSource, NSTa
             let anchor = previous.flatMap { $0.rows.indices.contains(top) ? $0.rows[top].candidate.path : nil }
             let offset = top >= 0 ? table.visibleRect.minY - table.rect(ofRow: top).minY : 0
             self.projection = projection
-            if previous?.rows.count != projection.rows.count {
-                rankWidth = ImageCandidateCell.rankColumnWidth(for: projection.rows.count)
+            if previous?.totalCount != projection.totalCount {
+                rankWidth = ImageCandidateCell.rankColumnWidth(for: projection.totalCount)
             }
             table.reloadData()
             if previous?.folder == projection.folder, previous?.referencePath == projection.referencePath,
@@ -44,10 +44,10 @@ final class ImageCandidateListCoordinator: NSObject, NSTableViewDataSource, NSTa
     func numberOfRows(in tableView: NSTableView) -> Int { projection?.rows.count ?? 0 }
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { NativeFileRowView() }
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        guard let rows = projection?.rows, rows.indices.contains(row) else { return nil }
+        guard let projection, let rank = projection.rank(at: row) else { return nil }
         let id = NSUserInterfaceItemIdentifier("visual-candidate")
         let cell = tableView.makeView(withIdentifier: id, owner: self) as? ImageCandidateCell ?? ImageCandidateCell()
-        cell.identifier = id; cell.configure(rows[row], position: row + 1, rankWidth: rankWidth)
+        cell.identifier = id; cell.configure(projection.rows[row], position: rank, rankWidth: rankWidth)
         return cell
     }
     func tableViewSelectionDidChange(_ notification: Notification) {

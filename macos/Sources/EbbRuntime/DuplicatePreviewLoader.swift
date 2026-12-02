@@ -15,6 +15,14 @@ public actor DuplicatePreviewLoader {
     }
 
     public func load(_ request: DuplicatePreviewRequest) async throws -> DuplicatePreview {
+        try load(request, maximumPixels: request.resolution.maximumPixels)
+    }
+
+    func loadForImageComparison(_ request: DuplicatePreviewRequest) throws -> DuplicatePreview {
+        try load(request, maximumPixels: 224)
+    }
+
+    private func load(_ request: DuplicatePreviewRequest, maximumPixels: Int) throws -> DuplicatePreview {
         try Task.checkCancellation()
         let isPDF = request.isPDF
         guard request.page > 0, isPDF || request.page == 1 else { throw DuplicatePreviewError.invalidPage }
@@ -22,7 +30,7 @@ public actor DuplicatePreviewLoader {
         try Task.checkCancellation()
         let preview = try autoreleasepool {
             if isPDF {
-                return try DuplicatePDFDocument(data: data).preview(pageNumber: request.page, maximumPixels: request.resolution.maximumPixels)
+                return try DuplicatePDFDocument(data: data).preview(pageNumber: request.page, maximumPixels: maximumPixels)
             }
             guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
                   let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
@@ -33,7 +41,7 @@ public actor DuplicatePreviewLoader {
             guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: request.resolution.maximumPixels,
+                kCGImageSourceThumbnailMaxPixelSize: maximumPixels,
                 kCGImageSourceShouldCacheImmediately: true
             ] as CFDictionary) else { throw DuplicatePreviewError.unsupported }
             return DuplicatePreview(image: image, detail: "\(width.intValue) × \(height.intValue)", imageCount: CGImageSourceGetCount(source))

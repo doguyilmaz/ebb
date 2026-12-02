@@ -22,7 +22,7 @@ struct ImageSearchStatus {
         case .cancelling: title = "Stopping search…"; detail = "Waiting for active reads to finish."
         case .ready(let result):
             title = "\(result.comparison.ranked.count.formatted()) \(items) compared · closest first"
-            let explanation = isPDF ? "The page with the largest visual change determines the order. Text and PDF metadata are outside this comparison." :
+            let explanation = isPDF ? "Ranked by the most changed page, then by the remaining pages. Only page appearance is compared." :
                 "Resemblance does not establish identical content."
             detail = "Compared " + result.completedAt.formatted(date: .abbreviated, time: .shortened) + ". " + explanation
         case .expired: title = "Earlier comparison · search again to refresh"; detail = "This inventory expired. Existing results remain visible; new previews need a fresh search."

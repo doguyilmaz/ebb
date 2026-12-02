@@ -126,7 +126,7 @@ public actor ImageCatalogComparison {
             }
         }
         try Self.checkLifetime(expires)
-        ranked.sort { $0.distance == $1.distance ? $0.candidate.path < $1.candidate.path : $0.distance < $1.distance }
+        ranked.sort(by: ImageSimilarityComparison.closestFirst)
         try Self.checkLifetime(expires)
         guard let revision else { throw ImageCatalogComparisonError.invalidCatalog }
         return .init(id: request.id, summary: summary, expires: expires, completedAt: Date(), catalogSkipped: skipped,

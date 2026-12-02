@@ -112,6 +112,7 @@ final class ImageSearchIntegrationTests: XCTestCase {
         let samePages = try write("Archive Edition.PDF", pages: [0, 1])
         let newBackPage = try write("Revised Field Report.pdf", pages: [0, 2])
         let reversed = try write("Reordered Pages.pdf", pages: [1, 0])
+        let singleRevision = try write("Z - Single Page Revision.pdf", pages: [0, 0])
         let onePage = try write("Cover Only.pdf", pages: [0])
         let longer = try write("Full Field Journal.pdf", pages: Array(repeating: 1, count: 13))
         let encrypted = try write("Locked Report.pdf", pages: [0, 1], password: "fixture")
@@ -141,7 +142,7 @@ final class ImageSearchIntegrationTests: XCTestCase {
         let result = try XCTUnwrap(store.pdfSearch.phase.displayed)
         XCTAssertNil(store.imageSearch.phase.displayed)
         XCTAssertEqual(result.comparison.pdfPageCount, 2)
-        XCTAssertEqual(result.comparison.ranked.count, 35)
+        XCTAssertEqual(result.comparison.ranked.count, 36)
         let byPath = Dictionary(uniqueKeysWithValues: result.comparison.ranked.map { ($0.candidate.path, $0) })
         let unchanged = try XCTUnwrap(byPath[samePages.path])
         let changed = try XCTUnwrap(byPath[newBackPage.path])
@@ -153,6 +154,13 @@ final class ImageSearchIntegrationTests: XCTestCase {
         XCTAssertEqual(changed.pdfPageDifferences?.scores, [0, changed.distance])
         let reordered = try XCTUnwrap(byPath[reversed.path]?.pdfPageDifferences)
         XCTAssertTrue(reordered.scores.count == 2 && reordered.scores.allSatisfy { $0 > 0 })
+        let revised = try XCTUnwrap(byPath[singleRevision.path])
+        XCTAssertEqual(revised.distance, reordered.scores.max())
+        XCTAssertEqual(revised.pdfPageDifferences?.scores, [0, revised.distance])
+        let paths = result.comparison.ranked.map(\.candidate.path)
+        XCTAssertLessThan(try XCTUnwrap(paths.firstIndex(of: singleRevision.path)),
+                          try XCTUnwrap(paths.firstIndex(of: reversed.path)),
+                          "Equally different worst pages should favor the document with an unchanged page")
         let skips = Dictionary(uniqueKeysWithValues: result.comparison.skipped.map { ($0.candidate.path, $0.reason) })
         guard case .differentPDFPageCount? = skips[onePage.path], case .tooManyPDFPages? = skips[longer.path],
               case .unsupportedPDF? = skips[encrypted.path], case .unsupportedPDF? = skips[broken.path] else {

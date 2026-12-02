@@ -9,7 +9,7 @@ public struct ImageCatalogComparisonResult: Sendable {
     public let completedAt: Date
     public let catalogSkipped: [ImageCandidateSkip]
     public let comparison: ImageSimilarityReport
-    private let positionsByPath: [String: Int]
+    package let positionsByPath: [String: Int]
 
     init(id: String, summary: ImageCandidateSummary, expires: Date, completedAt: Date,
          catalogSkipped: [ImageCandidateSkip], comparison: ImageSimilarityReport) {

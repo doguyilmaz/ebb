@@ -13,9 +13,15 @@ public actor ImageSimilarityAnalyzer {
 
     public init() {
         let loader = DuplicatePreviewLoader()
-        load = { try await loader.load($0) }
-        if #available(macOS 14, *) { revision = VNGenerateImageFeaturePrintRequestRevision2 }
-        else { revision = VNGenerateImageFeaturePrintRequestRevision1 }
+        if #available(macOS 14, *) {
+            revision = VNGenerateImageFeaturePrintRequestRevision2
+            // Use a consistent analysis scale across camera exports and small copies.
+            // The higher-resolution images shown in the comparison pane load separately.
+            load = { try await loader.loadForImageComparison($0) }
+        } else {
+            revision = VNGenerateImageFeaturePrintRequestRevision1
+            load = { try await loader.load($0) }
+        }
     }
     init(load: @escaping @Sendable (DuplicatePreviewRequest) async throws -> DuplicatePreview) {
         self.load = load
@@ -73,7 +79,7 @@ public actor ImageSimilarityAnalyzer {
             await progress(.init(completed: index + 2, total: total))
         }
         try Task.checkCancellation()
-        ranked.sort { $0.distance == $1.distance ? $0.candidate.path < $1.candidate.path : $0.distance < $1.distance }
+        ranked.sort(by: ImageSimilarityComparison.closestFirst)
         return .init(reference: reference, visionRevision: revision, ranked: ranked, skipped: skipped)
     }
 

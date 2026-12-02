@@ -19,6 +19,18 @@ final class ImageSimilarityTests: XCTestCase {
         XCTAssertEqual(ordered.maximum, 0.45)
     }
 
+    func testPDFOrderingPrioritizesTheWorstPageThenTotalChangeThenPath() throws {
+        func comparison(_ name: String, _ scores: [Float]) throws -> ImageSimilarityComparison {
+            .init(candidate: ImageSimilarityFixture.observed(name), pdfPageDifferences: try XCTUnwrap(PDFPageDifferences(scores)))
+        }
+        let least = try comparison("z", [0.4, 0.4, 0.4])
+        let tiedA = try comparison("b", [0, 0.5, 0])
+        let tiedB = try comparison("c", [0, 0, 0.5])
+        let most = try comparison("a", [0, 0.5, 0.25])
+        XCTAssertEqual([most, tiedB, least, tiedA].sorted(by: ImageSimilarityComparison.closestFirst).map(\.candidate),
+                       [least, tiedA, tiedB, most].map(\.candidate))
+    }
+
     func testRealVisionRanksReencodingAndResizeAheadOfUnrelatedContentWithoutChangingFiles() async throws {
         let root = try ImageSimilarityFixture.directory(); defer { try? FileManager.default.removeItem(at: root) }
         let original = try ImageSimilarityFixture.image()
@@ -42,6 +54,21 @@ final class ImageSimilarityTests: XCTestCase {
         XCTAssertEqual(report.ranked.map(\.distance), report.ranked.map(\.distance).sorted())
         for (url, bytes) in originals { XCTAssertEqual(try Data(contentsOf: url), bytes) }
         print("IMAGE_SIMILARITY revision=\(report.visionRevision) elapsed=\(elapsed) distances=\(distances)")
+    }
+
+    func testComparisonDecodePreservesAspectAndLeavesTheInspectionResolutionAvailable() async throws {
+        let root = try ImageSimilarityFixture.directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("landscape.png")
+        _ = try ImageSimilarityFixture.write(ImageSimilarityFixture.image(), to: file)
+        let request = try ImageSimilarityFixture.request(file)
+        let loader = DuplicatePreviewLoader()
+        let analysis = try await loader.loadForImageComparison(request)
+        let inspection = try await loader.load(request.selectingResolution(.inspection))
+        XCTAssertEqual(analysis.image.width, 224)
+        XCTAssertEqual(analysis.image.height, 168)
+        XCTAssertGreaterThan(inspection.image.width, analysis.image.width)
+        XCTAssertEqual(inspection.detail, "640 × 480")
     }
 
     func testChangedUnsafeAndMultiFrameCandidatesAreExplicitSkips() async throws {

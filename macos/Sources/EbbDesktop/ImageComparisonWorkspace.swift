@@ -74,7 +74,8 @@ struct ImageComparisonWorkspace: View {
                         Text("Compare " + items).font(EbbTheme.heading).lineLimit(1)
                         Spacer(minLength: 8)
                         if let selection {
-                            DuplicateComparisonNavigation(subject: .candidate, position: selection + 1, count: rows.count) {
+                            DuplicateComparisonNavigation(subject: projection.query.isEmpty ? .candidate : .filteredResult,
+                                                          position: selection + 1, count: rows.count) {
                                 choices.stepCandidate(forward: $0, in: projection, result: result)
                             }
                         } else if outsideFilter {

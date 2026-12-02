@@ -10,6 +10,7 @@ struct ImageCandidateList: NSViewRepresentable {
     func makeCoordinator() -> ImageCandidateListCoordinator { .init(choices: choices) }
     func makeNSView(context: Context) -> NSScrollView {
         let table = NativeFileTableView()
+        table.style = .fullWidth
         table.headerView = nil; table.rowHeight = 72; table.intercellSpacing = .zero
         table.backgroundColor = .clear; table.allowsMultipleSelection = false; table.focusRingType = .none
         table.allowsEmptySelection = true
