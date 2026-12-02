@@ -808,7 +808,9 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
-- [x] Build 863 shortens the return to a 5,000-file, name-sorted AppKit table from 48.1 to 21.2 ms and limits Duplicates and Apps status updates to materialized rows. Scrolling materialized at most eight rows. A first unprepared mount still took 61.8 ms. The signed foreground comparison predates the final cell-reuse correction. [File workloads, CPU, memory and limits](qa/native-list-navigation-863.md).
+- [x] Build 864 reduces median Browse folder entry from 193.7 to 137.3 ms across 24 visits per build to a real scan of 1,750 generated projects with cleanup findings. Browse, Cleanup and Apps retain native row checkboxes with less construction work. [Packaged UI, helper CPU, memory and verification](qa/native-browse-navigation-864.md).
+
+- [x] Build 863 shortens the return to a 5,000-file, name-sorted AppKit table from 48.1 to 21.2 ms and limits Duplicates and Apps status updates to materialized rows. Scrolling materialized at most eight rows. A first unprepared mount still took 61.8 ms. A later replay on the final signed executable measured 128.4 ms to return to the correct row from Storage, compared with 136.8 ms on 862. [File workloads, CPU, memory and limits](qa/native-list-navigation-863.md).
 
 - [x] Build 862 restores a selected file without materializing two full histories. With 50,000 other receipts, the median newest restore took 29.5 ms at 20.7 MiB peak RSS. The oldest restore took 137.4 ms at 23.3 MiB. [Paired results and limits](qa/native-restore-history-862.md).
 

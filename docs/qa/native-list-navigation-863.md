@@ -6,12 +6,12 @@ In Duplicates, a choice edit checks the rows AppKit has materialized, including 
 
 ## Foreground Browse journey
 
-Build 862 and an earlier signed 863 candidate opened the same saved scan of 2,000 local files. In three fresh app sessions per build, the probe opened Browse → List, confirmed the largest file, clicked Name, verified the first naturally sorted filename and made four Storage → Browse round trips. It polled the first native accessibility row. The order of the builds alternated across pairs. The probe verified all source-file hashes and modification times and waited for each desktop and owned helper to exit. A later fix retained existing cells when a fresh response carries byte-identical paths and equal file data. The Mac locked before the foreground replay could be repeated on that final executable. The mounted AppKit tests, list timings and signed-process startup measurements below use the final revision. [Per-session measurements and executable identities](../../dist/native/Comparisons/862-863/browse.json).
+Builds 862 and 863 opened the same saved scan of 2,000 local files. In three fresh app sessions per build, the probe opened Browse → List, confirmed the largest file, clicked Name, verified the first naturally sorted filename and made four Storage → Browse round trips. It polled the first native accessibility row. The order of the builds alternated across pairs. The probe verified all source-file hashes and modification times and waited for each desktop and owned helper to exit. The journey was repeated after the final 863 correction to cell reuse. [Earlier candidate](../../dist/native/Comparisons/862-863/browse.json) · [Final packaged executables and individual timings](../../dist/native/Comparisons/862-863/browse-final.json).
 
-| Time until the first correct filename was accessible | 862 | Earlier 863 candidate |
+| Time until the first correct filename was accessible | 862 | Final 863 |
 | --- | ---: | ---: |
-| Name click, median of three sessions | 96.9 ms | 80.6 ms |
-| Return from Storage, median of twelve visits | 129.2 ms | 121.6 ms |
+| Name click, median of three sessions | 93.9 ms | 82.1 ms |
+| Return from Storage, median of twelve visits | 136.8 ms | 128.4 ms |
 
 These observations include accessibility polling, scheduling and page layout. In a separate ScreenCaptureKit run on the earlier signed candidate, the first visible map change occurred 158 and 125 ms after the two Browse actions. Both returns to Storage changed after 90 and 80 ms. The probe verified the destination and the same unobscured window bounds across all four actions. [Window capture and per-frame observations](../../dist/native/Comparisons/862-863/frames.json) · [File-list probe](../../dist/native/Comparisons/862-863/LiveList.swift).
 
