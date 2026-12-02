@@ -224,6 +224,10 @@ def remove_staged_app_data(bundle_ids):
             raise ValueError(f"Unexpected benchmark bundle identifier: {bundle_id}")
     processes = subprocess.check_output(["/bin/ps", "-Aww", "-o", "comm="], text=True).splitlines()
     library = Path.home() / "Library"
+    # AppKit writes restoration data here even when the fixture overrides TMPDIR.
+    system_temp = Path(subprocess.check_output(["/usr/bin/getconf", "DARWIN_USER_TEMP_DIR"], text=True).strip())
+    if not system_temp.is_absolute():
+        raise ValueError("macOS did not return an absolute user temporary directory")
     for bundle_id in bundle_ids:
         suffix = f"/{bundle_id}.app/Contents/MacOS/EbbDesktop"
         if any(path.endswith(suffix) for path in processes):
@@ -233,8 +237,8 @@ def remove_staged_app_data(bundle_ids):
         if not preferences.is_symlink():
             subprocess.run(["/usr/bin/defaults", "delete", bundle_id], capture_output=True, check=False)
             preferences.unlink(missing_ok=True)
-        for folder in ("Caches", "HTTPStorages"):
-            cache = library / folder / bundle_id
+        for cache in (library / "Caches" / bundle_id, library / "HTTPStorages" / bundle_id,
+                      system_temp / (bundle_id + ".savedState")):
             if not cache.is_symlink() and cache.is_dir():
                 shutil.rmtree(cache)
 

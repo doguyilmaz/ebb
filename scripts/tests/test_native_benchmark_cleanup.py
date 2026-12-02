@@ -29,6 +29,13 @@ class BenchmarkCleanupTests(unittest.TestCase):
             outside = home / "unrelated"
             outside.mkdir()
             (outside / "retain").write_text("original")
+            system_temp = home / "system-temp"
+            system_temp.mkdir()
+            for identifier in (ended, running, "com.doguyilmaz.ebb"):
+                state = system_temp / (identifier + ".savedState")
+                state.mkdir()
+                (state / "windows.plist").touch()
+            (system_temp / (linked + ".savedState")).symlink_to(outside)
             for folder in ("Caches", "HTTPStorages", "Preferences"):
                 parent = library / folder
                 parent.mkdir(parents=True)
@@ -42,7 +49,7 @@ class BenchmarkCleanupTests(unittest.TestCase):
                         path.mkdir()
                         (path / "cache").touch()
             live_path = f"/private/tmp/fixture/{running}.app/Contents/MacOS/EbbDesktop\n"
-            with patch.object(Path, "home", return_value=home), patch("subprocess.check_output", return_value=live_path), \
+            with patch.object(Path, "home", return_value=home), patch("subprocess.check_output", side_effect=[live_path, str(system_temp)]), \
                     patch("subprocess.run") as defaults, patch("sys.stderr"):
                 remove_staged_app_data([ended, running, linked])
                 defaults.assert_called_once_with(["/usr/bin/defaults", "delete", ended], capture_output=True, check=False)
@@ -51,3 +58,7 @@ class BenchmarkCleanupTests(unittest.TestCase):
                 self.assertTrue((library / folder / (running + suffix)).exists())
                 self.assertTrue((library / folder / (linked + suffix)).is_symlink())
             self.assertEqual((outside / "retain").read_text(), "original")
+            self.assertFalse((system_temp / (ended + ".savedState")).exists())
+            self.assertTrue((system_temp / (linked + ".savedState")).is_symlink())
+            for identifier in (running, "com.doguyilmaz.ebb"):
+                self.assertTrue((system_temp / (identifier + ".savedState") / "windows.plist").is_file())
