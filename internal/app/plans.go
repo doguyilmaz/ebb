@@ -535,6 +535,7 @@ func (a *App) Undo(opID string) error {
 		return err
 	}
 	a.cleaning = true
+	needsMergedHistory := opID == "" || len(a.restoreReceipts) != 0
 	defer finish()
 	a.mu.Unlock()
 	defer func() { a.mu.Lock(); a.cleaning = false; a.mu.Unlock() }()
@@ -546,7 +547,13 @@ func (a *App) Undo(opID string) error {
 			return err
 		}
 	}
-	ops, err := a.Ops(0)
+	log := a.OpLog()
+	var ops []clean.Op
+	if needsMergedHistory {
+		ops, err = a.Ops(0)
+	} else {
+		err = a.recordInterruptedDeletion(log)
+	}
 	if err != nil {
 		return err
 	}
@@ -567,15 +574,18 @@ func (a *App) Undo(opID string) error {
 			return errors.New("nothing to undo")
 		}
 	}
-	op, restoreErr := clean.Restore(a.Env, a.OpLog(), opID)
+	op, restoreErr := clean.Restore(a.Env, log, opID)
 	if op.ID == "" {
 		return restoreErr
 	}
 	result := api.RestoreResult{Operation: op, ReceiptSaved: op.LogError == ""}
 	if !result.ReceiptSaved {
 		beforeID := ""
+		var appendErr *clean.RestoreReceiptError
 		if len(ops) > 0 {
 			beforeID = ops[0].ID
+		} else if errors.As(restoreErr, &appendErr) {
+			beforeID = appendErr.PreviousID
 		}
 		a.rememberRestore(op, beforeID)
 	}

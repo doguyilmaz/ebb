@@ -808,6 +808,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 862 restores a selected file without materializing two full histories. With 50,000 other receipts, the median newest restore took 29.5 ms at 20.7 MiB peak RSS. The oldest restore took 137.4 ms at 23.3 MiB. [Paired results and limits](qa/native-restore-history-862.md).
+
 - [x] Build 861 verified exact scan results, duplicate review, Trash and byte-for-byte restore across two paired 55,032-file runs. A separate three-launch sample records desktop and helper CPU and physical footprint. [Measurements and remaining limits](qa/native-app-preset-preview-861.md#scan-and-recovery-measurements).
 
 - [x] Build 857 reduces scratch allocation for small live folder reads and retains large batches for wide folders. Seven signed bound-scan pairs verify all 12,032 file entries and equal ranked results. Small-folder median helper CPU moves from 1.74 to 1.22 ms per request. The unfiltered wide medians are similar, and the filtered wide ranges overlap. [Measurements and scope](qa/native-directory-buffers-857.md).

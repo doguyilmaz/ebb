@@ -20,31 +20,25 @@ func Undo(env sys.Env, l *OpLog, opID string) error {
 // Restore returns the completed filesystem operation even if its receipt
 // cannot be appended. A zero operation means no file was put back.
 func Restore(env sys.Env, l *OpLog, opID string) (Op, error) {
-	ops, err := l.List(0)
+	op, headID, err := l.restoreRecord(opID)
 	if err != nil {
 		return Op{}, err
 	}
-	for _, op := range ops {
-		if op.ID != opID {
-			continue
-		}
-		if op.Action != "trash" || op.Result != "done" || op.TrashURL == "" {
-			return Op{}, errors.New("only items moved to the Trash can be put back")
-		}
-		if op.TrashIdentity == "" {
-			return Op{}, errors.New("this older receipt has no file identity; restore the item from the Trash in Finder")
-		}
-		if err := putBack(env, op); err != nil {
-			return Op{}, err
-		}
-		restored := Op{ID: "undo-" + op.ID, PlanID: op.PlanID, Path: op.Path, Action: "undo", Time: env.Now(), Bytes: op.Bytes, Result: "done", AppContext: op.AppContext, DuplicateReview: op.DuplicateReview}
-		if err := l.Append(restored); err != nil {
-			restored.LogError = err.Error()
-			return restored, &RestoreReceiptError{Operation: restored, Cause: err}
-		}
-		return restored, nil
+	if op.Action != "trash" || op.Result != "done" || op.TrashURL == "" {
+		return Op{}, errors.New("only items moved to the Trash can be put back")
 	}
-	return Op{}, fmt.Errorf("no operation %q", opID)
+	if op.TrashIdentity == "" {
+		return Op{}, errors.New("this older receipt has no file identity; restore the item from the Trash in Finder")
+	}
+	if err := putBack(env, op); err != nil {
+		return Op{}, err
+	}
+	restored := Op{ID: "undo-" + op.ID, PlanID: op.PlanID, Path: op.Path, Action: "undo", Time: env.Now(), Bytes: op.Bytes, Result: "done", AppContext: op.AppContext, DuplicateReview: op.DuplicateReview}
+	if err := l.Append(restored); err != nil {
+		restored.LogError = err.Error()
+		return restored, &RestoreReceiptError{Operation: restored, PreviousID: headID, Cause: err}
+	}
+	return restored, nil
 }
 
 func putBack(env sys.Env, op Op) error {

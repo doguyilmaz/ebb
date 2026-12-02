@@ -3,8 +3,9 @@ package clean
 import "fmt"
 
 type RestoreReceiptError struct {
-	Operation Op
-	Cause     error
+	Operation  Op
+	PreviousID string
+	Cause      error
 }
 
 func (e *RestoreReceiptError) Error() string {

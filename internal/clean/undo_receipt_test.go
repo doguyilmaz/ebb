@@ -37,6 +37,9 @@ func TestUndoReportsTheActualRestoreWhenReceiptAppendFails(t *testing.T) {
 		t.Fatalf("trash: %+v %v", result, err)
 	}
 	op := result.Ops[0]
+	if err := ex.Log.Append(Op{ID: "later-refusal", Action: "trash", Result: "refused"}); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.Chmod(ex.Log.path, 0400); err != nil {
 		t.Fatal(err)
 	}
@@ -48,6 +51,10 @@ func TestUndoReportsTheActualRestoreWhenReceiptAppendFails(t *testing.T) {
 	got, readErr := os.ReadFile(path)
 	if readErr != nil || !bytes.Equal(got, want) || exists(op.TrashURL) {
 		t.Fatalf("restore did not preserve exact bytes: %v", readErr)
+	}
+	var receiptErr *RestoreReceiptError
+	if !errors.As(err, &receiptErr) || receiptErr.PreviousID != "later-refusal" {
+		t.Fatalf("unsaved restore lost its position in history: %v", err)
 	}
 	var restored interface{ RestoredOperation() Op }
 	if !errors.As(err, &restored) {
