@@ -10,6 +10,7 @@ final class DuplicatePreviewScrollView: NSScrollView {
     }
     private var lastReportedPosition: DuplicatePreviewPosition?
     private var pendingLinkedPosition: DuplicatePreviewPosition?
+    private weak var bookmark: PhotoInspectionBookmark?
     private var isAdjustingPosition = false
     private var contentID: UUID?
     private var lastViewportSize = NSSize.zero
@@ -43,6 +44,7 @@ final class DuplicatePreviewScrollView: NSScrollView {
         guard previewImage.image !== image || self.contentID != contentID else { return }
         let upgrading = contentID != nil && self.contentID == contentID && previewImage.image != nil
         adjustPosition(notify: false) {
+            if !upgrading && previewImage.image != nil { pendingLinkedPosition = nil }
             self.contentID = contentID
             previewImage.image = image
             // Higher-resolution detail paints into the same logical document.
@@ -88,6 +90,7 @@ final class DuplicatePreviewScrollView: NSScrollView {
     }
 
     func fitPreview() {
+        pendingLinkedPosition = nil
         adjustPosition {
             fitPosition()
         }
@@ -105,6 +108,7 @@ final class DuplicatePreviewScrollView: NSScrollView {
 
     func zoom(by factor: CGFloat, at point: NSPoint? = nil) {
         guard factor.isFinite, factor > 0 else { return }
+        pendingLinkedPosition = nil
         let value = min(maxMagnification, max(fittedMagnification, magnification * factor))
         guard value.isFinite else { return }
         if abs(value - fittedMagnification) < 0.00001 { fitPreview(); return }
@@ -163,10 +167,18 @@ final class DuplicatePreviewScrollView: NSScrollView {
             }
         }
         lastReportedPosition = inspectionPosition
+        bookmark?.position = isFitted ? nil : lastReportedPosition
         if improveDetail && increasesZoom { inspect?() }
     }
 
     func clearPendingLinkedPosition() { pendingLinkedPosition = nil }
+
+    func bindBookmark(_ bookmark: PhotoInspectionBookmark?) {
+        guard self.bookmark !== bookmark else { return }
+        self.bookmark = bookmark
+        pendingLinkedPosition = bookmark?.position
+        if pendingLinkedPosition != nil { needsLayout = true }
+    }
 
     private func adjustPosition(notify: Bool = true, _ update: () -> Void) {
         let wasAdjusting = isAdjustingPosition
@@ -177,10 +189,12 @@ final class DuplicatePreviewScrollView: NSScrollView {
     }
 
     private func reportPosition() {
-        guard !isAdjustingPosition, let inspectionChanged, let position = inspectionPosition,
+        guard !isAdjustingPosition, pendingLinkedPosition == nil, bookmark != nil || inspectionChanged != nil,
+              let position = inspectionPosition,
               position != lastReportedPosition else { return }
         lastReportedPosition = position
-        inspectionChanged(position)
+        bookmark?.position = isFitted ? nil : position
+        inspectionChanged?(position)
     }
 
     private func scrollWithinImage(to origin: NSPoint) {

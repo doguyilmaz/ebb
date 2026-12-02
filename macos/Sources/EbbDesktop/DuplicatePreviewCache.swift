@@ -20,7 +20,15 @@ final class DuplicatePreviewCache {
         let stamp: DuplicateFileStamp
     }
 
-    private var previews: [DuplicatePreviewRequest: (image: NSImage, detail: String, pageCount: Int?, cost: Int)] = [:]
+    private struct Entry {
+        let image: NSImage
+        let detail: String
+        let pageCount: Int?
+        let cost: Int
+        let inspection: PhotoInspectionBookmark?
+    }
+
+    private var previews: [DuplicatePreviewRequest: Entry] = [:]
     private var order: [DuplicatePreviewRequest] = []
     private var scope: ResultScope = .request(nil)
     private let capacity: Int
@@ -36,6 +44,10 @@ final class DuplicatePreviewCache {
         guard accepts(request), let preview = previews[request] else { return nil }
         touch(request)
         return (preview.image, preview.detail, preview.pageCount)
+    }
+
+    func inspection(for request: DuplicatePreviewRequest) -> PhotoInspectionBookmark? {
+        previews[request]?.inspection
     }
 
     func bestRequest(for request: DuplicatePreviewRequest) -> DuplicatePreviewRequest? {
@@ -61,14 +73,17 @@ final class DuplicatePreviewCache {
         guard !overflow, allocated > 0 else { return }
         let cost = max(allocated, bitmap.pixelsWide * bitmap.pixelsHigh * 4)
         guard cost <= byteLimit, accepts(request) else { return }
-        if request.resolution == .thumbnail, previews[request.selectingResolution(.inspection)] != nil { return }
+        let thumbnail = request.selectingResolution(.thumbnail)
+        let detailed = request.selectingResolution(.inspection)
+        if request.resolution == .thumbnail, previews[detailed] != nil { return }
+        let inspection = request.isPDF ? nil : previews[detailed]?.inspection ?? previews[thumbnail]?.inspection ?? PhotoInspectionBookmark()
         // There is never a reason to keep two resolutions of the same page.
-        remove(request.selectingResolution(.thumbnail))
-        remove(request.selectingResolution(.inspection))
+        remove(thumbnail)
+        remove(detailed)
         while (previews.count >= capacity || decodedBytes + cost > byteLimit), let oldest = order.first {
             remove(oldest)
         }
-        previews[request] = (image, detail, pageCount, cost)
+        previews[request] = Entry(image: image, detail: detail, pageCount: pageCount, cost: cost, inspection: inspection)
         decodedBytes += cost
         touch(request)
     }

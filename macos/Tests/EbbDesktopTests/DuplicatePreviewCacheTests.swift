@@ -25,6 +25,28 @@ final class DuplicatePreviewCacheTests: XCTestCase {
         guard case let .ready(reopened, _) = state.phase else { return XCTFail("Explicit reopening should also reuse the existing preview") }
         XCTAssertTrue(reopened === image)
     }
+
+    func testPhotoInspectionFollowsItsVerifiedBitmapAndExpiresWithIt() throws {
+        let cache = DuplicatePreviewCache(capacity: 2), photo = request("photo.png")
+        let image = try image()
+        cache.insert(image, detail: "32 × 32", for: photo)
+        let bookmark = try XCTUnwrap(cache.inspection(for: photo))
+        bookmark.position = .init(zoom: 2.5, center: .init(x: 0.3, y: 0.7))
+        let detail = photo.selectingResolution(.inspection)
+        cache.insert(image, detail: "32 × 32", for: detail)
+        let returning = DuplicatePreviewState(cache: cache, request: photo)
+        XCTAssertTrue(returning.inspectionBookmark === bookmark)
+        let other = request("other.png", inode: 2)
+        cache.insert(image, detail: "32 × 32", for: other)
+        XCTAssertNil(cache.inspection(for: other)?.position)
+        let pdf = request("document.pdf", inode: 3)
+        cache.insert(image, detail: "Page 1 of 2", pageCount: 2, for: pdf)
+        XCTAssertNil(cache.inspection(for: pdf))
+        XCTAssertNil(cache.inspection(for: detail))
+        XCTAssertNil(returning.inspectionBookmark)
+        cache.insert(image, detail: "32 × 32", for: photo)
+        XCTAssertNil(cache.inspection(for: photo)?.position)
+    }
     func testLeastRecentlyUsedPreviewIsEvictedAndClearReleasesImages() throws {
         let cache = DuplicatePreviewCache(capacity: 2), a = request("a.png"), b = request("b.png"), c = request("c.png")
         var retained: NSImage? = try image(); weak var released = retained

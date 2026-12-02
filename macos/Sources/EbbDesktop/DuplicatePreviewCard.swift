@@ -57,7 +57,8 @@ struct DuplicatePreviewCard: View {
                                            contentID: preview.contentID, inspect: {
                                                if !linkedPageStatus.isReading { preview.improveDetail() }
                                            },
-                                           viewportLink: viewportLink, viewportRequest: viewportLink == nil ? nil : request)
+                                           viewportLink: viewportLink, viewportRequest: viewportLink == nil ? nil : request,
+                                           bookmark: preview.inspectionBookmark)
                         .overlay(alignment: .topTrailing) {
                             if case .reading(let page) = linkedPageStatus {
                                 ProgressView().controlSize(.small).padding(5)

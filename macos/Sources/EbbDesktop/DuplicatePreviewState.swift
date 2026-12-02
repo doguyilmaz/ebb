@@ -33,6 +33,10 @@ final class DuplicatePreviewState: ObservableObject {
         pendingRequest?.selectingResolution(.thumbnail) == loadedRequest?.selectingResolution(.thumbnail)
     }
 
+    var inspectionBookmark: PhotoInspectionBookmark? {
+        loadedRequest.flatMap { cache?.inspection(for: $0) }
+    }
+
     func photoDimensions(for request: DuplicatePreviewRequest) -> String? {
         guard !request.isPDF, loadedRequest?.selectingResolution(request.resolution) == request,
               case let .ready(_, dimensions) = phase else { return nil }

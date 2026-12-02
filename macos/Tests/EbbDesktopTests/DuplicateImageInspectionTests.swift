@@ -41,6 +41,34 @@ final class DuplicateImageInspectionTests: XCTestCase {
         }
     }
 
+    func testReopenedPhotoRestoresZoomAndPanAndFitClearsTheBookmark() throws {
+        let photo = try image()
+        let bookmark = PhotoInspectionBookmark()
+        let (first, firstWindow) = mount(photo)
+        first.bindViewport(nil, bookmark: bookmark)
+        first.scroll.zoom(by: 3)
+        first.scroll.pan(by: NSSize(width: 38, height: 19))
+        let position = try XCTUnwrap(bookmark.position)
+        XCTAssertEqual(position.zoom, 3, accuracy: 0.01)
+        XCTAssertNotEqual(position.center, CGPoint(x: 0.5, y: 0.5))
+        DuplicatePreviewCanvas.dismantleNSView(first, coordinator: ())
+        firstWindow.contentView = nil
+
+        let (second, secondWindow) = mount(photo)
+        defer { secondWindow.contentView = nil }
+        var reads = 0
+        second.configure(image: photo, role: "Kept copy", inspect: { reads += 1 })
+        second.bindViewport(nil, bookmark: bookmark)
+        second.layoutSubtreeIfNeeded()
+        let restored = try XCTUnwrap(second.scroll.inspectionPosition)
+        XCTAssertEqual(restored.zoom, position.zoom, accuracy: 0.01)
+        XCTAssertEqual(restored.center.x, position.center.x, accuracy: 0.002)
+        XCTAssertEqual(restored.center.y, position.center.y, accuracy: 0.002)
+        XCTAssertEqual(reads, 0)
+        second.scroll.fitPreview()
+        XCTAssertNil(bookmark.position)
+    }
+
     func testZoomAndPanKeepTheCardFrameAndClampDocumentEdges() throws {
         let (view, window) = mount(try image())
         defer { window.contentView = nil }

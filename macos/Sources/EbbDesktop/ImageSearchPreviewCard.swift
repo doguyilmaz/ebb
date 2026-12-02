@@ -69,7 +69,8 @@ struct ImageSearchPreviewCard: View {
                         else { Label("Disk disconnected", systemImage: "externaldrive.badge.xmark").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary) }
                     case .ready(let image, _):
                         DuplicatePreviewCanvas(image: image, role: role, contentID: preview.contentID, inspect: allowsLiveReads ? { preview.improveDetail() } : nil,
-                            viewportLink: viewportLink, viewportRequest: viewportLink == nil ? nil : request).padding(8)
+                            viewportLink: viewportLink, viewportRequest: viewportLink == nil ? nil : request,
+                            bookmark: preview.inspectionBookmark).padding(8)
                     case let .failed(message, retry):
                         VStack(spacing: 10) {
                             Image(systemName: "photo.badge.exclamationmark").font(.system(size: 26))

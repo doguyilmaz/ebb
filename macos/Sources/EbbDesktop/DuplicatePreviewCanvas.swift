@@ -10,11 +10,12 @@ struct DuplicatePreviewCanvas: NSViewRepresentable {
     var inspect: (() -> Void)? = nil
     var viewportLink: DuplicateImageViewportLink? = nil
     var viewportRequest: DuplicatePreviewRequest? = nil
+    var bookmark: PhotoInspectionBookmark? = nil
 
     func makeNSView(context: Context) -> DuplicateImageInspectionView { DuplicateImageInspectionView() }
     func updateNSView(_ view: DuplicateImageInspectionView, context: Context) {
         view.configure(image: image, role: role, contentID: contentID, inspect: inspect)
-        view.bindViewport(viewportLink, request: viewportRequest)
+        view.bindViewport(viewportLink, request: viewportRequest, bookmark: bookmark)
     }
     static func dismantleNSView(_ view: DuplicateImageInspectionView, coordinator: ()) {
         // SwiftUI may retain a native view for reuse after its card disappears.

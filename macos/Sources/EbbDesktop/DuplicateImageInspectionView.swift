@@ -51,11 +51,16 @@ final class DuplicateImageInspectionView: NSView {
         refreshControls()
     }
 
-    func bindViewport(_ link: DuplicateImageViewportLink?, request: DuplicatePreviewRequest? = nil) {
-        guard viewportLink !== link || viewportRequest != request else { return }
+    func bindViewport(_ link: DuplicateImageViewportLink?, request: DuplicatePreviewRequest? = nil,
+                      bookmark: PhotoInspectionBookmark? = nil) {
+        guard viewportLink !== link || viewportRequest != request else {
+            scroll.bindBookmark(bookmark)
+            return
+        }
         if let viewportRequest { viewportLink?.detach(scroll, for: viewportRequest) }
         viewportLink = link
         viewportRequest = request
+        scroll.bindBookmark(bookmark)
         if let request { link?.attach(scroll, for: request) }
     }
 
