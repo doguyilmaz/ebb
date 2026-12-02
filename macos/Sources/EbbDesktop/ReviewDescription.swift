@@ -35,6 +35,9 @@ struct ReviewDescription {
     var status: String {
         if review.state == "running" { return "Running · wait for the result" }
         if review.state == "approved", review.approvalOnly { return "Approved · waiting for the client" }
-        return "\(review.plan.items.count.formatted()) \(review.plan.items.count == 1 ? "item" : "items") · \(DiskFormat.bytes(review.plan.bytes))"
+        // The planner places every Empty Trash action before other actions.
+        let known = review.plan.items.prefix { $0.action.kind == "empty-trash" }.allSatisfy { PlanItemPresentation(item: $0).reviewedBytes != nil }
+        let size = known ? DiskFormat.bytes(review.plan.bytes) : "Size unavailable"
+        return "\(review.plan.items.count.formatted()) \(review.plan.items.count == 1 ? "item" : "items") · \(size)"
     }
 }

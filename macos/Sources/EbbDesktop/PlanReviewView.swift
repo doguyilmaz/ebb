@@ -77,6 +77,11 @@ struct PlanReviewView: View {
 
     private var result: PlanResult? { execution?.result }
 
+    private var summaryBytes: UInt64? {
+        guard let result else { return actions.sizeIsKnown ? plan.bytes : nil }
+        return result.ops.contains { $0.result == "done" && $0.trashOutcome?.sizeUnestimated == true } ? nil : result.freed
+    }
+
     private var appRemoval: Bool { plan.source == "native-apps" }
     private var appReset: Bool { plan.source == "native-app-reset" }
     private var finderRemoval: PlanItem? {
@@ -251,7 +256,7 @@ struct PlanReviewView: View {
                     .accessibilityHidden(readingDetails)
                 } else {
                     PlanReviewSummary(tallies: resultRows?.tallies ?? actions.tallies,
-                                      bytes: result?.freed ?? plan.bytes, completed: result != nil,
+                                      bytes: summaryBytes, completed: result != nil,
                                       jump: groupsActions && result == nil ? { action in
                                           EbbMotion.disclose(reduceMotion: reduceMotion) { scroll.scrollTo(action, anchor: .top) }
                                       } : nil, jumpDisabled: busy || readingDetails || readingAppLocations || searching,

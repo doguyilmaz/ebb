@@ -525,6 +525,7 @@ export interface PlanItem {
   appContext?: AppReviewContext | null;
   duplicateKeeperPath?: string;
   trashContents?: TrashReviewEntry[] | null;
+  trashSizeScoped?: boolean;
 }
 
 export interface AppReviewLocation {
@@ -883,6 +884,7 @@ export interface TrashOutcomeEntry {
 }
 
 export interface TrashOutcome {
+  sizeUnestimated?: boolean;
   removed: number;
   kept: number;
   incomplete: number;

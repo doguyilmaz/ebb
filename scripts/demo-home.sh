@@ -96,7 +96,7 @@ category = "trash"
 paths = ["~/.Trash"]
 safety = "caution"
 why = "Items in the Trash still use disk space until it is emptied."
-impact = "Everything in the Trash is deleted permanently."
+impact = "Reviewed items are permanently deleted. Protected items stay in Trash."
 min_size = "1MB"
 min_target = "1MB"
 action = { kind = "empty-trash" }

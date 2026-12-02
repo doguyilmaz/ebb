@@ -2,7 +2,7 @@ import SwiftUI
 
 struct PlanReviewSummary: View {
     let tallies: [PlanReviewTally]
-    let bytes: UInt64
+    let bytes: UInt64?
     let completed: Bool
     var jump: ((PlanReviewAction) -> Void)?
     var jumpDisabled = false
@@ -21,6 +21,7 @@ struct PlanReviewSummary: View {
     }
 
     private var sizeTitle: String {
+        if bytes == nil { return "Size unavailable" }
         if trashSize { return completed ? "Trashed item size" : "Size going to Trash" }
         return completed ? "Completed item size" : "Planned item size"
     }
@@ -43,13 +44,13 @@ struct PlanReviewSummary: View {
             }
             WorkspaceDivider(axis: .vertical).frame(height: 36)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(DiskFormat.bytes(bytes)).font(EbbTheme.number)
+                Text(bytes.map { DiskFormat.bytes($0) } ?? "—").font(EbbTheme.number)
                 Text(sizeTitle)
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
             }
             .frame(width: 142, alignment: .trailing)
             .accessibilityElement(children: .combine)
-            .help(trashSize ? "These files still use disk space in Trash." :
+            .help(bytes == nil ? "The reviewed items could not be sized separately from the items staying in Trash." : trashSize ? "These files still use disk space in Trash." :
                   completed ? "Reported sizes for completed actions, including files moved to Trash." :
                   "Estimated size of the files in planned actions.")
         }

@@ -44,7 +44,7 @@ struct PlanReviewFilter: Sendable {
                 indices.append(index)
                 let action = PlanReviewAction(item: item)
                 groups[action, default: []].append(index)
-                groupSizes.add(item.bytes, for: action)
+                groupSizes.add(PlanItemPresentation(item: item).reviewedBytes, for: action)
             case .results(let results):
                 let row = results[index]
                 if row.matches(query) {

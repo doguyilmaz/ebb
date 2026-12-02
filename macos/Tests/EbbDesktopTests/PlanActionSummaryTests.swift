@@ -79,7 +79,7 @@ final class PlanActionSummaryTests: XCTestCase {
         XCTAssertEqual(recoverable.recoveryNote, "Files in Trash still use disk space. Check Removed files for restore options.")
         for (kind, consequence) in [
             ("delete", "1 item will be permanently deleted."),
-            ("empty-trash", "Existing Trash contents are permanently deleted first."),
+            ("empty-trash", "Reviewed Trash items are permanently deleted first."),
             ("command", "Cleanup tools have no Undo in ebb."),
             ("unknown", "Other actions have no Undo in ebb.")
         ] {

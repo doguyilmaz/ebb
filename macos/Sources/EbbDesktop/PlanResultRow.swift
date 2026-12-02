@@ -22,7 +22,7 @@ struct PlanResultRow: View {
         switch (operation.result, operation.action) {
         case ("done", "trash"): "In the Trash"
         case ("done", "delete"): "Deleted"
-        case ("done", "empty-trash"): "Trash emptied"
+        case ("done", "empty-trash"): (operation.trashOutcome?.kept ?? 0) > 0 ? "Reviewed items deleted" : "Trash emptied"
         case ("done", "command"): "Tool completed"
         case ("done", _): "Completed"
         case ("refused", _): "Kept"
@@ -86,7 +86,7 @@ struct PlanResultRow: View {
                         .accessibilityHint(operation.path)
                 }
             }.frame(width: PlanReviewColumns.actionWidth, alignment: .leading)
-            let size = DiskFormat.bytes(operation.bytes)
+            let size = presentation.sizeLabel
             Text(operation.result == "done" ? size : "—")
                 .font(.system(size: 14, weight: .medium)).monospacedDigit()
                 .help(operation.result == "done" ? size : "Reviewed size: \(size)")

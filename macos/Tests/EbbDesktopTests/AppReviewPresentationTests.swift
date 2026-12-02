@@ -677,7 +677,7 @@ final class AppReviewPresentationTests: XCTestCase {
         let fixtures = [
             ("trash", "Move 1 item to Trash", "Files in Trash still use disk space"),
             ("delete", "Permanently delete 1 item", "cannot be restored from Removed files"),
-            ("empty-trash", "Empty Trash", "permanently deletes its existing contents"),
+            ("empty-trash", "Empty Trash", "permanently deletes the items included"),
             ("command", "Run cleanup tools", "cannot undo their changes"),
         ]
         for scheme in [ColorScheme.light, .dark] {
@@ -752,7 +752,7 @@ final class AppReviewPresentationTests: XCTestCase {
                 appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
             defer { window.contentView = nil }
 
-            let existing = "Existing Trash contents are permanently deleted first"
+            let existing = "Reviewed Trash items are permanently deleted first"
             let newlyTrashed = "Newly trashed files are restorable and still use space"
             let buttonText = "Run 2 actions"
             let labels = try RenderedViewText.frames(in: host,
@@ -776,7 +776,7 @@ final class AppReviewPresentationTests: XCTestCase {
             PlanItem(path: "/Fixture/other", safety: "caution", action: .init(kind: "future-action")),
         ]
         let size = CGSize(width: 820, height: 640)
-        let effects = ["Existing Trash contents are permanently deleted first", "1 item will be permanently deleted",
+        let effects = ["Reviewed Trash items are permanently deleted first", "1 item will be permanently deleted",
                        "Newly trashed files are restorable and still use space", "Cleanup tools and other actions have no Undo in ebb"]
         let action = "Run 5 actions"
         for scheme in [ColorScheme.light, .dark] {
@@ -818,13 +818,18 @@ final class AppReviewPresentationTests: XCTestCase {
                     XCTAssertEqual(first.midY, second.midY, accuracy: 3)
                     XCTAssertEqual(third.midY, fourth.midY, accuracy: 3)
                     XCTAssertGreaterThan(abs(first.midY - third.midY), 13)
-                    func paintedLeadingEdge(_ label: CGRect) throws -> CGFloat {
+                    // Vision sometimes groups a leading symbol and its text in the same word box.
+                    // Search the text lane after the 16 pt symbol, using the actual grid columns.
+                    func paintedLeadingEdge(_ label: CGRect, column: CGFloat) throws -> CGFloat {
                         try RenderedViewPixels.inkBounds(in: host,
-                            region: CGRect(x: label.minX - 4, y: label.midY - 8, width: 18, height: 16)).minX
+                            region: CGRect(x: column + 19, y: label.midY - 8, width: 40, height: 16)).minX
                     }
-                    // The first letters have different side bearings. Measure the painted edges, not OCR's word boxes.
-                    XCTAssertEqual(try paintedLeadingEdge(first), try paintedLeadingEdge(third), accuracy: 1)
-                    XCTAssertEqual(try paintedLeadingEdge(second), try paintedLeadingEdge(fourth), accuracy: 1)
+                    let firstColumn: CGFloat = 20
+                    let secondColumn = size.width / 2 + 8
+                    XCTAssertEqual(try paintedLeadingEdge(first, column: firstColumn),
+                                   try paintedLeadingEdge(third, column: firstColumn), accuracy: 1)
+                    XCTAssertEqual(try paintedLeadingEdge(second, column: secondColumn),
+                                   try paintedLeadingEdge(fourth, column: secondColumn), accuracy: 1)
                     XCTAssertLessThan(first.maxX, second.minX - 8)
                     XCTAssertLessThan(third.maxX, fourth.minX - 8)
                     XCTAssertLessThan(fourth.maxX, size.width - 20)
@@ -836,6 +841,34 @@ final class AppReviewPresentationTests: XCTestCase {
                     confirmationY = button.midY
                     listHeight = scroll.frame.height
                 }
+            }
+        }
+    }
+
+    func testProtectedTrashScopeIsVisibleBeforeOpeningDetails() throws {
+        for (scheme, scoped) in [(ColorScheme.light, false), (.dark, true)] {
+            let item = PlanItem(path: "/Volumes/Studio/.Trashes/501", title: "Trash on Studio", bytes: 65_536,
+                                safety: "caution", action: .init(kind: "empty-trash"),
+                                trashContents: [.init(name: "Archive", folder: true, keptReason: "Contains a protected item"),
+                                                .init(name: "Draft")], trashSizeScoped: scoped)
+            let plan = Plan(id: "partial-trash", created: "", expires: "2100-01-01T00:00:00Z", source: "ui",
+                            items: [item], bytes: item.bytes, needsApproval: true)
+            let (host, window) = AppLibraryFixture.mount(
+                PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false).environment(\.colorScheme, scheme),
+                size: CGSize(width: 820, height: 450), appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let labels = ["Delete 1 Trash item", "1 item stays in Trash", "1 to delete", "1 to keep", "Review contents",
+                          scoped ? DiskFormat.bytes(item.bytes) : "Size unavailable"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels + ["Empty Trash"])
+            for label in labels { XCTAssertNotNil(frames[label], label) }
+            XCTAssertNil(frames["Empty Trash"])
+            if !scoped { XCTAssertNil(try RenderedViewText.frames(in: host, labels: [DiskFormat.bytes(item.bytes)])[DiskFormat.bytes(item.bytes)]) }
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                let name = scheme == .dark ? "protected-trash-dark.png" : "protected-trash-light.png"
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(
+                    to: URL(fileURLWithPath: directory).appendingPathComponent(name))
             }
         }
     }

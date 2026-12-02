@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/doguyilmaz/ebb/internal/finding"
@@ -114,11 +115,19 @@ func TestEmptyTrashReviewNamesBranchesAndKeepsReviewedProtection(t *testing.T) {
 		item.TrashContents[1] != (TrashReviewEntry{Name: "Draft.txt"}) || item.Blocked != "" {
 		t.Fatalf("unexpected review scope: %+v", item)
 	}
+	info, err := os.Lstat(removed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantBytes := uint64(info.Sys().(*syscall.Stat_t).Blocks) * 512
+	if !item.TrashSizeScoped || wantBytes != item.Bytes || p.Bytes != item.Bytes || item.Bytes == f.Targets[0].Bytes {
+		t.Fatalf("partial review includes the protected folder: item=%d plan=%d, want %d", item.Bytes, p.Bytes, wantBytes)
+	}
 	p.Approved = true
 	// The protection configuration changed after review. The branch that
 	// appeared as kept in this plan must still stay in the Trash.
 	result, err := executor(env).Execute(context.Background(), p, nil)
-	if err != nil || result.Done != 0 || !exists(kept) || exists(removed) {
+	if err != nil || result.Done != 1 || result.Failed != 0 || result.Freed != wantBytes || result.Ops[0].Bytes != wantBytes || !exists(kept) || exists(removed) {
 		t.Fatalf("execution disagreed with the reviewed scope: %+v, %v", result, err)
 	}
 	outcome := result.Ops[0].TrashOutcome
@@ -134,6 +143,92 @@ func TestEmptyTrashReviewNamesBranchesAndKeepsReviewedProtection(t *testing.T) {
 	p, err = pl.Plan(Request{FindingIDs: []string{f.ID}})
 	if err != nil || len(p.Items[0].TrashContents) != 1 || p.Items[0].Blocked == "" || p.Bytes != 0 {
 		t.Fatalf("fully protected Trash should have no runnable action: %+v, %v", p, err)
+	}
+}
+
+func TestReviewedTrashKeepsStillReportUnexpectedRemainders(t *testing.T) {
+	for _, change := range []string{"new entry", "new protection"} {
+		t.Run(change, func(t *testing.T) {
+			env, home := sandboxEnv(t)
+			path := filepath.Join(home, ".Trash")
+			for _, name := range []string{"Archive", "Discard", "Second"} {
+				mkfile(t, filepath.Join(path, name), 9)
+			}
+			info, err := os.Lstat(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			root, err := os.OpenRoot(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer root.Close()
+			var entries []trashEntry
+			_, err = inspectTrash(context.Background(), root, info, func(e trashEntry) { entries = append(entries, e) })
+			if err != nil {
+				t.Fatal(err)
+			}
+			ex := executor(env)
+			if change == "new entry" {
+				mkfile(t, filepath.Join(path, "Later"), 12)
+			} else {
+				ex.Guard.Protect = []string{"~/.Trash/Second"}
+			}
+			kept := map[string]string{"Archive": "Protected at review"}
+			outcome := newTrashOutcome(Item{Action: finding.Action{Kind: "empty-trash"}, TrashSizeScoped: true, TrashContents: []TrashReviewEntry{{Name: "Archive", KeptReason: "Protected at review"}, {Name: "Discard"}, {Name: "Second"}}})
+			if err := ex.removeReviewedTrashEntries(context.Background(), root, path, path, entries, kept, outcome); err == nil {
+				t.Fatal("unexpected remainder reported as completion")
+			}
+			if !exists(filepath.Join(path, "Archive")) || exists(filepath.Join(path, "Discard")) {
+				t.Fatal("reviewed scope changed")
+			}
+			pending := "Later"
+			if change == "new protection" {
+				pending = "Second"
+			}
+			if !exists(filepath.Join(path, pending)) {
+				t.Fatalf("lost %s", pending)
+			}
+		})
+	}
+}
+
+func TestPartialTrashEstimatesReviewedFoldersAndDoesNotCountSharedLooseFiles(t *testing.T) {
+	env, home := sandboxEnv(t)
+	trash := filepath.Join(home, ".Trash")
+	folder := filepath.Join(trash, "Discard")
+	mkfile(t, filepath.Join(folder, "part"), 12)
+	mkfile(t, filepath.Join(trash, "Keep"), 64)
+	original := filepath.Join(home, "original")
+	mkfile(t, original, 1<<16)
+	if err := os.Link(original, filepath.Join(trash, "copy")); err != nil {
+		t.Fatal(err)
+	}
+	f := findingFor(trash, finding.Caution, finding.Action{Kind: "empty-trash"})
+	pl := planner(env, f)
+	pl.Protect = []string{"~/.Trash/Keep"}
+	request := Request{FindingIDs: []string{f.ID}}
+	p, err := pl.Plan(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Items[0].TrashSizeScoped || p.Bytes != 0 || p.Items[0].Blocked != "" {
+		t.Fatalf("missing folder estimate: %+v", p.Items[0])
+	}
+	pl.Tree = tree.New(home)
+	pl.Tree.Write(func(w *tree.Writer) {
+		root := w.AddDir(0, []byte(".Trash"), 0, 0)
+		id := w.AddDir(root, []byte("Discard"), 0, 0)
+		w.AddFile(id, []byte("part"), tree.KindFile, 4096, 4096, 12, 0, 0)
+		w.AddFile(root, []byte("Keep"), tree.KindFile, 8192, 8192, 64, 0, 0)
+	})
+	pl.Tree.Finish()
+	p, err = pl.Plan(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !p.Items[0].TrashSizeScoped || p.Bytes != 4096 || p.Items[0].Bytes != p.Bytes {
+		t.Fatalf("wrong scope: %+v", p)
 	}
 }
 

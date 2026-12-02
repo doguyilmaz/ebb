@@ -1,4 +1,4 @@
-import type { Plan, PlanResult } from "#/api/types.gen.ts";
+import type { Plan, PlanItem, PlanResult } from "#/api/types.gen.ts";
 import { ApiError } from "#/api/client.ts";
 
 export interface SheetState {
@@ -36,6 +36,12 @@ export function reduce(s: SheetState, a: SheetAction): SheetState {
   }
 }
 
+export function reviewedBytes(item: PlanItem): number | null {
+  if (item.action.kind === "empty-trash" && !item.blocked && !item.trashSizeScoped &&
+      item.trashContents?.some((entry) => entry.keptReason)) return null;
+  return item.bytes;
+}
+
 export function summary(p: Plan) {
   const items = p.items ?? [];
   const runnable = items.filter((i) => !i.blocked && i.action.kind !== "manual");
@@ -44,7 +50,7 @@ export function summary(p: Plan) {
     blocked: items.filter((i) => i.blocked).length,
     manual: items.filter((i) => !i.blocked && i.action.kind === "manual").length,
     trash: runnable.filter((i) => i.action.kind === "trash").length,
-    bytes: p.bytes,
+    bytes: runnable.every((item) => reviewedBytes(item) !== null) ? p.bytes : null,
   };
 }
 

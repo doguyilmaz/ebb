@@ -39,10 +39,14 @@ enum PlanReviewAction: String, CaseIterable, Sendable {
 struct PlanReviewGroupSizes: Sendable {
     private var values: [PlanReviewAction: UInt64] = [:]
 
-    subscript(action: PlanReviewAction) -> UInt64? { values[action] }
+    private var unknown: Set<PlanReviewAction> = []
+    var hasUnknownSize: Bool { !unknown.isEmpty }
 
-    mutating func add(_ bytes: UInt64, for action: PlanReviewAction) {
+    subscript(action: PlanReviewAction) -> UInt64? { unknown.contains(action) ? nil : values[action] }
+
+    mutating func add(_ bytes: UInt64?, for action: PlanReviewAction) {
         guard action == .trash || action == .permanent else { return }
+        guard let bytes else { unknown.insert(action); return }
         let (total, overflow) = values[action, default: 0].addingReportingOverflow(bytes)
         values[action] = overflow ? .max : total
     }

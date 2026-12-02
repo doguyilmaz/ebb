@@ -10,12 +10,13 @@ const (
 // TrashOutcome records top-level results. Counts also cover entries omitted
 // from a large saved history record.
 type TrashOutcome struct {
-	Removed       int                 `json:"removed"`
-	Kept          int                 `json:"kept"`
-	Incomplete    int                 `json:"incomplete"`
-	Unprocessed   int                 `json:"unprocessed"`
-	RemovedWithin int                 `json:"removedWithin,omitempty"`
-	Entries       []TrashOutcomeEntry `json:"entries"`
+	SizeUnestimated bool                `json:"sizeUnestimated,omitempty"`
+	Removed         int                 `json:"removed"`
+	Kept            int                 `json:"kept"`
+	Incomplete      int                 `json:"incomplete"`
+	Unprocessed     int                 `json:"unprocessed"`
+	RemovedWithin   int                 `json:"removedWithin,omitempty"`
+	Entries         []TrashOutcomeEntry `json:"entries"`
 }
 
 type TrashOutcomeEntry struct {
@@ -32,6 +33,9 @@ func newTrashOutcome(item Item) *TrashOutcome {
 	}
 	outcome := &TrashOutcome{Entries: make([]TrashOutcomeEntry, len(item.TrashContents))}
 	for i, branch := range item.TrashContents {
+		if branch.KeptReason != "" && !item.TrashSizeScoped && item.Blocked == "" {
+			outcome.SizeUnestimated = true
+		}
 		outcome.Entries[i] = TrashOutcomeEntry{Name: branch.Name, Folder: branch.Folder, State: trashUnprocessed}
 	}
 	return outcome

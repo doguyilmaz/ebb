@@ -36,6 +36,13 @@ describe("cleanup sheet state", () => {
   test("summary counts what will happen", () => {
     expect(summary(plan())).toEqual({ runnable: 2, blocked: 1, manual: 1, trash: 1, bytes: 3e9 });
   });
+  test("protected Trash branches require a scoped size estimate", () => {
+    const p = plan();
+    const item = { path: "/demo/.Trash", safety: "caution", bytes: p.bytes, action: { kind: "empty-trash" },
+      trashContents: [{ name: "Archive", folder: true, keptReason: "Protected" }, { name: "Draft", folder: false }] };
+    expect(summary({ ...p, items: [item] }).bytes).toBeNull();
+    expect(summary({ ...p, bytes: 0, items: [{ ...item, trashSizeScoped: true, bytes: 0 }] }).bytes).toBe(0);
+  });
   test("progress then result", () => {
     let s = reduce(initial, { type: "planned", plan: plan() });
     s = reduce(s, { type: "run" });

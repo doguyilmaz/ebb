@@ -58,7 +58,7 @@ struct OperationReceiptInspector: View {
                             Spacer(minLength: 4)
                             VStack(alignment: .trailing, spacing: 6) {
                                 Text(receipt.showsReviewedSize ? "Reviewed size" : "Size").foregroundStyle(EbbTheme.muted)
-                                Text(DiskFormat.bytes(receipt.operation.bytes)).monospacedDigit()
+                                Text(receipt.sizeLabel).monospacedDigit()
                             }
                         }.font(EbbTheme.caption)
                         WorkspaceDivider()

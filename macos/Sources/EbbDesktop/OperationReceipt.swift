@@ -39,12 +39,15 @@ struct OperationReceipt: Identifiable, Equatable {
               let path = operation.trashUrl, path.hasPrefix("/") else { return nil }
         return path
     }
+    @MainActor var sizeLabel: String {
+        operation.trashOutcome?.sizeUnestimated == true ? "Not estimated" : DiskFormat.bytes(operation.bytes)
+    }
     var actionTitle: String {
         switch operation.action {
         case "trash": "Moved to Trash"
         case "undo": "Put back"
         case "delete": "Deleted"
-        case "empty-trash": "Emptied the Trash"
+        case "empty-trash": (operation.trashOutcome?.kept ?? 0) > 0 && operation.result == "done" ? "Removed reviewed Trash items" : "Emptied the Trash"
         case "command": "Tool cleanup"
         default: operation.action.capitalized
         }

@@ -76,7 +76,7 @@ final class OperationHistoryCoordinator: NSObject, NSTableViewDataSource, NSTabl
         cell.trailingInset = 16
         cell.value.font = .monospacedDigitSystemFont(ofSize: 14, weight: .regular)
         cell.value.textColor = .secondaryLabelColor; cell.value.alignment = .right
-        let size = DiskFormat.bytes(receipt.operation.bytes)
+        let size = receipt.sizeLabel
         cell.value.stringValue = receipt.operation.result == "done" ? size : "—"
         cell.toolTip = receipt.showsReviewedSize ? "Reviewed size: \(size)" : size
         return cell

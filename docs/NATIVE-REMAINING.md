@@ -810,6 +810,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 874 ties the permanent Trash confirmation, selected byte estimate and receipt to the reviewed branches. A protected folder no longer inflates the estimate or causes a false execution failure. [Signed helper replay and rendered confirmations](qa/native-trash-review-scope-874.md).
+
 - [x] Build 873 skips Columns branches too small to draw while retaining visible geometry at seven window heights. Dense geometry preparation fell from 96 to 22 µs. In five foreground runs per package, upper-folder return time ranges overlapped. Browse entry still took about 141 ms. [Geometry, foreground timing and process resources](qa/native-browse-columns-873.md).
 
 - [x] Build 872 avoids allocating Browse map nodes for siblings outside the display budget. Both signed helpers returned the same map for 12,000 subfolders. Median request time was 0.88 ms, down from 2.17 ms. [Workloads and limits](qa/native-browse-wide-map-872.md).

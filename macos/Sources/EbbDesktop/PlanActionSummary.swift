@@ -53,6 +53,10 @@ struct PlanActionSummary {
     let itemIndices: [PlanReviewAction: [Int]]
     let groupSizes: PlanReviewGroupSizes
     let uniformSafety: String?
+    let sizeIsKnown: Bool
+    private let trashToDelete: Int
+    private let trashToKeep: Int
+    private let hasRecordedTrashScope: Bool
     private let deleteCount: Int
     private let kinds: Set<String>
 
@@ -75,15 +79,32 @@ struct PlanActionSummary {
         var itemIndices: [PlanReviewAction: [Int]] = [:]
         var groupSizes = PlanReviewGroupSizes()
         var deleteCount = 0
+        var trashToDelete = 0, trashToKeep = 0
+        var missingTrashScope = false
         for (index, item) in plan.items.enumerated() {
             let action = PlanReviewAction(item: item)
             itemIndices[action, default: []].append(index)
-            groupSizes.add(item.bytes, for: action)
+            groupSizes.add(PlanItemPresentation(item: item).reviewedBytes, for: action)
+            if item.action.kind == "empty-trash" {
+                if item.blocked != nil {
+                    trashToKeep += item.trashContents.count
+                } else if item.trashContents.isEmpty {
+                    missingTrashScope = true
+                } else {
+                    let kept = item.trashContents.lazy.filter { $0.keptReason != nil }.count
+                    trashToKeep += kept
+                    trashToDelete += item.trashContents.count - kept
+                }
+            }
             if action != .kept {
                 kinds.insert(item.action.kind)
                 if item.action.kind == "delete" { deleteCount += 1 }
             }
         }
+        sizeIsKnown = !groupSizes.hasUnknownSize
+        self.trashToDelete = trashToDelete
+        self.trashToKeep = trashToKeep
+        hasRecordedTrashScope = !missingTrashScope && trashToDelete > 0
         self.itemIndices = itemIndices
         self.groupSizes = groupSizes
         self.kinds = kinds
@@ -105,7 +126,8 @@ struct PlanActionSummary {
         switch kinds {
         case ["trash"]: return "Move \(items) to Trash"
         case ["delete"]: return "Permanently delete \(items)"
-        case ["empty-trash"]: return "Empty Trash"
+        case ["empty-trash"]:
+            return hasRecordedTrashScope ? "Delete \(trashToDelete.formatted()) Trash \(trashToDelete == 1 ? "item" : "items")" : "Empty Trash"
         case ["command"]: return "Run cleanup tools"
         case []: return "No actions to run"
         default: return "Run \(runnableCount.formatted()) \(runnableCount == 1 ? "action" : "actions")"
@@ -119,7 +141,10 @@ struct PlanActionSummary {
         case ["delete"]:
             return "These items will be permanently deleted and cannot be restored from Removed files."
         case ["empty-trash"]:
-            return "Emptying Trash permanently deletes its existing contents."
+            if hasRecordedTrashScope && trashToKeep > 0 {
+                return "\(trashToKeep.formatted()) \(trashToKeep == 1 ? "item stays" : "items stay") in Trash. Deletion is permanent."
+            }
+            return "Emptying Trash permanently deletes the items included in this review."
         case ["command"]:
             return "Cleanup tools change files. Ebb cannot undo their changes."
         case []:
@@ -133,7 +158,7 @@ struct PlanActionSummary {
         guard kinds.count > 1 else { return [] }
         var effects: [RecoveryEffect] = []
         if kinds.contains("empty-trash") {
-            let message = kinds.contains("trash") ? "Existing Trash contents are permanently deleted first." : "Emptying Trash is permanent."
+            let message = kinds.contains("trash") ? "Reviewed Trash items are permanently deleted first." : "Reviewed Trash items are permanently deleted."
             effects.append(.init(message: message, symbol: "trash"))
         }
         if deleteCount > 0 {
@@ -178,6 +203,9 @@ struct PlanActionSummary {
             let hasLocation = result.ops.contains { OperationReceipt(operation: $0, restored: false).trashLocation != nil }
             return hasLocation ? "Files in Trash still use disk space. Use Show in Trash to find an item in Finder." :
                 "Files in Trash still use disk space. The recorded Trash locations are unavailable."
+        }
+        if result.ops.contains(where: { $0.result == "done" && ($0.trashOutcome?.kept ?? 0) > 0 }) {
+            return "Reviewed Trash items were deleted. Protected items stayed in Trash."
         }
         if result.done == 0 { return "No changes were completed." }
         return "Completed actions are listed above. Permanent actions cannot be undone in ebb."

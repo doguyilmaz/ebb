@@ -41,6 +41,7 @@ type Item struct {
 	AppContext                 *AppReviewContext  `json:"appContext,omitempty"`
 	DuplicateKeeperPath        string             `json:"duplicateKeeperPath,omitempty"` // Presentation derived from private proof.
 	TrashContents              []TrashReviewEntry `json:"trashContents,omitempty"`
+	TrashSizeScoped            bool               `json:"trashSizeScoped,omitempty"`
 	duplicate                  *duplicateProof
 	folderDuplicate            *dupes.FolderSelection
 	fileVersion                *dupes.FileStamp
@@ -550,6 +551,12 @@ func (p *Planner) check(ctx context.Context, it *Item, snapshot *appProcessSnaps
 		it.TrashContents = contents
 		if len(review.kept) == len(contents) {
 			it.Blocked = "All checked items in this Trash will stay in place."
+			it.Bytes = 0
+		} else if len(review.kept) > 0 {
+			it.Bytes, it.TrashSizeScoped = p.reviewedTrashSize(ctx, real, fi, contents)
+			if !it.TrashSizeScoped {
+				it.Warnings = append(it.Warnings, "The size of the items selected for permanent deletion could not be estimated.")
+			}
 		}
 		notice := "1 existing Trash item was checked, including its contents if it is a folder."
 		if review.topLevel != 1 {

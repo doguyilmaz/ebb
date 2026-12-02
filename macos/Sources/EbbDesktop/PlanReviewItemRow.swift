@@ -48,12 +48,12 @@ struct PlanReviewItemRow<Details: View>: View {
                     .font(EbbTheme.caption.weight(.semibold))
                     .foregroundStyle(!unprocessed && item.blocked == nil && ["delete", "empty-trash"].contains(item.action.kind) ? EbbTheme.orange : EbbTheme.ink)
                     .lineLimit(2)
-                if showsEffect, !unprocessed {
+                if (showsEffect || !item.trashContents.isEmpty), !unprocessed {
                     Text(presentation.actionEffect).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                 }
                 if showsSafety { EbbBadge(text: item.safety) }
             }.frame(width: PlanReviewColumns.actionWidth, alignment: .leading)
-            Text(DiskFormat.bytes(item.bytes)).font(.system(size: 14, weight: .medium)).monospacedDigit()
+            Text(presentation.reviewedBytes.map { DiskFormat.bytes($0) } ?? "Not estimated").font(.system(size: 14, weight: .medium)).monospacedDigit()
                 .frame(width: PlanReviewColumns.sizeWidth, alignment: .trailing)
         }.padding(.vertical, 14)
             .overlay(alignment: .bottom) { Rectangle().fill(EbbTheme.line).frame(height: 0.5) }

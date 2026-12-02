@@ -20,13 +20,19 @@ struct PlanItemPresentation {
         return parent.abbreviatingWithTildeInPath
     }
 
+    var reviewedBytes: UInt64? {
+        if item.action.kind == "empty-trash", item.blocked == nil, !item.trashSizeScoped,
+           item.trashContents.contains(where: { $0.keptReason != nil }) { return nil }
+        return item.bytes
+    }
+
     var actionTitle: String {
         if item.blocked != nil { return "Kept" }
         switch item.action.kind {
         case "trash": return "Move to Trash"
         case "delete": return "Delete permanently"
         case "command": return "Run cleanup tool"
-        case "empty-trash": return "Empty Trash permanently"
+        case "empty-trash": return item.trashContents.isEmpty ? "Empty Trash permanently" : "Delete reviewed items"
         case "manual": return "Manual action"
         default: return "Other action"
         }
@@ -37,7 +43,10 @@ struct PlanItemPresentation {
         switch item.action.kind {
         case "trash": return item.action.unload ? "Undo restores the file" : "Restore from Trash"
         case "delete", "command": return "No Undo in ebb"
-        case "empty-trash": return "Existing contents · No Undo"
+        case "empty-trash":
+            guard !item.trashContents.isEmpty else { return "Permanent · No Undo" }
+            let kept = item.trashContents.lazy.filter { $0.keptReason != nil }.count
+            return "\((item.trashContents.count - kept).formatted()) to delete · \(kept.formatted()) to keep"
         case "manual": return "Left in place"
         default: return "Check the details"
         }

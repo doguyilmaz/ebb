@@ -5,7 +5,7 @@ import { ago, bytes } from "#/lib/format.ts";
 import { PageHead } from "#/ui/PageHead.tsx";
 import { Loading, Problem } from "#/ui/states.tsx";
 
-const verbs: Record<string, string> = { delete: "Deleted", trash: "Moved to Trash", command: "Ran the tool's cleanup", "empty-trash": "Emptied the Trash", undo: "Put back" };
+const verbs: Record<string, string> = { delete: "Deleted", trash: "Moved to Trash", command: "Ran the tool's cleanup", "empty-trash": "Deleted reviewed Trash items", undo: "Put back" };
 
 export default function Activity() {
   const ops = useOps();
@@ -25,7 +25,7 @@ export default function Activity() {
           <li key={op.id}>
             <span className="faint">{ago(op.time)}</span>
             <span className={op.result === "done" ? "" : "error"}>{op.result === "done" ? verbs[op.action] ?? op.action : `${op.result}: ${op.error ?? ""}`}{op.logError && <small className="faint" title={op.logError}> · history not saved</small>}</span>
-            <span className="num">{bytes(op.bytes)}</span>
+            <span className="num">{op.trashOutcome?.sizeUnestimated ? "Not estimated" : bytes(op.bytes)}</span>
             <span className="mono ellipsis" title={op.retainedPath ? `${op.path}\nRecorded remainder location ${op.retainedPath}` : op.path}>
               {op.path}{op.retainedPath && <><br />Remainder at {op.retainedPath}</>}
             </span>

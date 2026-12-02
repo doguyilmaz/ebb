@@ -192,9 +192,6 @@ func (e *Executor) removeReviewedTrashEntries(ctx context.Context, root *os.Root
 		branch := entries[start:end]
 		start = end
 		if reason := kept[branch[0].name]; reason != "" {
-			if firstError == nil {
-				firstError = fmt.Errorf("kept %q as reviewed: %s", branch[0].name, reason)
-			}
 			outcome.set(index, trashKept, reason, 0)
 			continue
 		}
@@ -228,12 +225,29 @@ func (e *Executor) removeReviewedTrashEntries(ctx context.Context, root *os.Root
 		return err
 	}
 	defer folder.Close()
-	if _, err := folder.Readdirnames(1); errors.Is(err, io.EOF) {
-		return nil
-	} else if err != nil {
-		return err
+	remaining := 0
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		names, err := folder.Readdirnames(128)
+		for _, name := range names {
+			if _, expected := kept[name]; !expected {
+				return errors.New("new items are still in Trash")
+			}
+			remaining++
+		}
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return err
+		}
 	}
-	return errors.New("new items are still in Trash")
+	if remaining != len(kept) {
+		return errors.New("the items staying in Trash changed during cleanup")
+	}
+	return nil
 }
 
 func checkTrashBranchProtection(branch []trashEntry, check func(string) error) error {
