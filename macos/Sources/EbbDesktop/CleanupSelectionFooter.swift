@@ -5,21 +5,21 @@ struct CleanupSelectionFooter: View {
     @ObservedObject var store: EbbStore
     let selected: [FindingView]
     let scope: CleanupReviewScope
-    let visibleIDs: Set<String>
+    let visibleIDs: Set<String>?
     let showsSelection: Bool
     let availability: CleanupReviewAvailability
     let hasRecordedSuggestions: Bool
     let toggleSelectionView: () -> Void
 
     var body: some View {
-        let hidden = selected.filter { !visibleIDs.contains($0.id) }.count
+        let hidden = visibleIDs.map { visible in selected.lazy.filter { !visible.contains($0.id) }.count }
         let cleanupOnly = !store.selectedPaths.isEmpty && !selected.isEmpty
         let reviewTitle = cleanupOnly ? "Review \(selected.count.formatted()) cleanup \(selected.count == 1 ? "item" : "items")…" :
-            hidden > 0 && selected.count > 1 ? "Review all \(selected.count.formatted())…" : "Review selected…"
+            (hidden ?? selected.count) > 0 && selected.count > 1 ? "Review all \(selected.count.formatted())…" : "Review selected…"
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 10) {
-                    Text(selected.isEmpty ? "Nothing selected" : "\(selected.count) selected · \(DiskFormat.bytes(selected.reduce(0) { $0 + $1.reviewBytes }))")
+                    Text(selected.isEmpty ? "Nothing selected" : "\(selected.count) selected · \(DiskFormat.bytes(selected.reduce(UInt64.zero) { $0.addingBytes($1.reviewBytes) }))")
                         .font(.system(size: 14, weight: .semibold)).monospacedDigit().lineLimit(1)
                     if !store.selectedFindings.isEmpty {
                         Button("Clear") { store.selectedFindings.removeAll() }
@@ -29,7 +29,8 @@ struct CleanupSelectionFooter: View {
                 }
                 HStack(spacing: 8) {
                     if showsSelection || !selected.isEmpty {
-                        if hidden > 0 { Text("\(hidden) outside filter").foregroundStyle(EbbTheme.muted) }
+                        if hidden == nil { Text("Matching paths…").foregroundStyle(EbbTheme.muted) }
+                        if let hidden, hidden > 0 { Text("\(hidden) outside filter").foregroundStyle(EbbTheme.muted) }
                         Button(showsSelection ? "Back to filters" : "Show selected", action: toggleSelectionView)
                             .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).fixedSize()
                     } else {

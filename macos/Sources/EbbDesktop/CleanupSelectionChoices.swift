@@ -11,6 +11,10 @@ struct CleanupSelectionChoices {
         var symbol: String { self == .shown ? "line.3.horizontal.decrease" : "app.dashed" }
     }
 
+    enum Action {
+        case add(Preset), uncheckOutside, clear
+    }
+
     struct Choice {
         let additions: Set<String>?
         var outside = 0
@@ -28,12 +32,14 @@ struct CleanupSelectionChoices {
     }
 
     let checkedCount: Int
+    let checkedOutside: Set<String>?
     private let shown: Choice
     private let appGenerated: Choice
 
     init(shown: [FindingView], findings: [FindingView], checked: Set<String>, isFindingLocations: Bool) {
         checkedCount = checked.count
         let visibleIDs = isFindingLocations ? nil : Set(shown.map(\.id))
+        checkedOutside = visibleIDs.map { checked.subtracting($0) }
         self.shown = isFindingLocations ? Choice(additions: nil) :
             Self.summarize(shown, checked: checked, visibleIDs: nil)
         appGenerated = Self.summarize(findings.lazy.filter { $0.safety == "regenerable" },

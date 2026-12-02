@@ -82,6 +82,10 @@ struct CleanupWorkspaceLayoutTests {
             state.filter = "/scan/Studio [A]/"
             let query = try #require(store.cleanupReviewScope.locationQuery)
             let request = CleanupPathSearchRequest(readID: state.read.id, query: query, findings: store.findings)
+            host.layoutSubtreeIfNeeded()
+            let pending = try RenderedViewText.frames(in: host, labels: ["Matching paths", "outside filter", "Show selected"])
+            #expect(pending["Matching paths"] != nil && pending["Show selected"] != nil)
+            #expect(pending["outside filter"] == nil && table.enclosingScrollView?.frame == tableFrame)
             await state.searchLocations(request)
             host.layoutSubtreeIfNeeded()
             #expect(table.numberOfRows == 2 && table.enclosingScrollView?.frame == tableFrame)

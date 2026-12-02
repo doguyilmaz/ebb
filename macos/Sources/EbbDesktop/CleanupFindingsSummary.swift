@@ -194,16 +194,11 @@ struct CleanupFindingsSummary: View {
                 let kind = CleanupFindingOutcome(finding: finding)
                 if kind.isReviewable {
                     keptWithinReview += finding.keptLocations
-                    reviewBytes = addingSize(finding.reviewBytes, to: reviewBytes)
-                    bytesByAction[kind] = addingSize(finding.reviewBytes, to: bytesByAction[kind, default: 0])
+                    reviewBytes = reviewBytes.addingBytes(finding.reviewBytes)
+                    bytesByAction[kind] = bytesByAction[kind, default: 0].addingBytes(finding.reviewBytes)
                 }
                 values[kind, default: 0] += 1
             }
-        }
-
-        private func addingSize(_ bytes: UInt64, to total: UInt64) -> UInt64 {
-            let (sum, overflow) = total.addingReportingOverflow(bytes)
-            return overflow ? .max : sum
         }
     }
 }

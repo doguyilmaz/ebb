@@ -19,6 +19,13 @@ final class CleanupGroupTests: XCTestCase {
         XCTAssertEqual(group.selection(in: selected), .none)
     }
 
+    func testOversizedRecordedAndReviewTotalsSaturate() throws {
+        let findings = [finding("huge", bytes: .max - 1), finding("another", bytes: 2)]
+        let group = try XCTUnwrap(CleanupGroup.grouped(findings).first)
+        XCTAssertEqual(group.bytes, .max)
+        XCTAssertEqual(CleanupOutlineNode(group: group).reviewBytes, .max)
+    }
+
     func testNonActionableGroupDoesNotChangeSelection() {
         let group = CleanupGroup(category: "app-cache", findings: [finding("manual", manual: true), finding("ignored", ignored: true)])
         var selected: Set<String> = ["unrelated"]

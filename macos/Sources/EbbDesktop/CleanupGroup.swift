@@ -1,10 +1,24 @@
 import EbbCore
 
+extension UInt64 {
+    func addingBytes(_ bytes: UInt64) -> UInt64 {
+        let (sum, overflow) = addingReportingOverflow(bytes)
+        return overflow ? .max : sum
+    }
+}
+
 struct CleanupGroup: Identifiable {
     let category: String
     let findings: [FindingView]
     var id: String { category }
-    var bytes: UInt64 { findings.reduce(0) { $0 + $1.bytes } }
+    let bytes: UInt64
+
+    init(category: String, findings: [FindingView]) {
+        self.category = category
+        self.findings = findings
+        bytes = findings.reduce(0) { $0.addingBytes($1.bytes) }
+    }
+
     var eligibleIDs: Set<String> { Set(findings.filter(\.canReview).map(\.id)) }
 
     static func grouped(_ findings: [FindingView]) -> [CleanupGroup] {

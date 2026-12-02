@@ -110,6 +110,7 @@ final class FindingsState: ObservableObject {
 
     func visible(_ findings: [FindingView], category: String?, locationMatches: Set<String>? = nil) -> [FindingView] {
         let term = filter.trimmingCharacters(in: .whitespacesAndNewlines)
+        if safety == "all", category == nil, term.isEmpty, locationMatches == nil { return findings }
         return findings.filter { finding in
             finding.matchesCleanupSafety(safety) &&
             EbbCategory.matches(finding.category, filter: category) &&

@@ -141,9 +141,11 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
         button.isEnabled = !node.eligibleIDs.isEmpty && interactive
         button.state = selected.isEmpty ? .off : selected == node.eligibleIDs ? .on : .mixed
         button.setAccessibilityLabel("Select \(node.title) for review")
-        button.setAccessibilityHelp(node.eligibleIDs.isEmpty ? "This row contains items kept out of cleanup or guidance." :
-            interactive ? nil : sourceUnavailable ? "Live review is paused until the scan location is available." :
-                "Load the current cleanup list before changing selections.")
+        let help = node.eligibleIDs.isEmpty ? "This row contains items kept out of cleanup or guidance." :
+            interactive ? (reviewScope.locationQuery == nil ? nil : "Checks the whole item, including its other reviewable locations.") : sourceUnavailable ? "Live review is paused until the scan location is available." :
+                "Load the current cleanup list before changing selections."
+        button.setAccessibilityHelp(help)
+        button.toolTip = help
     }
     private func refreshChecks() {
         guard let table else { return }

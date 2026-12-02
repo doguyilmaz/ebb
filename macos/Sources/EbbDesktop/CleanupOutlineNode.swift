@@ -52,7 +52,7 @@ final class CleanupOutlineNode {
         switch content { case .category(let group): group.bytes; case .finding(let finding): finding.bytes }
     }
     var reviewBytes: UInt64 {
-        switch content { case .category(let group): group.findings.reduce(0) { $0 + $1.reviewBytes }; case .finding(let finding): finding.reviewBytes }
+        switch content { case .category(let group): group.findings.reduce(0) { $0.addingBytes($1.reviewBytes) }; case .finding(let finding): finding.reviewBytes }
     }
     var isKept: Bool {
         switch content { case .category(let group): group.findings.allSatisfy(\.isKept); case .finding(let finding): finding.isKept }

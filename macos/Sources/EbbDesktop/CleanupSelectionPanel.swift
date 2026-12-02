@@ -5,7 +5,8 @@ struct CleanupSelectionPanel: View {
     let availability: CleanupReviewAvailability
     @Binding var showsIgnored: Bool
     @ObservedObject var input: WindowKeyboardInput.State
-    let choose: (CleanupSelectionChoices.Preset?) -> Void
+    let matchesPaths: Bool
+    let choose: (CleanupSelectionChoices.Action) -> Void
     @FocusState private var focusedPreset: CleanupSelectionChoices.Preset?
 
     static let width: CGFloat = 378
@@ -14,7 +15,7 @@ struct CleanupSelectionPanel: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Check items for review").font(EbbTheme.title).accessibilityAddTraits(.isHeader)
-                Text("Adds to your selection. Review the exact changes before confirming.")
+                Text("Review the exact changes before confirming.")
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }.padding(.horizontal, 8)
@@ -31,13 +32,19 @@ struct CleanupSelectionPanel: View {
             }
 
             WorkspaceDivider().padding(.horizontal, 8)
+            if let outside = choices.checkedOutside, !outside.isEmpty, outside.count < choices.checkedCount {
+                Button("Uncheck \(outside.count.formatted()) outside this view") { choose(.uncheckOutside) }
+                    .buttonStyle(EbbButtonStyle(tone: .quiet))
+                    .accessibilityIdentifier("cleanup.selection.uncheck-outside")
+                    .padding(.horizontal, 8)
+            }
             HStack(spacing: 12) {
                 Toggle("Show ignored", isOn: $showsIgnored).toggleStyle(.checkbox)
                     .font(EbbTheme.caption)
                     .accessibilityHint("Show suggestions you’ve ignored. They remain outside the selection.")
                 Spacer(minLength: 4)
                 if choices.checkedCount > 0 {
-                    Button("Clear \(choices.checkedCount.formatted()) checked") { choose(nil) }
+                    Button("Clear \(choices.checkedCount.formatted()) checked") { choose(.clear) }
                         .buttonStyle(EbbButtonStyle(tone: .quiet))
                         .help("Clear the checked cleanup items across all filters.")
                         .accessibilityIdentifier("cleanup.selection.clear")
@@ -54,7 +61,7 @@ struct CleanupSelectionPanel: View {
         let count = choice.additions?.count ?? 0
         let context = description(preset, choice: choice)
         let amount = count == 0 ? nil : "+\(count.formatted())"
-        return Button { choose(preset) } label: {
+        return Button { choose(.add(preset)) } label: {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: preset.symbol).font(.system(size: 15, weight: .medium))
                     .foregroundStyle(EbbTheme.tide).frame(width: 22, height: 18).accessibilityHidden(true)
@@ -89,7 +96,9 @@ struct CleanupSelectionPanel: View {
         guard !additions.isEmpty else {
             return preset == .shown ? "No more reviewable items in this view." : "No more reviewable app-generated items."
         }
-        if preset == .shown { return "Only items in this view" }
+        if preset == .shown {
+            return matchesPaths ? "Includes all reviewable locations of each matching item." : "Only items in this view"
+        }
         return choice.outside > 0 ? "\(choice.outside.formatted()) outside current filters" : "Across all filters"
     }
 }

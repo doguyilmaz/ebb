@@ -22,6 +22,7 @@ final class CleanupSelectionPanelTests: XCTestCase {
         let checked: Set<String> = [mixed.id, "installers"]
         let choices = CleanupSelectionChoices(shown: shown, findings: all, checked: checked, isFindingLocations: false)
         XCTAssertEqual(choices.checkedCount, 2)
+        XCTAssertEqual(choices.checkedOutside, ["installers"])
         XCTAssertEqual(choices[.shown].additions, [permanent.id, personal.id])
         XCTAssertEqual(choices[.shown].permanent, 1)
         XCTAssertEqual(choices[.appGenerated].additions, ["cache-previews", permanent.id, tool.id, other.id])
@@ -31,18 +32,19 @@ final class CleanupSelectionPanelTests: XCTestCase {
         XCTAssertEqual(choices[.appGenerated].other, 1)
 
         let searching = CleanupSelectionChoices(shown: [], findings: all, checked: checked, isFindingLocations: true)
+        XCTAssertNil(searching.checkedOutside)
         XCTAssertNil(searching[.shown].additions)
         XCTAssertEqual(searching[.appGenerated].additions, choices[.appGenerated].additions)
         XCTAssertEqual(searching[.appGenerated].outside, 0)
     }
 
     func testPanelShowsBothScopesAndTheirEffectsInBothAppearances() throws {
-        let shown = [finding("permanent", action: "delete")]
+        let shown = [finding("permanent", action: "delete"), finding("checked", action: "trash")]
         let all = shown + [finding("tool", action: "command"), finding("trash", action: "trash")]
-        let choices = CleanupSelectionChoices(shown: shown, findings: all, checked: ["earlier"], isFindingLocations: false)
+        let choices = CleanupSelectionChoices(shown: shown, findings: all, checked: ["earlier", "checked"], isFindingLocations: false)
         for appearance in [NSAppearance.Name.aqua, .darkAqua] {
             let host = NSHostingView(rootView: CleanupSelectionPanel(
-                choices: choices, availability: .available, showsIgnored: .constant(false), input: .init(),
+                choices: choices, availability: .available, showsIgnored: .constant(false), input: .init(), matchesPaths: true,
                 choose: { _ in XCTFail("Drawing must not check items") }))
             let window = NSWindow(contentRect: CGRect(origin: .zero, size: host.fittingSize), styleMask: [.borderless],
                                   backing: .buffered, defer: false)
@@ -51,13 +53,13 @@ final class CleanupSelectionPanelTests: XCTestCase {
             defer { window.contentView = nil }
             host.layoutSubtreeIfNeeded()
             let labels = ["Check items for review", "Items shown", "All app-generated items", "2 outside current filters",
-                          "cleanup tool", "permanent deletion", "Show ignored", "Clear 1 checked"]
+                          "cleanup tool", "permanent deletion", "Show ignored", "Uncheck 1 outside this view", "all reviewable locations", "Clear 2 checked"]
             let frames = try RenderedViewText.frames(in: host, labels: labels, retryMissing: true)
             for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label)), label) }
             let shownTitle = try XCTUnwrap(frames["Items shown"])
             let globalTitle = try XCTUnwrap(frames["All app-generated items"])
             let count = try XCTUnwrap(frames["2 outside current filters"])
-            let footer = try XCTUnwrap(frames["Clear 1 checked"])
+            let footer = try XCTUnwrap(frames["Clear 2 checked"])
             XCTAssertGreaterThan(abs(shownTitle.midY - globalTitle.midY), 50)
             XCTAssertGreaterThan(abs(count.midY - footer.midY), 24)
             if let directory = ProcessInfo.processInfo.environment["EBB_CLEANUP_SELECTION_RENDER_DIR"] {

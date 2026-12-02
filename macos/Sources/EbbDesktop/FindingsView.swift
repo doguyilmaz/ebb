@@ -55,7 +55,7 @@ struct FindingsView: View {
                                 Text("Matching items").font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
                             } else {
                                 Text(listed.isEmpty && (!store.cleanupFindingsAreCurrent || state.read.error != nil) ? "—" :
-                                    DiskFormat.bytes(listed.reduce(0) { $0 + $1.bytes })).font(EbbTheme.number)
+                                    DiskFormat.bytes(groups.reduce(UInt64.zero) { $0.addingBytes($1.bytes) })).font(EbbTheme.number)
                                 Text("Recorded size shown").font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
                             }
                         }.fixedSize().accessibilityElement(children: .combine)
@@ -94,7 +94,7 @@ struct FindingsView: View {
                         }
                     }
                     WorkspaceDivider()
-                    CleanupSelectionFooter(store: store, selected: selected, scope: scope, visibleIDs: Set(listed.map(\.id)),
+                    CleanupSelectionFooter(store: store, selected: selected, scope: scope, visibleIDs: findingLocations ? nil : (selected.isEmpty ? [] : Set(listed.lazy.map(\.id))),
                         showsSelection: state.showsSelection, availability: availability, hasRecordedSuggestions: !all.isEmpty,
                         toggleSelectionView: { state.showsSelection.toggle() })
                 }.frame(width: 420)
@@ -201,14 +201,18 @@ struct FindingsView: View {
                 let choices = CleanupSelectionChoices(shown: listed, findings: store.findings, checked: checked,
                                                       isFindingLocations: findingLocations)
                 CleanupSelectionPanel(choices: choices, availability: CleanupReviewAvailability(store: store),
-                                      showsIgnored: $state.showIgnored, input: selectionInput) { choice in
+                                      showsIgnored: $state.showIgnored, input: selectionInput, matchesPaths: scope.locationQuery != nil) { choice in
                     guard showsSelectionOptions, store.section == .findings, store.workspaceVisit == visit,
                           store.client === client, store.selectedFindings == checked else { return }
-                    if let choice {
+                    switch choice {
+                    case .add(let preset):
                         guard store.cleanupReviewScope == scope, CleanupReviewAvailability(store: store) == .available,
-                              let additions = choices[choice].additions, !additions.isEmpty else { return }
+                              let additions = choices[preset].additions, !additions.isEmpty else { return }
                         store.selectedFindings.formUnion(additions)
-                    } else {
+                    case .uncheckOutside:
+                        guard store.cleanupReviewScope == scope, let outside = choices.checkedOutside else { return }
+                        store.selectedFindings.subtract(outside)
+                    case .clear:
                         store.selectedFindings.removeAll()
                     }
                     showsSelectionOptions = false
