@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct InstalledAppsView: View {
-    @ObservedObject var store: EbbStore
+    let store: EbbStore
     @ObservedObject private var state: InstalledAppsState
     @ObservedObject private var updates: AppUpdatesState
     @ObservedObject private var removed: RemovedAppsState
@@ -32,13 +32,12 @@ struct InstalledAppsView: View {
                         .allowsHitTesting(state.page == .library).disabled(state.page != .library)
                         .accessibilityElement(children: .contain).accessibilityHidden(state.page != .library)
                 }
-                if state.page == .updates { AppUpdatesView(store: store).transition(.opacity) }
-                if state.page == .leftovers { RemovedAppsView(store: store).transition(.opacity) }
+                if state.page == .updates { AppUpdatesView(store: store) }
+                if state.page == .leftovers { RemovedAppsView(store: store) }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .modifier(StorageWorkspacePanel())
                 .padding(.horizontal, StorageWorkspaceLayout.inset)
                 .padding(.bottom, StorageWorkspaceLayout.bottomInset)
-                .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: state.page)
         }
         .overlay {
             RoundedRectangle(cornerRadius: 14).stroke(EbbTheme.tide, lineWidth: 2).padding(12).opacity(dropTarget ? 1 : 0)

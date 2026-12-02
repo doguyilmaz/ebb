@@ -95,7 +95,7 @@ final class InstalledAppsState: ObservableObject {
                 destination.matches(path: entry.path, bundleId: entry.bundleId) ? entry.path : nil
             }
             if selectedPath != match { selectedPath = match }
-        } else if entry(at: selectedPath) == nil {
+        } else if entry(at: selectedPath) == nil, selectedPath != listing.paths.first {
             selectedPath = listing.paths.first
         }
     }

@@ -3,9 +3,13 @@ import EbbRuntime
 
 extension EbbStore {
     func showAppsPage(_ page: AppsPage) {
-        if appsState.page != page { brewState.cancelReview(); cancelPageLoad(); appInspection.cancel() }
-        appsState.page = page
-        section = .apps
+        if appsState.page != page {
+            brewState.cancelReview()
+            cancelPageLoad()
+            appInspection.cancel()
+            appsState.page = page
+        }
+        if section != .apps { section = .apps }
     }
     func reviewAppUpdate(_ package: BrewPackage, from executable: String) async {
         guard !working, status?.sandboxed == false, !brewState.inventoryNeedsRefresh, package.canUpgrade,

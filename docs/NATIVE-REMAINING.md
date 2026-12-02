@@ -812,6 +812,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 880 switches Apps tabs without republishing the current workspace section. In 72 signed foreground transitions Updates and Left behind settled sooner. A Library return still took 164 ms to show its first content. The 2,050-app return test realized seven rows or six tiles and restored the reading position. [Measured scope](qa/native-apps-tab-navigation-880.md).
+
 - [x] Build 878 orders wide folders with less scratch memory and preserves stable ties in full and incremental scans. Paired signed helpers produced matching saved trees and kept the earlier scan on Stop. Balanced tracing identified change-journal confirmation as a larger contributor to refresh latency than sibling ordering on this fixture. [Measurements and scope](qa/native-scan-folder-order-878.md).
 
 - [x] Build 874 ties the permanent Trash confirmation, selected byte estimate and receipt to the reviewed branches. A protected folder no longer inflates the estimate or causes a false execution failure. [Signed helper replay and rendered confirmations](qa/native-trash-review-scope-874.md).

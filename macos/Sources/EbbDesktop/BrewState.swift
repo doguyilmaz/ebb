@@ -247,7 +247,10 @@ final class BrewState: ObservableObject {
         }
     }
     func requestStop() { guard owned != nil else { return }; work = .stopping; owned?.cancel() }
-    func cancelReview() { if work == .preparing { requestStop() }; review = nil }
+    func cancelReview() {
+        if work == .preparing { requestStop() }
+        if review != nil { review = nil }
+    }
     func stop() async { cancelReview(); requestStop(); await owned?.value }
 
     private func restoreInstallationIfNeeded() async throws {

@@ -1,10 +1,39 @@
 import AppKit
+import Combine
 import SwiftUI
 import XCTest
 @testable import EbbDesktop
 
 @MainActor
 final class AppLibraryReturnTests: XCTestCase {
+    func testTabsPublishOnlyTheirOwnChangesAndStillOpenAppsFromStorage() {
+        let store = EbbStore()
+        store.showAppsPage(.leftovers)
+        XCTAssertEqual(store.section, .apps)
+        var workspaceChanges = 0
+        var tabChanges = 0
+        var brewChanges = 0
+        let subscriptions = [
+            store.objectWillChange.sink { workspaceChanges += 1 },
+            store.appsState.$page.dropFirst().sink { _ in tabChanges += 1 },
+            store.brewState.objectWillChange.sink { brewChanges += 1 }
+        ]
+        withExtendedLifetime(subscriptions) {
+            store.showAppsPage(.library)
+            XCTAssertEqual(store.appsState.page, .library)
+            XCTAssertEqual(tabChanges, 1)
+            XCTAssertEqual(workspaceChanges, 0)
+            XCTAssertEqual(brewChanges, 0)
+            store.showAppsPage(.library)
+            XCTAssertEqual(tabChanges, 1)
+            XCTAssertEqual(workspaceChanges, 0)
+            store.section = .overview
+            store.showAppsPage(.library)
+            XCTAssertEqual(store.section, .apps)
+            XCTAssertEqual(tabChanges, 1)
+        }
+    }
+
     func testOpeningSecondaryPagesDefersLibraryUntilFirstVisit() throws {
         for firstPage in [AppsPage.updates, .leftovers] {
             let suite = "ebb.library-entry.\(UUID())"
@@ -27,8 +56,14 @@ final class AppLibraryReturnTests: XCTestCase {
             XCTAssertEqual(firstTable.numberOfRows, 128)
             store.showAppsPage(firstPage)
             host.layoutSubtreeIfNeeded()
+            XCTAssertFalse(firstTable.isEnabled)
+            let previousSelection = state.selectedPath
+            firstTable.selectRowIndexes(IndexSet(integer: 64), byExtendingSelection: false)
+            XCTAssertEqual(state.selectedPath, previousSelection)
             store.showAppsPage(.library)
             XCTAssertTrue(libraryTable() === firstTable)
+            XCTAssertTrue(firstTable.isEnabled)
+            XCTAssertEqual(firstTable.selectedRow, state.listing.row(for: previousSelection))
         }
     }
 
@@ -40,9 +75,9 @@ final class AppLibraryReturnTests: XCTestCase {
             let state = InstalledAppsState(preferences: defaults)
             state.layout = layout
             let store = EbbStore(appsState: state)
-            store.apps = (0..<128).map { AppLibraryFixture.app($0) }
+            store.apps = (0..<2048).map { AppLibraryFixture.app($0) }
             let selection = try XCTUnwrap(state.selectedPath)
-            let top = try XCTUnwrap(state.listing.entries.dropFirst(70).first).path
+            let top = try XCTUnwrap(state.listing.entries.dropFirst(1700).first).path
             let page = AnyView(InstalledAppsView(store: store, activity: AppActivity(runningPaths: []))
                 .frame(width: 1112, height: 704))
             let (host, window) = AppLibraryFixture.mount(page)
@@ -67,12 +102,19 @@ final class AppLibraryReturnTests: XCTestCase {
             XCTAssertEqual(before.contentView.bounds.minY, try rowTop(before, path: top) + 9, accuracy: 1)
             host.rootView = AnyView(Color.clear)
             host.layoutSubtreeIfNeeded()
-            store.apps += [AppLibraryFixture.app(128), AppLibraryFixture.app(129)]
+            store.apps += [AppLibraryFixture.app(2048), AppLibraryFixture.app(2049)]
             host.rootView = page
             let after = try browser()
             XCTAssertFalse(before === after)
             XCTAssertEqual(after.contentView.bounds.minY, try rowTop(after, path: top) + 9, accuracy: 1, layout.title)
             XCTAssertEqual(state.selectedPath, selection)
+            let document = try XCTUnwrap(after.documentView)
+            let realized = AppLibraryFixture.views(document).compactMap { view in
+                (view as? InstalledAppListCell)?.representedPath ?? (view as? AppGridTile)?.representedPath
+            }
+            XCTAssertTrue(realized.contains(top), "The row under the restored viewport must be on screen")
+            XCTAssertLessThan(realized.count, 40, "Offscreen apps must not require a cell")
+            print("APP_LIBRARY_RETURN layout=\(layout.rawValue) entries=\(state.listing.entries.count) realized=\(realized.count)")
 
             host.rootView = AnyView(Color.clear)
             host.layoutSubtreeIfNeeded()
