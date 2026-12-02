@@ -810,6 +810,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 872 avoids allocating Browse map nodes for siblings outside the display budget. Both signed helpers returned the same map for 12,000 subfolders. Median request time was 0.88 ms, down from 2.17 ms. [Workloads and limits](qa/native-browse-wide-map-872.md).
 - [x] Build 871 uses the visible match index for sparse edits in Exact copies. In a 16,000-match release fixture, 80 footer updates took 0.234 ms at the median, down from 140.78 ms. [Workload and limits](qa/native-duplicate-reference-871.md).
 - [x] Build 870 reuses Storage’s scan-identified cleanup findings and defers closed categories’ native child rows. The signed first-entry median reached the last material frame in 122.6 ms, down from 165.6 ms, across five launches per build. [Measurements and test scope](qa/native-cleanup-entry-870.md).
 

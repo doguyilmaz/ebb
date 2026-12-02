@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 )
@@ -238,6 +239,41 @@ func TestSliceBudget(t *testing.T) {
 	}
 	if len(s.Children) != 5 {
 		t.Fatalf("depth 1 must be complete before depth 2: %d", len(s.Children))
+	}
+}
+
+func TestSliceKeepsStableBudgetBoundaryAndAccountsForAllHiddenSiblings(t *testing.T) {
+	tr := New("/disk")
+	tr.Write(func(w *Writer) {
+		for i, size := range []uint64{24, 32, 0, 17, 32, 64, 4, 2, 1, 32, 8, 8} {
+			w.AddFile(tr.Root(), []byte(fmt.Sprintf("Clip-%02d", i)), KindFile, size, size/2, size*2, int64(i), 0)
+		}
+		w.AddSmall(tr.Root(), 9, 32, 32, 32, 2)
+	})
+	for _, finished := range []bool{false, true} {
+		if finished {
+			tr.Finish()
+		}
+		for _, share := range []float64{0, 0.05, 0.2} {
+			full := tr.Slice(tr.Root(), 1, share, 100)
+			for budget := 1; budget <= len(full.Children)+1; budget++ {
+				got := tr.Slice(tr.Root(), 1, share, budget+1)
+				want := full.Children
+				if len(want) > budget {
+					tail := &SliceNode{ID: None, Name: "other", Kind: KindOther}
+					for _, row := range want[budget-1:] {
+						tail.Alloc += row.Alloc
+						tail.Unique += row.Unique
+						tail.Files += row.Files
+						tail.Other += max(1, row.Other)
+					}
+					want = append(slices.Clone(want[:budget-1]), tail)
+				}
+				if !reflect.DeepEqual(got.Children, want) {
+					t.Fatalf("finished=%t share=%g budget=%d: map differs from stable full ranking", finished, share, budget)
+				}
+			}
+		}
 	}
 }
 

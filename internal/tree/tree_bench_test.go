@@ -69,3 +69,26 @@ func BenchmarkReclaimable(b *testing.B) {
 		}
 	}
 }
+
+// Native Browse requests four levels with no minimum share and 250 nodes.
+func BenchmarkBrowseWideFolder(b *testing.B) {
+	for _, width := range []int{32, 4096, 32768} {
+		b.Run(strconv.Itoa(width), func(b *testing.B) {
+			tr := New("/disk")
+			tr.Write(func(w *Writer) {
+				for i := range width {
+					size := uint64(i%127+1) << 20
+					w.AddFile(tr.Root(), []byte("Clip-"+strconv.Itoa(i)), KindFile, size, size, size, 1, 0)
+				}
+				w.AddSmall(tr.Root(), 100, 64<<20, 64<<20, 64<<20, 1)
+			})
+			tr.Finish()
+			b.ReportAllocs()
+			for b.Loop() {
+				if got := len(tr.Slice(tr.Root(), 4, 0, 250).Children); got != min(width+1, 249) {
+					b.Fatal(got)
+				}
+			}
+		})
+	}
+}
