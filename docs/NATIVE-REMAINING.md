@@ -808,6 +808,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 867 restores the visible app and its in-row offset when the user returns to the library. The signed comparison covers Apps → Storage → Apps and List → Icons → List. The mounted-window regression also changes the inventory order while the user is away. [Comparison and resource measurements](qa/native-app-library-return-867.md).
 - [x] Build 865 reuses folder context when returning to an exact-copy comparison. Preparing eight row captions in a 2,400-copy match used 5.34 ms of CPU, down from 74.39 ms. The All copies outline keeps its rows, selection and scroll position while the user edits the review. [Comparison and verification](qa/native-duplicate-inspection-865.md).
 
 - [x] Build 864 reduces median Browse folder entry from 193.7 to 137.3 ms across 24 visits per build to a real scan of 1,750 generated projects with cleanup findings. Browse, Cleanup and Apps retain native row checkboxes with less construction work. [Packaged UI, helper CPU, memory and verification](qa/native-browse-navigation-864.md).

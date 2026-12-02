@@ -6,6 +6,8 @@ Each layout remembers its first visible installation and its offset in the viewp
 
 A mounted-window test scrolls both layouts into a row, leaves Apps, adds two larger apps ahead of that row, and reopens Apps. It checks the original installation and nine-point offset within one point. It then explicitly requests the already selected app and verifies it is visible. The old build failed the first return in both layouts. The focused suite passed 34 XCTest and 27 Swift Testing cases. [Regression test](../../macos/Tests/EbbDesktopTests/AppLibraryReturnTests.swift) · [Earlier result](../../dist/native/Comparisons/866-867/before.log) · [Focused suite](../../dist/native/Comparisons/866-867/final.log).
 
+The full Swift package run passed 1,281 XCTest cases and 384 Swift Testing cases. Eight opt-in checks were skipped. [Full suite totals and skip reasons](../../dist/native/Comparisons/866-867/full-suite.log).
+
 ## Navigation cost
 
 Three alternating measured launches per package each completed three Storage → Clean up → Apps → Storage circuits after warm-up. All 54 measured destinations passed the route checks. Timing includes the visible inspector updates after navigation. The separate reading-position check scrolled the list. The timed route opens it at the top.
