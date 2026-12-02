@@ -54,6 +54,14 @@ extension BrewState {
         if isVerifyingResult { return "Reading fresh installed inventory for the reviewed package." }
         switch phase {
         case .validating: return "Rechecking the package and Homebrew setup before making changes."
+        case .applying:
+            if case .upgrading = work, let package = operationPackage {
+                let versions = BrewVersionPresentation(package)
+                if let target = versions.comparisonTarget {
+                    return "Updating to \(target) · Installed \(versions.installed)"
+                }
+            }
+            return work.detail
         case .checkingInventory: return "Reading the result. The list still shows the previous inventory."
         default: return work.detail
         }

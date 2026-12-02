@@ -82,7 +82,7 @@ struct BrewOperationStatus: View {
         }
         switch phase {
         case .validating: return "Checking the package and setup."
-        case .applying: return "Checking installed versions next."
+        case .applying: return state.statusDetail
         case .checkingInventory: return "Showing the previous inventory."
         }
     }

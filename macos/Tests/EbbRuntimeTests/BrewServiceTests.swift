@@ -48,7 +48,7 @@ final class BrewServiceTests: XCTestCase {
         let before = await recorder.calls; XCTAssertEqual(before.count, 1)
         _ = try await service.perform(review)
         let calls = await recorder.calls
-        XCTAssertEqual(calls.map(\.arguments), [["info", "--json=v2", "--installed"], ["info", "--json=v2", "--installed"], ["upgrade", "--formula", "studio/tools/sample"], ["info", "--json=v2", "--installed"]])
+        XCTAssertEqual(calls.map(\.arguments), [["info", "--json=v2", "--installed"], ["info", "--json=v2", "--installed", "--formula"], ["upgrade", "--formula", "studio/tools/sample"], ["info", "--json=v2", "--installed"]])
         XCTAssertEqual(calls[2].timeout, 1800)
         for call in calls {
             XCTAssertEqual(call.environment["HOMEBREW_NO_AUTO_UPDATE"], "1"); XCTAssertEqual(call.environment["HOMEBREW_NO_INSTALL_CLEANUP"], "1")
@@ -58,6 +58,28 @@ final class BrewServiceTests: XCTestCase {
         do { _ = try await service.perform(review); XCTFail("Consumed review must fail") } catch BrewError.staleReview {}
         XCTAssertFalse(data.isEmpty)
     }
+    func testUpgradeRequiresTheSameUniqueInstalledRecipeIncludingUndisplayedFields() async throws {
+        let initial = try BrewTestInventory.data(token: "sample")
+        let inventory = try BrewInventory.decode(initial, executable: "/owned/brew")
+        let formula = try XCTUnwrap(inventory.packages.first { $0.kind == .formula })
+        let document = try XCTUnwrap(JSONSerialization.jsonObject(with: initial) as? [String: [[String: Any]]])
+        let row = try XCTUnwrap(document["formulae"]?.first)
+        var changed = row
+        changed["build_options"] = ["changed": true]
+        for rows in [[changed], [row, row], []] {
+            var preflight = document
+            preflight["formulae"] = rows
+            let recorder = BrewCommandRecorder([try JSONSerialization.data(withJSONObject: preflight)])
+            let service = BrewService(executable: "/owned/brew", home: "/owned/home", execute: recorder.run)
+            let review = try await service.prepare(package: formula)
+            do { _ = try await service.perform(review); XCTFail("Unverified recipe ran") }
+            catch BrewError.staleReview {}
+            catch BrewError.invalidInventory {}
+            let calls = await recorder.calls
+            XCTAssertEqual(calls.map(\.arguments), [["info", "--json=v2", "--installed", "--formula"]])
+        }
+    }
+
     func testChangedInstalledVersionPreventsUpgrade() async throws {
         let data = try BrewTestInventory.data(), changed = try BrewTestInventory.data(version: "1.5.0")
         let recorder = BrewCommandRecorder([data, changed]), service = BrewService(executable: "/owned/bin/brew", home: "/owned/home", execute: recorder.run)

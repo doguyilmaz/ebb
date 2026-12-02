@@ -122,8 +122,14 @@ public actor BrewService {
         try revalidateInstallation(reviewed, executable: executable)
         if let package = reviewed.package, let operation = reviewed.action.operation {
             let current: BrewPackage?
-            if operation == .upgrade { current = try await read(executable).packages.first { $0.id == package.id } }
-            else { current = try await readPackage(executable, package: package) }
+            if operation == .upgrade {
+                let kind = package.kind == .formula ? "--formula" : "--cask"
+                let output = try await command(executable, arguments: ["info", "--json=v2", "--installed", kind], timeout: 120)
+                do { current = try BrewMetadataFingerprint.installedPackage(in: output.output, matching: package) }
+                catch { throw BrewError.invalidInventory }
+            } else {
+                current = try await readPackage(executable, package: package)
+            }
             guard current == package,
                   supports(operation, package: package), BrewInventoryDocument.validToken(package.token) else { throw BrewError.staleReview }
             if case .remove(_, let assessment) = reviewed.action {

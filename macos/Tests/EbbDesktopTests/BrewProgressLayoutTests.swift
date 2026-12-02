@@ -125,7 +125,7 @@ final class BrewProgressLayoutTests: XCTestCase {
                 let task = Task { await state.perform(review) }
                 do {
                     let steps = ["Check setup", "Run command", "Verify result", "Stop"]
-                    let captions = ["Checking the package and setup", "Checking installed versions next", "Showing the previous inventory"]
+                    let captions = ["Checking the package and setup", "Updating to 2.0.0", "Showing the previous inventory"]
                     for (index, label) in ["Checking setup", "Updating", "Verifying result"].enumerated() {
                         await gates[index].waitUntilHeld(); host.layoutSubtreeIfNeeded()
                         XCTAssertEqual(host.convert(scroll.bounds, from: scroll), frame)
@@ -138,6 +138,9 @@ final class BrewProgressLayoutTests: XCTestCase {
                         XCTAssertEqual(neighborCell.status.stringValue, neighborStatus)
                         XCTAssertEqual(scroll.documentVisibleRect, position)
                         XCTAssertEqual(state.inventoryShowsEarlierRead, index > 0)
+                        if index == 1 {
+                            XCTAssertEqual(state.statusDetail, "Updating to 2.0.0 · Installed " + package.installed.joined(separator: ", "))
+                        }
                         let caption = captions[index]
                         let identity = long ? "archive" : package.name
                         XCTAssertTrue(state.statusTitle.contains(package.name), "The help and accessibility label include the full name")

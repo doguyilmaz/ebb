@@ -35,7 +35,7 @@ final class BrewCaskServiceTests: XCTestCase {
         XCTAssertEqual(review.applications.first?.version, "1.0.0"); XCTAssertEqual(review.applications.first?.bundleID, "com.example.ebb-owned-studio")
         _ = try await service.perform(review)
         let calls = await recorder.calls
-        XCTAssertEqual(calls.map(\.arguments), [["info", "--json=v2", "--installed"], ["upgrade", "--cask", "--no-quit", "--require-sha", "owned-studio"], ["info", "--json=v2", "--installed"]])
+        XCTAssertEqual(calls.map(\.arguments), [["info", "--json=v2", "--installed", "--cask"], ["upgrade", "--cask", "--no-quit", "--require-sha", "owned-studio"], ["info", "--json=v2", "--installed"]])
         XCTAssertEqual(calls[1].environment["HOMEBREW_NO_UPGRADE_QUIT_CASKS"], "1"); XCTAssertEqual(calls[1].environment["HOMEBREW_NO_SUDO"], "1")
         XCTAssertEqual(try Data(contentsOf: file), before)
     }

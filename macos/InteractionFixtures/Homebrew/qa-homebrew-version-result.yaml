@@ -32,6 +32,11 @@ steps:
   - tap:
       text: Next phase
   - await: { visible: { text: "Updating aurora-tools", role: AXUnknown } }
+  - await: { visible: { text: "Updating to 2.0.0 · Installed 1.0.0", role: AXStaticText } }
+  - tap: { text: "Settings", role: AXButton }
+  - await: { visible: { text: "Updating · aurora-tools", role: AXButton } }
+  - tap: { text: "Updating · aurora-tools", role: AXButton }
+  - await: { visible: { text: "Updating to 2.0.0 · Installed 1.0.0", role: AXStaticText } }
   - echo: Complete the queued command and hold the final inventory read.
   - tap:
       text: Next phase
@@ -68,6 +73,7 @@ steps:
         text: boreal-linter
         role: AXHeading
       timeout: 6500
+  - await: { visible: { text: "Updating to 2.0.0 · Installed 1.0.0", role: AXStaticText } }
   - await:
       visible:
         text: "aurora-tools · studio/tools/aurora-tools · Installed through Homebrew: 1.0.0 · Version in catalog: 2.0.0 · Updating"
