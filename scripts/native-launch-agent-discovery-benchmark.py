@@ -19,7 +19,7 @@ from qa.native_process_counters import delta, load_sampler
 bound = runpy.run_path(str(Path(__file__).with_name("native-bound-refresh-benchmark.py")))
 
 
-def seed(home, unrelated):
+def seed(home, unrelated, other_apps):
     app = home / "Applications/Harbor Studio.app"
     program = app / "Contents/MacOS/RenderWorker"
     program.parent.mkdir(parents=True)
@@ -29,6 +29,11 @@ def seed(home, unrelated):
         "CFBundleIdentifier": "org.fixture.HarborStudio", "CFBundleName": "Harbor Studio",
         "CFBundleExecutable": program.name, "CFBundlePackageType": "APPL",
     }))
+    for index in range(other_apps):
+        name = f"Neighbor {index:03}"
+        info = app.parent / (name + ".app") / "Contents/Info.plist"
+        info.parent.mkdir(parents=True)
+        info.write_bytes(plistlib.dumps({"CFBundleName": name, "CFBundleIdentifier": f"org.fixture.Neighbor{index}"}))
     agents = home / "Library/LaunchAgents"
     agents.mkdir(parents=True, mode=0o700)
 
@@ -44,8 +49,14 @@ def seed(home, unrelated):
     return app, agents, program
 
 
-def inspect(call, pid, app, agents, program, counters):
+def inspect(call, pid, app, agents, program, counters, expected_apps):
+    before = counters(pid)
+    start = time.perf_counter_ns()
     catalogue = call("apps/catalogue", {})
+    catalogue_ms = (time.perf_counter_ns() - start) / 1e6
+    catalogue_resources = delta(before, counters(pid))
+    if not catalogue["complete"] or len(catalogue["apps"]) != expected_apps:
+        raise RuntimeError("the owned application library is incomplete")
     entry = next(item for item in catalogue["apps"] if item["path"] == str(app))
     identifier = uuid.uuid4().hex
     before = counters(pid)
@@ -70,8 +81,11 @@ def inspect(call, pid, app, agents, program, counters):
     }
     if evidence != expected or call("status").get("last") is not None:
         raise RuntimeError("the measured and kept evidence differs from the fixture")
-    return {"wallMs": elapsed, "resources": delta(before, after), "rss": after["rss"],
-            "footprint": after["footprint"], "lifetimePeakFootprint": after["peak_footprint"]}
+    return {
+        "catalogueMs": catalogue_ms, "catalogueResources": catalogue_resources,
+        "wallMs": elapsed, "resources": delta(before, after), "rss": after["rss"],
+        "footprint": after["footprint"], "lifetimePeakFootprint": after["peak_footprint"],
+    }
 
 
 def main():
@@ -80,10 +94,14 @@ def main():
     parser.add_argument("after", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--unrelated", type=int, default=128)
+    parser.add_argument("--other-apps", type=int, default=0)
     parser.add_argument("--repetitions", type=int, default=7)
     args = parser.parse_args()
     if not 0 <= args.unrelated <= 254 or args.repetitions < 3:
         parser.error("use 0–254 unrelated plists and at least three pairs")
+
+    if not 0 <= args.other_apps <= 2048:
+        parser.error("use 0–2048 other fixture apps")
 
     binaries = {name: path.resolve(strict=True) for name, path in (("before", args.before), ("after", args.after))}
     rows = {name: [] for name in binaries}
@@ -93,9 +111,9 @@ def main():
         cases = {}
         for name, binary in binaries.items():
             home = scratch / name
-            app, agents, program = seed(home, args.unrelated)
+            app, agents, program = seed(home, args.unrelated, args.other_apps)
             call, pid = bound["helper"](processes, binary, home)
-            cases[name] = call, pid, app, agents, program, counters
+            cases[name] = call, pid, app, agents, program, counters, args.other_apps + 1
 
         for iteration in range(args.repetitions + 1):
             for name in (cases if iteration % 2 else reversed(cases)):
@@ -105,7 +123,7 @@ def main():
                     print(json.dumps({"variant": name, "iteration": iteration, **result}), flush=True)
 
     report = {
-        "unrelatedPlists": args.unrelated,
+        "unrelatedPlists": args.unrelated, "libraryApps": args.other_apps + 1,
         "helperSHA256": {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in binaries.items()},
         "samples": rows,
         "medianWallMs": {name: statistics.median(row["wallMs"] for row in series) for name, series in rows.items()},

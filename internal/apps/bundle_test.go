@@ -158,6 +158,64 @@ func TestBundleMetadataLinksStayInsideSelectedBundle(t *testing.T) {
 	}
 }
 
+func TestBundleMetadataReadKeepsItsDirectoryBinding(t *testing.T) {
+	path := catalogueBundle(t, t.TempDir(), "Harbor.app", "com.example.Harbor")
+	contents := filepath.Join(path, "Contents")
+	_, err := readBundle(context.Background(), path, func(int64) bool {
+		if err := os.Rename(contents, filepath.Join(path, "Earlier")); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Mkdir(contents, 0700); err != nil {
+			t.Fatal(err)
+		}
+		return true
+	})
+	if err == nil {
+		t.Fatal("accepted a metadata read after Contents was replaced")
+	}
+}
+
+func TestBundlePlistReadRequiresTheObservedLength(t *testing.T) {
+	for _, size := range []int64{32, 64, 128, 1 << 20} {
+		t.Run(fmt.Sprint(size), func(t *testing.T) {
+			file, err := os.CreateTemp(t.TempDir(), "Info.plist")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer file.Close()
+			initial := int64(64)
+			if size == 1<<20 {
+				initial = size
+			}
+			if err := file.Truncate(initial); err != nil {
+				t.Fatal(err)
+			}
+			observed, err := file.Stat()
+			if err != nil {
+				t.Fatal(err)
+			}
+			data, _, err := readBundlePlist(file, observed, func(n int64) bool {
+				if n != initial {
+					t.Fatalf("reserved %d bytes for %d-byte file", n, initial)
+				}
+				if size != initial {
+					if err := file.Truncate(size); err != nil {
+						t.Fatal(err)
+					}
+				}
+				return true
+			})
+			if size == initial {
+				if err != nil || int64(len(data)) != size {
+					t.Fatalf("unchanged file: %d bytes, %v", len(data), err)
+				}
+			} else if err == nil {
+				t.Fatal("accepted a changed file length")
+			}
+		})
+	}
+}
+
 func TestBundleRejectsInvalidPathsMetadataAndReadBudget(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

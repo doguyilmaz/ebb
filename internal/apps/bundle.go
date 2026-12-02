@@ -133,15 +133,23 @@ func readBundleMetadata(ctx context.Context, path string, reserve func(int64) bo
 		if err != nil {
 			return Bundle{}, err
 		}
-		candidate := filepath.Join(location, "Info.plist")
-		observed, err := root.Lstat(candidate)
+		metadata, err := root.OpenRoot(location)
+		if err != nil {
+			return Bundle{}, err
+		}
+		defer metadata.Close()
+		openedDir, err := metadata.Stat(".")
+		if err != nil || !os.SameFile(dir, openedDir) || bundleDataless(openedDir) {
+			return Bundle{}, errors.New("application metadata directory changed while opening it")
+		}
+		observed, err := metadata.Lstat("Info.plist")
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
 		if err != nil || !observed.Mode().IsRegular() || observed.Size() > 1<<20 || bundleDataless(observed) {
 			return Bundle{}, errors.New("application Info.plist must be a downloaded regular file no larger than 1 MiB")
 		}
-		file, err := root.OpenFile(candidate, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW, 0)
+		file, err := metadata.OpenFile("Info.plist", os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW, 0)
 		if err != nil {
 			return Bundle{}, err
 		}
@@ -150,7 +158,7 @@ func readBundleMetadata(ctx context.Context, path string, reserve func(int64) bo
 		if err != nil {
 			return Bundle{}, err
 		}
-		current, err := root.Lstat(candidate)
+		current, err := metadata.Lstat("Info.plist")
 		if err != nil {
 			return Bundle{}, err
 		}
@@ -167,7 +175,7 @@ func readBundleMetadata(ctx context.Context, path string, reserve func(int64) bo
 			return Bundle{}, errors.New("application metadata directory changed during its read")
 		}
 		metadataDirectory = dirID
-		infoPath = candidate
+		infoPath = filepath.Join(location, "Info.plist")
 		break
 	}
 	if infoPath == "" {
@@ -219,7 +227,7 @@ func validBundleIdentifier(id string) bool {
 
 func readBundlePlist(file *os.File, observed os.FileInfo, reserve func(int64) bool) ([]byte, fileIdentity, error) {
 	before, err := file.Stat()
-	if err != nil || !before.Mode().IsRegular() || !os.SameFile(observed, before) || before.Size() > 1<<20 {
+	if err != nil || !before.Mode().IsRegular() || !os.SameFile(observed, before) || before.Size() < 0 || before.Size() > 1<<20 {
 		return nil, fileIdentity{}, errors.New("application metadata changed before its read")
 	}
 	id, err := identity(before)
@@ -233,8 +241,9 @@ func readBundlePlist(file *os.File, observed os.FileInfo, reserve func(int64) bo
 	if reserve != nil && !reserve(before.Size()) {
 		return nil, fileIdentity{}, errors.New("application catalogue reached its metadata read budget")
 	}
-	data, err := io.ReadAll(io.LimitReader(file, before.Size()+1))
-	if err != nil {
+	data := make([]byte, before.Size()+1)
+	n, err := file.ReadAt(data, 0)
+	if err != nil && !errors.Is(err, io.EOF) {
 		return nil, fileIdentity{}, err
 	}
 	after, err := file.Stat()
@@ -242,10 +251,10 @@ func readBundlePlist(file *os.File, observed os.FileInfo, reserve func(int64) bo
 		return nil, fileIdentity{}, err
 	}
 	updated, err := identity(after)
-	if err != nil || updated != id || len(data) > 1<<20 || int64(len(data)) != before.Size() {
+	if err != nil || updated != id || int64(n) != before.Size() {
 		return nil, fileIdentity{}, errors.New("application metadata changed during its read")
 	}
-	return data, id, nil
+	return data[:n], id, nil
 }
 
 func (b Bundle) Revalidate(ctx context.Context) error {
