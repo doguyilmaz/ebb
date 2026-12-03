@@ -194,7 +194,7 @@ func (a *App) update(ctx context.Context, root string, opt walk.Options, progres
 		// The published result stays intact. Retry the same changed paths on
 		// the next scan instead of reloading the full saved arena after failure.
 		from.putBack(set)
-		if errors.Is(err, walk.ErrBoundUpdateNeedsFull) {
+		if errors.Is(err, walk.ErrBoundUpdateNeedsFull) || errors.Is(err, walk.ErrSharedUpdateNeedsFull) {
 			return nil, false, nil
 		}
 	}

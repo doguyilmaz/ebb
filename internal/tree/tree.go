@@ -83,6 +83,9 @@ type Tree struct {
 	links  map[uint64]*group // hardlinked inodes
 	clones map[uint64]*group // APFS clone groups by clone ID
 
+	// Directories containing observed hardlinks or clones. Saved v3 trees do not store this index.
+	sharedDirs map[ID]bool
+
 	keptMu sync.Mutex
 	kept   []uint64 // per node: shared bytes a copy outside keeps alive; nil = stale
 }
@@ -200,6 +203,14 @@ func (w *Writer) Clone(cloneID uint64, refs uint32, alloc uint64, dir ID) bool {
 }
 
 func (t *Tree) register(m map[uint64]*group, key uint64, n uint32, alloc uint64, dir ID) bool {
+	folder := dir
+	if t.kind[folder] != KindDir {
+		folder = ID(t.parent[folder])
+	}
+	if t.sharedDirs == nil {
+		t.sharedDirs = make(map[ID]bool)
+	}
+	t.sharedDirs[folder] = true
 	if g, ok := m[key]; ok {
 		g.seen++
 		g.lca = t.lca(g.lca, dir)

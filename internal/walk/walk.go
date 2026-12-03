@@ -239,7 +239,8 @@ type Session struct {
 	storageBoundary bool
 	onlineOnlyFiles uint64
 	onlineOnlyDirs  uint64
-	touched         []tree.ID
+	touched         []tree.ID // successfully listed during this update
+	removedParents  []tree.ID // need new totals even if never listed
 	openFDs         atomic.Int64
 	fdBudget        int64
 	pending         int
@@ -433,7 +434,7 @@ func (s *Session) build() {
 		}
 	}
 	if s.update {
-		s.t.FinishDirs(s.touched)
+		s.t.FinishDirs(append(s.touched, s.removedParents...))
 	} else {
 		s.t.Finish()
 	}
@@ -497,7 +498,7 @@ func (s *Session) apply(b *batch) {
 		}
 		if b.refresh && errors.Is(b.err, fs.ErrNotExist) {
 			s.t.Write(func(w *tree.Writer) {
-				s.touched = append(s.touched, w.Node(b.dir).Parent)
+				s.removedParents = append(s.removedParents, w.Node(b.dir).Parent)
 				w.Remove(b.dir)
 			})
 			s.removed = true
@@ -525,10 +526,8 @@ func (s *Session) apply(b *batch) {
 		var smallMtime int64
 		var markers uint16
 		// A refresh lists a known folder again: its files are cleared and
-		// added back, its subfolders stay unless they are gone. Copies of
-		// shared data first counted here are this folder's own.
+		// added back, its subfolders stay unless they are gone.
 		var keep map[string]tree.ID
-		var own func(tree.ID) bool
 		if b.refresh {
 			keep = map[string]tree.ID{}
 			for _, c := range w.Children(b.dir) {
@@ -536,31 +535,8 @@ func (s *Session) apply(b *batch) {
 					keep[n.Name] = c
 				}
 			}
-			mine := map[tree.ID]bool{b.dir: true}
-			for _, id := range w.ClearOwn(b.dir, b.directoryMtime) {
-				mine[id] = true
+			if len(w.ClearOwn(b.dir, b.directoryMtime)) > 0 {
 				s.removed = true
-			}
-			own = func(id tree.ID) bool { return mine[id] }
-		}
-		shared := func(link bool, key uint64) bool {
-			switch {
-			case own != nil:
-				return w.SharedElsewhere(link, key, own)
-			case link:
-				return w.Linked(key)
-			default:
-				return w.Cloned(key)
-			}
-		}
-		join := func(link bool, key uint64, n uint32, alloc uint64, at tree.ID) {
-			switch {
-			case own != nil:
-				w.Rejoin(link, key, n, alloc, at, own)
-			case link:
-				w.Link(key, n, alloc, at)
-			default:
-				w.Clone(key, n, alloc, at)
 			}
 		}
 		for e, name := range b.allEntries {
@@ -660,7 +636,7 @@ func (s *Session) apply(b *batch) {
 				s.opt.inspectionPolicy != nil && (s.opt.inspectionPolicy.RetainIndividualFiles ||
 					e.kind == tree.KindFile && e.logical != 0 && e.logical == s.opt.inspectionPolicy.RetainLogicalSize)
 			linked := e.nlink > 1 && e.kind == tree.KindFile
-			if linked && shared(true, e.ino) {
+			if linked && w.Linked(e.ino) {
 				alloc = 0
 				flags |= tree.FlagShared
 			}
@@ -669,7 +645,7 @@ func (s *Session) apply(b *batch) {
 			if e.ext&efMayShareBlocks != 0 && alloc > 0 {
 				flags |= tree.FlagClone
 			}
-			if cloned && shared(false, e.cloneID) {
+			if cloned && w.Cloned(e.cloneID) {
 				unique = 0
 			}
 			files++
@@ -681,10 +657,10 @@ func (s *Session) apply(b *batch) {
 				at = w.AddFile(b.dir, name, e.kind, alloc, unique, e.logical, e.mtime, flags)
 			}
 			if linked {
-				join(true, e.ino, e.nlink, e.alloc, at)
+				w.Link(e.ino, e.nlink, e.alloc, at)
 			}
 			if cloned {
-				join(false, e.cloneID, e.cloneRefs, e.alloc, at)
+				w.Clone(e.cloneID, e.cloneRefs, e.alloc, at)
 			}
 			if big {
 				continue

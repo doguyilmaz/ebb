@@ -11,5 +11,5 @@ func (t *Tree) RetainedBytes() uint64 {
 	return uint64(4*(cap(t.parent)+cap(t.first)+cap(t.next)+cap(t.nameOff)+cap(t.files)+cap(t.smallCount)) +
 		2*(cap(t.nameLen)+cap(t.depth)+cap(t.markers)) + cap(t.kind) + cap(t.flags) +
 		8*(cap(t.alloc)+cap(t.unique)+cap(t.logical)+cap(t.smallAlloc)+cap(t.maxMtime)+cap(t.ownMtime)+cap(t.kept)) +
-		cap(t.names) + 128*(len(t.links)+len(t.clones)))
+		cap(t.names) + 32*len(t.sharedDirs) + 128*(len(t.links)+len(t.clones)))
 }

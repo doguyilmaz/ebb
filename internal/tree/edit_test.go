@@ -77,29 +77,6 @@ func TestCompactDropsRemovedNodes(t *testing.T) {
 	_ = tr.Reclaimable(tr.Root())
 }
 
-func TestRejoinKeepsTheCountedCopy(t *testing.T) {
-	tr, d, _, gone := editTree()
-	var f ID
-	tr.Write(func(w *Writer) {
-		f = ID(tr.first[d])
-		w.Link(7, 2, 2<<20, f)
-		w.Link(7, 2, 2<<20, gone)
-	})
-	own := func(id ID) bool { return id == d || id == f }
-	tr.Write(func(w *Writer) {
-		if w.SharedElsewhere(true, 7, own) {
-			t.Fatal("the copy counted in d is d's own")
-		}
-		w.Rejoin(true, 7, 2, 2<<20, d, own)
-		if g := tr.links[7]; g.first != d || g.seen != 2 {
-			t.Fatalf("group %+v", g)
-		}
-		if !w.SharedElsewhere(true, 7, func(id ID) bool { return id == gone }) {
-			t.Fatal("seen from gone, the copy is counted elsewhere")
-		}
-	})
-}
-
 func TestClearOwnManyFilesIsLinear(t *testing.T) {
 	tr := New("/r")
 	var d ID

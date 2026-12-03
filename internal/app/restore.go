@@ -10,7 +10,7 @@ import (
 )
 
 // refreshRestoredPath re-lists the containing folder. Newly returned folders
-// are walked by the native reader; unrelated branches keep their existing data.
+// are walked by the native reader; ambiguous shared membership requires a fresh scan.
 // This updates the working snapshot without inventing a full-scan history entry.
 func (a *App) refreshRestoredPath(path string) error {
 	last, err := a.Last()
@@ -22,7 +22,7 @@ func (a *App) refreshRestoredPath(path string) error {
 		return nil
 	}
 	ctx := context.Background()
-	out, err := walk.Update(ctx, last.Tree.Copy(), []string{filepath.Dir(real)}, nil, walk.Options{Root: last.Tree.RootPath(), Threads: a.Config().Scan.Threads})
+	out, err := walk.Update(ctx, last.Tree.Copy(), []string{filepath.Dir(real)}, nil, walk.Options{Root: last.Tree.RootPath(), ExpectedRootIdentity: last.Meta.RootIdentity, Threads: a.Config().Scan.Threads})
 	if err != nil {
 		return fmt.Errorf("restored %s, but could not refresh its scan: %w", path, err)
 	}

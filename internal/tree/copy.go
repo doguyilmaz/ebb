@@ -1,6 +1,9 @@
 package tree
 
-import "slices"
+import (
+	"maps"
+	"slices"
+)
 
 // Copy returns an independent working tree. Published scan results keep their
 // node identities and totals while this copy is refreshed or compacted.
@@ -9,8 +12,8 @@ func (t *Tree) Copy() *Tree {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
 	out := &Tree{
-		rootPath: t.rootPath,
-		parent:   slices.Clone(t.parent), first: slices.Clone(t.first), next: slices.Clone(t.next), nameOff: slices.Clone(t.nameOff),
+		rootPath: t.rootPath, sharedDirs: maps.Clone(t.sharedDirs),
+		parent: slices.Clone(t.parent), first: slices.Clone(t.first), next: slices.Clone(t.next), nameOff: slices.Clone(t.nameOff),
 		nameLen: slices.Clone(t.nameLen), depth: slices.Clone(t.depth), markers: slices.Clone(t.markers),
 		kind: slices.Clone(t.kind), flags: slices.Clone(t.flags), alloc: slices.Clone(t.alloc), unique: slices.Clone(t.unique), logical: slices.Clone(t.logical),
 		smallAlloc: slices.Clone(t.smallAlloc), files: slices.Clone(t.files), smallCount: slices.Clone(t.smallCount),

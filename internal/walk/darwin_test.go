@@ -415,3 +415,40 @@ func TestBulkScratchSurvivesGCAndSeparatesConcurrentReads(t *testing.T) {
 		t.Fatal("second active reader did not reuse the remaining buffer")
 	}
 }
+
+func TestRefreshAPFSCloneMembership(t *testing.T) {
+	for _, split := range []bool{false, true} {
+		t.Run(strconv.FormatBool(split), func(t *testing.T) {
+			root := t.TempDir()
+			left, right := filepath.Join(root, "a"), filepath.Join(root, "a")
+			if split {
+				right = filepath.Join(root, "b")
+			}
+			src := filepath.Join(left, "source")
+			mkfile(t, src, 256<<10)
+			if err := os.MkdirAll(right, 0700); err != nil {
+				t.Fatal(err)
+			}
+			copyPath := filepath.Join(right, "copy")
+			if err := exec.Command("cp", "-c", src, copyPath).Run(); err != nil {
+				t.Skip("clone unavailable")
+			}
+			old := scan(t, root, Options{}).Tree
+			if old.Node(0).Unique >= old.Node(0).Alloc {
+				t.Skip("volume did not expose shared extents")
+			}
+			if err := os.Remove(src); err != nil {
+				t.Fatal(err)
+			}
+			got, err := Update(context.Background(), old, []string{left}, nil, Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := scan(t, root, Options{}).Tree
+			sameTree(t, got.Tree, want)
+			if got.Tree.Reclaimable(0) != want.Reclaimable(0) {
+				t.Fatal("wrong reclaimable size after removing a clone")
+			}
+		})
+	}
+}

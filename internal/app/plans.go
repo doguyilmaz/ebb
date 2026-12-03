@@ -399,6 +399,7 @@ func (a *App) afterClean(r *ScanResult, res clean.Result) error {
 	r = &updated
 	var gone []string
 	refresh := map[string]bool{}
+	sharedData := r.Tree.HasSharedGroups()
 	trashRefresh := map[string]bool{}
 	for _, op := range res.Ops {
 		real := a.Links.Real(op.Path)
@@ -414,7 +415,7 @@ func (a *App) afterClean(r *ScanResult, res clean.Result) error {
 		if _, err := os.Lstat(real); err == nil {
 			continue
 		}
-		if id, ok := r.Tree.Lookup(real); ok {
+		if id, ok := r.Tree.Lookup(real); ok && !sharedData {
 			r.Tree.Write(func(w *tree.Writer) { w.Remove(id) })
 		} else if id, ok := r.Tree.Lookup(filepath.Dir(real)); ok && r.Tree.Node(id).Kind == tree.KindDir {
 			refresh[filepath.Dir(real)] = true
