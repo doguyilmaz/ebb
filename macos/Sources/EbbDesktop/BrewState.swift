@@ -37,13 +37,14 @@ final class BrewState: ObservableObject {
     private(set) var updateCounts: BrewUpdateCounts?
     @Published private(set) var installations: [BrewInstallation] = []
     @Published private(set) var selectedInstallation: BrewInstallation?
+    private(set) var workBeforeStop: BrewWork?
     @Published private(set) var work: BrewWork?
     @Published private(set) var error: String?
     @Published private(set) var phase: BrewExecutionPhase?
     @Published private(set) var noticeDetail = "Review each change before it runs."
     @Published private(set) var hasUnreadResult = false
     @Published private(set) var operationRevealRequest: UUID?
-    @Published private(set) var notice = "Read Homebrew to see what’s installed on this Mac."
+    @Published private(set) var notice = "Read installed versions to see your Homebrew packages."
     @Published private var readingVerification: BrewPendingVerification?
     @Published var review: BrewReview?
     @Published var query = "" { didSet { if query != oldValue { rebuild(resetPosition: true) } } }
@@ -246,7 +247,12 @@ final class BrewState: ObservableObject {
             })
         }
     }
-    func requestStop() { guard owned != nil else { return }; work = .stopping; owned?.cancel() }
+    func requestStop() {
+        guard let owned, let work, work != .stopping else { return }
+        workBeforeStop = work
+        self.work = .stopping
+        owned.cancel()
+    }
     func cancelReview() {
         if work == .preparing { requestStop() }
         if review != nil { review = nil }
@@ -368,12 +374,12 @@ final class BrewState: ObservableObject {
                         if let verification, !verification.commandFinished { notice = "Stopped checking the reviewed result" }
                         if let activePackageName { notice = "\(activePackageName) · result check stopped" }
                         noticeDetail = phase == .checkingInventory && activePackageName != nil
-                            ? "The command finished. Read the inventory again before another change."
+                            ? "Command finished. Recheck installed packages."
                             : "Read the inventory again before another change."
                     } else if phase == .applying {
                         notice = activePackageName.map { "\($0) · stopped with result unverified" }
                             ?? "Stopped · changes already made may remain. Read again before retrying."
-                        noticeDetail = "Changes already made may remain. Read the inventory again before another change."
+                        noticeDetail = "Changes may remain. Recheck installed packages."
                     } else {
                         notice = activePackageName.map { "\($0) · stopped before changes" } ?? "Homebrew stopped before changes"
                         noticeDetail = "The reviewed command didn’t start."
@@ -381,20 +387,24 @@ final class BrewState: ObservableObject {
                 }
                 else {
                     self.error = error.localizedDescription
-                    noticeDetail = if inventory == nil { "Read the inventory again when you’re ready." }
+                    noticeDetail = if phase == .applying { "Changes may remain. Recheck installed packages." }
+                    else if inventory == nil { "Read the inventory again when you’re ready." }
                     else if inventoryNeedsRefresh { "Previous results are kept. Read inventory again before another change." }
                     else { "Previous results are kept. Open details before retrying." }
                     switch error {
                     case BrewError.followUpFailed:
                         recordRecovery(for: reviewed, commandFinished: true)
                         notice = activePackageName.map { "\($0) · inventory couldn’t be checked" } ?? "Homebrew finished · inventory couldn’t be checked"
-                        noticeDetail = "The command completed. Read inventory again before another change."
+                        noticeDetail = "Command finished. Recheck installed packages."
                         if needsResultVerification { packageResultHeading = "Result needs verification" }
                     case BrewError.outcomeUnconfirmed:
                         recordRecovery(for: reviewed, commandFinished: true)
                         notice = activePackageName.map { "\($0) · requested result not confirmed" } ?? "Homebrew finished · requested result not confirmed"
-                        noticeDetail = "Read inventory again and check the package before another change."
+                        noticeDetail = "Check the installed package before retrying."
                         if needsResultVerification { packageResultHeading = "Result not confirmed" }
+                    case BrewError.commandFailed where phase == .applying:
+                        notice = activePackageName.map { "Command failed · \($0)" } ?? "Homebrew command failed"
+                        if activePackageName != nil { packageResultHeading = "Command failed" }
                     case BrewError.applicationOpened(let name): notice = "Operation stopped · \(name) opened"
                     case BrewError.applicationRunning(let name): notice = "Close \(name) before changing its installation"
                     case BrewError.installationUnavailable(let installation):
@@ -429,7 +439,7 @@ final class BrewState: ObservableObject {
                 hasUnreadResult = work.reportsResult || verifiedResult || (readingVerification != nil && needsResultVerification)
             }
             if readingVerification != nil { readingVerification = nil }
-            owner = nil; phase = nil; activePackageName = nil; workInstallation = nil; self.work = nil; owned = nil
+            owner = nil; phase = nil; workBeforeStop = nil; activePackageName = nil; workInstallation = nil; self.work = nil; owned = nil
             if let prepared { review = prepared }
         }
         owned = task

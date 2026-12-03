@@ -23,7 +23,7 @@ steps:
     args:
       condition: visible
       selector:
-        text: Aurora Studio · aurora-studio · 1.0.0 → 2.0.0 · Update available
+        text: "Aurora Studio · aurora-studio · Installed through Homebrew: 1.0.0 · Version in catalog: 2.0.0 · Update available"
         role: AXCell
       timeoutMs: 7000
   - tap:
@@ -48,7 +48,7 @@ steps:
     args:
       condition: visible
       selector:
-        text: Aurora Studio · aurora-studio · 1.0.0 → 2.0.0 · Checking setup
+        text: "Aurora Studio · aurora-studio · Installed through Homebrew: 1.0.0 · Version in catalog: 2.0.0 · Checking setup"
         role: AXCell
       timeoutMs: 7000
   - tap:
@@ -57,11 +57,11 @@ steps:
     args:
       condition: visible
       selector:
-        text: Aurora Studio · aurora-studio · 1.0.0 → 2.0.0 · Updating
+        text: "Aurora Studio · aurora-studio · Installed through Homebrew: 1.0.0 · Version in catalog: 2.0.0 · Updating"
         role: AXCell
       timeoutMs: 7000
   - tap:
-      text: 3.0.0 → 4.0.0
+      text: "Boreal Editor · boreal-editor · Installed through Homebrew: 3.0.0 · Version in catalog: 4.0.0 · Update available"
   - tool: await-ui-element
     args:
       condition: visible
@@ -73,7 +73,7 @@ steps:
     args:
       condition: visible
       selector:
-        text: Aurora Studio · aurora-studio · 1.0.0 → 2.0.0 · Updating
+        text: "Aurora Studio · aurora-studio · Installed through Homebrew: 1.0.0 · Version in catalog: 2.0.0 · Updating"
         role: AXCell
       timeoutMs: 7000
   - tap:
@@ -82,7 +82,7 @@ steps:
     args:
       condition: visible
       selector:
-        text: Aurora Studio · aurora-studio · 1.0.0 → 2.0.0 · Verifying result
+        text: "Aurora Studio · aurora-studio · Installed through Homebrew: 1.0.0 · Version in catalog: 2.0.0 · Verifying result"
         role: AXCell
       timeoutMs: 7000
   - tap:
@@ -116,7 +116,7 @@ steps:
     args:
       condition: visible
       selector:
-        text: Aurora Studio · aurora-studio · 2.0.0 · Updated
+        text: "Aurora Studio · aurora-studio · Installed through Homebrew: 2.0.0 · Version in catalog: 2.0.0 · Updated"
         role: AXCell
       timeoutMs: 7000
   - tool: await-ui-element

@@ -45,8 +45,7 @@ final class HomebrewInteractionFixture: ObservableObject {
             if phase == .applying {
                 if result == "command-failure" {
                     self.phaseLabel = "Owned command failure"
-                    throw NSError(domain: "ebb-owned-interaction", code: 1,
-                                  userInfo: [NSLocalizedDescriptionKey: "Owned command fixture failed. No actual package was changed."])
+                    throw BrewError.commandFailed(17, "The fixture stopped before updating this package.")
                 }
                 if let package = review.package {
                     if result != "unchanged" {

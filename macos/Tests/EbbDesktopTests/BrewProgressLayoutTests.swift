@@ -187,7 +187,7 @@ final class BrewProgressLayoutTests: XCTestCase {
                     XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === table })
                     XCTAssertTrue(state.statusTitle.hasPrefix(package.name))
                     XCTAssertEqual(targetCell.status.stringValue, "Result needs verification")
-                    let labels = ["Result needs verification", "Read inventory again", "Verify result", "Details"]
+                    let labels = ["Result needs verification", "Recheck installed packages", "Verify result", "Details"]
                     let visible = try RenderedViewText.frames(in: host, labels: labels)
                     for label in labels { XCTAssertNotNil(visible[label], "Failure feedback: \(label)") }
                     XCTAssertNil(try RenderedViewText.frames(in: host, labels: ["Run command"])["Run command"])

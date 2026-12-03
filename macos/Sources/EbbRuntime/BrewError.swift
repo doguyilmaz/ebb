@@ -23,7 +23,7 @@ public enum BrewError: LocalizedError, Sendable {
         case .invalidRemovalPreview: "Homebrew’s removal preview or dependency list couldn’t be read completely. Nothing was removed."
         case .outcomeUnconfirmed: "Homebrew finished, but the requested pin or removal state wasn’t confirmed. Read the inventory again before another change."
         case .processFailed(let code): "The Homebrew process couldn’t finish (system code \(code))."
-        case .commandFailed(let code, let detail): "Homebrew exited with code \(code). Changes already made may remain." + (detail.isEmpty ? "" : "\n\n" + detail)
+        case .commandFailed(let code, let detail): "Homebrew exited with code \(code)." + (detail.isEmpty ? "" : "\n\n" + detail)
         case .configuration(let path): "A Homebrew environment file overrides ebb’s operation settings: \(path). Use Homebrew directly or remove the conflicting setting before trying here."
         case .followUpFailed(let detail): "Homebrew finished its operation, but the inventory couldn’t be read again. Read it again before another change.\n\n" + detail
         case .applicationUnreadable(let path): "The application at \(path) couldn’t be checked. Read the inventory again after checking its location and permissions."

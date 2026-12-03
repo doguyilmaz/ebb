@@ -5,6 +5,28 @@ import Testing
 
 @MainActor
 struct BrewProgressStateTests {
+    @Test func stoppingReadsAndReviewPreparationNamesTheWorkBeforeApproval() async throws {
+        let inventory = try BrewFixture.inventory()
+        let app = try #require(inventory.packages.first)
+        for reading in [true, false] {
+            let gate = ReviewResponseGate(endpoint: "wait")
+            let state = BrewState(read: { await gate.pause("wait"); return inventory }, prepare: { package in
+                await gate.pause("wait")
+                return BrewReview(executable: inventory.executable, package: package)
+            }, perform: { _ in Issue.record("No command was approved"); return inventory })
+            let task = Task { if reading { await state.read() } else { await state.prepare(app) } }
+            await gate.waitUntilHeld()
+            state.requestStop()
+            state.requestStop()
+            #expect(state.statusTitle == (reading ? "Stopping inventory read…" : "Cancelling review…"))
+            #expect(state.statusDetail == (reading ? "Stopping the installed package check." : "The package change hasn’t started."))
+            if !reading { #expect(state.packageStatusHeading == "Cancelling review") }
+            await gate.release()
+            await task.value
+            #expect(state.review == nil && !state.inventoryNeedsRefresh && state.workBeforeStop == nil)
+        }
+    }
+
     @Test func aCompletedUpdateKeepsThePackageOpenWhenOtherUpdatesRemain() async throws {
         let before = try BrewFixture.inventory(count: 8)
         let after = try BrewFixture.inventory(count: 8, firstVersions: ["2.0.0"])
@@ -46,7 +68,9 @@ struct BrewProgressStateTests {
         await state.prepare(package)
         await state.perform(try #require(state.review))
         #expect(state.inventoryNeedsRefresh && state.inventory == inventory)
-        #expect(state.noticeDetail.contains("Read inventory again"))
+        #expect(state.noticeDetail == "Changes may remain. Recheck installed packages.")
+        #expect(state.packageActivity?.title == "Command failed")
+        #expect(state.error?.contains("exited with code 2") == true)
         await state.prepare(package)
         #expect(prepared == 1 && state.review == nil)
 
@@ -142,11 +166,13 @@ struct BrewProgressStateTests {
     }
     @Test func followUpFailureHasImmediateActionableFeedbackAndKeepsEarlierInventory() async throws {
         let inventory = try BrewFixture.inventory()
-        for error in [BrewError.followUpFailed("Owned read failure"), .outcomeUnconfirmed] {
+        for (error, nextStep) in [(BrewError.followUpFailed("Owned read failure"), "Command finished. Recheck installed packages."),
+                                  (.outcomeUnconfirmed, "Check the installed package before retrying.")] {
             let state = BrewState(read: { inventory }, prepare: { BrewReview(executable: inventory.executable, package: $0) }, perform: { _ in throw error })
             await state.read(); await state.prepare(nil); let review = try #require(state.review)
             await state.perform(review)
-            #expect(state.notice.hasPrefix("Homebrew finished") && state.noticeDetail.contains("Read inventory again"))
+            #expect(state.notice.hasPrefix("Homebrew finished"))
+            #expect(state.noticeDetail == nextStep)
             #expect(state.inventory == inventory && state.error != nil && state.hasUnreadResult)
             await state.read()
             #expect(state.error == nil && !state.hasUnreadResult && state.noticeDetail.contains("Inventory checked"))

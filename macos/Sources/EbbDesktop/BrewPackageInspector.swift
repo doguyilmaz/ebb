@@ -93,7 +93,7 @@ struct BrewPackageInspector: View {
 
     private var waitingUpdate: BrewUpgradeBlock? { installed ? package.reportedUpgradeBlock : nil }
     private var footerTitle: String {
-        if needsRead { return "Read inventory again to review a change" }
+        if needsRead { return "Recheck before making changes" }
         if !installed { return hasInventory ? "Absent from the latest inventory" : "No current inventory to check" }
         if let waitingUpdate { return waitingUpdate.guidance }
         return "Changes are reviewed first"

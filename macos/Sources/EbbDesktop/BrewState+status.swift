@@ -15,7 +15,10 @@ extension BrewState {
 
     var packageStatusHeading: String? {
         guard activePackageName != nil, let work else { return nil }
-        if work == .stopping { return isReadingOperationResult ? "Stopping verification" : "Stopping Homebrew" }
+        if work == .stopping {
+            if isReadingOperationResult { return "Stopping verification" }
+            return workBeforeStop == .preparing ? "Cancelling review" : "Stopping Homebrew"
+        }
         if isVerifyingResult || phase == .checkingInventory { return "Verifying result" }
         if phase == .validating { return "Checking setup" }
         switch work {
@@ -34,6 +37,8 @@ extension BrewState {
             if isReadingOperationResult {
                 return activePackageName.map { "Stopping verification · \($0)…" } ?? "Stopping inventory check…"
             }
+            if workBeforeStop == .reading { return "Stopping inventory read…" }
+            if workBeforeStop == .preparing { return "Cancelling review…" }
             return activePackageName.map { "Stopping Homebrew · \($0)…" } ?? work.title
         }
         if isVerifyingResult, let activePackageName { return "Checking the reviewed result for \(activePackageName)…" }
@@ -49,6 +54,8 @@ extension BrewState {
         if work == .stopping {
             if phase == .checkingInventory { return "The command finished. Stopping the inventory check." }
             if isReadingOperationResult { return "Stopping the inventory read. The package result is still unverified." }
+            if workBeforeStop == .reading { return "Stopping the installed package check." }
+            if workBeforeStop == .preparing { return "The package change hasn’t started." }
             return work.detail
         }
         if isVerifyingResult { return "Reading fresh installed inventory for the reviewed package." }

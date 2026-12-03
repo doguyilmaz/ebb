@@ -19,7 +19,7 @@ struct AppUpdatesView: View {
                         if catalog.work != nil { ProgressView().controlSize(.small).frame(width: 16) }
                         VStack(alignment: .leading, spacing: 3) {
                             statusHeading
-                            if catalog.work != nil || catalog.packageActivity != nil {
+                            if catalog.work != nil || catalog.packageActivity != nil || catalog.inventoryNeedsRefresh || catalog.error != nil {
                                 Text(catalog.statusDetail).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                                     .lineLimit(1).help(catalog.statusDetail)
                             }
@@ -32,23 +32,22 @@ struct AppUpdatesView: View {
                         if catalog.error != nil { Button { showError = true } label: { Image(systemName: "info.circle") }.buttonStyle(.borderless).help("Show update details").accessibilityLabel("Show update error details").popover(isPresented: $showError) { MaintenanceFailureDetails(message: catalog.error ?? "") } }
                     }
                 }
-                Spacer(minLength: 0)
-                ZStack(alignment: .trailing) {
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if catalog.isRunning {
+                    VStack(alignment: .trailing, spacing: 5) {
+                        BrewStopButton(state: catalog)
+                        if let phase = catalog.phase {
+                            BrewExecutionSteps(phase: phase, stopping: catalog.work == .stopping)
+                        }
+                    }.frame(height: 48, alignment: .topTrailing)
+                } else {
                     HStack(spacing: 12) {
                         Button(catalog.needsResultVerification ? "Verify result" : "Read installed versions") { Task { if allowed { await catalog.read() } } }
                             .disabled(!allowed)
                         Button("Check for updates…") { Task { if allowed { await catalog.prepare(nil) } } }
                             .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(!allowed || catalog.inventoryNeedsRefresh)
-                    }.opacity(catalog.isRunning ? 0 : 1).allowsHitTesting(!catalog.isRunning).accessibilityHidden(catalog.isRunning)
-                    if catalog.isRunning {
-                        VStack(alignment: .trailing, spacing: 5) {
-                            BrewStopButton(state: catalog)
-                            if let phase = catalog.phase {
-                                BrewExecutionSteps(phase: phase, stopping: catalog.work == .stopping)
-                            }
-                        }.frame(height: 48, alignment: .topTrailing)
-                    }
-                }.frame(width: 338, alignment: .trailing)
+                    }.fixedSize()
+                }
             }.padding(.horizontal, 24).frame(height: 68)
             Divider()
             HStack(spacing: 0) {
@@ -177,9 +176,6 @@ struct AppUpdatesView: View {
     private var updateStatus: String {
         if catalog.work == nil && store.status?.sandboxed != false {
             return "App update actions are unavailable in Demo or before connecting."
-        }
-        if catalog.work == nil && !state.hasInventory && catalog.error == nil && !catalog.inventoryNeedsRefresh {
-            return "Choose how to read update information."
         }
         return catalog.statusTitle
     }

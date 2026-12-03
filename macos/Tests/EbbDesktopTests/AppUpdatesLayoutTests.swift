@@ -11,9 +11,12 @@ struct AppUpdatesLayoutTests {
         for width in [900.0, 1112.0] {
             for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
                 var frame: CGRect?
-                for variant in ["initial", "updates", "long", "empty", "preparing", "running", "failed", "verification", "demo", "managed"] {
+                for variant in ["initial", "cancelledRead", "updates", "long", "empty", "preparing", "running", "failed", "verification", "demo", "managed"] {
                     let inventory = try AppUpdateFixture.inventory(count: variant == "empty" ? 0 : 30, long: variant == "long"), gate = ReviewResponseGate(endpoint: "held")
-                    let catalog = BrewState(read: { inventory }, prepare: { package in if variant == "preparing" { await gate.pause("held") }; return BrewReview(executable: inventory.executable, package: package) }, perform: { _ in
+                    let catalog = BrewState(read: {
+                        if variant == "cancelledRead" { throw CancellationError() }
+                        return inventory
+                    }, prepare: { package in if variant == "preparing" { await gate.pause("held") }; return BrewReview(executable: inventory.executable, package: package) }, perform: { _ in
                         if variant == "running" { await gate.pause("held") }
                         if variant == "failed" { throw BrewError.commandFailed(7, "Owned package failure") }
                         if variant == "verification" { throw BrewError.followUpFailed("Owned inventory read failed.") }
@@ -43,9 +46,13 @@ struct AppUpdatesLayoutTests {
                         if let frame { #expect(frame == next) } else { frame = next }
                         #expect(next.height >= 340 && table.numberOfRows == store.appUpdates.listing.count)
                         if variant == "verification" {
-                            let labels = ["Result needs verification", "Verify result"]
+                            let labels = ["Result needs verification", "Command finished. Recheck installed packages.", "Verify result"]
                             let painted = try RenderedViewText.frames(in: host, labels: labels)
                             for label in labels { #expect(painted[label] != nil) }
+                        }
+                        if variant == "cancelledRead" {
+                            let label = "Stopped reading Homebrew"
+                            #expect(try RenderedViewText.frames(in: host, labels: [label])[label] != nil)
                         }
                         print("APP_UPDATES_LAYOUT \(variant) \(appearance) \(width) list=\(next) rows=\(table.numberOfRows)")
                         if let directory = ProcessInfo.processInfo.environment["EBB_APP_UPDATES_QA_RENDER_DIR"] {
