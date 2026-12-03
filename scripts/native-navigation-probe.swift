@@ -5,7 +5,7 @@ import ScreenCaptureKit
 @MainActor
 enum NativeNavigationProbe {
     enum Route {
-        case browse, browsePointer(root: String), duplicates(pointer: Bool), reviewPages, appsPages(pointer: Bool)
+        case browse, browseList, browsePointer(root: String), duplicates(pointer: Bool), reviewPages, appsPages(pointer: Bool)
     }
 
     @MainActor private struct Step {
@@ -170,7 +170,7 @@ enum NativeNavigationProbe {
         var initialPointer: CGPoint?
         var lastInjectedPointer: CGPoint?
         switch route {
-        case .browsePointer, .duplicates(pointer: true), .appsPages(pointer: true):
+        case .browseList, .browsePointer, .duplicates(pointer: true), .appsPages(pointer: true):
             guard CGPreflightPostEventAccess() else { throw Failure.permission }
             try positionFixtureWindow(accessibility)
             initialPointer = CGEvent(source: nil)?.location
@@ -214,6 +214,10 @@ enum NativeNavigationProbe {
                 switch route {
                 case .browse:
                     steps = [.init(section: "Browse", heading: "Rings"), storage]
+                case .browseList:
+                    let count = 2000.formatted() + " items · Includes small files"
+                    steps = [.init(section: "Browse", heading: count, input: .buttonClick),
+                             .init(section: "Storage", heading: "What is taking up space", input: .buttonClick)]
                 case .browsePointer(let root):
                     steps = [.init(section: "Browse", heading: "Rings")] +
                         Step.pointerSteps(mode: "Blocks", root: root) +
@@ -269,7 +273,9 @@ enum NativeNavigationProbe {
                               hypot(current.x - point.x, current.y - point.y) <= 2
                         else { throw Failure.pointerEvent(destination) }
                     }
-                    let labels = NativeLaunchProbe.windowLabels(accessibility, deadline: ProcessInfo.processInfo.systemUptime + 0.25)
+                    let skipRows = if case .browseList = route { true } else { false }
+                    let labels = NativeLaunchProbe.windowLabels(accessibility, deadline: ProcessInfo.processInfo.systemUptime + 0.25,
+                                                                 skipTableRows: skipRows)
                     try verify(step, labels: labels, in: accessibility)
                     var verifiedLabels = step.requiredLabels
                     var targetReached = true

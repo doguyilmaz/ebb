@@ -46,14 +46,11 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     weak var scroll: NativeFileScrollView?
     private var rows = FileTableRows()
     private(set) var pendingSort: Task<Void, Never>?
-    private var rowPaths: Set<String> = []
-    private var protectedPaths: Set<String> = []
     private var key = ""
     private var displayedBasePath = ""
     private var displayedDirectory: DirectoryQuery?
     private var displayedFilter = ""
     private var pendingReturnBranch: String?
-    private var listedBytes = 0.0
     private var showsCountColumn = false
     private var updating = false
     private var highlightedPaths: Set<String> = []
@@ -93,14 +90,11 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
                 }
             }
             menuRevision &+= 1
-            rowPaths = Set(items.lazy.map(\.path))
-            protectedPaths = Set(items.lazy.filter { $0.cleanupProtection != nil }.map(\.path))
-            highlightedPaths = sameContext ? highlightedPaths.intersection(rowPaths) : []
+            if !sameContext { highlightedPaths.removeAll() }
             updating = true
             displayedBasePath = basePath
             displayedDirectory = directory
             showsCountColumn = countsVisible
-            listedBytes = items.reduce(0.0) { $0 + ($1.onlineOnly ? 0 : Double($1.alloc)) }
             self.key = key
             rows = state.tableRows(for: items)
             table?.reloadData()
@@ -206,7 +200,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         cell.identifier = id
         cell.leadingInset = id.rawValue == "modified" ? NativeFileColumnLayout.modifiedLeading : 4
         cell.reservesSecondaryLine = true
-        cell.setSizeShare(id.rawValue == "size" && !item.onlineOnly && listedBytes > 0 ? Double(item.alloc) / listedBytes : nil)
+        cell.setSizeShare(id.rawValue == "size" && !item.onlineOnly && rows.listedBytes > 0 ? Double(item.alloc) / rows.listedBytes : nil)
         let field = cell.value
         field.font = ["size", "files"].contains(id.rawValue) ? .monospacedDigitSystemFont(ofSize: 14, weight: id.rawValue == "size" ? .medium : .regular) : .systemFont(ofSize: 14)
         field.textColor = id.rawValue == "size" ? .labelColor : .secondaryLabelColor
@@ -227,8 +221,13 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
 
     private func restoreHighlight() {
         guard let table else { return }
-        let wanted = highlightedPaths.isEmpty ? IndexSet()
-            : IndexSet(rows.indices.filter { highlightedPaths.contains(rows[$0].path) })
+        var wanted = IndexSet()
+        if !highlightedPaths.isEmpty {
+            for index in rows.indices where highlightedPaths.contains(rows[index].path) {
+                wanted.insert(index)
+            }
+            highlightedPaths = Set(wanted.map { rows[$0].path })
+        }
         if wanted != table.selectedRowIndexes {
             updating = true
             table.selectRowIndexes(wanted, byExtendingSelection: false)
@@ -328,7 +327,9 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         reveal(sender.filePath)
     }
     @objc private func toggleCheck(_ sender: NativeFileActionButton) {
-        changeCleanup([sender.filePath], action: .toggle)
+        guard let row = table?.row(for: sender), rows.indices.contains(row),
+              rows[row].path.utf8.elementsEqual(sender.filePath.utf8) else { return }
+        changeCleanup([rows[row].path], action: .toggle)
     }
 
     func handleKey(_ event: NSEvent) -> Bool {
@@ -346,15 +347,13 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     }
 
     private func changeCleanup(_ paths: Set<String>, action: CleanupAction) {
-        guard isInteractive else { return }
-        let valid = paths.intersection(rowPaths)
-        guard !valid.isEmpty else { return }
+        guard isInteractive, !paths.isEmpty else { return }
         let previous = selection.wrappedValue
         var picked = previous
-        let addable = valid.subtracting(protectedPaths)
+        let addable = paths.subtracting(rows.protectedPaths)
         let canAdd = allowsLiveFileActions()
         if action == .remove || (action == .toggle && (!canAdd || addable.isSubset(of: previous))) {
-            picked.subtract(valid)
+            picked.subtract(paths)
         } else if canAdd {
             picked.formUnion(addable)
         }
@@ -381,8 +380,8 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         let canAdd = allowsLiveFileActions()
         if canAdd, !rows[row].onlineOnly { addItem("Show in Finder", .reveal(path)) }
         menu.addItem(.separator())
-        let paths = highlightedPaths.intersection(rowPaths)
-        let addable = paths.subtracting(protectedPaths)
+        let paths = highlightedPaths
+        let addable = paths.subtracting(rows.protectedPaths)
         let selected = paths.intersection(selection.wrappedValue)
         if canAdd, !addable.isSubset(of: selected) {
             let title = addable.count == 1 ? "Add to cleanup" : "Add \(addable.count) items to cleanup"
@@ -422,7 +421,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         open = { _ in }; inspect = { _ in }; reveal = { _ in }
         allowsLiveFileActions = { false }
         displayedCleanupSelection = nil
-        rows = FileTableRows(); rowPaths = []; protectedPaths = []; highlightedPaths = []
+        rows = FileTableRows(); highlightedPaths = []
     }
 
     func setInteractive(_ enabled: Bool) {

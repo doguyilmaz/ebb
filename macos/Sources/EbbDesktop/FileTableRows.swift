@@ -42,6 +42,8 @@ struct FileTableRows: RandomAccessCollection, Sendable {
 
     let source: [FileItem]
     let sort: Sort
+    let protectedPaths: Set<String>
+    let listedBytes: Double
     private let order: [Int]
 
     init(_ source: [FileItem] = [], sort: Sort = .init(column: "size", ascending: false)) {
@@ -49,7 +51,17 @@ struct FileTableRows: RandomAccessCollection, Sendable {
     }
 
     private init(source: [FileItem], sort: Sort, order: [Int]) {
-        self.source = source; self.sort = sort; self.order = order
+        self.source = source
+        self.sort = sort
+        self.order = order
+        var protectedPaths = Set<String>()
+        var listedBytes = 0.0
+        for item in source {
+            if item.cleanupProtection != nil { protectedPaths.insert(item.path) }
+            if !item.onlineOnly { listedBytes += Double(item.alloc) }
+        }
+        self.protectedPaths = protectedPaths
+        self.listedBytes = listedBytes
     }
 
     var startIndex: Int { order.startIndex }

@@ -1,10 +1,28 @@
 import AppKit
+import EbbCore
 import SwiftUI
 import XCTest
 @testable import EbbDesktop
 
 @MainActor
 final class BrowseHiddenSelectionLayoutTests: XCTestCase {
+    func testHiddenChecksFollowTheVisibleInventoryAndTheCurrentDraft() {
+        func file(_ name: String) -> FileItem {
+            FileItem(path: "/scan/" + name, name: name, kind: "file", alloc: 1, bytes: 1, files: 1, modified: 1)
+        }
+        let visibility = BrowseSelectionVisibility()
+        let a = file("A"), b = file("B"), c = file("C")
+        var items = [a, b]
+        let checked: Set<String> = [a.path, c.path]
+        XCTAssertEqual(visibility.hidden(checked, among: items), [c.path])
+        XCTAssertEqual(visibility.hidden([b.path], among: items), [])
+        items[0] = c
+        XCTAssertEqual(visibility.hidden(checked, among: items), [a.path])
+        XCTAssertEqual(visibility.hidden(checked, among: []), checked)
+        XCTAssertEqual(visibility.hidden([], among: items), [])
+        XCTAssertEqual(visibility.hidden(checked, among: [a]), [c.path])
+    }
+
     func testPathsAndUncheckFitAndRetainThePopoverHeightAfterClearing() throws {
         let paths = ["/scan/Archive/Report.pdf", "/scan/Current/Report.pdf"]
         let longPath = "/scan/Archive/" + String(repeating: "International Paperwork ", count: 12) + "Report.pdf"

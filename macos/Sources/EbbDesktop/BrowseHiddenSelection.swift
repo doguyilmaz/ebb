@@ -1,15 +1,19 @@
 import AppKit
+import EbbCore
 import SwiftUI
 
 struct BrowseHiddenSelection: View {
-    let paths: Set<String>
+    let checked: Set<String>
+    let items: [FileItem]
     let uncheck: (String) -> Void
+    @StateObject private var visibility = BrowseSelectionVisibility()
     @State private var presenting = false
     @State private var countAtOpen = 0
     @StateObject private var input = WindowKeyboardInput.State()
     @FocusState private var focused: Bool
 
     var body: some View {
+        let paths = visibility.hidden(checked, among: items)
         if !paths.isEmpty || presenting {
             Button {
                 countAtOpen = paths.count
@@ -37,5 +41,26 @@ struct BrowseHiddenSelection: View {
                 }
             }
         }
+    }
+}
+
+/// Only a mounted footer with checked files needs membership for the whole list.
+@MainActor
+final class BrowseSelectionVisibility: ObservableObject {
+    private var inventory: (items: [FileItem], paths: Set<String>)?
+
+    func hidden(_ checked: Set<String>, among items: [FileItem]) -> Set<String> {
+        guard !checked.isEmpty, !items.isEmpty else {
+            inventory = nil
+            return checked
+        }
+        let paths: Set<String>
+        if let inventory, inventory.items.sharesFileStorage(with: items) {
+            paths = inventory.paths
+        } else {
+            paths = Set(items.lazy.map(\.path))
+            inventory = (items, paths)
+        }
+        return checked.filter { !paths.contains($0) }
     }
 }

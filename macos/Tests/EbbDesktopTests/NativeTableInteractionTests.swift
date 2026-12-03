@@ -181,6 +181,27 @@ final class NativeTableInteractionTests: XCTestCase {
         XCTAssertTrue(firstDetails.isEnabled)
     }
 
+    func testOnlyTheCurrentRowsCheckboxCanToggleItsFile() throws {
+        let a = item("A"), b = item("B")
+        var checked = Set<String>()
+        let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { checked }, set: { checked = $0 }))
+        let container = NativeFileTable.makeContainer(coordinator: coordinator)
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 850, height: 440),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = container
+        defer { window.contentView = nil }
+        let table = try XCTUnwrap(coordinator.table)
+        coordinator.update(items: [a, b], key: "/scan")
+        window.layoutIfNeeded()
+        let cell = try XCTUnwrap(table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? NativeFileCell)
+        cell.check.filePath = b.path
+        cell.check.performClick(nil)
+        XCTAssertTrue(checked.isEmpty)
+        cell.check.filePath = a.path
+        cell.check.performClick(nil)
+        XCTAssertEqual(checked, [a.path])
+    }
+
     func testRuleProtectionUpdateRetiresAnOpenAddMenuAndKeepsOtherRowsSelectable() throws {
         var selected: Set<String> = []
         let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))

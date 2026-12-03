@@ -427,8 +427,7 @@ struct ExploreView: View {
             if mode == .list { directoryStatus }
             Spacer(minLength: 8)
             if !viewingSavedList, sourceIssue == nil, fileResultsReady {
-                let hiddenPaths = store.selectedPaths.isEmpty ? [] : store.selectedPaths.subtracting(visible.lazy.map(\.path))
-                BrowseHiddenSelection(paths: hiddenPaths) { path in
+                BrowseHiddenSelection(checked: store.selectedPaths, items: store.selectedPaths.isEmpty ? [] : visible) { path in
                     // Unchecking never adds a path, even if the draft changed while the popover was open.
                     store.selectedPaths.remove(path)
                 }

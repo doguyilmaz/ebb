@@ -167,16 +167,17 @@ struct NativeLaunchProbe {
         let duplicatePointer = args.count == 9 && args[8] == "duplicates-pointer"
         let duplicateNavigation = duplicatePointer || (args.count == 9 && args[8] == "duplicates")
         let backgroundNavigation = args.count == 9 && args[8] == "duplicates-resources"
+        let browseList = args.count == 9 && args[8] == "browse-list"
         let pointerNavigation = args.count == 9 && args[8] == "browse-pointer"
         let appsPointer = args.count == 9 && args[8] == "apps-pointer"
         let appsPages = appsPointer || (args.count == 9 && args[8] == "apps-pages")
         let reviewPages = args.count == 9 && args[8] == "review-pages"
         let windowIdle = args.count == 9 && args[8] == "window-idle"
-        guard ((6...8).contains(args.count) || recordAppTiming || duplicateNavigation || backgroundNavigation || pointerNavigation || reviewPages || appsPages || windowIdle),
+        guard ((6...8).contains(args.count) || recordAppTiming || duplicateNavigation || backgroundNavigation || pointerNavigation || browseList || reviewPages || appsPages || windowIdle),
               let port = Int(args[3]), (1...65535).contains(port), ["empty", "saved"].contains(args[4]),
               let idleSeconds = args.count >= 7 ? Int(args[6]) : 0, idleSeconds >= 0,
               let navigationCycles = args.count >= 8 ? Int(args[7]) : 0, (0...20).contains(navigationCycles),
-              !(duplicateNavigation || backgroundNavigation || pointerNavigation || reviewPages || appsPages) || navigationCycles > 0,
+              !(duplicateNavigation || backgroundNavigation || pointerNavigation || browseList || reviewPages || appsPages) || navigationCycles > 0,
               !windowIdle || (idleSeconds > 0 && navigationCycles == 0 && args[4] == "saved"),
               navigationCycles == 0 || (!recordAppTiming && args[4] == "saved")
         else { throw Failure.usage }
@@ -189,6 +190,7 @@ struct NativeLaunchProbe {
         guard !FileManager.default.fileExists(atPath: record.path) else { throw Failure.helperAlreadyRunning }
 
         var arguments = ["-ApplePersistenceIgnoreState", "YES"]
+        if browseList { arguments += ["-explore.mode", "List"] }
         if windowIdle { arguments += ["-showMenuBar", "YES"] }
         let environment = ProcessInfo.processInfo.environment.merging([
             "EBB_HOME": home.path, "EBB_SANDBOX": "1", "EBB_PORT": String(port), "TMPDIR": args[5],
@@ -334,6 +336,8 @@ struct NativeLaunchProbe {
             let route: NativeNavigationProbe.Route
             if pointerNavigation {
                 route = .browsePointer(root: home.appendingPathComponent("Launch fixture").path)
+            } else if browseList {
+                route = .browseList
             } else if appsPages {
                 route = .appsPages(pointer: appsPointer)
             } else if reviewPages {
@@ -551,7 +555,7 @@ struct NativeLaunchProbe {
         return ["X", "Y", "Width", "Height"].compactMap { bounds[$0] }
     }
 
-    static func windowLabels(_ app: AXUIElement, deadline: Double, maxNodes: Int = 220) -> Set<String> {
+    static func windowLabels(_ app: AXUIElement, deadline: Double, maxNodes: Int = 220, skipTableRows: Bool = false) -> Set<String> {
         var result: CFTypeRef?
         guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &result) == .success,
               let windows = result as? [AXUIElement] else { return [] }
@@ -560,6 +564,12 @@ struct NativeLaunchProbe {
         let names = [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute, kAXChildrenAttribute] as CFArray
         for _ in 0..<maxNodes {
             guard ProcessInfo.processInfo.systemUptime < deadline, let element = pending.popLast() else { break }
+            if skipTableRows {
+                // Asking for AXChildren on a large table can materialize offscreen rows during measurement.
+                var role: CFTypeRef?
+                if AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &role) == .success,
+                   role as? String == kAXTableRole { continue }
+            }
             var values: CFArray?
             guard AXUIElementCopyMultipleAttributeValues(element, names, [], &values) == .success,
                   let attributes = values as? [Any], attributes.count == 4 else { continue }
