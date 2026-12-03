@@ -68,7 +68,7 @@ func TestCompactDropsRemovedNodes(t *testing.T) {
 	if id, _ := tr.Lookup("/r/d"); tr.links[43].first != id {
 		t.Fatal("group must point at the new id")
 	}
-	if err := tr.validate(); err != nil {
+	if _, err := tr.validate(); err != nil {
 		t.Fatal(err)
 	}
 	if root := tr.Node(tr.Root()); root.Alloc != 6<<20 {

@@ -336,3 +336,38 @@ func TestSaveLoadAcrossColumnChunks(t *testing.T) {
 		t.Fatalf("saved path changed: %s", loaded.Path(leaf))
 	}
 }
+
+func TestLoadLegacyRefreshWithSupersededFiles(t *testing.T) {
+	tr, dir, _, kept := editTree()
+	tr.Write(func(w *Writer) {
+		// Older writers kept the detached files when a directory was relisted.
+		w.ClearOwn(dir, 10)
+		w.AddFile(dir, []byte("new"), KindFile, 1024, 1024, 1024, 11, 0)
+		w.Link(7, 2, 4096, kept)
+	})
+	tr.FinishDirs([]ID{dir})
+	var buf bytes.Buffer
+	if err := tr.Save(&buf); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := Load(&buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.Len() != tr.Len()-1 {
+		t.Fatalf("loaded %d records from %d including one superseded file", loaded.Len(), tr.Len())
+	}
+	if _, ok := loaded.Lookup("/r/d/f1"); ok {
+		t.Fatal("superseded file is visible")
+	}
+	for _, path := range []string{"/r", "/r/d/new", "/r/d/s/f2", "/r/gone"} {
+		before, ok := tr.Lookup(path)
+		after, found := loaded.Lookup(path)
+		if !ok || !found || tr.Reclaimable(before) != loaded.Reclaimable(after) || tr.Node(before).Files != loaded.Node(after).Files {
+			t.Fatalf("changed live result for %s", path)
+		}
+	}
+	if id, _ := loaded.Lookup("/r/gone"); loaded.links[7].first != id {
+		t.Fatal("shared data group lost its counted location")
+	}
+}

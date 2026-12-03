@@ -137,8 +137,13 @@ func Load(r io.Reader) (*Tree, error) {
 	if _, err := io.Copy(io.Discard, br); err != nil {
 		return nil, err
 	}
-	if err := t.validate(); err != nil {
+	attached, err := t.validate()
+	if err != nil {
 		return nil, err
+	}
+	// Older incremental scans saved superseded files outside the child lists.
+	if attached < len(t.parent) {
+		t.Compact()
 	}
 	return t, nil
 }
@@ -239,15 +244,36 @@ const (
 
 // validate checks every index a reader will follow, so a damaged file fails
 // to load instead of crashing a query later.
-func (t *Tree) validate() error {
+func (t *Tree) validate() (int, error) {
 	n := uint32(len(t.parent))
 	none := uint32(None)
 	for i := range n {
 		if (i == 0) != (t.parent[i] == none) || (t.parent[i] != none && t.parent[i] >= i) ||
 			(t.first[i] != none && t.first[i] >= n) || (t.next[i] != none && t.next[i] >= n) ||
 			uint64(t.nameOff[i])+uint64(t.nameLen[i]) > uint64(len(t.names)) || t.kind[i] > KindSmall {
-			return errors.New("corrupt tree file: node links")
+			return 0, errors.New("corrupt tree file: node links")
 		}
 	}
-	return nil
+	// Parents precede their children. Each attached child must therefore
+	// occur once, in its own parent's list. The count also bounds cycles.
+	attached := 1
+	detachedDirs := 0
+	for parent, child := range t.first {
+		if parent != 0 && t.kind[parent] == KindDir {
+			detachedDirs++
+		}
+		for ; child != none; child = t.next[child] {
+			if t.parent[child] != uint32(parent) || attached >= len(t.parent) {
+				return 0, errors.New("corrupt tree file: child list")
+			}
+			attached++
+			if t.kind[child] == KindDir {
+				detachedDirs--
+			}
+		}
+	}
+	if detachedDirs != 0 {
+		return 0, errors.New("corrupt tree file: detached directory")
+	}
+	return attached, nil
 }

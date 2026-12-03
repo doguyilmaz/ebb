@@ -330,6 +330,29 @@ func TestLoadRejectsCorrupt(t *testing.T) {
 	}
 }
 
+func TestLoadRequiresDirectoriesInTheirParentLists(t *testing.T) {
+	for _, problem := range []string{"detached directory", "wrong parent", "sibling cycle"} {
+		t.Run(problem, func(t *testing.T) {
+			tr, dir, subdir, _ := editTree()
+			switch problem {
+			case "detached directory":
+				tr.first[tr.Root()] = uint32(None)
+			case "wrong parent":
+				tr.first[tr.Root()] = uint32(subdir)
+			case "sibling cycle":
+				tr.next[dir] = uint32(dir)
+			}
+			var saved bytes.Buffer
+			if err := tr.Save(&saved); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Load(&saved); err == nil {
+				t.Fatal("accepted invalid directory links")
+			}
+		})
+	}
+}
+
 func gunzip(t *testing.T, b []byte) []byte {
 	zr, err := gzip.NewReader(bytes.NewReader(b))
 	if err != nil {

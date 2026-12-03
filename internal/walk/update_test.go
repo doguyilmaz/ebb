@@ -1,6 +1,7 @@
 package walk
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
@@ -90,6 +91,39 @@ func TestUpdateKeepsHardlinksCountedOnce(t *testing.T) {
 	mkfile(t, filepath.Join(root, "linked", "other"), 100)
 	update(t, before, []string{filepath.Join(root, "linked")}, nil)
 	sameTree(t, before, scan(t, root, Options{}).Tree)
+}
+
+func TestRepeatedFileRefreshKeepsOnlyCurrentRecords(t *testing.T) {
+	root := fixture(t)
+	dir := filepath.Join(root, "a")
+	published := scan(t, root, Options{}).Tree
+	if err := os.Rename(filepath.Join(dir, "big.bin"), filepath.Join(dir, "renamed.bin")); err != nil {
+		t.Fatal(err)
+	}
+	fresh := scan(t, root, Options{}).Tree
+	for i := range 4 {
+		working := published.Copy()
+		update(t, working, []string{dir}, nil)
+		sameTree(t, working, fresh)
+		if got := working.Len(); got != fresh.Len() {
+			t.Fatalf("refresh %d retained %d records for %d live nodes", i+1, got, fresh.Len())
+		}
+		if i == 0 {
+			if _, ok := published.Lookup(filepath.Join(dir, "big.bin")); !ok {
+				t.Fatal("working refresh changed the published tree")
+			}
+		}
+		var saved bytes.Buffer
+		if err := working.Save(&saved); err != nil {
+			t.Fatal(err)
+		}
+		var err error
+		published, err = tree.Load(&saved)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sameTree(t, published, fresh)
+	}
 }
 
 func TestEmptyUpdateReportsNoDirectoryWork(t *testing.T) {

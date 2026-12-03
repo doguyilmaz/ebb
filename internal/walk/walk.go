@@ -539,6 +539,7 @@ func (s *Session) apply(b *batch) {
 			mine := map[tree.ID]bool{b.dir: true}
 			for _, id := range w.ClearOwn(b.dir, b.directoryMtime) {
 				mine[id] = true
+				s.removed = true
 			}
 			own = func(id tree.ID) bool { return mine[id] }
 		}
