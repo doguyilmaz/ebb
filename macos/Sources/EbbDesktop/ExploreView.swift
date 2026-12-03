@@ -46,21 +46,11 @@ struct ExploreView: View {
         return savedLocationIssue
     }
     private var liveDirectoryIssue: SavedLocationIssue? { supportsDirectory ? sourceIssue : nil }
-    private var directoryScope: ExploreState.RecordedDirectoryScope? {
-        guard let last = store.status?.last, let client = store.client else { return nil }
-        return .init(scanID: last.id, client: ObjectIdentifier(client))
-    }
     private var viewingSavedList: Bool {
-        guard mode == .list, let scope = directoryScope else { return false }
+        guard mode == .list, let scope = store.directoryScope else { return false }
         return supportsDirectory && state.recordedDirectory == scope
     }
-    private var directoryQuery: DirectoryQuery? {
-        guard mode == .list, viewingSavedList || liveDirectoryIssue == nil, store.expandedChart == nil,
-              !targetPath.isEmpty, let scope = directoryScope else { return nil }
-        let source: DirectoryQuery.Source = supportsDirectory && !viewingSavedList
-            ? .live(filter: state.fileFilter(at: targetPath), limit: state.directoryLimit) : .scanned
-        return DirectoryQuery(path: targetPath, scanID: scope.scanID, revision: state.directoryRevision, client: scope.client, source: source)
-    }
+    private var directoryQuery: DirectoryQuery? { store.directoryQuery(mode: mode) }
     private var directoryResponse: DirectoryListing? { state.directory.response(for: directoryQuery) }
     private var directoryError: String? { state.directory.error(for: directoryQuery) }
     private var largeFilesQuery: LargeFilesQuery? {
@@ -125,6 +115,7 @@ struct ExploreView: View {
             }
         }.padding(.horizontal, StorageWorkspaceLayout.inset).padding(.bottom, StorageWorkspaceLayout.bottomInset)
         .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: graphMode)
+        .onChange(of: mode) { _ in state.cancelDirectoryEntryRead() }
         .onReceive(store.liveScan.$savedLocationIssue) { savedLocationIssue = $0 }
     }
 
@@ -305,7 +296,10 @@ struct ExploreView: View {
             .disabled(!fileResultsReady)
             .overlay { fileListFeedback }
             .task(id: DirectoryTaskID(query: query, retry: directoryRetry)) {
-                guard let query, let client = store.client else { return }
+                guard let query, let client = store.client else {
+                    state.cancelDirectoryEntryRead()
+                    return
+                }
                 await state.loadDirectory(client: client, query: query)
                 if state.directory.sourceChanged(for: query), !Task.isCancelled, directoryQuery == query,
                    store.section == .explore, store.client === client, store.currentSavedLocationIssue == nil {
@@ -360,7 +354,7 @@ struct ExploreView: View {
 
     private var openSavedListButton: some View {
         Button("View saved list") {
-            guard mode == .list, supportsDirectory, let scope = directoryScope else { return }
+            guard mode == .list, supportsDirectory, let scope = store.directoryScope else { return }
             state.recordedDirectory = scope
         }
         .buttonStyle(EbbButtonStyle(tone: .primary))

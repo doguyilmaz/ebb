@@ -60,6 +60,7 @@ final class ExploreState: ObservableObject {
     @Published var directoryLimit = 2000
     @Published var directoryRevision = 0
     @Published var recordedDirectory: RecordedDirectoryScope?
+    var directoryEntryRead: (query: DirectoryQuery, task: Task<DirectoryResponse, Error>)?
     var requestedDirectory: DirectoryQuery?
     var directoryRequest = UUID()
     var scannedDirectories: [(query: DirectoryQuery, response: ChildrenResponse)] = []

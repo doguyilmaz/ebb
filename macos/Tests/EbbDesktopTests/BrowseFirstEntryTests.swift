@@ -21,6 +21,55 @@ final class BrowseFirstEntryTests: XCTestCase {
         return store
     }
 
+    func testSidebarStartsOneVerifiedDirectoryReadBeforeTheTableMounts() async throws {
+        await DesktopTransport.shared.reset()
+        let store = try fixture()
+        store.selectSidebarSection(.explore, browseMode: .list)
+        let query = try XCTUnwrap(store.directoryQuery(mode: .list))
+        await DesktopTransport.shared.waitUntilHeld()
+        XCTAssertNil(store.exploreState.directory.response(for: query))
+        let client = try XCTUnwrap(store.client)
+        let mountedRead = Task { await store.exploreState.loadDirectory(client: client, query: query) }
+        await DesktopTransport.shared.release()
+        await mountedRead.value
+        let count = await DesktopTransport.shared.count("directory")
+        XCTAssertEqual(count, 1)
+        XCTAssertEqual(store.exploreState.directory.response(for: query)?.path, root)
+        XCTAssertNil(store.exploreState.directoryEntryRead)
+        await store.stop()
+    }
+
+    func testSidebarDiscardsAnUnclaimedReadAndSkipsIneligibleLocations() async throws {
+        await DesktopTransport.shared.reset()
+        let store = try fixture()
+        store.selectSidebarSection(.explore, browseMode: .list)
+        let read = try XCTUnwrap(store.exploreState.directoryEntryRead)
+        await DesktopTransport.shared.waitUntilHeld()
+        store.section = .overview
+        XCTAssertTrue(read.task.isCancelled)
+        XCTAssertNil(store.exploreState.directoryEntryRead)
+        await DesktopTransport.shared.release()
+        _ = await read.task.result
+        XCTAssertNil(store.exploreState.directory.latest)
+
+        store.selectSidebarSection(.explore, browseMode: .sunburst)
+        XCTAssertNil(store.exploreState.directoryEntryRead)
+        store.section = .overview
+        store.liveScan.savedLocationIssue = .changed(root)
+        store.selectSidebarSection(.explore, browseMode: .list)
+        XCTAssertNil(store.directoryQuery(mode: .list))
+        XCTAssertNil(store.exploreState.directoryEntryRead)
+        store.section = .overview
+        store.liveScan.savedLocationIssue = nil
+        store.exploreState.recordedDirectory = store.directoryScope
+        store.selectSidebarSection(.explore, browseMode: .list)
+        XCTAssertEqual(store.directoryQuery(mode: .list)?.source, .scanned)
+        XCTAssertNil(store.exploreState.directoryEntryRead)
+        let count = await DesktopTransport.shared.count("directory")
+        XCTAssertEqual(count, 1)
+        await store.stop()
+    }
+
     func testFirstBrowseKeepsItsWorkspaceWhileTheSavedFolderLoads() async throws {
         await DesktopTransport.shared.reset()
         await DesktopTransport.shared.holdDetail("tree")

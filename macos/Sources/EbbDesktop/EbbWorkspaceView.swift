@@ -4,6 +4,7 @@ import SwiftUI
 
 struct EbbWorkspaceView: View {
     @ObservedObject var store: EbbStore
+    @AppStorage("explore.mode") private var browseMode: ExplorerMode = .sunburst
     @State private var savedLocationIssue: SavedLocationIssue?
     @State private var detailTarget: PathDetailTarget?
     @State private var returnDetailFocus: (() -> Void)?
@@ -12,7 +13,7 @@ struct EbbWorkspaceView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            WorkspaceNavigation(selection: $store.section)
+            WorkspaceNavigation(selection: Binding(get: { store.section }, set: { store.selectSidebarSection($0, browseMode: browseMode) }))
             VStack(spacing: 0) {
                 pane
                 statusBar
@@ -23,6 +24,7 @@ struct EbbWorkspaceView: View {
             .toolbar { WorkspaceToolbar(store: store) }
             .modifier(BrewReviewHost(store: store))
             .background(AppLibraryObservationHost(store: store, freshness: store.appsState.freshness))
+            .onDisappear { store.exploreState.cancelDirectoryEntryRead() }
             .onReceive(store.liveScan.$savedLocationIssue) { savedLocationIssue = $0 }
             .onReceive(store.exploreState.$detailTarget.removeDuplicates(), perform: showDetail)
     }

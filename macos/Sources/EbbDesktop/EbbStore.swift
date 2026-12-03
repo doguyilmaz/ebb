@@ -38,6 +38,7 @@ final class EbbStore: ObservableObject {
             expandedChart = nil
             if exploreState.detailTarget != nil { exploreState.detailTarget = nil }
             if section != .explore {
+                exploreState.cancelDirectoryEntryRead()
                 exploreState.mapFocusRequest = nil
             }
             cancelPageLoad()

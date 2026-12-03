@@ -52,6 +52,29 @@ extension EbbStore {
         pendingFolderPath ?? exploreState.folderFailure?.path ?? browsePath
     }
 
+    var directoryScope: ExploreState.RecordedDirectoryScope? {
+        guard let saved = status?.last, let client else { return nil }
+        return .init(scanID: saved.id, client: ObjectIdentifier(client))
+    }
+
+    func directoryQuery(mode: ExplorerMode) -> DirectoryQuery? {
+        guard mode == .list, expandedChart == nil, let scope = directoryScope else { return nil }
+        let folder = browseTargetPath
+        guard !folder.isEmpty else { return nil }
+        let live = engineCapabilities.contains("directory-list-v1") && exploreState.recordedDirectory != scope
+        guard !live || currentSavedLocationIssue == nil else { return nil }
+        let source: DirectoryQuery.Source = live
+            ? .live(filter: exploreState.fileFilter(at: folder), limit: exploreState.directoryLimit) : .scanned
+        return DirectoryQuery(path: folder, scanID: scope.scanID, revision: exploreState.directoryRevision, client: scope.client, source: source)
+    }
+
+    func selectSidebarSection(_ destination: SidebarSection, browseMode: ExplorerMode) {
+        guard destination != section else { return }
+        section = destination
+        guard destination == .explore, canUseSavedLocation, let client, let query = directoryQuery(mode: browseMode) else { return }
+        exploreState.beginDirectoryEntryRead(client: client, query: query)
+    }
+
     var browseParentPath: String? {
         guard let root = status?.last?.root else { return nil }
         return FolderBreadcrumb.parent(path: browsePath, root: root)

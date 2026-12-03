@@ -18,6 +18,13 @@ struct DirectoryQuery: Equatable {
     let client: ObjectIdentifier
     let source: Source
 
+    var endpoint: String {
+        switch source {
+        case let .live(filter, limit): DiskFormat.query("/directory", ["path": path, "q": filter, "limit": String(limit)])
+        case .scanned: DiskFormat.query("/children", ["path": path, "limit": "2000"])
+        }
+    }
+
     static func == (lhs: Self, rhs: Self) -> Bool {
         FilePathKey.matches(lhs.path, rhs.path) && lhs.client == rhs.client &&
             lhs.scanID == rhs.scanID && lhs.revision == rhs.revision && lhs.source == rhs.source

@@ -17,6 +17,22 @@ final class DirectoryLoadingTests: XCTestCase {
                        client: ObjectIdentifier(client), source: source)
     }
 
+    func testChangedDestinationDiscardsTheSidebarReadBeforeDisplayingRows() async throws {
+        await DesktopTransport.shared.reset()
+        let state = ExploreState(), client = try client()
+        let old = query("/scan/slow", state: state, client: client)
+        state.beginDirectoryEntryRead(client: client, query: old)
+        let read = try XCTUnwrap(state.directoryEntryRead)
+        await DesktopTransport.shared.waitUntilHeld()
+        let next = query("/scan/another", state: state, client: client)
+        await state.loadDirectory(client: client, query: next)
+        await DesktopTransport.shared.release()
+        _ = await read.task.result
+        XCTAssertTrue(read.task.isCancelled)
+        XCTAssertNil(state.directory.response(for: old))
+        XCTAssertEqual(state.directory.response(for: next)?.path, next.path)
+    }
+
     func testTypingSupersedesAnUnsentDirectoryRead() async throws {
         await DesktopTransport.shared.reset()
         let state = ExploreState(), client = try client()

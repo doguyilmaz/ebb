@@ -2,8 +2,26 @@ import EbbCore
 import Foundation
 
 extension ExploreState {
+    // Start the requested live read while SwiftUI mounts the table. Only the
+    // table can accept its result, after matching the full query and folder.
+    func beginDirectoryEntryRead(client: EbbClient, query: DirectoryQuery) {
+        cancelDirectoryEntryRead()
+        guard case .live = query.source, directory.response(for: query) == nil,
+              !query.isFilterEdit(after: requestedDirectory) else { return }
+        let endpoint = query.endpoint
+        directoryEntryRead = (query, Task.detached(priority: .userInitiated) {
+            try await client.get(endpoint, as: DirectoryResponse.self)
+        })
+    }
+
+    func cancelDirectoryEntryRead() {
+        directoryEntryRead?.task.cancel()
+        directoryEntryRead = nil
+    }
+
     func loadDirectory(client: EbbClient, query: DirectoryQuery) async {
         guard !Task.isCancelled, query.client == ObjectIdentifier(client), query.revision == directoryRevision else { return }
+        if directoryEntryRead?.query != query { cancelDirectoryEntryRead() }
         let debounce = query.isFilterEdit(after: requestedDirectory)
         requestedDirectory = query
         let request = UUID()
@@ -19,19 +37,25 @@ extension ExploreState {
         do {
             let listing: DirectoryListing
             switch query.source {
-            case .live(let filter, let limit):
-                // Coalesce typing before enumerating a live directory.
-                if debounce {
-                    try await Task.sleep(nanoseconds: 150_000_000)
-                    guard directoryRequest == request else { return }
+            case .live:
+                if let read = directoryEntryRead {
+                    directoryEntryRead = nil
+                    let response = try await withTaskCancellationHandler {
+                        try await read.task.value
+                    } onCancel: {
+                        read.task.cancel()
+                    }
+                    listing = .live(response)
+                } else {
+                    // Coalesce typing before enumerating a live directory.
+                    if debounce {
+                        try await Task.sleep(nanoseconds: 150_000_000)
+                        guard directoryRequest == request else { return }
+                    }
+                    listing = .live(try await client.get(query.endpoint))
                 }
-                let response: DirectoryResponse = try await client.get(DiskFormat.query("/directory",
-                    ["path": query.path, "q": filter, "limit": String(limit)]))
-                listing = .live(response)
             case .scanned:
-                let response: ChildrenResponse = try await client.get(DiskFormat.query("/children",
-                    ["path": query.path, "limit": "2000"]))
-                listing = .scanned(response)
+                listing = .scanned(try await client.get(query.endpoint))
             }
             try Task.checkCancellation()
             guard directoryRequest == request else { return }
@@ -74,6 +98,7 @@ extension ExploreState {
     }
 
     func invalidateDirectory() {
+        cancelDirectoryEntryRead()
         cachedFileRows = nil
         directoryRequest = UUID()
         requestedDirectory = nil
