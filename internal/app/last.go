@@ -3,6 +3,7 @@ package app
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -67,6 +68,15 @@ func fileNow(path string) os.FileInfo {
 // another file.
 func sameSave(x, y os.FileInfo) bool {
 	return os.SameFile(x, y) && x.Size() == y.Size() && x.ModTime().Equal(y.ModTime())
+}
+
+// Loading the baseline after a cancellation keeps the stopped outcome.
+// A replacement published by another process supersedes that outcome.
+func (a *App) acceptSavedResultLocked(r *ScanResult, saved os.FileInfo) {
+	if errors.Is(a.scanErr, ErrScanStopped) && !sameSave(a.stoppedSave, saved) {
+		a.scanErr, a.stoppedSave = nil, nil
+	}
+	a.cur, a.curFile = r, saved
 }
 
 // lastLoad is a read of the saved scan under way, shared by every caller that
@@ -171,10 +181,11 @@ func (a *App) readAndPublishLast(l *lastLoad, cur *ScanResult, saved os.FileInfo
 			}
 		case cur == nil:
 			if l.err == nil {
-				a.cur, a.curFile = l.r, saved
+				a.acceptSavedResultLocked(l.r, saved)
 			}
 		case l.err == nil && !a.running && !a.cleaning:
-			a.cur, a.curFile, a.curGen = l.r, saved, a.curGen+1
+			a.acceptSavedResultLocked(l.r, saved)
+			a.curGen++
 			// Packages are kept per scan ID, and a cleanup in another
 			// process saves what is left under the same ID.
 			a.dropPackages()

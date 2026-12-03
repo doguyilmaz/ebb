@@ -31,6 +31,7 @@ type Progress struct {
 
 type ScanState struct {
 	Running   bool      `json:"running"`
+	Stopped   bool      `json:"stopped"`
 	Root      string    `json:"root,omitempty"`
 	Progress  *Progress `json:"progress"`
 	Error     string    `json:"error,omitempty"`

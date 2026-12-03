@@ -92,7 +92,7 @@ struct ScanDetailsView: View {
                 Divider()
                 let saved = store.status?.last
                 let needsFullScan = saved?.rootIdentity != nil && !store.supportsBoundChangeChecks
-                let showsOtherLocation = live.displayedNotice?.diagnosedLocation.map { $0 != saved?.root } == true
+                let showsOtherLocation = saved.map { $0.root != root } == true
                 let action = needsFullScan ? "Scan saved location" : showsOtherLocation ? "Check saved location" : "Check for changes"
                 Button(action) {
                     Task { await store.scanSavedLocation(full: needsFullScan) }

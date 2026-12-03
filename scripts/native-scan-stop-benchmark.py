@@ -39,13 +39,17 @@ def stop(call, pid, selection, folders, last, files, counters):
     )
     finished = time.perf_counter_ns()
     after = counters(pid)
-    if stopped.get("error") or call("status")["last"] != last:
+    status = call("status")
+    if stopped.get("error") or status["last"] != last:
         raise RuntimeError("stopping changed or replaced the earlier scan")
+    if "stopped" in stopped and (stopped["stopped"] is not True or status["scan"].get("stopped") is not True):
+        raise RuntimeError("the scan and workspace disagree about the cancellation")
     if any(fingerprint(path) != saved for path, saved in files.items()):
         raise RuntimeError("stopping rewrote the earlier scan files")
     return {
         "ackMs": (acknowledged - started) / 1e6,
         "stopMs": (finished - started) / 1e6,
+        "stopReported": stopped.get("stopped"),
         "dirsAtRequest": active["progress"]["dirs"],
         "filesAtRequest": active["progress"].get("files", 0),
         "resources": delta(before, after),
@@ -109,6 +113,8 @@ def main():
 
         for name, (call, _, selection, baseline, files) in cases.items():
             scan, elapsed = bound["scan"](call, selection, baseline["id"], full=True)
+            if call("status")["scan"].get("stopped"):
+                raise RuntimeError("the full retry still reports the previous cancellation")
             if scan["files"] != args.folders or scan["dirs"] != args.folders + 1 or scan.get("readCoverage"):
                 raise RuntimeError("the full retry missed generated files or reported read problems")
             tree = next(path for path in files if path.suffix == ".tree")

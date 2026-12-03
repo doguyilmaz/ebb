@@ -12,6 +12,7 @@ export interface Progress {
 
 export interface ScanState {
   running: boolean;
+  stopped: boolean;
   root?: string;
   progress: Progress | null;
   error?: string;

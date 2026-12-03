@@ -83,6 +83,7 @@ type App struct {
 	watchers     sync.WaitGroup // live streams, including replaced streams that are draining
 	scanRoot     string
 	scanErr      error
+	stoppedSave  os.FileInfo // last.json when Stop took effect, including a yet-unloaded save
 	progress     *api.Progress
 	cur          *ScanResult
 	// curGen counts every change of cur, so a read of the saved scan that

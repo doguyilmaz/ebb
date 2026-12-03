@@ -68,7 +68,7 @@ func (a *App) refreshWorkSnapshot() (*ScanResult, error) {
 	a.mu.Lock()
 	a.curGen++
 	a.dropPackages()
-	a.cur, a.curFile = r, saved
+	a.acceptSavedResultLocked(r, saved)
 	notify := a.externalReload
 	a.mu.Unlock()
 	a.rewatch(r)

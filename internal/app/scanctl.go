@@ -27,15 +27,16 @@ func (a *App) begin(root string) (func(), error) {
 		return nil, err
 	}
 	a.running, a.scanRoot, a.scanErr, a.progress = true, root, nil, nil
+	a.stoppedSave = nil
 	return finish, nil
 }
 
 func (a *App) end(err error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.running, a.stop = false, nil
-	if err != nil && !errors.Is(err, ErrScanStopped) {
-		a.scanErr = err
+	a.running, a.stop, a.scanErr = false, nil, err
+	if errors.Is(err, ErrScanStopped) {
+		a.stoppedSave = fileNow(a.statePath("last.json"))
 	}
 }
 
@@ -80,8 +81,8 @@ func (a *App) StartScan(opt ScanOptions, progress func(api.Progress), done func(
 				progress(ap)
 			}
 		})
-		if ctx.Err() != nil {
-			res, err = nil, ErrScanStopped
+		if errors.Is(err, context.Canceled) {
+			err = ErrScanStopped
 		}
 		a.end(err)
 		if done != nil {
@@ -94,7 +95,15 @@ func (a *App) StartScan(opt ScanOptions, progress func(api.Progress), done func(
 func (a *App) ScanState() api.ScanState {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	return a.scanStateLocked()
+}
+
+func (a *App) scanStateLocked() api.ScanState {
 	state := api.ScanState{Running: a.running, Root: a.scanRoot, Progress: a.progress}
+	if errors.Is(a.scanErr, ErrScanStopped) {
+		state.Stopped = true
+		return state
+	}
 	if a.scanErr != nil {
 		state.Error = a.scanErr.Error()
 		switch {

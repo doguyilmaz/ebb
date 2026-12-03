@@ -212,17 +212,21 @@ func TestLastShowsScanSavedByAnotherProcess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	a.end(ErrScanStopped)
+	if st := a.Status("test"); !st.Scan.Stopped {
+		t.Fatal("missing cancellation with original saved scan")
+	}
 	write(t, filepath.Join(root, "docs", "b.txt"), 2000)
 	res, err := terminal.Scan(context.Background(), ScanOptions{Root: root, Full: true}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if st := a.Status("test"); st.Last == nil || st.Last.ID != res.Meta.ID || st.Scan.Stopped {
+		t.Fatalf("unexpected state after the terminal scan: %+v", st)
+	}
 	got, err := a.Last()
 	if err != nil || got.Meta.ID != res.Meta.ID || got.Meta.Files != 3 {
 		t.Fatalf("the server still shows its own scan: %+v %v, saved %s", got.Meta, err, res.Meta.ID)
-	}
-	if st := a.Status("test"); st.Last == nil || st.Last.ID != res.Meta.ID {
-		t.Fatalf("status %+v", st.Last)
 	}
 }
 
@@ -725,11 +729,18 @@ func TestStopScan(t *testing.T) {
 	if err := <-done; !errors.Is(err, ErrScanStopped) {
 		t.Fatalf("want ErrScanStopped, got %v", err)
 	}
-	if st := a.ScanState(); st.Running || st.Error != "" {
+	a.operations.Wait()
+	if st := a.ScanState(); st.Running || !st.Stopped || st.Error != "" {
 		t.Fatalf("a stopped scan is not an error: %+v", st)
 	}
 	if _, err := a.Last(); !errors.Is(err, ErrNeverScanned) {
 		t.Fatalf("a stopped scan must not replace the last result: %v", err)
+	}
+	if _, err := a.Scan(context.Background(), ScanOptions{Root: root, Full: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if st := a.ScanState(); st.Stopped || st.Running || st.Error != "" {
+		t.Fatalf("unexpected state after retry: %+v", st)
 	}
 }
 

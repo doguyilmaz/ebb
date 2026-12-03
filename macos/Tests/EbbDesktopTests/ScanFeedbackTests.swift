@@ -50,14 +50,51 @@ final class ScanFeedbackTests: XCTestCase {
         XCTAssertFalse(ScanSummary(meta).explanation.contains("still current"))
     }
 
-    func testFullScanWithoutANewResultReportsTheMissingAcknowledgement() async throws {
-        await DesktopTransport.shared.reset()
-        await DesktopTransport.shared.retainOldScan()
+    func testMissingResultIdentifiesTheRequestedLocationAndMode() async throws {
+        for full in [false, true] {
+            await DesktopTransport.shared.reset()
+            await DesktopTransport.shared.retainOldScan()
+            let store = try store()
+            let previous = store.status?.last
+            await store.scan(root: "/other", full: full)
+            let notice = try XCTUnwrap(store.liveScan.displayedNotice)
+            XCTAssertEqual(notice, .unconfirmed(full ? .full : .changes, root: "/other"))
+            XCTAssertEqual(notice.contextLocation, "/other")
+            XCTAssertEqual(store.status?.last, previous)
+            XCTAssertNil(store.error)
+            XCTAssertEqual(store.liveScan.command, .idle)
+            let unchanged = try XCTUnwrap(store.status)
+            store.accept(unchanged)
+            XCTAssertEqual(store.liveScan.displayedNotice, notice)
+            await DesktopTransport.shared.reset()
+            await store.scan(full: full)
+            XCTAssertNil(store.liveScan.displayedNotice)
+            XCTAssertNotEqual(store.status?.last, previous)
+        }
+    }
+
+    func testAnotherClientsStopSurvivesAStatusRefreshAndClearsOnRetry() throws {
         let store = try store()
-        await store.scan()
-        XCTAssertTrue(try XCTUnwrap(store.error).contains("did not confirm a new scan"))
-        XCTAssertEqual(store.liveScan.command, .idle)
-        XCTAssertFalse(store.scanRunning)
+        let baseline = try XCTUnwrap(store.status)
+        func status(running: Bool = false, stopped: Bool) -> Status {
+            Status(version: baseline.version, scan: ScanState(running: running, stopped: stopped, root: "/other"),
+                   last: baseline.last, defaultRoot: baseline.defaultRoot, fullDiskAccess: true,
+                   access: baseline.access, askAvailable: false, sandboxed: true)
+        }
+        store.progress = EbbCore.Progress(files: 12)
+        store.accept(status(stopped: true))
+        XCTAssertTrue(store.liveScan.stopped)
+        XCTAssertNil(store.progress)
+        XCTAssertNil(store.error)
+        XCTAssertEqual(store.status?.last, baseline.last)
+        store.accept(status(stopped: true))
+        XCTAssertTrue(store.liveScan.stopped)
+        store.accept(status(running: true, stopped: false))
+        XCTAssertFalse(store.liveScan.stopped)
+        store.liveScan.stopRequested = true
+        store.accept(status(stopped: false))
+        XCTAssertFalse(store.liveScan.stopped)
+        XCTAssertFalse(store.liveScan.stopRequested)
     }
 
     func testStoppingAScanKeepsItsResultWithoutAnErrorAlert() throws {

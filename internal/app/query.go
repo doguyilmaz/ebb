@@ -193,10 +193,14 @@ func (a *App) FilesContext(ctx context.Context, path string, minSize uint64, old
 
 // Status is what the UI and agents see first: version, scan state, the last scan and what changed since.
 func (a *App) Status(version string) api.Status {
-	st := api.Status{Version: version, Scan: a.ScanState(), DefaultRoot: a.Links.Display(a.DefaultRoot()),
+	st := api.Status{Version: version, DefaultRoot: a.Links.Display(a.DefaultRoot()),
 		FullDiskAccess: volume.HasFullDiskAccess(a.Env.Home()), Access: access(a.Env), Sandboxed: sys.Sandboxed(a.Env), Changes: a.Changes(), AskAvailable: a.AskAvailable()}
-	if last, err := a.Last(); err == nil {
-		m := last.Meta
+	_, _ = a.Last()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	st.Scan = a.scanStateLocked()
+	if a.cur != nil {
+		m := a.cur.Meta
 		st.Last = &m
 	}
 	return st

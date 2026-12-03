@@ -6,16 +6,18 @@ extension EbbStore {
         let snapshotChanged = status?.last != newStatus.last
         let rootChanged = status?.last?.root != newStatus.last?.root
         let unmount = savedUnmount(in: newStatus)
-        if (newStatus.scan.running || snapshotChanged), liveScan.notice != nil { liveScan.notice = nil }
+        if (newStatus.scan.running || snapshotChanged || newStatus.scan.stopped == true), liveScan.notice != nil { liveScan.notice = nil }
         if snapshotChanged {
             resetSavedLocationCheck(keeping: unmount)
             liveScan.stopped = false
             liveScan.stopRequested = false
             if newStatus.last != nil { liveScan.firstScanLocation = nil }
         }
-        if newStatus.scan.running, !liveScan.stopRequested, liveScan.stopped { liveScan.stopped = false }
-        if !newStatus.scan.running && liveScan.stopRequested { liveScan.stopped = true; liveScan.stopRequested = false }
-        if newStatus.scan.error == "context canceled", !liveScan.stopped { liveScan.stopped = true }
+        let scan = newStatus.scan
+        let legacyStop = scan.error == "context canceled" || (scan.stopped == nil && scan.error == nil && (liveScan.stopRequested || liveScan.stopped))
+        let stopped = !scan.running && (scan.stopped == true || legacyStop)
+        if liveScan.stopped != stopped { liveScan.stopped = stopped }
+        if !scan.running { liveScan.stopRequested = false }
         if snapshotChanged { invalidateResults(); capacityState.invalidate() }
         if newStatus.last == nil { previousDashboard = nil }
         if scanChanged { latestDiff = nil }
@@ -26,7 +28,6 @@ extension EbbStore {
             exploreState.detailTarget = nil
         }
         if !newStatus.scan.running, progress != nil { progress = nil }
-        let scan = newStatus.scan
         let earlier = status?.scan
         var failedLocation: String?
         var locationFailure: ScanLocationFailure?

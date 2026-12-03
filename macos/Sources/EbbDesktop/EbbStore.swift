@@ -487,8 +487,8 @@ final class EbbStore: ObservableObject {
             guard self.client === client, !Task.isCancelled else { return }
             await reconcile(current, reportRepeatedScanFailure: true)
             guard self.client === client, !Task.isCancelled else { return }
-            if readsAllFolders, !current.scan.running, current.last == previous, (current.scan.error ?? "").isEmpty {
-                error = "The engine did not confirm a new scan. Reconnect and try again."
+            if status == current, !current.scan.running, !liveScan.stopped, current.last == previous, (current.scan.error ?? "").isEmpty {
+                liveScan.notice = .unconfirmed(readsAllFolders ? .full : .changes, root: location)
             }
         } catch EbbClientError.http(let status, _, _) where requiresBinding && (status == 404 || status == 405) {
             if self.client === client, !Task.isCancelled { error = "Update the background service before scanning this location. Your previous results are still available." }
