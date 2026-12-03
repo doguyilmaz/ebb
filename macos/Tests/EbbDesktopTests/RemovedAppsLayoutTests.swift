@@ -306,6 +306,86 @@ final class RemovedAppsLayoutTests: XCTestCase {
         await store.stop()
     }
 
+    func testReturningToFullWatchListRestoresTheReadingPositionAndRequiresFreshFileEvidence() async throws {
+        let extra = (2...128).map { AppPresenceFixtureClient.candidate($0, name: "Earlier Studio \($0)") }
+        let (store, backend, feed, inspector) = try await fixture(additional: extra)
+        addTeardownBlock { await backend.releaseAll(); await inspector.releaseWaits(); await store.stop(); feed.continuation.finish() }
+        let earlier = try XCTUnwrap(store.appInspection.phase.ready)
+        store.appInspection.selected = [try XCTUnwrap(earlier.inventory.cachePaths.first)]
+        let openID = try XCTUnwrap(store.removedApps.selectedID)
+        let (host, window) = AppLibraryFixture.mount(InstalledAppsView(store: store), size: .init(width: 900, height: 704))
+        defer { window.contentView = nil }
+        func list() -> NSTableView? {
+            tables(in: host).first { $0.accessibilityLabel() == "Applications with files to review" }
+        }
+        let first = try XCTUnwrap(list())
+        let scroll = try XCTUnwrap(first.enclosingScrollView as? NativeFileScrollView)
+        XCTAssertEqual(first.numberOfRows, 128)
+        let anchor = first.selectedRow < 64 ? 89 : 21
+        scroll.restore(to: first.rect(ofRow: anchor).minY + 13)
+        scroll.layoutSubtreeIfNeeded()
+        let position = scroll.contentView.bounds.minY
+        XCTAssertFalse(first.rows(in: first.visibleRect).contains(first.selectedRow))
+        store.showAppsPage(.updates)
+        host.layoutSubtreeIfNeeded()
+        XCTAssertNil(list())
+        store.showAppsPage(.leftovers)
+        host.layoutSubtreeIfNeeded()
+        let returned = try XCTUnwrap(list())
+        let restored = try XCTUnwrap(returned.enclosingScrollView as? NativeFileScrollView)
+        restored.layoutSubtreeIfNeeded()
+        XCTAssertEqual(restored.contentView.bounds.minY, position, accuracy: 0.5)
+        XCTAssertEqual(store.removedApps.selectedID, openID)
+        XCTAssertNotEqual(store.appInspection.phase.ready?.id, earlier.id)
+        var mountedRows = 0
+        returned.enumerateAvailableRowViews { _, _ in mountedRows += 1 }
+        XCTAssertGreaterThan(mountedRows, 0)
+        XCTAssertLessThan(mountedRows, 32)
+
+        let open = try XCTUnwrap(store.removedApps.selected)
+        store.showApplicationFromReview(.init(name: open.application.name, path: open.application.path,
+                                              bundleId: open.application.bundleId, applicationMissing: true, complete: true))
+        host.layoutSubtreeIfNeeded()
+        XCTAssertTrue(returned.rows(in: returned.visibleRect).contains(returned.selectedRow))
+        let sessionPosition = store.removedApps.listPosition
+        store.setApplicationObservation(false)
+        XCTAssertFalse(store.removedApps.listPosition === sessionPosition)
+        XCTAssertNil(store.removedApps.reviewDestination)
+    }
+
+    func testEarlierReviewDoesNotOpenAnotherBundleAtTheSamePath() async throws {
+        let (store, backend, feed, inspector) = try await fixture()
+        addTeardownBlock { await backend.releaseAll(); await inspector.releaseWaits(); await store.stop(); feed.continuation.finish() }
+        let current = try XCTUnwrap(store.removedApps.selected)
+        store.showAppsPage(.updates)
+        let scope = AppReviewScope(name: "Earlier bundle", path: current.application.path, bundleId: "org.example.different",
+                                   applicationMissing: true, complete: true)
+        store.showApplicationFromReview(scope)
+        XCTAssertEqual(store.appsState.page, .leftovers)
+        XCTAssertNil(store.removedApps.selected)
+        XCTAssertNil(store.removedApps.selection)
+        await store.removedApps.refresh().value
+        XCTAssertNil(store.removedApps.selected)
+        try render(RemovedAppsView(store: store), width: 900, height: 540, dark: false, name: "earlier-bundle-unavailable") { host in
+            let labels = try RenderedViewText.frames(in: host, labels: ["Reviewed app unavailable", "Review selected files"])
+            XCTAssertNotNil(labels["Reviewed app unavailable"])
+            XCTAssertNil(labels["Review selected files"])
+        }
+
+        store.removedApps.select(current)
+        XCTAssertNil(store.removedApps.reviewDestination)
+        XCTAssertEqual(store.removedApps.selection?.candidate, current.id)
+        store.removedApps.query = "Unrelated search"
+        store.showApplicationFromReview(.init(name: current.application.name, path: current.application.path,
+                                              applicationMissing: true, complete: true), earlierBundleId: current.application.bundleId)
+        XCTAssertEqual(store.removedApps.selection?.candidate, current.id)
+        XCTAssertTrue(store.removedApps.query.isEmpty)
+        store.showApplicationFromReview(.init(name: current.application.name, path: current.application.path,
+                                              applicationMissing: true, complete: true))
+        XCTAssertNil(store.removedApps.selected, "A path alone cannot identify the earlier installation")
+        XCTAssertNil(store.appInspection.phase.ready)
+    }
+
     private func fixture(additional: [ApplicationPresenceCandidate] = []) async throws -> (EbbStore, AppPresenceFixtureClient, AppLibraryFeedFixture, AppInspectionFixtureClient) {
         let candidate = AppPresenceFixtureClient.candidate(name: "Archive Studio — customer workspace 東京 — production projects and shared media")
         let backend = AppPresenceFixtureClient(initialCandidates: [candidate] + additional), feed = AppLibraryFeedFixture()

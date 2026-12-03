@@ -1011,6 +1011,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 - [x] Build 556 keeps the live inspection scope beside the final removal decision. The native fixture verifies complete excluded paths and reasons, confirmation isolation and focus return. [Verification](qa/native-app-review-scope-556.md).
 
+- [x] Build 893 restores the reading position of a populated app watch and checks the bundle identity when returning from file review. [Verification at 128 records](qa/native-left-behind-reading-position-893.md).
+
 - [x] Build 892 explains the two watch choices and brings a filtered-out app back to its row while retaining the selected files and inspection. [Native interaction and packaged helper](qa/native-left-behind-navigation-892.md).
 
 - [x] Build 537 opens helper evidence inside the live, saved and Left behind app panes. The dedicated Background helpers handoff opens the exact current configuration. [Verification and limits](qa/native-app-helper-pane-537.md).

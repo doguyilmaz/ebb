@@ -18,6 +18,8 @@ struct RemovedAppsView: View {
                 AppWatchWelcome(startSession: { store.setApplicationObservation(true) },
                                 startEveryLaunch: store.startApplicationObservationOnEveryLaunch)
                     .disabled(!store.canEnableApplicationObservation)
+            } else if state.count == 0, let destination = state.reviewDestination, state.phase == .watching {
+                unavailable(destination)
             } else if state.count == 0 {
                 EmptyState(title: emptyTitle, message: emptyMessage, symbol: "app.dashed") {
                     if case .failed = state.phase {
@@ -44,10 +46,11 @@ struct RemovedAppsView: View {
                                           selection: Binding(get: { state.selectionOutsideSearch ? nil : state.selected?.application.path },
                                                              set: { path in
                                                                  if let match = state.listing.first(where: { $0.application.path == path }) {
-                                                                     state.selectedID = match.id
+                                                                     state.select(match)
                                                                  }
                                                              }),
-                                          captions: state.captions, accessibilityLabel: "Applications with files to review")
+                                          context: state.listContext, captions: state.captions, position: state.listPosition, accessibilityLabel: "Applications with files to review")
+                            .id(ObjectIdentifier(state.listPosition))
                             .overlay(alignment: .top) {
                                 if state.listing.isEmpty {
                                     Text("No matching apps").font(EbbTheme.body).foregroundStyle(EbbTheme.secondary)
@@ -57,6 +60,7 @@ struct RemovedAppsView: View {
                     }.frame(width: AppWorkspaceMetrics.libraryWidth)
                     Divider()
                     if let selected = state.selected { RemovedAppDetail(store: store, entry: selected).id(selected.id) }
+                    else if let destination = state.reviewDestination { unavailable(destination) }
                     else { EmptyState(title: "Select an earlier app", message: "Its remaining files and check status appear here.", symbol: "app.dashed") { EmptyView() } }
                 }.background(EbbTheme.panel.opacity(0.35))
             }
@@ -65,6 +69,12 @@ struct RemovedAppsView: View {
                   store.watchesRemovedApps, let selected = state.selected else { return }
             store.inspectRemovedApplication(selected)
         }
+    }
+
+    private func unavailable(_ destination: InstalledAppsState.ReviewDestination) -> some View {
+        EmptyState(title: "Reviewed app unavailable",
+                   message: "The current watch has no matching observation for " + destination.name + ". Its files are kept.",
+                   symbol: "app.dashed") { EmptyView() }
     }
 
     private var listCount: String {

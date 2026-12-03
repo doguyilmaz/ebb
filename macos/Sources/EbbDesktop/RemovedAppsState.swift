@@ -12,7 +12,17 @@ final class RemovedAppsState: ObservableObject {
     @Published private(set) var operation: AppPresenceOperation?
     @Published private(set) var unsupportedPaths: [String] = []
     @Published private(set) var waitingForTask = false
-    @Published var query = "" { didSet { if query != oldValue { rebuild() } } }
+    private(set) var listPosition = AppLibraryReadingPosition()
+    private(set) var listContext = UUID()
+    @Published private(set) var reviewDestination: InstalledAppsState.ReviewDestination?
+    @Published var query = "" {
+        didSet {
+            if query != oldValue {
+                listContext = UUID()
+                rebuild()
+            }
+        }
+    }
     @Published var selectedID: String? {
         didSet { if helper?.candidateID != selectedID { helper = nil } }
     }
@@ -56,11 +66,23 @@ final class RemovedAppsState: ObservableObject {
         return entries.first { $0.application.path.utf8.elementsEqual(path.utf8) && $0.canCheck }
     }
 
+    func select(_ entry: RemovedAppEntry) {
+        reviewDestination = nil
+        selectedID = entry.id
+    }
+
+    func returnToReviewedApp(_ destination: InstalledAppsState.ReviewDestination) {
+        listContext = UUID()
+        reviewDestination = destination
+        if query.isEmpty { reconcileSelection() } else { query = "" }
+    }
+
     func show(_ helper: RemovedAppHelper) -> Bool {
         guard session?.id == helper.sessionID,
-              earlierApp(at: helper.applicationPath)?.id == helper.candidateID else { return false }
+              let entry = earlierApp(at: helper.applicationPath), entry.id == helper.candidateID else { return false }
+        listContext = UUID()
         query = ""
-        selectedID = helper.candidateID
+        select(entry)
         self.helper = helper
         return true
     }
@@ -267,9 +289,21 @@ final class RemovedAppsState: ObservableObject {
         let metadata = listing.map(\.application)
         if appListing.entries != metadata.map(ApplicationLibraryEntry.live) { appListing = InstalledAppsListing(catalogue: metadata) }
         captions = Dictionary(listing.map { ($0.application.path, $0.candidate.state == "missing" ? "Files to check" : "Location unavailable") }, uniquingKeysWith: { first, _ in first })
-        if selected == nil { selectedID = text.isEmpty ? listing.first?.id : nil }
+        reconcileSelection()
+    }
+
+    private func reconcileSelection() {
+        if let destination = reviewDestination {
+            let entry = earlierApp(at: destination.path)
+            let match = entry.flatMap { $0.application.bundleId == destination.bundleId ? $0.id : nil }
+            if selectedID != match { selectedID = match }
+        } else if selected == nil {
+            selectedID = query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? listing.first?.id : nil
+        }
     }
     private func clearSnapshot() {
+        listPosition = AppLibraryReadingPosition()
+        listContext = UUID(); reviewDestination = nil
         read = nil; operation = nil; session = nil; entries = []; listing = []; appListing = InstalledAppsListing(catalogue: []); captions = [:]; selectedID = nil; unsupportedPaths = []; waitingForTask = false
         changed(nil)
     }

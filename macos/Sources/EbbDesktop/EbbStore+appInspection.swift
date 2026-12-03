@@ -63,7 +63,11 @@ extension EbbStore {
             appInspection.needsRecheck(id: checked.id)
         }
         if scope.applicationMissing {
-            removedApps.selectedID = removedApps.earlierApp(at: scope.path)?.id
+            removedApps.returnToReviewedApp(destination)
+            if section == .apps, appsState.page == .leftovers, removedApps.selected == nil,
+               appInspection.presenceSelection != nil {
+                appInspection.cancel()
+            }
             showAppsPage(.leftovers)
         } else {
             appsState.returnToReviewedApp(destination)
