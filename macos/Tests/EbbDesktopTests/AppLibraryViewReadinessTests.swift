@@ -28,7 +28,8 @@ final class AppLibraryViewReadinessTests: XCTestCase {
         let sequence = AppLibraryFeedSequence([old, second.feed])
         let freshness = AppLibraryFreshnessState(open: { try await sequence.open($0) })
         addTeardownBlock { await gate.release(); await freshness.stop(); await store.stop(); await ReviewFixtureTransport.shared.unregister(token) }
-        let (host, window) = AppLibraryFixture.mount(InstalledAppsView(store: store, activity: AppActivity(runningPaths: []), freshness: freshness))
+        let (host, window) = AppLibraryFixture.mount(InstalledAppsView(store: store, activity: AppActivity(runningPaths: []), freshness: freshness)
+            .background(AppLibraryObservationHost(store: store, freshness: freshness)))
         defer { window.contentView = nil }
         await phase(.watching, in: freshness)
         guard freshness.phase == .watching else { return }
@@ -77,7 +78,8 @@ final class AppLibraryViewReadinessTests: XCTestCase {
         addTeardownBlock { await gate.release(); await freshness.stop(); await store.stop(); await ReviewFixtureTransport.shared.unregister(token) }
         let ready = expectation(description: "The real Apps view starts its native observation task")
         let initial = freshness.$phase.sink { if $0 == .watching { ready.fulfill() } }
-        let (host, window) = AppLibraryFixture.mount(InstalledAppsView(store: store, activity: AppActivity(runningPaths: []), freshness: freshness))
+        let (host, window) = AppLibraryFixture.mount(InstalledAppsView(store: store, activity: AppActivity(runningPaths: []), freshness: freshness)
+            .background(AppLibraryObservationHost(store: store, freshness: freshness)))
         defer { window.contentView = nil }
         await fulfillment(of: [ready], timeout: 2); initial.cancel()
         XCTAssertEqual(freshness.phase, .watching)

@@ -17,6 +17,11 @@ final class AppLibraryFreshnessState: ObservableObject {
     private var canRefreshAutomatically: Bool { eligible && manual == nil }
 
     init(open: @escaping @Sendable ([String]) async throws -> AppLibraryChangeFeed = AppLibraryChangeFeed.native) { self.open = open }
+    func retainedDirectoriesChanged() async -> Bool {
+        guard let feed, let id = owner else { return false }
+        let current = await feed.coversCurrentDirectories()
+        return !Task.isCancelled && owns(id) && !current
+    }
     func setEligible(_ value: Bool) { eligible = value; readiness?.yield(value) }
 
     func refreshManually(_ refresh: @escaping @MainActor () async throws -> AppLibraryRefreshOutcome) async {

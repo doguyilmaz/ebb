@@ -22,6 +22,7 @@ struct EbbWorkspaceView: View {
             .navigationTitle("ebb")
             .toolbar { WorkspaceToolbar(store: store) }
             .modifier(BrewReviewHost(store: store))
+            .background(AppLibraryObservationHost(store: store, freshness: store.appsState.freshness))
             .onReceive(store.liveScan.$savedLocationIssue) { savedLocationIssue = $0 }
             .onReceive(store.exploreState.$detailTarget.removeDuplicates(), perform: showDetail)
     }

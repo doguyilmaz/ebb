@@ -45,6 +45,7 @@ final class InstalledAppsState: ObservableObject {
         }
     }
     @Published private(set) var chosenPaths: [String] = []
+    let freshness: AppLibraryFreshnessState
     let listPosition = AppLibraryReadingPosition()
     let gridPosition = AppLibraryReadingPosition()
     let installerDiscovery = AppInstallerDiscoverySession()
@@ -61,7 +62,8 @@ final class InstalledAppsState: ObservableObject {
     var usesLiveCatalogue: Bool { catalogue != nil && !showsDiskScan }
     var unavailableReviewDestination: ReviewDestination? { selectedPath == nil ? reviewDestination : nil }
 
-    init(preferences: UserDefaults = .standard) {
+    init(preferences: UserDefaults = .standard, freshness: AppLibraryFreshnessState = AppLibraryFreshnessState()) {
+        self.freshness = freshness
         self.preferences = preferences
         layout = preferences.string(forKey: "apps.layout").flatMap(AppLibraryLayout.init(rawValue:)) ?? .list
         filter = preferences.string(forKey: "apps.filter") ?? ""

@@ -5,8 +5,9 @@ struct AppLibraryChangeFeed: Sendable {
     let omittedPaths: [String]
     let cancel: @Sendable () -> Void
     let stop: @Sendable () async -> Void
+    var coversCurrentDirectories: @Sendable () async -> Bool = { true }
     static func native(paths: [String]) async throws -> AppLibraryChangeFeed {
         let observation = try await ApplicationLibraryObservation.open(paths: paths)
-        return AppLibraryChangeFeed(changes: observation.changes, omittedPaths: observation.omittedPaths, cancel: observation.cancel, stop: observation.stop)
+        return AppLibraryChangeFeed(changes: observation.changes, omittedPaths: observation.omittedPaths, cancel: observation.cancel, stop: observation.stop, coversCurrentDirectories: observation.coversCurrentDirectories)
     }
 }

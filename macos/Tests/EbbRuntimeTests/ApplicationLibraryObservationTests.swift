@@ -23,6 +23,32 @@ final class ApplicationLibraryObservationTests: XCTestCase {
         let after = await iterator.next(); XCTAssertNil(after)
         await observation.stop()
     }
+    func testAReplacedRootAndARetargetedAliasInvalidateRetainedCoverage() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("ebb-watch-identity-" + UUID().uuidString)
+        let apps = root.appendingPathComponent("Applications"), moved = root.appendingPathComponent("Earlier")
+        let alias = root.appendingPathComponent("Shortcut"), outside = root.appendingPathComponent("Other")
+        try fm.createDirectory(at: apps, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        try fm.createDirectory(at: outside, withIntermediateDirectories: false)
+        try fm.createSymbolicLink(at: alias, withDestinationURL: apps)
+        let observation = try await ApplicationLibraryObservation.open(paths: [apps.path, alias.path])
+        let initial = await observation.coversCurrentDirectories()
+        XCTAssertTrue(initial)
+        try fm.removeItem(at: alias)
+        try fm.createSymbolicLink(at: alias, withDestinationURL: outside)
+        let retargeted = await observation.coversCurrentDirectories()
+        XCTAssertFalse(retargeted)
+        try fm.removeItem(at: alias)
+        try fm.createSymbolicLink(at: alias, withDestinationURL: apps)
+        try fm.moveItem(at: apps, to: moved)
+        try fm.createDirectory(at: apps, withIntermediateDirectories: false)
+        let replaced = await observation.coversCurrentDirectories()
+        XCTAssertFalse(replaced)
+        await observation.stop()
+        let stopped = await observation.coversCurrentDirectories()
+        XCTAssertFalse(stopped)
+    }
     func testMissingLocationsAreExplicitAndAlreadyCancelledOpenCannotStart() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("ebb-library-watch-" + UUID().uuidString).resolvingSymlinksInPath()
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

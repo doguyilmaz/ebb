@@ -31,6 +31,7 @@ public final class ApplicationLibraryObservation: Sendable {
             } catch { await session.stop(); throw error }
         } onCancel: { session.stopSoon() }
     }
+    public func coversCurrentDirectories() async -> Bool { await session.coversCurrentDirectories() }
     public func stop() async { await session.stop() }
     public func cancel() { session.stopSoon() }
     deinit { session.stopSoon() }

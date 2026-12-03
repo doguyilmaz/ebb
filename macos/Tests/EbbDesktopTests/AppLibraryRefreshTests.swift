@@ -7,14 +7,14 @@ import XCTest
 @MainActor
 final class AppLibraryRefreshTests: XCTestCase {
     private let app = ApplicationMetadata(name: "Studio", bundleId: "org.example.Studio", version: "1.0.0", path: "/owned/Apps/Studio.app")
-    private func workspace() async throws -> (EbbStore, EbbClient, String, URLSession) {
+    private func workspace(freshness: AppLibraryFreshnessState = AppLibraryFreshnessState()) async throws -> (EbbStore, EbbClient, String, URLSession) {
         let token = "library-refresh-fixture-" + UUID().uuidString
         await ReviewFixtureTransport.shared.register(token, reviews: [])
         let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [ReviewURLProtocol.self]
         let session = URLSession(configuration: config)
         let client = try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: token, session: session)
         let preferences = try XCTUnwrap(UserDefaults(suiteName: token))
-        let store = EbbStore(appsState: InstalledAppsState(preferences: preferences)); store.connection = .ready(client); store.section = .apps; store.engineCapabilities = ["direct-app-inspection-v1"]
+        let store = EbbStore(appsState: InstalledAppsState(preferences: preferences, freshness: freshness)); store.connection = .ready(client); store.section = .apps; store.engineCapabilities = ["direct-app-inspection-v1"]
         store.appsState.replaceCatalogue(ApplicationCatalogue(apps: [app], locations: ["/owned/Apps"], complete: true))
         return (store, client, token, session)
     }
@@ -95,18 +95,22 @@ final class AppLibraryRefreshTests: XCTestCase {
         XCTAssertEqual(store.appsState.catalogue?.apps, [updated]); XCTAssertNil(store.status?.last)
         await store.stop(); await ReviewFixtureTransport.shared.unregister(token)
     }
-    func testLibraryWatcherSurvivesTabChangesAndReadsHiddenChangesOnReturn() async throws {
-        let (store, _, token, session) = try await workspace()
-        defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
-        try await respond(token, apps: [])
+    func testLibraryWatcherSurvivesTabAndSectionChangesAndReadsHiddenChangesOnReturn() async throws {
         let feed = AppLibraryFeedFixture()
-        let freshness = AppLibraryFreshnessState(open: { _ in
+        let sequence = AppLibraryFeedSequence([feed.feed])
+        let freshness = AppLibraryFreshnessState(open: { paths in
+            let source = try await sequence.open(paths)
             feed.continuation.yield(.initial)
-            return feed.feed
+            return source
         })
+        let (store, _, token, session) = try await workspace(freshness: freshness)
+        defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
+        store.pages.loadedSections.insert(.apps)
+        store.updateDisplayedSection()
+        try await respond(token, apps: [])
         let initial = expectation(description: "Catalogue read after opening watch")
         let first = store.appsState.$catalogueReadID.dropFirst().sink { _ in initial.fulfill() }
-        let (host, window) = AppLibraryFixture.mount(InstalledAppsLibraryWorkspace(store: store, activity: AppActivity(runningPaths: []), freshness: freshness))
+        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store))
         defer { window.contentView = nil }
         await fulfillment(of: [initial], timeout: 3)
         first.cancel()
@@ -119,6 +123,12 @@ final class AppLibraryRefreshTests: XCTestCase {
         host.layoutSubtreeIfNeeded()
         await Task.yield()
         store.showAppsPage(.library)
+        host.layoutSubtreeIfNeeded()
+        await Task.yield()
+        store.section = .overview
+        host.layoutSubtreeIfNeeded()
+        await Task.yield()
+        store.section = .apps
         host.layoutSubtreeIfNeeded()
         await fulfillment(of: [unexpected], timeout: 0.15)
         XCTAssertTrue(store.appsState.listing === listing)
@@ -145,9 +155,72 @@ final class AppLibraryRefreshTests: XCTestCase {
         XCTAssertFalse(stoppedWhileMounted)
         store.section = .overview
         host.layoutSubtreeIfNeeded()
-        let drained = expectation(description: "Leaving Apps releases the folder watch")
+        feed.continuation.yield(.changed)
+        let covered = expectation(description: "Storage leaves the retained invalidation pending")
+        covered.isInverted = true
+        let hiddenRead = store.appsState.$catalogueReadID.dropFirst().sink { _ in covered.fulfill() }
+        await fulfillment(of: [covered], timeout: 0.15)
+        hiddenRead.cancel()
+        let beforeReentry = await ReviewFixtureTransport.shared.writes(token)
+        XCTAssertEqual(beforeReentry.filter { $0 == "catalogue" }.count, 2)
+
+        let resumed = expectation(description: "Returning to Apps reads the pending change")
+        let returning = store.appsState.$catalogueReadID.dropFirst().sink { _ in resumed.fulfill() }
+        store.section = .apps
+        host.layoutSubtreeIfNeeded()
+        await fulfillment(of: [resumed], timeout: 3)
+        returning.cancel()
+        let opens = await sequence.openedPaths
+        XCTAssertEqual(opens, [["/owned/Apps"]])
+        let afterReentry = await ReviewFixtureTransport.shared.writes(token)
+        XCTAssertEqual(afterReentry.filter { $0 == "catalogue" }.count, 3)
+
+        store.section = .overview
+        store.connection = .opening
+        host.layoutSubtreeIfNeeded()
+        let drained = expectation(description: "Disconnecting releases the retained folder watch")
         Task { await feed.drain.waitUntilStopped(); drained.fulfill() }
         await fulfillment(of: [drained], timeout: 3)
+        await store.stop()
+        await ReviewFixtureTransport.shared.unregister(token)
+    }
+
+    func testReturningToAReplacedLibraryRootOpensANewWatchAndReadsOnce() async throws {
+        let first = AppLibraryFeedFixture()
+        let second = AppLibraryFeedFixture()
+        var original = first.feed
+        original.coversCurrentDirectories = { false }
+        let sequence = AppLibraryFeedSequence([original, second.feed])
+        first.continuation.yield(.initial)
+        second.continuation.yield(.initial)
+        let freshness = AppLibraryFreshnessState(open: { try await sequence.open($0) })
+        let (store, _, token, session) = try await workspace(freshness: freshness)
+        defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
+        store.pages.loadedSections.insert(.apps)
+        store.updateDisplayedSection()
+        try await respond(token, apps: [])
+        let initial = expectation(description: "Initial catalogue published")
+        let initialRead = store.appsState.$catalogueReadID.dropFirst().sink { _ in initial.fulfill() }
+        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store))
+        defer { window.contentView = nil }
+        await fulfillment(of: [initial], timeout: 3)
+        initialRead.cancel()
+        store.section = .overview
+        host.layoutSubtreeIfNeeded()
+        await Task.yield()
+
+        let replacement = expectation(description: "Replacement watch reads the new directory")
+        let nextRead = store.appsState.$catalogueReadID.dropFirst().sink { _ in replacement.fulfill() }
+        store.section = .apps
+        host.layoutSubtreeIfNeeded()
+        await fulfillment(of: [replacement], timeout: 3)
+        nextRead.cancel()
+        let opened = await sequence.openedPaths
+        let stopped = await first.drain.stopped
+        let writes = await ReviewFixtureTransport.shared.writes(token)
+        XCTAssertEqual(opened, [["/owned/Apps"], ["/owned/Apps"]])
+        XCTAssertTrue(stopped)
+        XCTAssertEqual(writes.filter { $0 == "catalogue" }.count, 2)
         await store.stop()
         await ReviewFixtureTransport.shared.unregister(token)
     }
@@ -165,6 +238,28 @@ final class AppLibraryRefreshTests: XCTestCase {
         let result = try await inFlight.value
         guard case .deferred = result else { return XCTFail("The next eligible read must recheck the catalogue") }
         XCTAssertEqual(store.appsState.catalogue?.apps, [app])
+        await store.stop()
+        await ReviewFixtureTransport.shared.unregister(token)
+    }
+
+    func testASectionChangeDuringReadPreservesThePendingRefresh() async throws {
+        let (store, client, token, session) = try await workspace()
+        defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
+        try await respond(token, apps: [])
+        let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "catalogue")
+        let pending = Task { try await store.refreshLiveAppLibrary(client: client, paths: []) }
+        await gate.waitUntilHeld()
+        store.section = .overview
+        store.section = .apps
+        await gate.release()
+        let outcome = try await pending.value
+        guard case .deferred = outcome else { return XCTFail("A previous visit cannot consume the change") }
+        XCTAssertEqual(store.appsState.catalogue?.apps, [app])
+        // Returning starts a separate file check for the selected app. Catalogue reads wait for it.
+        await store.appInspection.stop()
+        let resumed = try await store.refreshLiveAppLibrary(client: client, paths: [])
+        guard case .updated = resumed else { return XCTFail("The new visit must be able to refresh") }
+        XCTAssertEqual(store.appsState.catalogue?.apps, [])
         await store.stop()
         await ReviewFixtureTransport.shared.unregister(token)
     }
