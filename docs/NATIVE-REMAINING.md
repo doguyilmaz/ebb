@@ -586,6 +586,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 1. UI and UX — open
 
+- [x] Build 906 identifies matching filenames by project in the Cleanup preview, labels protected locations and sorts the Locations table by its displayed filename. [Native renders and 24,000-location measurement](qa/native-cleanup-location-identity-906.md).
+
 - [x] Build 869 distinguishes a pending path lookup from confirmed hidden cleanup selections. Two signed app walkthroughs cover unchecking just the hidden findings and reviewing all eligible locations of a finding that matched a single path. [Verification and list measurements](qa/native-cleanup-selection-869.md).
 
 - [x] Build 860 exposes checked paths outside List and Large files with individual uncheck actions before review. The signed same-name replay excludes the earlier Archive copy, prepares the Current copy and preserves both files and the saved scan after Discard. Live checks keep the popover within the workspace and the review button at the same position. [Comparison and verification](qa/native-browse-hidden-selection-860.md).

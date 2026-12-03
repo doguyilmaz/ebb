@@ -169,6 +169,44 @@ final class CleanupDecisionLayoutTests: XCTestCase {
         }
     }
 
+    func testScrollingLargeLocationListsKeepsOnlyNearbyRowsAndUpdatesTheirIdentity() throws {
+        let targets = (0..<24_000).map { index in
+            Target(path: "/Studio/Project-\(index)/frames.bin", bytes: 1024, alloc: 1024,
+                   protection: index.isMultiple(of: 2) ? "rule" : nil)
+        }
+        let coordinator = FindingTargetsCoordinator()
+        let scroll = FindingTargetsTable.makeScrollView(coordinator: coordinator)
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 524, height: 320),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = scroll
+        defer {
+            coordinator.detach()
+            window.contentView = nil
+        }
+        coordinator.update(targets, key: "large-fixture")
+        window.layoutIfNeeded()
+        let table = try XCTUnwrap(coordinator.table)
+        XCTAssertEqual(table.numberOfRows, targets.count)
+        var peakRows = 0
+        for row in [0, 8_001, 16_000, 23_999, 1] {
+            table.scrollRowToVisible(row)
+            scroll.layoutSubtreeIfNeeded()
+            table.layoutSubtreeIfNeeded()
+            let visible = table.rows(in: table.visibleRect)
+            XCTAssertTrue(NSLocationInRange(row, visible))
+            let cell = try XCTUnwrap(table.view(atColumn: 0, row: row, makeIfNecessary: true) as? FindingLocationCell)
+            XCTAssertEqual(cell.name.stringValue, "frames.bin")
+            XCTAssertEqual(cell.location.stringValue, targets[row].path)
+            XCTAssertEqual(cell.protection.isHidden, targets[row].protection == nil)
+            var mounted = 0
+            table.enumerateAvailableRowViews { _, _ in mounted += 1 }
+            XCTAssertGreaterThan(mounted, 0)
+            XCTAssertLessThanOrEqual(mounted, visible.length + 8, "Only a small buffer may surround the visible rows")
+            peakRows = max(peakRows, mounted)
+        }
+        print("CLEANUP_NATIVE_TABLE targets=\(targets.count) peakAvailableRows=\(peakRows)")
+    }
+
     func testProtectedLocationsKeepSearchAndSortInOneRowAtMinimumWidth() throws {
         let target = Target(path: "/Volumes/Studio Archive/Client Archive/Approved Masters/Harbor Preview.cache",
                             bytes: 4096, alloc: 4096, protection: "rule")
@@ -198,6 +236,10 @@ final class CleanupDecisionLayoutTests: XCTestCase {
             let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NativeFileTableView }.first)
             let cell = try XCTUnwrap(table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? FindingLocationCell)
             cell.layoutSubtreeIfNeeded()
+            XCTAssertEqual(cell.name.stringValue, "Harbor Preview.cache")
+            XCTAssertEqual(cell.location.stringValue, target.path)
+            let reveal = try XCTUnwrap(table.view(atColumn: 2, row: 0, makeIfNecessary: true) as? FindingRevealCell)
+            XCTAssertEqual(reveal.button.accessibilityLabel(), "Show \(target.path) in Finder")
             XCTAssertEqual(cell.protection.stringValue, "Folder rule")
             XCTAssertFalse(cell.protection.isHidden)
             XCTAssertLessThan(cell.name.frame.maxX, cell.protection.frame.minX)
@@ -220,7 +262,7 @@ final class CleanupDecisionLayoutTests: XCTestCase {
                 window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
                 host.layoutSubtreeIfNeeded()
                 try render(host, name: "decision-\(Int(width))-\(dark ? "dark" : "light")")
-                let required = ["Why it’s here", "Move to Trash", "Recorded location", "Downloads / Archive Studio.dmg", "Open list", "Review this item"]
+                let required = ["Why it’s here", "Move to Trash", "Recorded location", "Archive Studio.dmg", "/Users/sample/Downloads", "Open list", "Review this item"]
                 var frames = try RenderedViewText.frames(in: host, labels: required + ["Why it's here"])
                 // OCR may transcribe the same painted apostrophe as ASCII.
                 frames["Why it’s here"] = frames["Why it’s here"] ?? frames["Why it's here"]
@@ -229,7 +271,7 @@ final class CleanupDecisionLayoutTests: XCTestCase {
                     XCTAssertGreaterThan(rect.width, 10)
                     XCTAssertLessThanOrEqual(rect.maxX, width + 1)
                 }
-                let location = try XCTUnwrap(frames["Downloads / Archive Studio.dmg"])
+                let location = try XCTUnwrap(frames["/Users/sample/Downloads"])
                 let footer = try XCTUnwrap(frames["Review this item"])
                 XCTAssertLessThan(location.maxY, footer.minY, "The recorded file must appear above the fixed review footer")
             }
@@ -305,12 +347,34 @@ final class CleanupDecisionLayoutTests: XCTestCase {
             showAll: { XCTFail("Rendering must not navigate") })
             .padding(24).frame(width: 690, height: 210).background(EbbTheme.paper), size: .init(width: 690, height: 210))
         defer { window.contentView = nil }
-        let labels = try RenderedViewText.frames(in: host, labels: ["Cache-0 / preview.data", "tool --clean", "Cache-2 / preview.data", "View all"])
-        XCTAssertNotNil(labels["Cache-0 / preview.data"])
+        let labels = try RenderedViewText.frames(in: host, labels: ["Cache-0", "preview.data", "tool --clean", "Cache-2", "View all"])
+        XCTAssertNotNil(labels["Cache-0"])
+        XCTAssertNotNil(labels["preview.data"])
         XCTAssertNotNil(labels["tool --clean"])
-        XCTAssertNil(labels["Cache-2 / preview.data"])
+        XCTAssertNil(labels["Cache-2"])
         XCTAssertNotNil(labels["View all"])
         try render(host, name: "decision-bounded-preview")
+    }
+
+    func testPreviewDistinguishesProjectsWithTheSameCacheNameAndExplainsProtection() throws {
+        let targets = [
+            Target(path: "/Studio/North Pier/Deliverables/Render Cache/frames.bin", bytes: 10_000_000, alloc: 10_000_000),
+            Target(path: "/Studio/South Pier/Deliverables/Render Cache/frames.bin", bytes: 10_000_000, alloc: 10_000_000, protection: "rule")
+        ]
+        for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+            let view = FindingLocationsPreview(targets: targets, reveal: nil, showAll: {})
+                .padding(20).background(EbbTheme.paper).environment(\.colorScheme, scheme)
+            let (host, window) = AppLibraryFixture.mount(view, size: .init(width: 430, height: 206),
+                appearance: NSAppearance(named: appearance == "light" ? .aqua : .darkAqua))
+            defer { window.contentView = nil }
+            try render(host, name: "cleanup-matching-names-" + appearance)
+            let frames = try RenderedViewText.frames(in: host, labels: ["North Pier", "South Pier", "Kept", "frames.bin"], retryMissing: true)
+            let north = try XCTUnwrap(frames["North Pier"])
+            let south = try XCTUnwrap(frames["South Pier"])
+            XCTAssertGreaterThan(abs(south.midY - north.midY), 25)
+            XCTAssertNotNil(frames["Kept"])
+            XCTAssertNotNil(frames["frames.bin"])
+        }
     }
 
     func testRemovalExplanationHonorsPersonalAndSystemSafetyOverrides() {

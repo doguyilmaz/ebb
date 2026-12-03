@@ -13,11 +13,19 @@ actor FindingLocationsIndex {
         }
         var order = request.byName ? nameOrder : sizeOrder
         if order == nil {
+            let names: [String] = request.byName ? try source.enumerated().map { offset, target in
+                if offset.isMultiple(of: 256) { try Task.checkCancellation() }
+                return target.cleanupFilename
+            } : []
             var comparisons = 0
             let sorted = try source.indices.sorted { first, second in
                 comparisons += 1
                 if comparisons.isMultiple(of: 256) { try Task.checkCancellation() }
                 if !request.byName, source[first].bytes != source[second].bytes { return source[first].bytes > source[second].bytes }
+                if request.byName, names[first] != names[second] {
+                    let order = names[first].localizedStandardCompare(names[second])
+                    if order != .orderedSame { return order == .orderedAscending }
+                }
                 return source[first].path.localizedStandardCompare(source[second].path) == .orderedAscending
             }
             try Task.checkCancellation()

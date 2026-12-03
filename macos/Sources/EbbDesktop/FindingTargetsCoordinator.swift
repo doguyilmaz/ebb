@@ -74,7 +74,7 @@ final class FindingTargetsCoordinator: NSObject, NSTableViewDataSource, NSTableV
         if id.rawValue == "name" {
             let cell = tableView.makeView(withIdentifier: id, owner: self) as? FindingLocationCell ?? FindingLocationCell()
             cell.identifier = id
-            cell.name.stringValue = target.cleanupLocationName
+            cell.name.stringValue = target.cleanupFilename
             cell.name.textColor = .labelColor
             cell.location.stringValue = target.path
             cell.location.textColor = .secondaryLabelColor
@@ -93,7 +93,7 @@ final class FindingTargetsCoordinator: NSObject, NSTableViewDataSource, NSTableV
             cell.path = target.path
             cell.button.target = self; cell.button.action = #selector(revealButton(_:))
             cell.button.isEnabled = interactive && reveal != nil && (target.path as NSString).isAbsolutePath
-            cell.button.setAccessibilityLabel("Show \(target.cleanupLocationName) in Finder")
+            cell.button.setAccessibilityLabel("Show \(target.path) in Finder")
             return cell
         }
         let cell = tableView.makeView(withIdentifier: id, owner: self) as? NativeFileValueCell ?? NativeFileValueCell()

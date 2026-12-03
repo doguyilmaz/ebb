@@ -8,6 +8,7 @@ struct FindingLocationsPreview: View {
     let showAll: () -> Void
 
     var body: some View {
+        let folders = distinctFolders
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(targets.count == 1 ? "Recorded location" : "Recorded locations")
@@ -19,21 +20,37 @@ struct FindingLocationsPreview: View {
             }
             ForEach(Array(targets.prefix(2).enumerated()), id: \.offset) { index, target in
                 if index > 0 { WorkspaceDivider() }
-                HStack(spacing: 12) {
-                    Text(target.cleanupLocationName).font(.system(size: 14, weight: .medium))
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(verbatim: target.cleanupFilename).font(EbbTheme.body.weight(.medium))
+                        if target.path.utf8.first == 0x2F, target.path != "/" {
+                            let folder = folders.isEmpty ? (target.path as NSString).deletingLastPathComponent : folders[index]
+                            Text(verbatim: folder).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                                .accessibilityLabel(target.path)
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading)
                         .lineLimit(1).truncationMode(.middle).help(target.path)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if let protection = target.cleanupProtection {
-                        Image(systemName: CleanupProtection.symbol).foregroundStyle(EbbTheme.secondary)
-                            .help(protection.title + "\n" + protection.explanation).accessibilityLabel(protection.title)
+                    VStack(alignment: .trailing, spacing: 3) {
+                        Text(DiskFormat.bytes(target.bytes)).font(EbbTheme.caption.weight(.medium))
+                            .monospacedDigit().foregroundStyle(EbbTheme.secondary)
+                        if let protection = target.cleanupProtection {
+                            Label("Kept", systemImage: CleanupProtection.symbol)
+                                .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                                .help(protection.explanation).accessibilityLabel(protection.title)
+                        }
                     }
-                    Text(DiskFormat.bytes(target.bytes)).font(.system(size: 13, weight: .medium))
-                        .monospacedDigit().foregroundStyle(EbbTheme.secondary).fixedSize()
+                    .fixedSize()
                     Button { reveal?(target.path) } label: { Image(systemName: "arrow.up.forward.square") }
                         .buttonStyle(.borderless).disabled(reveal == nil || !(target.path as NSString).isAbsolutePath)
-                        .accessibilityLabel("Show \(target.cleanupLocationName) in Finder").help("Show in Finder")
-                }.frame(minHeight: 32).accessibilityElement(children: .contain)
+                        .accessibilityLabel("Show \(target.path) in Finder").help("Show in Finder")
+                }.padding(.vertical, 3).frame(minHeight: 40).accessibilityElement(children: .contain)
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var distinctFolders: [String] {
+        guard targets.count >= 2, targets[0].path.utf8.first == 0x2F, targets[1].path.utf8.first == 0x2F,
+              targets[0].cleanupFilename == targets[1].cleanupFilename else { return [] }
+        return DistinctFileFolders.labels(for: [targets[0].path, targets[1].path])
     }
 }

@@ -4,6 +4,23 @@ import Testing
 @testable import EbbDesktop
 
 struct FindingLocationsTests {
+    @Test func filenamesKeepCommandTextAndPOSIXPathBoundaries() {
+        for (path, name) in [("/", "/"), ("/Studio/Cache/", "Cache"), ("/Studio/\u{0301}cache", "\u{0301}cache"),
+                             ("/東京/作品.mov", "作品.mov"), ("tool --output ./cache", "tool --output ./cache")] {
+            #expect(Target(path: path, bytes: 0, alloc: 0).cleanupFilename == name)
+        }
+    }
+
+    @Test func nameSortUsesTheFilenameAcrossFoldersAndThePathToBreakTies() async throws {
+        let paths = ["/A/zebra.data", "/B/frame10.data", "/Z/frame2.data", "/A/frame2.data", "tool --clean"]
+        let targets = paths.map { Target(path: $0, bytes: 1, alloc: 1) }
+        let index = FindingLocationsIndex()
+        let sorted = try await index.prepare(.init(findingID: "previews", targets: targets, query: "", byName: true))
+        #expect(sorted.map(\.path) == ["/A/frame2.data", "/Z/frame2.data", "/B/frame10.data", "tool --clean", "/A/zebra.data"])
+        let inA = try await index.prepare(.init(findingID: "previews", targets: targets, query: "/A/", byName: true))
+        #expect(inA.map(\.path) == ["/A/frame2.data", "/A/zebra.data"])
+    }
+
     @Test func everyRecordedLocationSurvivesSortingAndSearchBeyondFifty() async throws {
         let index = FindingLocationsIndex()
         let targets = (0..<6000).reversed().map { Target(path: "/Users/sample/Preview-\($0)/thumbnail.data", bytes: UInt64($0), alloc: UInt64($0)) }
