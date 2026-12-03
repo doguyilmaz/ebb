@@ -52,11 +52,20 @@ struct PlanItemPresentation {
         }
     }
 
+    var keeperPath: String? {
+        guard let path = item.duplicateKeeperPath, path.hasPrefix("/"), path != item.path else { return nil }
+        return path
+    }
+
     var detailFields: [(String, String)] {
-        var fields: [(String, String)] = [(item.path.hasPrefix("/") ? "Location" : "Target", item.path)]
-        if let keeper = item.duplicateKeeperPath, keeper.hasPrefix("/"), keeper != item.path {
-            fields.append(("Selected keeper", keeper))
-        }
+        var fields: [(String, String)] = []
+        if !item.path.isEmpty { fields.append((item.path.hasPrefix("/") ? "Location" : "Target", item.path)) }
+        if let keeperPath { fields.append(("Selected keeper", keeperPath)) }
+        return fields + additionalFields
+    }
+
+    var additionalFields: [(String, String)] {
+        var fields: [(String, String)] = []
         if let context = item.appContext {
             fields.append(("Application", context.name))
             if context.role == "data", context.relation == "recent-documents" {

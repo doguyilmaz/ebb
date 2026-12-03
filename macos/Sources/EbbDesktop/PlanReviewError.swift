@@ -16,12 +16,14 @@ enum PlanReviewError: LocalizedError {
     }
 }
 
-enum FolderDuplicateReviewIssue: String {
+enum DuplicateReviewIssue: String {
+    case savedCopiesChanged = "duplicates-changed"
     case expired = "folder-search-expired"
     case changed = "folder-duplicates-changed"
 
     var message: String {
         switch self {
+        case .savedCopiesChanged: "A reviewed copy changed. Search again in Duplicates before moving any files."
         case .expired: "This search expired. No files moved. Search this folder again."
         case .changed: "The reviewed copies changed. No files moved. Search this folder again."
         }

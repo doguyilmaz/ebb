@@ -156,6 +156,25 @@ func TestExplicitDuplicateReviewLeavesUnselectedCopyInPlace(t *testing.T) {
 	}
 }
 
+func TestDuplicateApprovalChecksOnlyTheKeeperAndSelectedExtras(t *testing.T) {
+	pl, _, paths := duplicatePlanner(t)
+	plan, err := pl.Plan(Request{Source: "ui", Duplicates: &DuplicateSelection{
+		ResultTime: pl.DuplicateResult.Time,
+		CopyGroups: &[]dupes.ReviewMatch{{KeepPath: paths[0], TargetPaths: []string{paths[2]}}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	editKeepingSizeAndMtime(t, paths[1])
+	if err := plan.CheckDuplicateFiles(t.Context(), pl.Links); err != nil {
+		t.Fatalf("editing an unchecked copy invalidated the selected pair: %v", err)
+	}
+	editKeepingSizeAndMtime(t, paths[2])
+	if err := plan.CheckDuplicateFiles(t.Context(), pl.Links); !errors.Is(err, ErrDuplicateResultChanged) {
+		t.Fatalf("editing the selected copy did not invalidate approval: %v", err)
+	}
+}
+
 func TestPartialDuplicateReviewKeepsItsOriginalRecordedScope(t *testing.T) {
 	pl, env, paths := duplicatePlanner(t)
 	plan, err := pl.Plan(duplicateRequest(pl, paths[0]))

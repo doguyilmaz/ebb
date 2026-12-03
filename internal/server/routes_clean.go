@@ -44,7 +44,7 @@ func (s *Server) cleanRoutes() {
 			return nil, err
 		}
 		p, err := s.app.ApproveContext(r.Context(), r.PathValue("id"))
-		if err == nil {
+		if err == nil || errors.Is(err, clean.ErrDuplicateResultChanged) || errors.Is(err, app.ErrFolderDuplicatesChanged) {
 			s.Notify(api.EventPlansChanged, nil)
 		}
 		return p, planError(err)
@@ -151,6 +151,8 @@ func planError(err error) error {
 		return coded(http.StatusGone, "folder-search-expired", err.Error())
 	case errors.Is(err, app.ErrFolderDuplicatesChanged):
 		return coded(http.StatusConflict, "folder-duplicates-changed", err.Error())
+	case errors.Is(err, clean.ErrDuplicateResultChanged):
+		return coded(http.StatusConflict, "duplicates-changed", err.Error())
 	case errors.Is(err, app.ErrNoAppInspection):
 		return coded(http.StatusGone, "app-inspection-expired", err.Error())
 	case errors.Is(err, app.ErrAppInspectionChanged):
@@ -189,11 +191,8 @@ func (s *Server) makePlan(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if errors.Is(err, app.ErrPathScanChanged) {
 		return nil, coded(http.StatusConflict, "path-scan-changed", err.Error())
 	}
-	if errors.Is(err, walk.ErrScanRootChanged) || errors.Is(err, app.ErrReviewSyncScope) || errors.Is(err, app.ErrReviewDirectoryChanged) || errors.Is(err, app.ErrReviewOnlineOnly) || errors.Is(err, app.ErrNoAppInspection) || errors.Is(err, app.ErrAppInspectionChanged) || errors.Is(err, app.ErrNoFolderSearch) || errors.Is(err, app.ErrFolderDuplicatesChanged) {
+	if errors.Is(err, walk.ErrScanRootChanged) || errors.Is(err, app.ErrReviewSyncScope) || errors.Is(err, app.ErrReviewDirectoryChanged) || errors.Is(err, app.ErrReviewOnlineOnly) || errors.Is(err, app.ErrNoAppInspection) || errors.Is(err, app.ErrAppInspectionChanged) || errors.Is(err, app.ErrNoFolderSearch) || errors.Is(err, app.ErrFolderDuplicatesChanged) || errors.Is(err, clean.ErrDuplicateResultChanged) {
 		return nil, planError(err)
-	}
-	if errors.Is(err, clean.ErrDuplicateResultChanged) {
-		return nil, coded(http.StatusConflict, "duplicates-changed", err.Error())
 	}
 	if err != nil && !errors.Is(err, app.ErrNeverScanned) {
 		if operationUnavailable(err) {

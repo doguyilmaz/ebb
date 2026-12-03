@@ -22,7 +22,7 @@ struct PlanReviewView: View {
     @State private var discarding = false
     @State private var finished = false
     @State private var invalidReview = false
-    @State private var folderReviewIssue: FolderDuplicateReviewIssue?
+    @State private var duplicateReviewIssue: DuplicateReviewIssue?
     @State private var appReviewRejection: String?
     @State private var deadlineReached = false
     @State private var expirationCheck = 0
@@ -304,7 +304,7 @@ struct PlanReviewView: View {
                 switch details {
                 case .item(let index):
                     let unprocessed = result.map { index >= (plan.items.count - $0.unprocessed) } ?? false
-                    PlanItemDetails(item: plan.items[index], unprocessed: unprocessed, onClose: closeDetails)
+                    PlanItemDetails(item: plan.items[index], unprocessed: unprocessed, reviewing: !finished && result == nil, onClose: closeDetails)
                         .transition(.opacity)
                 case .trashResult(let operation, let outcome):
                     TrashResultDetails(operation: operation, outcome: outcome, onClose: closeDetails)
@@ -334,8 +334,8 @@ struct PlanReviewView: View {
                     OperationProgressView(state: store.liveOperations, cleanup: true)
                 } else if discarding {
                     Text("Discarding review…")
-                } else if let folderReviewIssue {
-                    Label(folderReviewIssue.message, systemImage: "exclamationmark.circle").foregroundStyle(EbbTheme.warning)
+                } else if let duplicateReviewIssue {
+                    Label(duplicateReviewIssue.message, systemImage: "exclamationmark.circle").foregroundStyle(EbbTheme.warning)
                 } else if let error {
                     Text(error).foregroundStyle(EbbTheme.orange).textSelection(.enabled).help(error)
                 } else if let reason = appReviewRejection {
@@ -415,7 +415,7 @@ struct PlanReviewView: View {
                         store.showApplicationFromReview(scope, earlierBundleId: applicationItem?.appContext?.identifier)
                         dismiss()
                     }.disabled(busy || store.working)
-                } else if !finished && (folderReviewIssue != nil || duplicatePreviewChanged || plan.folderLocation != nil && (locationIssue != nil || invalidReview)) {
+                } else if !finished && (duplicateReviewIssue != nil || duplicatePreviewChanged || plan.folderLocation != nil && (locationIssue != nil || invalidReview)) {
                     Button("Back to Duplicates") {
                         store.duplicateMode = .exact
                         store.section = .duplicates
@@ -725,8 +725,8 @@ struct PlanReviewView: View {
             appReviewRejection = message
             await store.refreshReviews()
         } catch EbbClientError.http(_, let message, let code) {
-            if let issue = FolderDuplicateReviewIssue(rawValue: code ?? "") {
-                folderReviewIssue = issue
+            if let issue = DuplicateReviewIssue(rawValue: code ?? "") {
+                duplicateReviewIssue = issue
                 invalidReview = true
                 confirmed = false
             } else {

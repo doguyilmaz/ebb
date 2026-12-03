@@ -61,3 +61,39 @@ func BenchmarkFolderContent(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkFolderReviewRevalidation(b *testing.B) {
+	root, err := filepath.EvalSymlinks(b.TempDir())
+	if err != nil {
+		b.Fatal(err)
+	}
+	ctx := b.Context()
+	data := make([]byte, 1<<20)
+	for i := range 65 {
+		if err := os.WriteFile(filepath.Join(root, fmt.Sprintf("copy-%02d", i)), data, 0o600); err != nil {
+			b.Fatal(err)
+		}
+	}
+	inventory, err := InspectFolder(ctx, root, nil)
+	if err != nil {
+		b.Fatal(err)
+	}
+	matches, err := inventory.Find(ctx, 1<<20, "", nil)
+	if err != nil {
+		b.Fatal(err)
+	}
+	selection, err := matches.Selection(ctx, matches.result.Time, []string{filepath.Join(root, "copy-00")}, nil)
+	if err != nil {
+		b.Fatal(err)
+	}
+	selection, err = selection.BindOwner(func() error { return nil })
+	if err != nil || len(selection.targets) != 64 {
+		b.Fatalf("expected 64 targets: %v", err)
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		if err := selection.Revalidate(ctx); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

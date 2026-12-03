@@ -5,12 +5,15 @@ import SwiftUI
 struct PlanItemDetails: View {
     let item: PlanItem
     var unprocessed = false
+    var reviewing = true
     let onClose: () -> Void
     @FocusState private var backFocused: Bool
     @State private var query = ""
 
     var body: some View {
         let presentation = PlanItemPresentation(item: item)
+        let keeper = reviewing && !unprocessed && item.action.kind == "trash" && item.blocked == nil
+            ? presentation.keeperPath : nil
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 14) {
                 Button(action: onClose) { Label("Back to items", systemImage: "chevron.left") }
@@ -18,10 +21,9 @@ struct PlanItemDetails: View {
                 Text(presentation.title).font(EbbTheme.heading).lineLimit(1).truncationMode(.middle)
                     .help(presentation.title).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                if !item.path.isEmpty {
+                if keeper == nil, !item.path.isEmpty {
                     Button(item.path.hasPrefix("/") ? "Copy location" : "Copy target") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(item.path, forType: .string)
+                        copyLocation(item.path)
                     }
                 }
             }.padding(.horizontal, 24).frame(height: 46)
@@ -33,7 +35,7 @@ struct PlanItemDetails: View {
             ScrollViewReader { scroll in
                 WorkspaceScrollView {
                     LazyVStack(alignment: .leading, spacing: 16) {
-                        fields(presentation).id("detail")
+                        fields(presentation, keeper: keeper).id("detail")
                         if !item.trashContents.isEmpty {
                             PlanTrashContents(item: item, query: query.trimmingCharacters(in: .whitespacesAndNewlines))
                         }
@@ -45,15 +47,30 @@ struct PlanItemDetails: View {
             .onAppear { backFocused = true }
     }
 
-    private func fields(_ presentation: PlanItemPresentation) -> some View {
+    private func fields(_ presentation: PlanItemPresentation, keeper: String?) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 10) {
-                Text(unprocessed ? "Not processed" : presentation.actionTitle).font(EbbTheme.heading)
-                Text(unprocessed ? "Prepare a new review to include this item." : presentation.actionEffect)
-                    .foregroundStyle(EbbTheme.secondary)
-                EbbBadge(text: item.safety)
-            }.accessibilityElement(children: .combine)
-            ForEach(Array(presentation.detailFields.enumerated()), id: \.offset) { _, field in
+            if let keeper {
+                VStack(alignment: .leading, spacing: 0) {
+                    copyRow(keeper, kept: true)
+                    WorkspaceDivider()
+                    copyRow(item.path, kept: false)
+                }
+                .background(RoundedRectangle(cornerRadius: 12).fill(EbbTheme.panel))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(EbbTheme.line))
+                HStack(spacing: 10) {
+                    EbbBadge(text: item.safety)
+                    Text("You can restore the moved copy from Trash.").foregroundStyle(EbbTheme.secondary)
+                }.font(EbbTheme.caption)
+            } else {
+                HStack(spacing: 10) {
+                    Text(unprocessed ? "Not processed" : presentation.actionTitle).font(EbbTheme.heading)
+                    Text(unprocessed ? "Prepare a new review to include this item." : presentation.actionEffect)
+                        .foregroundStyle(EbbTheme.secondary)
+                    EbbBadge(text: item.safety)
+                }.accessibilityElement(children: .combine)
+            }
+            let details = keeper == nil ? presentation.detailFields : presentation.additionalFields
+            ForEach(Array(details.enumerated()), id: \.offset) { _, field in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(field.0).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                     Text(field.1).font(field.0 == "Command" ? .system(size: 14, design: .monospaced) : .system(size: 14))
@@ -62,5 +79,29 @@ struct PlanItemDetails: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func copyRow(_ path: String, kept: Bool) -> some View {
+        let label = kept ? "Keep in place" : "Move to Trash"
+        let copyLabel = kept ? "Copy kept file location" : "Copy Trash target location"
+        return HStack(alignment: .top, spacing: 14) {
+            Image(systemName: kept ? "checkmark.circle.fill" : "trash")
+                .font(.system(size: 20, weight: .medium))
+                .foregroundStyle(kept ? EbbTheme.tide : EbbTheme.warning)
+                .frame(width: 24, height: 24).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(label).font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
+                Text(verbatim: path).font(EbbTheme.body).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            Button { copyLocation(path) } label: {
+                Image(systemName: "doc.on.doc").frame(width: 24, height: 24)
+            }.buttonStyle(.borderless).help(copyLabel).accessibilityLabel(copyLabel)
+        }.padding(16)
+    }
+
+    private func copyLocation(_ path: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(path, forType: .string)
     }
 }

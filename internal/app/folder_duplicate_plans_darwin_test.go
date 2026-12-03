@@ -143,6 +143,23 @@ func editFolderCopy(t *testing.T, path string) {
 	}
 }
 
+func TestFolderDuplicateApprovalRechecksKeptAndSelectedFiles(t *testing.T) {
+	for index, name := range []string{"keeper", "extra"} {
+		t.Run(name, func(t *testing.T) {
+			a, req, paths := folderReviewFixture(t, true)
+			plan := readyFolderPlan(t, a, req)
+			editFolderCopy(t, paths[index])
+			if _, err := a.Approve(plan.ID); !errors.Is(err, ErrFolderDuplicatesChanged) {
+				t.Fatalf("approval after editing %s: %v", name, err)
+			}
+			review, err := a.Review(plan.ID)
+			if err != nil || review.Plan.Approved || len(a.Reviews()) != 0 {
+				t.Fatalf("stale review still available: %v", err)
+			}
+		})
+	}
+}
+
 func TestFolderDuplicateReviewRefusesChangedFilesAncestryAndProtection(t *testing.T) {
 	for _, change := range []string{"keeper", "extra", "ancestry", "protection"} {
 		t.Run(change, func(t *testing.T) {

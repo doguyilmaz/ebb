@@ -10,6 +10,7 @@ import (
 	"github.com/doguyilmaz/ebb/internal/dupes"
 	"github.com/doguyilmaz/ebb/internal/finding"
 	"github.com/doguyilmaz/ebb/internal/tree"
+	"github.com/doguyilmaz/ebb/internal/volume"
 )
 
 // DuplicateSelection names the search shown to the person and the copy to
@@ -37,6 +38,31 @@ type duplicateProof struct {
 }
 
 var ErrDuplicateResultChanged = errors.New("duplicate results are no longer current; search again before reviewing removal")
+
+// CheckDuplicateFiles checks the files in a saved-scan review before approval.
+// Folder reviews also own directory evidence and use FolderSelection.Revalidate.
+func (p *Plan) CheckDuplicateFiles(ctx context.Context, links volume.Firmlinks) error {
+	checked := make(map[string]dupes.FileStamp)
+	for _, item := range p.Items {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		proof := item.duplicate
+		if proof == nil {
+			return ErrDuplicateResultChanged
+		}
+		if previous, ok := checked[proof.keepPath]; !ok || previous != proof.keep {
+			if err := proof.keep.Check(links.Real(proof.keepPath)); err != nil {
+				return fmt.Errorf("%w: the copy to keep changed or is unavailable: %s", ErrDuplicateResultChanged, proof.keepPath)
+			}
+			checked[proof.keepPath] = proof.keep
+		}
+		if err := proof.target.Check(links.Real(item.Path)); err != nil {
+			return fmt.Errorf("%w: the selected copy changed or is unavailable: %s", ErrDuplicateResultChanged, item.Path)
+		}
+	}
+	return nil
+}
 
 func (p *Planner) duplicateItems(ctx context.Context, selection DuplicateSelection) ([]Item, []string, error) {
 	result := p.DuplicateResult

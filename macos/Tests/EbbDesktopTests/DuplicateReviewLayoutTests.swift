@@ -20,10 +20,30 @@ final class DuplicateReviewLayoutTests: XCTestCase {
                 appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
             defer { window.contentView = nil }
             try capture(host, named: "duplicate-keeper-details", scheme: scheme)
-            let labels = [target, "Selected keeper", keeper, "Restore from Trash"]
-            let visible = try RenderedViewText.frames(in: host, labels: labels)
+            let labels = [target, "Keep in place", keeper, "Move to Trash", "You can restore the moved copy from Trash."]
+            let visible = try RenderedViewText.frames(in: host, labels: labels, retryMissing: true)
             for label in labels { XCTAssertNotNil(visible[label], label) }
         }
+    }
+
+    func testNarrowDuplicateDetailsKeepBothLongLocationsReadable() throws {
+        let common = "/Volumes/Production Archive/Montréal Studio/Documentary delivery/Season 03/Director approvals"
+        let keeper = common + "/Original masters/Approved Master.pdf"
+        let target = common + "/Client delivery/Delivery Copy.pdf"
+        let item = PlanItem(path: target, safety: "caution", action: .init(kind: "trash"), duplicateKeeperPath: keeper)
+        let details = PlanItemDetails(item: item) {}.environment(\.colorScheme, .dark)
+        let (host, window) = AppLibraryFixture.mount(details, size: CGSize(width: 520, height: 440), appearance: NSAppearance(named: .darkAqua))
+        defer { window.contentView = nil }
+        try capture(host, named: "duplicate-long-paths", scheme: .dark)
+        let labels = ["Keep in place", "Approved Master.pdf", "Move to Trash", "Delivery Copy.pdf"]
+        let frames = try RenderedViewText.frames(in: host, labels: labels, retryMissing: true)
+        for label in labels {
+            let frame = try XCTUnwrap(frames[label], label)
+            XCTAssertTrue(host.bounds.contains(frame), label)
+        }
+        let keptName = try XCTUnwrap(frames["Approved Master.pdf"])
+        let moveHeading = try XCTUnwrap(frames["Move to Trash"])
+        XCTAssertTrue(host.isFlipped ? keptName.maxY < moveHeading.minY : keptName.minY > moveHeading.maxY)
     }
 
     private func capture(_ host: NSView, named name: String, scheme: ColorScheme) throws {

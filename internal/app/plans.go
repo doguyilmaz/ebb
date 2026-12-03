@@ -28,6 +28,7 @@ type planEntry struct {
 	appInspection        *apps.InspectionProof
 	folderDuplicates     *dupes.FolderSelection
 	folderOwner          *folderSearchEntry
+	duplicateReviewError error
 	appPresence          *appPresenceSession
 	appCandidate         string
 	appInspectionConfig  [32]byte
@@ -171,7 +172,7 @@ func (a *App) Pending() []clean.Plan {
 	now := a.Env.Now()
 	out := []clean.Plan{}
 	for _, e := range a.plans {
-		if p := *e.plan; !e.localOnly && p.NeedsApproval && !p.Approved && !e.ran && !e.running && p.Source != "ui" && p.Source != "native-apps" && p.Source != "native-app-reset" && now.Before(p.Expires) {
+		if p := *e.plan; !e.localOnly && e.duplicateReviewError == nil && p.NeedsApproval && !p.Approved && !e.ran && !e.running && p.Source != "ui" && p.Source != "native-apps" && p.Source != "native-app-reset" && now.Before(p.Expires) {
 			out = append(out, p)
 		}
 	}
@@ -200,8 +201,10 @@ func (a *App) ApproveContext(ctx context.Context, id string) (*clean.Plan, error
 	a.mu.Lock()
 	entry := a.plans[id]
 	var folderProof *dupes.FolderSelection
+	var savedPlan clean.Plan
 	if entry != nil {
 		folderProof = entry.folderDuplicates
+		savedPlan = *entry.plan
 	}
 	a.mu.Unlock()
 	if entry != nil && entry.scanSource.path != "" {
@@ -209,16 +212,20 @@ func (a *App) ApproveContext(ctx context.Context, id string) (*clean.Plan, error
 		if err != nil {
 			return nil, err
 		}
-		if err := a.verifyCleanupSource(ctx, entry.scanSource, current, onlyKeptOrManual(entry.plan.Items)); err != nil {
+		if err := a.verifyCleanupSource(ctx, entry.scanSource, current, onlyKeptOrManual(savedPlan.Items)); err != nil {
 			return nil, err
 		}
-		if err := a.verifyCleanupTargets(ctx, entry.scanSource, entry.plan.Items); err != nil {
+		if err := a.verifyCleanupTargets(ctx, entry.scanSource, savedPlan.Items); err != nil {
 			return nil, err
 		}
 	}
-	var folderLocationErr error
+	var duplicateErr error
 	if folderProof != nil {
-		folderLocationErr = folderProof.RevalidateLocation(ctx)
+		if err := folderProof.Revalidate(ctx); err != nil {
+			duplicateErr = fmt.Errorf("%w: %v", ErrFolderDuplicatesChanged, err)
+		}
+	} else if len(savedPlan.DuplicateKeepPaths) > 0 {
+		duplicateErr = savedPlan.CheckDuplicateFiles(ctx, a.Links)
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -254,9 +261,14 @@ func (a *App) ApproveContext(ctx context.Context, id string) (*clean.Plan, error
 		if e.folderDuplicates != folderProof {
 			return nil, clean.ErrExpired
 		}
-		if folderLocationErr != nil {
-			return nil, fmt.Errorf("%w: %v", ErrFolderDuplicatesChanged, folderLocationErr)
-		}
+	}
+	if duplicateErr != nil {
+		e.plan.Approved = false
+		e.duplicateReviewError = duplicateErr
+	}
+	// An overlapping approval may have read the files before this review was rejected.
+	if e.duplicateReviewError != nil {
+		return nil, e.duplicateReviewError
 	}
 	e.plan.Approved = true
 	p := *e.plan

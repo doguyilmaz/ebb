@@ -767,8 +767,13 @@ final class EbbStore: ObservableObject {
                let issue = recordReviewAccessDenial(for: plan, on: client) {
                 throw PlanReviewError.location(issue)
             }
-            if case .http(_, _, let code) = failure, FolderDuplicateReviewIssue(rawValue: code ?? "") != nil, self.client === client {
-                folderDuplicateSearch.invalidate(reviewID: plan.id)
+            if case .http(_, _, let code) = failure, let issue = DuplicateReviewIssue(rawValue: code ?? ""), self.client === client {
+                switch issue {
+                case .savedCopiesChanged:
+                    if let time = plan.duplicateResultTime, duplicates?.result?.time == time { staleDuplicateResultTime = time }
+                case .expired, .changed:
+                    folderDuplicateSearch.invalidate(reviewID: plan.id)
+                }
                 rejectPreparedReview(plan)
             }
             throw failure

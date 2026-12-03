@@ -29,7 +29,7 @@ func TestDuplicatePlanAPIRefusesAChangedKeptCopyAndPreservesApprovalAndUndo(t *t
 	if err != nil || len(search.Groups) != 1 {
 		t.Fatalf("search: %+v %v", search, err)
 	}
-	request := api.PlanRequest{Source: "ui", Duplicates: &clean.DuplicateSelection{ResultTime: search.Time, KeepPaths: []string{kept}}}
+	request := api.PlanRequest{Source: "mcp", Duplicates: &clean.DuplicateSelection{ResultTime: search.Time, KeepPaths: []string{kept}}}
 	body, err := json.Marshal(request)
 	if err != nil {
 		t.Fatal(err)
@@ -41,6 +41,7 @@ func TestDuplicatePlanAPIRefusesAChangedKeptCopyAndPreservesApprovalAndUndo(t *t
 	id := plan["id"].(string)
 	var recorded clean.Plan
 	if code, _ := c.get("/api/v1/plans/"+id, &recorded); code != 200 ||
+		recorded.DuplicateResultTime == nil || !recorded.DuplicateResultTime.Equal(search.Time) ||
 		len(recorded.DuplicateKeepPaths) != 1 || recorded.DuplicateKeepPaths[0] != kept ||
 		len(recorded.Items) != 1 || recorded.Items[0].Path != extra || recorded.Items[0].DuplicateKeeperPath != kept {
 		t.Fatalf("reopened duplicate review: %d %+v", code, recorded)
@@ -48,13 +49,20 @@ func TestDuplicatePlanAPIRefusesAChangedKeptCopyAndPreservesApprovalAndUndo(t *t
 	if code, _ := c.post("/api/v1/plans/"+id+"/execute", "", true, ""); code != 409 {
 		t.Fatal("duplicate approval boundary was bypassed")
 	}
+	if code, out := c.post("/api/v1/plans/"+id+"/approve", "", true, ""); code != 200 || out["approved"] != true {
+		t.Fatalf("unchanged copies: %d %v", code, out)
+	}
 	if err := os.WriteFile(kept, bytes.Repeat([]byte{9}, len(content)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	c.post("/api/v1/plans/"+id+"/approve", "", true, "")
-	code, result := c.post("/api/v1/plans/"+id+"/execute", "", true, "")
-	if code != 200 || result["refused"] != float64(1) || result["done"] != float64(0) {
-		t.Fatalf("changed keep: %d %v", code, result)
+	if code, out := c.post("/api/v1/plans/"+id+"/approve", "", true, ""); code != 409 || out["code"] != "duplicates-changed" {
+		t.Fatalf("approval after keeper edit: %d %v", code, out)
+	}
+	if len(c.app.Pending()) != 0 || len(c.app.Reviews()) != 0 {
+		t.Fatal("stale review returned to the queue")
+	}
+	if code, out := c.post("/api/v1/plans/"+id+"/execute", "", true, ""); code != 409 || out["code"] != "needs-approval" {
+		t.Fatalf("failed approval still allowed execution: %d %v", code, out)
 	}
 	if data, err := os.ReadFile(extra); err != nil || !bytes.Equal(data, content) {
 		t.Fatal("extra copy changed after its kept copy was edited")
@@ -80,7 +88,7 @@ func TestDuplicatePlanAPIRefusesAChangedKeptCopyAndPreservesApprovalAndUndo(t *t
 	}
 	id = plan["id"].(string)
 	c.post("/api/v1/plans/"+id+"/approve", "", true, "")
-	code, result = c.post("/api/v1/plans/"+id+"/execute", "", true, "")
+	code, result := c.post("/api/v1/plans/"+id+"/execute", "", true, "")
 	if code != 200 || result["done"] != float64(1) {
 		t.Fatalf("verified cleanup: %d %v", code, result)
 	}

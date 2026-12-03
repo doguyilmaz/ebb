@@ -366,6 +366,28 @@ struct CommandConnectionTests {
             #expect(store.selectedPaths == ["/old/keep"])
         }
     }
+    @Test func changedDuplicateApprovalRetiresOnlyItsOriginalSearch() async throws {
+        for currentTime in ["original", "newer"] {
+            try await fixture { store, _, token, _ in
+                let plan = Plan(id: "changed-copies", created: "", expires: "2100-01-01T00:00:00Z", source: "ui",
+                                duplicateKeepPaths: ["/old/keeper"], duplicateResultTime: "original")
+                store.duplicates = .init(result: .init(root: "/old", time: currentTime))
+                store.reviews = [PendingReview(plan: plan)]
+                await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/plans/changed-copies/approve",
+                    status: 409, data: Data(#"{"error":"A reviewed file changed","code":"duplicates-changed"}"#.utf8))
+                do {
+                    _ = try await store.execute(plan, approveOnly: false)
+                    Issue.record("Changed copies received approval")
+                } catch EbbClientError.http(409, _, let code) {
+                    #expect(code == "duplicates-changed")
+                }
+                #expect(store.reviews.isEmpty && store.rejectedPreparedReviews[plan.id] != nil)
+                #expect(store.staleDuplicateResultTime == (currentTime == "original" ? "original" : nil))
+                let requests = await ReviewFixtureTransport.shared.requests(token)
+                #expect(!requests.contains { $0.path.hasSuffix("/execute") })
+            }
+        }
+    }
     @Test func cancelledCommandsDoNotPublishErrorsAndReleaseTheirOwnBusyState() async throws {
         for action in ["scan", "stop-scan", "duplicates", "stop-duplicates", "plan"] {
             try await fixture { store, _, token, _ in

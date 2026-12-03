@@ -148,12 +148,42 @@ func (p *FolderSelection) Revalidate(ctx context.Context) error {
 	if err := p.CheckOwner(ctx); err != nil {
 		return err
 	}
+	// A review reads the complete selection without moving files. Verify its
+	// directory identities on both sides of that read. Execution still uses
+	// CheckTarget immediately before each individual move.
+	checkLocations := func() error {
+		if err := p.RevalidateLocation(ctx); err != nil {
+			return err
+		}
+		for _, parent := range p.parents {
+			if err := parent.Revalidate(ctx); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := checkLocations(); err != nil {
+		return err
+	}
+	var previousKeeper string
 	for _, target := range p.targets {
-		if err := p.CheckTarget(ctx, target.Path); err != nil {
+		if err := p.CheckOwner(ctx); err != nil {
+			return err
+		}
+		if target.Keep != previousKeeper {
+			if err := target.Kept.Check(target.Keep); err != nil {
+				return err
+			}
+			previousKeeper = target.Keep
+		}
+		if err := target.Stamp.Check(target.Path); err != nil {
 			return err
 		}
 	}
-	return nil
+	if err := checkLocations(); err != nil {
+		return err
+	}
+	return p.CheckOwner(ctx)
 }
 
 func (p *FolderSelection) RetainedBytes() uint64 {

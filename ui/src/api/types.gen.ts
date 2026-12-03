@@ -562,6 +562,7 @@ export interface Plan {
   needsApproval: boolean;
   approved: boolean;
   duplicateKeepPaths?: string[] | null;
+  duplicateResultTime?: string | null;
   appReview?: AppReviewScope | null;
   scanLocation?: PlanScanLocation | null;
   folderLocation?: string;

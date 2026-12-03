@@ -30,7 +30,7 @@ func (a *App) Reviews() []api.PlanReview {
 	defer a.mu.Unlock()
 	out := []api.PlanReview{}
 	for _, entry := range a.plans {
-		if entry.appInspectionChanged {
+		if entry.appInspectionChanged || entry.duplicateReviewError != nil {
 			continue
 		}
 		if !entry.running && entry.folderOwner != nil && a.folderReviewOwnerLocked(entry.folderOwner.state.ID, entry.folderOwner) != nil {
