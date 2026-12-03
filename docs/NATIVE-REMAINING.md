@@ -963,6 +963,7 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 - [x] Build 887 shows matching protection rules in live application checks and reviews, and builds the file outline away from the main actor. The 4,096-row live inventory took 31.9 ms versus 46.0 ms. [Packaged checks and measurements](qa/native-live-app-protection-887.md).
 - [x] Build 888 also keeps a whole folder when a descendant matches a protection pattern. The live report identifies the child, and ordinary Trash and permanent deletion check again before acting. [Tests and cost](qa/native-folder-protect-patterns-888.md).
 - [x] Build 889 resumes the selected live or missing app’s check on workspace entry, including a return during retirement. The inspector reuses prepared size totals. [Native checks and window measurements](qa/native-app-library-handoff-889.md).
+- [x] Build 890 sizes the Apps content area independently of the retained Library and active tab. [Window timing, layout and selection checks](qa/native-app-pane-layout-890.md).
 
 - [x] Build 879 reuses the current app file search when the removal draft changes. The file list, empty state and hidden-selection count agree about the visible result. Protected locations have a distinct tab that fits the narrow inspector. [Measurements and removal checks](qa/native-app-file-search-879.md).
 

@@ -78,7 +78,7 @@ final class AppLibraryReturnTests: XCTestCase {
     }
 
     func testOpeningSecondaryPagesDefersLibraryUntilFirstVisit() throws {
-        for firstPage in [AppsPage.updates, .leftovers] {
+        for (firstPage, width) in [(AppsPage.updates, 900.0), (.leftovers, 1112.0)] {
             let suite = "ebb.library-entry.\(UUID())"
             let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
@@ -86,7 +86,8 @@ final class AppLibraryReturnTests: XCTestCase {
             let store = EbbStore(appsState: state)
             store.apps = (0..<128).map { AppLibraryFixture.app($0) }
             store.showAppsPage(firstPage)
-            let (host, window) = AppLibraryFixture.mount(InstalledAppsView(store: store, activity: AppActivity(runningPaths: [])))
+            let (host, window) = AppLibraryFixture.mount(InstalledAppsView(store: store, activity: AppActivity(runningPaths: [])),
+                                                        size: CGSize(width: width, height: 704))
             defer { window.contentView = nil }
             func libraryTable() -> NSTableView? {
                 host.layoutSubtreeIfNeeded()
@@ -96,6 +97,10 @@ final class AppLibraryReturnTests: XCTestCase {
             XCTAssertNil(libraryTable(), firstPage.rawValue)
             store.showAppsPage(.library)
             let firstTable = try XCTUnwrap(libraryTable())
+            let scroll = try XCTUnwrap(firstTable.enclosingScrollView)
+            let viewport = scroll.convert(scroll.bounds, to: host)
+            XCTAssertTrue(host.bounds.contains(viewport))
+            XCTAssertGreaterThan(viewport.height, firstTable.rowHeight)
             XCTAssertEqual(firstTable.numberOfRows, 128)
             store.showAppsPage(firstPage)
             host.layoutSubtreeIfNeeded()
@@ -105,6 +110,7 @@ final class AppLibraryReturnTests: XCTestCase {
             XCTAssertEqual(state.selectedPath, previousSelection)
             store.showAppsPage(.library)
             XCTAssertTrue(libraryTable() === firstTable)
+            XCTAssertEqual(scroll.convert(scroll.bounds, to: host), viewport)
             XCTAssertTrue(firstTable.isEnabled)
             XCTAssertEqual(firstTable.selectedRow, state.listing.row(for: previousSelection))
         }

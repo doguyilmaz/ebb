@@ -26,15 +26,16 @@ struct InstalledAppsView: View {
                                     options: AppsPage.allCases, title: pageTitle)
                     .frame(width: 350)
             }.frame(height: 58).padding(.horizontal, 24).padding(.top, 14).padding(.bottom, 10)
-            ZStack {
+            Color.clear.overlay {
                 if hasPresentedLibrary || state.page == .library {
                     library.opacity(state.page == .library ? 1 : 0)
                         .allowsHitTesting(state.page == .library).disabled(state.page != .library)
                         .accessibilityElement(children: .contain).accessibilityHidden(state.page != .library)
                 }
+            }.overlay {
                 if state.page == .updates { AppUpdatesView(store: store) }
                 if state.page == .leftovers { RemovedAppsView(store: store) }
-            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
                 .modifier(StorageWorkspacePanel())
                 .padding(.horizontal, StorageWorkspaceLayout.inset)
                 .padding(.bottom, StorageWorkspaceLayout.bottomInset)
