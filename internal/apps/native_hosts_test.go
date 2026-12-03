@@ -95,15 +95,27 @@ func TestNativeHostDiscoveryBindsProgramAndNeverPublishesPrivateOrProfileData(t 
 	}
 }
 
-func TestEdgeDiscoveryChecksDocumentedDefaultChannelRoots(t *testing.T) {
+func TestBrowserDiscoveryChecksDefaultRegistrationRoots(t *testing.T) {
 	home, app, program, _ := nativeHostFixture(t)
 	registrations := map[string]string{}
-	for _, browser := range []string{"Microsoft Edge", "Microsoft Edge Beta", "Microsoft Edge Dev", "Microsoft Edge Canary"} {
-		path := filepath.Join(home, "Library/Application Support", browser, "NativeMessagingHosts/example.json")
+	for directory, browser := range map[string]string{
+		"Microsoft Edge":                      "Microsoft Edge",
+		"Microsoft Edge Beta":                 "Microsoft Edge Beta",
+		"Microsoft Edge Dev":                  "Microsoft Edge Dev",
+		"Microsoft Edge Canary":               "Microsoft Edge Canary",
+		"Google/Chrome Beta":                  "Chrome Beta",
+		"Google/Chrome Dev":                   "Chrome Dev",
+		"Google/Chrome Canary":                "Chrome Canary",
+		"BraveSoftware/Brave-Browser":         "Brave",
+		"BraveSoftware/Brave-Browser-Beta":    "Brave Beta",
+		"BraveSoftware/Brave-Browser-Nightly": "Brave Nightly",
+		"Vivaldi":                             "Vivaldi",
+	} {
+		path := filepath.Join(home, "Library/Application Support", directory, "NativeMessagingHosts/example.json")
 		writeNativeHostFixture(t, path, program)
 		registrations[path] = browser
 	}
-	profile := filepath.Join(home, "Library/Application Support/Microsoft Edge/Default/NativeMessagingHosts/private.json")
+	profile := filepath.Join(home, "Library/Application Support/BraveSoftware/Brave-Browser/Default/NativeMessagingHosts/private.json")
 	writeNativeHostFixture(t, profile, program)
 	catalogue := relatedCatalogue(t, filepath.Join(home, "Applications"))
 	got, err := DiscoverRelated(context.Background(), home, relatedBundle(t, catalogue, app), catalogue)
@@ -122,7 +134,7 @@ func TestEdgeDiscoveryChecksDocumentedDefaultChannelRoots(t *testing.T) {
 		}
 	}
 	if len(registrations) != 0 {
-		t.Fatalf("missing documented Edge registries: %v", registrations)
+		t.Fatalf("missing browser registries: %v", registrations)
 	}
 }
 

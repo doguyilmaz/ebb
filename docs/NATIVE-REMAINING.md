@@ -994,6 +994,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 4. Apps, removal and reference parity — open
 
+- [x] Build 928 checks seven additional per-user browser registration locations, including Brave and Chrome release channels. A connection to a previously removed app stays kept. [Fixtures, source paths and measurement](qa/native-browser-registrations-928.md).
+
 - [x] Build 924 distinguishes helpers referencing multiple apps from an identifier with several possible installations. Background review and service checks bind the selected paths by their UTF-8 spelling. [Cases and mounted review](qa/native-background-configurations-924.md).
 
 - [x] Build 908 shows when the helper finished checking the app, keeps earlier results readable while rechecking and locks the file choice as soon as review opens. [Native interaction checks, signed replay and helper resource comparison](qa/native-app-check-freshness-908.md).

@@ -226,6 +226,8 @@ func TestAbsentInspectionKeepsRegistrationsReferringToTheEarlierBundle(t *testin
 	user := filepath.Join(env.Home(), "Library/Application Support/Microsoft Edge Beta/NativeMessagingHosts/example.json")
 	system := filepath.Join(library, "Application Support/Mozilla/NativeMessagingHosts/example.json")
 	writeNativeHostFixture(t, user, program)
+	brave := filepath.Join(env.Home(), "Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/example.json")
+	writeNativeHostFixture(t, brave, program)
 	writeNativeHostFixture(t, system, program)
 	writeNativeHostFixture(t, filepath.Join(filepath.Dir(system), "neighbor.json"), app+"-Other/Worker")
 	ctx := context.Background()
@@ -238,8 +240,8 @@ func TestAbsentInspectionKeepsRegistrationsReferringToTheEarlierBundle(t *testin
 		t.Fatal(err)
 	}
 	items := inspection.Summary().Locations
-	if len(items) != 2 {
-		t.Fatalf("expected both historical registrations only: %+v", items)
+	if len(items) != 3 {
+		t.Fatalf("expected three historical registrations only: %+v", items)
 	}
 	for _, item := range items {
 		host := item.NativeHost
