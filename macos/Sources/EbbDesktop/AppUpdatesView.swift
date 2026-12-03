@@ -40,55 +40,21 @@ struct AppUpdatesView: View {
                             BrewExecutionSteps(phase: phase, stopping: catalog.work == .stopping)
                         }
                     }.frame(height: 48, alignment: .topTrailing)
-                } else {
+                } else if state.hasInventory {
                     HStack(spacing: 12) {
-                        Button(catalog.needsResultVerification ? "Verify result" : "Read installed versions") { Task { if allowed { await catalog.read() } } }
+                        Button(readTitle, action: readInventory)
                             .disabled(!allowed)
-                        Button("Check for updates…") { Task { if allowed { await catalog.prepare(nil) } } }
+                        Button("Check for updates…", action: checkForUpdates)
                             .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(!allowed || catalog.inventoryNeedsRefresh)
                     }.fixedSize()
                 }
             }.padding(.horizontal, 24).frame(height: 68)
             Divider()
-            HStack(spacing: 0) {
-                appList.frame(width: 345)
-                Divider()
-                if let selected = state.selected {
-                    let executable = catalog.inventory?.executable
-                    BrewPackageInspector(package: selected, enabled: allowed, needsRead: catalog.inventoryNeedsRefresh,
-                                         inventoryShowsEarlierRead: catalog.inventoryShowsEarlierRead, activity: catalog.packageActivity,
-                                         recentChange: catalog.recentChange(for: selected.id),
-                                         reveal: store.reveal, manage: { operation in
-                        Task {
-                            guard canChange(selected, from: executable) else { return }
-                            state.selectedID = selected.id
-                            await catalog.prepare(operation, for: selected)
-                        }
-                    }) {
-                        Task {
-                            guard canChange(selected, from: executable) else { return }
-                            state.selectedID = selected.id
-                            await catalog.prepare(selected)
-                        }
-                    }
-                } else {
-                    EmptyState(title: emptyTitle, message: emptyMessage, symbol: "arrow.down.app") {
-                        if state.hasInventory && searching {
-                            HStack(spacing: 12) {
-                                if state.filter == .updates && !state.packages.isEmpty {
-                                    Button("Search all managed apps") { state.filter = .managed }
-                                }
-                                Button("Clear search") { state.query = "" }
-                            }
-                        } else if state.hasInventory && state.filter == .updates && !state.packages.isEmpty {
-                            if state.updateScope != .all && state.reportedCount > 0 {
-                                Button("Show reported updates") { state.showUpdates(.all) }
-                            } else {
-                                Button("Show managed apps") { state.filter = .managed }
-                            }
-                        }
-                    }
-                }
+            if state.hasInventory {
+                browser
+            } else {
+                AppUpdatesStart(readTitle: readTitle, canRead: allowed, canRefresh: allowed && !catalog.inventoryNeedsRefresh,
+                                read: readInventory, refresh: checkForUpdates)
             }
             Divider()
             HStack(spacing: 12) {
@@ -109,6 +75,59 @@ struct AppUpdatesView: View {
                     .help("For other apps, use their updater or the App Store.")
             }.padding(.horizontal, 24).frame(height: 54)
         }.background(EbbTheme.paper)
+    }
+
+    private var readTitle: String { catalog.needsResultVerification ? "Verify result" : "Read installed versions" }
+
+    private func readInventory() {
+        Task { if allowed { await catalog.read() } }
+    }
+
+    private func checkForUpdates() {
+        Task { if allowed && !catalog.inventoryNeedsRefresh { await catalog.prepare(nil) } }
+    }
+
+    private var browser: some View {
+        HStack(spacing: 0) {
+            appList.frame(width: 345)
+            Divider()
+            if let selected = state.selected {
+                let executable = catalog.inventory?.executable
+                BrewPackageInspector(package: selected, enabled: allowed, needsRead: catalog.inventoryNeedsRefresh,
+                                     inventoryShowsEarlierRead: catalog.inventoryShowsEarlierRead, activity: catalog.packageActivity,
+                                     recentChange: catalog.recentChange(for: selected.id),
+                                     reveal: store.reveal, manage: { operation in
+                    Task {
+                        guard canChange(selected, from: executable) else { return }
+                        state.selectedID = selected.id
+                        await catalog.prepare(operation, for: selected)
+                    }
+                }) {
+                    Task {
+                        guard canChange(selected, from: executable) else { return }
+                        state.selectedID = selected.id
+                        await catalog.prepare(selected)
+                    }
+                }
+            } else {
+                EmptyState(title: emptyTitle, message: emptyMessage, symbol: "arrow.down.app") {
+                    if state.hasInventory && searching {
+                        HStack(spacing: 12) {
+                            if state.filter == .updates && !state.packages.isEmpty {
+                                Button("Search all managed apps") { state.filter = .managed }
+                            }
+                            Button("Clear search") { state.query = "" }
+                        }
+                    } else if state.hasInventory && state.filter == .updates && !state.packages.isEmpty {
+                        if state.updateScope != .all && state.reportedCount > 0 {
+                            Button("Show reported updates") { state.showUpdates(.all) }
+                        } else {
+                            Button("Show managed apps") { state.filter = .managed }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private var appList: some View {
@@ -184,8 +203,9 @@ struct AppUpdatesView: View {
     }
 
     private var updateStatus: String {
-        if catalog.work == nil && store.status?.sandboxed != false {
-            return "App update actions are unavailable in Demo or before connecting."
+        if catalog.work == nil {
+            if store.status?.sandboxed == true { return "Homebrew actions are unavailable in Demo." }
+            if store.status == nil { return "Connect to your Mac to read installed versions." }
         }
         return catalog.statusTitle
     }
@@ -193,7 +213,6 @@ struct AppUpdatesView: View {
     private var searching: Bool { !state.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     private var emptyTitle: String {
-        if !state.hasInventory { return "App updates, without a disk scan" }
         if searching { return state.filter == .updates ? "No matching updates" : "No matching managed apps" }
         if state.packages.isEmpty { return "No managed apps reported" }
         if state.filter == .managed { return "No managed apps reported" }
@@ -204,7 +223,6 @@ struct AppUpdatesView: View {
         }
     }
     private var emptyMessage: String {
-        if !state.hasInventory { return "Read Homebrew’s installed versions or review a check for new update information. Homebrew may fetch missing metadata." }
         if searching { return "Try another app name, version or location." }
         if state.packages.isEmpty { return "This Homebrew installation didn’t report any installed apps." }
         if state.updateScope != .all && state.reportedCount > 0 { return "Other updates are available under Reported." }

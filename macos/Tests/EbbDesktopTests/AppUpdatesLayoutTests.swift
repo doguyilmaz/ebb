@@ -41,10 +41,22 @@ struct AppUpdatesLayoutTests {
                     let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false); window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua); window.contentView = host
                     do {
                         window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
-                        let table = try #require(SourcesFixture.views(host).compactMap { $0 as? NSTableView }.first { $0.tableColumns.first?.identifier.rawValue == "brew" }), scroll = try #require(table.enclosingScrollView)
-                        let next = host.convert(scroll.bounds, from: scroll)
-                        if let frame { #expect(frame == next) } else { frame = next }
-                        #expect(next.height >= 340 && table.numberOfRows == store.appUpdates.listing.count)
+                        let table = SourcesFixture.views(host).compactMap { $0 as? NSTableView }.first { $0.tableColumns.first?.identifier.rawValue == "brew" }
+                        if !store.appUpdates.hasInventory {
+                            #expect(table == nil)
+                            let labels = ["Installed on this Mac", "Available updates", "Read installed versions", "Check for updates"]
+                            let content = host.bounds.insetBy(dx: 22, dy: 160)
+                            let painted = try RenderedViewText.frames(in: host, labels: labels, region: content)
+                            for label in labels { #expect(painted[label] != nil, "Missing ‘\(label)’ in \(variant) at \(width) pt (\(appearance))") }
+                            let left = try #require(painted["Read installed versions"])
+                            let right = try #require(painted["Check for updates"])
+                            #expect(left.maxX < right.minX && abs(left.midY - right.midY) <= 2)
+                        } else {
+                            let table = try #require(table), scroll = try #require(table.enclosingScrollView)
+                            let next = host.convert(scroll.bounds, from: scroll)
+                            if let frame { #expect(frame == next) } else { frame = next }
+                            #expect(next.height >= 340 && table.numberOfRows == store.appUpdates.listing.count)
+                        }
                         if variant == "verification" {
                             let labels = ["Result needs verification", "Command finished. Recheck installed packages.", "Verify result"]
                             let painted = try RenderedViewText.frames(in: host, labels: labels)
@@ -54,7 +66,6 @@ struct AppUpdatesLayoutTests {
                             let label = "Stopped reading Homebrew"
                             #expect(try RenderedViewText.frames(in: host, labels: [label])[label] != nil)
                         }
-                        print("APP_UPDATES_LAYOUT \(variant) \(appearance) \(width) list=\(next) rows=\(table.numberOfRows)")
                         if let directory = ProcessInfo.processInfo.environment["EBB_APP_UPDATES_QA_RENDER_DIR"] {
                             let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: bitmap)
                             let png = try #require(bitmap.representation(using: .png, properties: [:])); try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
