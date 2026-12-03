@@ -6,6 +6,72 @@ import XCTest
 
 @MainActor
 final class DuplicateReviewLayoutTests: XCTestCase {
+    func testEquivalentPathSpellingsStayDistinctInTheReviewAndItsDetails() throws {
+        let base = "/Archive/"
+        let composed = base + "caf\u{e9}.pdf", decomposed = base + "cafe\u{301}.pdf"
+        let files = [composed, decomposed].map {
+            PlanItem(path: $0, bytes: 4096, safety: "caution", action: .init(kind: "trash"))
+        }
+        let plan = Plan(id: "spellings", created: "", expires: "2100-01-01T00:00:00Z", source: "ui",
+                        items: files, bytes: 8192, needsApproval: true)
+        let spellings = PlanReviewLocations.spellingLabels(for: files, keeping: [])
+        let first = "Location 1 of 2", second = "Location 2 of 2"
+        XCTAssertEqual(spellings, [FilePathKey(path: decomposed): first, FilePathKey(path: composed): second])
+        XCTAssertEqual(PlanReviewLocations.spellingLabels(for: files.reversed(), keeping: [composed]), spellings)
+        XCTAssertTrue(PlanReviewLocations.spellingLabels(for: [files[0], files[0]], keeping: []).isEmpty)
+        XCTAssertTrue(PlanReviewLocations.spellingLabels(for: [files[0]], keeping: ["/Inbox/café.pdf"]).isEmpty)
+
+        for scheme in [ColorScheme.light, .dark] {
+            let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+            let (review, sheet) = AppLibraryFixture.mount(PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false)
+                .environment(\.colorScheme, scheme), size: CGSize(width: 820, height: 540), appearance: appearance)
+            defer { sheet.contentView = nil }
+            let frames = try RenderedViewText.frames(in: review, labels: [first, second], retryMissing: true)
+            let a = try XCTUnwrap(frames[first]), b = try XCTUnwrap(frames[second])
+            XCTAssertTrue(review.bounds.contains(a) && review.bounds.contains(b) && !a.intersects(b))
+            try capture(review, named: "review-locations", scheme: scheme)
+            for (index, path) in [composed, decomposed].enumerated() {
+                let label = index == 0 ? second : first
+                let exact = index == 0 ? "/Archive/caf%C3%A9.pdf" : "/Archive/cafe%CC%81.pdf"
+                XCTAssertEqual(FilePathKey(path: path).encodedSpelling, exact)
+                let (detail, window) = AppLibraryFixture.mount(PlanItemDetails(item: files[index], spellings: spellings) {}
+                    .environment(\.colorScheme, scheme), size: CGSize(width: 560, height: 360), appearance: appearance)
+                defer { window.contentView = nil }
+                let details = try RenderedViewText.frames(in: detail, labels: [label, exact, "Move to Trash"], retryMissing: true)
+                for text in [label, exact, "Move to Trash"] { XCTAssertTrue(detail.bounds.contains(try XCTUnwrap(details[text], text))) }
+                try capture(detail, named: "location-detail-\(index)", scheme: scheme)
+            }
+        }
+    }
+
+    func testRecordedKeeperRequiresTheExactRetainedSpelling() throws {
+        let first = "/Archive/caf\u{e9}.pdf", second = "/Archive/cafe\u{301}.pdf"
+        let item = PlanItem(path: "/Inbox/report.pdf", safety: "caution", action: .init(kind: "trash"), duplicateKeeperPath: first)
+        func plan(keeping paths: [String]) -> Plan {
+            Plan(id: "paired", created: "", expires: "", source: "ui", items: [item], duplicateKeepPaths: paths)
+        }
+        let mismatched = plan(keeping: [second])
+        XCTAssertNil(mismatched.recordedDuplicateKeeperPaths)
+        let detail = PlanItemPresentation(item: item, keeperRecordIsConsistent: mismatched.recordedDuplicateKeeperPaths != nil)
+        XCTAssertNil(detail.keeperPath)
+        XCTAssertFalse(detail.detailFields.contains { $0.0 == "Selected keeper" })
+        let plan = plan(keeping: [first, second])
+        let keepers = try XCTUnwrap(plan.recordedDuplicateKeeperPaths)
+        XCTAssertEqual(keepers.map { Array($0.utf8) }, [Array(first.utf8)])
+        XCTAssertNil(plan.recordedDuplicateKeepers)
+        let labels = PlanReviewLocations.spellingLabels(for: [item], keeping: plan.duplicateKeepPaths)
+        let view = DuplicatePlanKeptCopies(paths: plan.duplicateKeepPaths, keepers: FilePathSet(keepers), spellings: labels,
+                                           showsSearch: false, visible: true, disabled: false)
+        let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 620, height: 360))
+        defer { window.contentView = nil }
+        let texts = ["Selected keeper", "Left unchecked", "/Archive/caf%C3%A9.pdf", "/Archive/cafe%CC%81.pdf"]
+        let frames = try RenderedViewText.frames(in: host, labels: texts, retryMissing: true)
+        let selected = try XCTUnwrap(frames[texts[0]]), unchecked = try XCTUnwrap(frames[texts[1]])
+        for (index, status) in [selected, unchecked].enumerated() {
+            XCTAssertLessThan(abs(try XCTUnwrap(frames[texts[index+2]]).midY - status.midY), abs(selected.midY - unchecked.midY))
+        }
+    }
+
     func testExtraDetailsShowTheExactKeeperAlongsideTheTrashTarget() throws {
         let target = "/SampleDisk/Inbox/Harbor.pdf"
         let keeper = "/SampleDisk/Originals/Harbor.pdf"
@@ -92,7 +158,7 @@ final class DuplicateReviewLayoutTests: XCTestCase {
             defer { reviewWindow.contentView = nil }
             let summary = try RenderedViewText.frames(in: review, labels: ["1 keeper", "1 left unchecked", "Size going to Trash"])
             XCTAssertEqual(summary.count, 3)
-            let list = DuplicatePlanKeptCopies(paths: prepared.duplicateKeepPaths, keepers: prepared.recordedDuplicateKeepers,
+            let list = DuplicatePlanKeptCopies(paths: prepared.duplicateKeepPaths, keepers: prepared.recordedDuplicateKeeperPaths.map { FilePathSet($0) },
                                                showsSearch: false, visible: true, disabled: false)
                 .background(EbbTheme.paper).environment(\.colorScheme, scheme)
             let (host, window) = AppLibraryFixture.mount(list, size: CGSize(width: 820, height: 246), appearance: appearance)

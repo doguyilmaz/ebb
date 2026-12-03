@@ -6,12 +6,14 @@ struct PlanItemDetails: View {
     let item: PlanItem
     var unprocessed = false
     var reviewing = true
+    var keeperRecordIsConsistent = true
+    var spellings: [FilePathKey: String] = [:]
     let onClose: () -> Void
     @FocusState private var backFocused: Bool
     @State private var query = ""
 
     var body: some View {
-        let presentation = PlanItemPresentation(item: item)
+        let presentation = PlanItemPresentation(item: item, keeperRecordIsConsistent: keeperRecordIsConsistent)
         let keeper = reviewing && !unprocessed && item.action.kind == "trash" && item.blocked == nil
             ? presentation.keeperPath : nil
         VStack(alignment: .leading, spacing: 0) {
@@ -49,6 +51,11 @@ struct PlanItemDetails: View {
 
     private func fields(_ presentation: PlanItemPresentation, keeper: String?) -> some View {
         VStack(alignment: .leading, spacing: 14) {
+            if spellings[FilePathKey(path: item.path)] != nil {
+                Text("Two or more locations in this review look identical. Their stored paths differ.")
+                    .font(EbbTheme.body).foregroundStyle(EbbTheme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let keeper {
                 VStack(alignment: .leading, spacing: 0) {
                     copyRow(keeper, kept: true)
@@ -76,6 +83,9 @@ struct PlanItemDetails: View {
                     Text(field.1).font(field.0 == "Command" ? .system(size: 14, design: .monospaced) : .system(size: 14))
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
+                    if field.0 == "Location" || field.0 == "Selected keeper" {
+                        pathSpelling(field.1)
+                    }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
@@ -93,11 +103,21 @@ struct PlanItemDetails: View {
                 Text(label).font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
                 Text(verbatim: path).font(EbbTheme.body).textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
+                pathSpelling(path)
             }.frame(maxWidth: .infinity, alignment: .leading)
             Button { copyLocation(path) } label: {
                 Image(systemName: "doc.on.doc").frame(width: 24, height: 24)
             }.buttonStyle(.borderless).help(copyLabel).accessibilityLabel(copyLabel)
         }.padding(16)
+    }
+
+    @ViewBuilder private func pathSpelling(_ path: String) -> some View {
+        if let label = spellings[FilePathKey(path: path)] {
+            PlanPathSpelling(path: path, label: label)
+        } else if path.utf8.contains(where: { $0 >= 128 }) {
+            DisclosureGroup("Inspect path spelling") { PlanPathSpelling(path: path, label: nil) }
+                .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+        }
     }
 
     private func copyLocation(_ path: String) {

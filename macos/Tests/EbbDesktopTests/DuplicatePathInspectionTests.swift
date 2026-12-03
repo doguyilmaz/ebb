@@ -9,7 +9,7 @@ final class DuplicatePathInspectionTests: XCTestCase {
     func testRecordedSpellingsStayDistinctAndRoundTripIncludingLiteralPercent() {
         let paths = ["/disk/100%/Caf\u{e9}.pdf", "/disk/100%/Cafe\u{301}.pdf"]
         XCTAssertEqual(paths[0], paths[1])
-        let spellings = paths.map(DuplicatePathInspection.spelling)
+        let spellings = paths.map { FilePathKey(path: $0).encodedSpelling }
         XCTAssertEqual(spellings, ["/disk/100%25/Caf%C3%A9.pdf", "/disk/100%25/Cafe%CC%81.pdf"])
         for (original, encoded) in zip(paths, spellings) {
             XCTAssertEqual(encoded.removingPercentEncoding.map { Data($0.utf8) }, Data(original.utf8))

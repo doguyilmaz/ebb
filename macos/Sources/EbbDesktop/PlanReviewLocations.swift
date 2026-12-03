@@ -2,6 +2,29 @@ import EbbCore
 import Foundation
 
 enum PlanReviewLocations {
+    /// Number only paths that would otherwise have the same visible label.
+    /// Sorting the original bytes keeps the labels stable when rows change order.
+    static func spellingLabels(for items: [PlanItem], keeping keptPaths: [String]) -> [FilePathKey: String] {
+        guard items.count + keptPaths.count > 1 else { return [:] }
+        var seen = Set<String>()
+        var variants: [String: FilePathSet] = [:]
+        func record(_ path: String) {
+            guard path.hasPrefix("/") else { return }
+            let (inserted, first) = seen.insert(path)
+            guard !inserted, !first.utf8.elementsEqual(path.utf8) else { return }
+            variants[first, default: [first]].insert(path)
+        }
+        for item in items { record(item.path) }
+        for path in keptPaths { record(path) }
+        var labels: [FilePathKey: String] = [:]
+        for group in variants.values {
+            for (index, key) in group.keys.sorted().enumerated() {
+                labels[key] = "Location \(index + 1) of \(group.count)"
+            }
+        }
+        return labels
+    }
+
     static func labels(for items: [PlanItem], keeping keptPaths: [String]) -> [Int: String] {
         guard !items.isEmpty, items.count > 1 || !keptPaths.isEmpty else { return [:] }
         var groups: [String: [(index: Int?, path: String)]] = [:]

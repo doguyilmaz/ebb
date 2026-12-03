@@ -3,6 +3,7 @@ import Foundation
 
 struct PlanItemPresentation {
     let item: PlanItem
+    var keeperRecordIsConsistent = true
 
     private var recorded: RecordedAppFilePresentation { .init(path: item.path, context: item.appContext) }
     var title: String {
@@ -53,7 +54,7 @@ struct PlanItemPresentation {
     }
 
     var keeperPath: String? {
-        guard let path = item.duplicateKeeperPath, path.hasPrefix("/"), path != item.path else { return nil }
+        guard keeperRecordIsConsistent, let path = item.duplicateKeeperPath, path.hasPrefix("/"), !path.utf8.elementsEqual(item.path.utf8) else { return nil }
         return path
     }
 

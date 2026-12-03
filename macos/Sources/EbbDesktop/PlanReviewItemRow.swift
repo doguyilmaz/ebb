@@ -24,7 +24,7 @@ struct PlanReviewItemRow<Details: View>: View {
                 HStack(spacing: 8) {
                     if let location = shortLocation ?? presentation.displayLocation {
                         Text(location).font(EbbTheme.caption).lineLimit(1).truncationMode(shortLocation == nil ? .middle : .tail)
-                            .help(item.path).accessibilityLabel(item.path)
+                            .help(item.path).accessibilityLabel(shortLocation.map { $0 + ", " + item.path } ?? item.path)
                     }
                     Spacer(minLength: 0)
                     details().font(EbbTheme.caption).fixedSize()

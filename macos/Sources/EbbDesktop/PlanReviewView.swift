@@ -12,7 +12,8 @@ struct PlanReviewView: View {
     private let retainedApplication: String?
     private let locations: [Int: String]
     private let keeperLocation: String?
-    private let duplicateKeepers: Set<String>?
+    private let duplicateKeepers: FilePathSet?
+    private let spellings: [FilePathKey: String]
     private let expiration: Date?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -69,7 +70,8 @@ struct PlanReviewView: View {
         }
         retainedApplication = approveOnly ? nil : plan.retainedApplicationName
         locations = PlanReviewLocations.labels(for: plan.items, keeping: plan.duplicateKeepPaths)
-        duplicateKeepers = plan.recordedDuplicateKeepers
+        spellings = PlanReviewLocations.spellingLabels(for: plan.items, keeping: plan.duplicateKeepPaths)
+        duplicateKeepers = plan.recordedDuplicateKeeperPaths.map { FilePathSet($0) }
         keeperLocation = plan.duplicateKeepPaths.count == 1
             ? plan.duplicateKeepPaths.first.map { PlanReviewLocations.keeperLabel(for: $0, alongside: plan.items) }
             : nil
@@ -277,7 +279,7 @@ struct PlanReviewView: View {
                         .disabled(readingKeptLocations)
                         .accessibilityHidden(readingKeptLocations)
                     if showsDuplicateScopes {
-                        DuplicatePlanKeptCopies(paths: plan.duplicateKeepPaths, keepers: duplicateKeepers,
+                        DuplicatePlanKeptCopies(paths: plan.duplicateKeepPaths, keepers: duplicateKeepers, spellings: spellings,
                                                 showsSearch: showsItemSearch || plan.duplicateKeepPaths.count > 12,
                                                 visible: showingKeptCopies, disabled: busy, recorded: result != nil)
                             .opacity(showingKeptCopies ? 1 : 0)
@@ -304,7 +306,9 @@ struct PlanReviewView: View {
                 switch details {
                 case .item(let index):
                     let unprocessed = result.map { index >= (plan.items.count - $0.unprocessed) } ?? false
-                    PlanItemDetails(item: plan.items[index], unprocessed: unprocessed, reviewing: !finished && result == nil, onClose: closeDetails)
+                    PlanItemDetails(item: plan.items[index], unprocessed: unprocessed, reviewing: !finished && result == nil,
+                                    keeperRecordIsConsistent: plan.duplicateKeepPaths.isEmpty || duplicateKeepers != nil,
+                                    spellings: spellings, onClose: closeDetails)
                         .transition(.opacity)
                 case .trashResult(let operation, let outcome):
                     TrashResultDetails(operation: operation, outcome: outcome, onClose: closeDetails)
@@ -620,7 +624,13 @@ struct PlanReviewView: View {
 
     private func itemRow(_ index: Int, showsSafety: Bool, unprocessed: Bool = false) -> some View {
         let item = plan.items[index]
-        let location = locations[index]
+        let location: String?
+        if let label = spellings[FilePathKey(path: item.path)] {
+            let folder = locations[index] ?? PlanItemPresentation(item: item).displayLocation
+            location = [label, folder].compactMap { $0 }.joined(separator: " · ")
+        } else {
+            location = locations[index]
+        }
         let title = PlanItemPresentation(item: item).title
         let detailAction = item.trashContents.isEmpty ? "Details" : "Review contents"
         let detailsLabel = location.map { "\(detailAction) for \(title), \($0)" } ?? "\(detailAction) for \(title)"

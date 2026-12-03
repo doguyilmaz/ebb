@@ -25,16 +25,30 @@ public struct Plan: Codable, Sendable, Equatable, Identifiable {
     public let scanLocation: ScanLocation?
     public let folderLocation: String?
 
-    /// Identifies the selected keepers only when the plan recorded every pair.
-    public var recordedDuplicateKeepers: Set<String>? {
+    /// Exact recorded paths, including distinct filesystem spellings that display alike.
+    public var recordedDuplicateKeeperPaths: [String]? {
         guard !duplicateKeepPaths.isEmpty, !items.isEmpty else { return nil }
-        let retained = Set(duplicateKeepPaths)
-        var keepers: Set<String> = []
+        let retained = Set(duplicateKeepPaths.map { Data($0.utf8) })
+        var keys = Set<Data>()
+        var paths: [String] = []
         for item in items {
-            guard let path = item.duplicateKeeperPath, path.hasPrefix("/"), retained.contains(path) else { return nil }
-            keepers.insert(path)
+            guard let path = item.duplicateKeeperPath, path.hasPrefix("/") else { return nil }
+            let key = Data(path.utf8)
+            guard retained.contains(key) else { return nil }
+            if keys.insert(key).inserted { paths.append(path) }
         }
-        return keepers.isDisjoint(with: items.lazy.map(\.path)) ? keepers : nil
+        return items.contains { keys.contains(Data($0.path.utf8)) } ? nil : paths
+    }
+
+    /// The string-set representation is available when it can express the same membership.
+    public var recordedDuplicateKeepers: Set<String>? {
+        guard let paths = recordedDuplicateKeeperPaths else { return nil }
+        let keepers = Set(paths)
+        guard keepers.count == paths.count else { return nil }
+        let exact = Set(paths.map { Data($0.utf8) })
+        guard !duplicateKeepPaths.contains(where: { keepers.contains($0) && !exact.contains(Data($0.utf8)) }),
+              keepers.isDisjoint(with: items.lazy.map(\.path)) else { return nil }
+        return keepers
     }
 
     public init(id: String, created: String, expires: String, source: String, items: [PlanItem] = [], bytes: UInt64 = 0,

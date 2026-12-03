@@ -1,7 +1,14 @@
+import Foundation
+
 /// File records from a scan can carry different UTF-8 spellings for the same
 /// visible text. Keep the original spelling all the way to the engine request.
 struct FilePathKey: Hashable, Comparable, Sendable {
     let path: String
+
+    var encodedSpelling: String {
+        let literal = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789/._~-")
+        return path.addingPercentEncoding(withAllowedCharacters: literal) ?? path
+    }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.path.utf8.elementsEqual(rhs.path.utf8)

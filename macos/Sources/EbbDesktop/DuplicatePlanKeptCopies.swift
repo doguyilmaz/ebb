@@ -2,7 +2,8 @@ import SwiftUI
 
 struct DuplicatePlanKeptCopies: View {
     let paths: [String]
-    var keepers: Set<String>? = nil
+    var keepers: FilePathSet? = nil
+    var spellings: [FilePathKey: String] = [:]
     let showsSearch: Bool
     let visible: Bool
     let disabled: Bool
@@ -13,6 +14,18 @@ struct DuplicatePlanKeptCopies: View {
     private struct SearchRequest: Equatable, Sendable {
         let query: String
         let paths: [String]
+
+        func matchesPaths(_ other: [String]) -> Bool {
+            guard paths.count == other.count else { return false }
+            let shared = paths.withUnsafeBufferPointer { lhs in
+                other.withUnsafeBufferPointer { rhs in lhs.baseAddress == rhs.baseAddress }
+            }
+            return shared || zip(paths, other).allSatisfy { $0.utf8.elementsEqual($1.utf8) }
+        }
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.query == rhs.query && lhs.matchesPaths(rhs.paths)
+        }
     }
 
     private struct SearchResult {
@@ -23,7 +36,7 @@ struct DuplicatePlanKeptCopies: View {
     var body: some View {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let request = term.isEmpty ? nil : SearchRequest(query: term, paths: paths)
-        let displayed = result.flatMap { request != nil && $0.request.paths == paths ? $0 : nil }
+        let displayed = result.flatMap { request != nil && $0.request.matchesPaths(paths) ? $0 : nil }
         let matchingPaths = displayed?.matches ?? paths
         let displayedQuery = displayed?.request.query ?? ""
         let searching = request != displayed?.request
@@ -56,11 +69,16 @@ struct DuplicatePlanKeptCopies: View {
                         Text("No matching kept locations").foregroundStyle(EbbTheme.secondary)
                             .padding(.vertical, 16)
                     }
-                    ForEach(matchingPaths, id: \.self) { path in
-                        PathDetailLocation(path: path, showsFullPath: true, title: (path as NSString).lastPathComponent,
-                                           annotation: keepers.map { $0.contains(path) ? "Selected keeper" : "Left unchecked" })
-                            .padding(.vertical, 12)
-                            .overlay(alignment: .bottom) { WorkspaceDivider() }
+                    ForEach(matchingPaths, id: \.reviewPathKey) { path in
+                        VStack(alignment: .leading, spacing: 6) {
+                            PathDetailLocation(path: path, showsFullPath: true, title: (path as NSString).lastPathComponent,
+                                               annotation: keepers.map { $0.contains(path) ? "Selected keeper" : "Left unchecked" })
+                            if let label = spellings[path.reviewPathKey] {
+                                PlanPathSpelling(path: path, label: label)
+                            }
+                        }
+                        .padding(.vertical, 12)
+                        .overlay(alignment: .bottom) { WorkspaceDivider() }
                     }
                 }
                 .padding(.horizontal, 24)
@@ -91,4 +109,8 @@ struct DuplicatePlanKeptCopies: View {
             result = SearchResult(request: request, matches: matches)
         }
     }
+}
+
+private extension String {
+    var reviewPathKey: FilePathKey { FilePathKey(path: self) }
 }

@@ -9,11 +9,6 @@ struct DuplicatePathInspection: View {
     let skip: () -> Void
     @State private var expandedEntries = Set<Int>()
 
-    static func spelling(of path: String) -> String {
-        let literal = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789/._~-")
-        return path.addingPercentEncoding(withAllowedCharacters: literal) ?? path
-    }
-
     var body: some View {
         Text("Some paths in this match look identical. ebb can’t safely choose between them for removal.")
             .font(EbbTheme.body).foregroundStyle(EbbTheme.secondary)
@@ -39,7 +34,7 @@ struct DuplicatePathInspection: View {
                                 Text(expandedEntries.contains(index) ? "Hide path spelling" : "Inspect path spelling")
                             }.font(EbbTheme.caption).buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
                             if expandedEntries.contains(index) {
-                                let spelling = Self.spelling(of: path)
+                                let spelling = FilePathKey(path: path).encodedSpelling
                                 Text(verbatim: spelling)
                                     .font(EbbTheme.mono).textSelection(.enabled)
                                     .fixedSize(horizontal: false, vertical: true)
