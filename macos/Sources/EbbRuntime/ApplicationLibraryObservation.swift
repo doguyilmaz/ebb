@@ -1,7 +1,7 @@
 import Foundation
 
 /// Advisory invalidations only. No event paths, file contents or removal authority
-/// leave the native callback. The owner stops the observation when leaving Library.
+/// leave the native callback. The owner controls its lifetime and decides when to refresh the catalogue.
 public final class ApplicationLibraryObservation: Sendable {
     public let changes: AsyncStream<ApplicationLibraryInvalidation>
     public let omittedPaths: [String]

@@ -10,6 +10,7 @@ struct InstalledAppsLibraryWorkspace: View {
     @StateObject private var activity: AppActivity
     @StateObject private var freshness: AppLibraryFreshnessState
     @State private var exporting = false
+    @State private var hasCompleteWatch = false
 
     init(store: EbbStore, activity: AppActivity?, freshness: AppLibraryFreshnessState?) {
         self.store = store
@@ -25,6 +26,13 @@ struct InstalledAppsLibraryWorkspace: View {
         .onAppear { state.reconcileSelection() }
         .task(id: libraryWatchKey) { await observeLibrary() }
         .onReceive(Just(canRefreshQuietly)) { freshness.setEligible($0) }
+        .onReceive(freshness.$phase) { phase in
+            switch phase {
+            case .watching: hasCompleteWatch = freshness.omittedPaths.isEmpty
+            case .refreshing: break
+            case .off, .preparing, .needsRefresh: hasCompleteWatch = false
+            }
+        }
         .onChange(of: state.catalogueReadID) { _ in freshness.didReadCatalogue() }
         .task(id: store.libraryInspectionPath) {
             guard !Task.isCancelled, let app = store.selectedAppForInspection else { return }
@@ -32,9 +40,13 @@ struct InstalledAppsLibraryWorkspace: View {
         }
     }
 
-    private var canRefreshQuietly: Bool { !store.loading && !store.working && store.reviewPlan == nil && !state.choosingApplication }
+    private var canRefreshQuietly: Bool {
+        store.section == .apps && state.page == .library && !store.loading && !store.working &&
+            store.reviewPlan == nil && !state.choosingApplication
+    }
     private var libraryWatchKey: AppLibraryWatchKey {
-        guard state.page == .library, state.usesLiveCatalogue, store.supportsDirectAppInspection,
+        guard store.section == .apps, state.page == .library || hasCompleteWatch,
+              state.usesLiveCatalogue, store.supportsDirectAppInspection,
               let client = store.client, let catalogue = state.catalogue else { return .off }
         return AppLibraryWatchKey(client: ObjectIdentifier(client), paths: Array(Set(catalogue.locations + state.chosenPaths)).sorted())
     }

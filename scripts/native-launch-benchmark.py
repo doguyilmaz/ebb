@@ -21,7 +21,7 @@ import zlib
 
 SCENARIOS = {"empty": 0, "small": 4, "wide": 2400}
 STATE = Path(".local/state/ebb")
-APPS_ROUTES = ("apps-pages", "apps-pointer")
+APPS_ROUTES = ("apps-pages", "apps-pointer", "apps-library-tabs")
 DUPLICATE_ROUTES = ("duplicates", "duplicates-pointer", "duplicates-resources")
 MILESTONES = ("windowMS", "openingAccessibilityMS", "helperRecordMS",
               "workspaceAccessibilityMS", "folderMapAccessibilityMS")
@@ -90,6 +90,10 @@ def seed_fixture(home, leaves, helper, scratch, navigation_route="browse"):
             files.append(file)
 
     app_metadata = []
+    if navigation_route == "apps-library-tabs":
+        # The retained Library watch needs every requested sandbox root to exist.
+        for directory in ("Desktop", "Downloads"):
+            (home / directory).mkdir()
     if review_pages:
         growth_file = source / "_npx" / "fixture.bin"
         growth_file.parent.mkdir()
@@ -222,7 +226,8 @@ def resource_summary(samples, phase):
 def stage_app(app, scratch, bundle_id, scenarios):
     fixture_app = scratch / (bundle_id + ".app")
     run_command("/usr/bin/codesign", "--verify", "--deep", "--strict", app)
-    run_command("/usr/bin/ditto", app, fixture_app)
+    # Retired comparison apps may use transparent filesystem compression.
+    run_command("/usr/bin/ditto", "--nohfsCompression", "--nopreserveHFSCompression", app, fixture_app)
     info = fixture_app / "Contents/Info.plist"
     metadata = plistlib.loads(info.read_bytes())
     info.write_bytes(plistlib.dumps(dict(metadata, CFBundleIdentifier=bundle_id)))
@@ -275,6 +280,8 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
         expected_navigation += ["Duplicates", "Compare copy", "Storage"] * (navigation_cycles - 1)
         if navigation_route == "duplicates-pointer":
             expected_navigation = ["Duplicates", "Storage", *expected_navigation]
+    elif navigation_route == "apps-library-tabs":
+        expected_navigation = ["Apps", "Updates", "Library", "Storage"] * navigation_cycles
     elif navigation_route in APPS_ROUTES:
         expected_navigation = ["Apps", "Updates", "Storage", "Return to Updates", "Left behind",
                                "Storage", "Return to Left behind", "Library", "Storage"] * navigation_cycles
@@ -425,7 +432,7 @@ if __name__ == "__main__":
                         help="sample minimized and closed idle, then reopen the saved workspace in the same process")
     parser.add_argument("--navigation-cycles", type=int, default=0, help="verified round trips from Storage per launch")
     parser.add_argument("--navigation-route", choices=("browse", "browse-list", "browse-list-scroll", "browse-pointer", "review-pages", *APPS_ROUTES, *DUPLICATE_ROUTES), default="browse",
-                        help="capture workspace navigation; browse-list clicks between Storage and a 2,000-entry directory; browse-list-scroll also scrolls it and verifies the restored position; apps-pointer clicks Apps tabs and sidebar destinations; duplicates-pointer clicks the sidebar before and after opening photos; duplicates-resources skips capture and activation")
+                        help="capture workspace navigation; browse-list clicks between Storage and a 2,000-entry directory; browse-list-scroll also scrolls it and verifies the restored position; apps-library-tabs returns directly from Updates to a fully observed Library; apps-pointer also leaves Apps; duplicates-pointer clicks the sidebar before and after opening photos; duplicates-resources skips capture and activation")
     timing = parser.add_mutually_exclusive_group()
     timing.add_argument("--app-timing", action="store_const", const=1, dest="timed_apps",
                         help="record in-process startup phases for the first app")

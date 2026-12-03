@@ -170,7 +170,8 @@ struct NativeLaunchProbe {
         let scrollList = args.count == 9 && args[8] == "browse-list-scroll"
         let browseList = scrollList || (args.count == 9 && args[8] == "browse-list")
         let pointerNavigation = args.count == 9 && args[8] == "browse-pointer"
-        let appsPointer = args.count == 9 && args[8] == "apps-pointer"
+        let libraryTabs = args.count == 9 && args[8] == "apps-library-tabs"
+        let appsPointer = libraryTabs || (args.count == 9 && args[8] == "apps-pointer")
         let appsPages = appsPointer || (args.count == 9 && args[8] == "apps-pages")
         let reviewPages = args.count == 9 && args[8] == "review-pages"
         let windowIdle = args.count == 9 && args[8] == "window-idle"
@@ -340,7 +341,7 @@ struct NativeLaunchProbe {
             } else if browseList {
                 route = .browseList(scroll: scrollList)
             } else if appsPages {
-                route = .appsPages(pointer: appsPointer)
+                route = .appsPages(pointer: appsPointer, staysInApps: libraryTabs)
             } else if reviewPages {
                 route = .reviewPages
             } else {

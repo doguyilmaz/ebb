@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import EbbCore
 import XCTest
@@ -94,6 +95,80 @@ final class AppLibraryRefreshTests: XCTestCase {
         XCTAssertEqual(store.appsState.catalogue?.apps, [updated]); XCTAssertNil(store.status?.last)
         await store.stop(); await ReviewFixtureTransport.shared.unregister(token)
     }
+    func testLibraryWatcherSurvivesTabChangesAndReadsHiddenChangesOnReturn() async throws {
+        let (store, _, token, session) = try await workspace()
+        defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
+        try await respond(token, apps: [])
+        let feed = AppLibraryFeedFixture()
+        let freshness = AppLibraryFreshnessState(open: { _ in
+            feed.continuation.yield(.initial)
+            return feed.feed
+        })
+        let initial = expectation(description: "Catalogue read after opening watch")
+        let first = store.appsState.$catalogueReadID.dropFirst().sink { _ in initial.fulfill() }
+        let (host, window) = AppLibraryFixture.mount(InstalledAppsLibraryWorkspace(store: store, activity: AppActivity(runningPaths: []), freshness: freshness))
+        defer { window.contentView = nil }
+        await fulfillment(of: [initial], timeout: 3)
+        first.cancel()
+        let listing = store.appsState.listing
+
+        let unexpected = expectation(description: "An unchanged tab return does not reread the catalogue")
+        unexpected.isInverted = true
+        let quiet = store.appsState.$catalogueReadID.dropFirst().sink { _ in unexpected.fulfill() }
+        store.showAppsPage(.updates)
+        host.layoutSubtreeIfNeeded()
+        await Task.yield()
+        store.showAppsPage(.library)
+        host.layoutSubtreeIfNeeded()
+        await fulfillment(of: [unexpected], timeout: 0.15)
+        XCTAssertTrue(store.appsState.listing === listing)
+        quiet.cancel()
+
+        store.showAppsPage(.leftovers)
+        host.layoutSubtreeIfNeeded()
+        try await respond(token, apps: [app])
+        feed.continuation.yield(.changed)
+        let hidden = try await store.refreshLiveAppLibrary(client: XCTUnwrap(store.client), paths: [])
+        guard case .deferred = hidden else { return XCTFail("Hidden Library must defer its read") }
+        let beforeReturn = await ReviewFixtureTransport.shared.writes(token)
+        XCTAssertEqual(beforeReturn.filter { $0 == "catalogue" }.count, 1)
+        let refreshed = expectation(description: "The retained invalidation refreshes the catalogue")
+        let change = store.appsState.$catalogueReadID.dropFirst().sink { _ in refreshed.fulfill() }
+        store.showAppsPage(.library)
+        host.layoutSubtreeIfNeeded()
+        await fulfillment(of: [refreshed], timeout: 3)
+        change.cancel()
+        XCTAssertEqual(store.appsState.catalogue?.apps, [app])
+        let requests = await ReviewFixtureTransport.shared.writes(token)
+        XCTAssertEqual(requests.filter { $0 == "catalogue" }.count, 2)
+        let stoppedWhileMounted = await feed.drain.stopped
+        XCTAssertFalse(stoppedWhileMounted)
+        store.section = .overview
+        host.layoutSubtreeIfNeeded()
+        let drained = expectation(description: "Leaving Apps releases the folder watch")
+        Task { await feed.drain.waitUntilStopped(); drained.fulfill() }
+        await fulfillment(of: [drained], timeout: 3)
+        await store.stop()
+        await ReviewFixtureTransport.shared.unregister(token)
+    }
+
+    func testTabRoundTripDuringReadKeepsTheInvalidationWithoutPublishingOldMetadata() async throws {
+        let (store, client, token, session) = try await workspace()
+        defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
+        try await respond(token, apps: [])
+        let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "catalogue")
+        let inFlight = Task { try await store.refreshLiveAppLibrary(client: client, paths: []) }
+        await gate.waitUntilHeld()
+        store.showAppsPage(.updates)
+        store.showAppsPage(.library)
+        await gate.release()
+        let result = try await inFlight.value
+        guard case .deferred = result else { return XCTFail("The next eligible read must recheck the catalogue") }
+        XCTAssertEqual(store.appsState.catalogue?.apps, [app])
+        await store.stop()
+        await ReviewFixtureTransport.shared.unregister(token)
+    }
+
     func testAnInterlockAppearingDuringTheReadDefersInsteadOfReplacingTheLibrary() async throws {
         let (store, client, token, session) = try await workspace(); defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
         try await respond(token, apps: [])

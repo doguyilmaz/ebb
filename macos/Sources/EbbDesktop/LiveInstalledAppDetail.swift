@@ -225,7 +225,7 @@ struct LiveInstalledAppDetail: View {
         case .checking, .refreshing: "Checking app and related files…"
         case .cancelling: "Stopping check…"
         case .stopped(_, let previous, let confirmation): confirmation.title(hasEarlierCheck: previous != nil)
-        case .ready(let ready): ready.report.complete ? (ready.inventory.removablePaths.isEmpty ? "Files checked" : "Ready to review") : "Partial result"
+        case .ready(let ready): ready.libraryStatus
         case .expired: "Earlier results · check again"
         case .refreshFailed: "Check failed · earlier results"
         case .failed: "Couldn’t check this app"

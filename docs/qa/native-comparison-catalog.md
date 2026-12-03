@@ -18,4 +18,6 @@ Quit ebb between builds and confirm the build number in **About ebb**. Use the s
 
 Keep labelled examples of the distinct design families. When a new Native build enters the latest five, move the oldest eligible package to `~/Developer/Archives/ebb/retired-native` and update the shortcut and pair links. Check the version and signature of each bundle involved in the move, then resolve every catalog shortcut and pair link.
 
+Archived Native builds can use transparent macOS filesystem compression. Finder launches them at their original paths. The launch benchmark expands both isolated copies before timing so that an archive’s storage settings cannot skew the comparison.
+
 After updating `index.json`, run `python3 scripts/native-comparison-catalog.py` to refresh the page and its Finder pair shortcuts. Run it with `--check` to verify that both are current and that the indexed shortcuts resolve to executable bundles with matching versions. The pair folders link to the same bundles using relative paths. The compressed archive is linked from the page with its separate index and single-build restore instructions.

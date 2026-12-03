@@ -5,7 +5,7 @@ import ScreenCaptureKit
 @MainActor
 enum NativeNavigationProbe {
     enum Route {
-        case browse, browseList(scroll: Bool), browsePointer(root: String), duplicates(pointer: Bool), reviewPages, appsPages(pointer: Bool)
+        case browse, browseList(scroll: Bool), browsePointer(root: String), duplicates(pointer: Bool), reviewPages, appsPages(pointer: Bool, staysInApps: Bool)
     }
 
     @MainActor private struct Step {
@@ -176,7 +176,7 @@ enum NativeNavigationProbe {
         var initialPointer: CGPoint?
         var lastInjectedPointer: CGPoint?
         switch route {
-        case .browseList, .browsePointer, .duplicates(pointer: true), .appsPages(pointer: true):
+        case .browseList, .browsePointer, .duplicates(pointer: true), .appsPages(pointer: true, staysInApps: _):
             guard CGPreflightPostEventAccess() else { throw Failure.permission }
             try positionFixtureWindow(accessibility)
             initialPointer = CGEvent(source: nil)?.location
@@ -229,20 +229,24 @@ enum NativeNavigationProbe {
                     steps = [.init(section: "Browse", heading: "Rings")] +
                         Step.pointerSteps(mode: "Blocks", root: root) +
                         Step.pointerSteps(mode: "Columns", root: root) + [storage]
-                case .appsPages(let pointer):
+                case .appsPages(let pointer, let staysInApps):
                     let input: Step.Input = pointer ? .buttonClick : .accessibility
                     let storage = Step(section: "Storage", heading: "What is taking up space", input: input)
                     let libraryCount = "128 apps", firstApp = "Harbor 000"
                     let updates = ["Homebrew apps"]
                     let leftovers = ["Watch for leftover files"]
-                    steps = [
-                        .init(section: "Apps", heading: libraryCount, additionalLabels: [firstApp], input: input),
-                        .init(destination: "Updates", action: "Updates", input: input, requiredLabels: updates), storage,
-                        .init(destination: "Return to Updates", action: "Apps", input: input, requiredLabels: updates),
-                        .init(destination: "Left behind", action: "Left behind", input: input, requiredLabels: leftovers), storage,
-                        .init(destination: "Return to Left behind", action: "Apps", input: input, requiredLabels: leftovers),
-                        .init(destination: "Library", action: "Library", input: input, requiredLabels: [libraryCount, firstApp]), storage
-                    ]
+                    let enter = Step(section: "Apps", heading: libraryCount, additionalLabels: [firstApp], input: input)
+                    let showUpdates = Step(destination: "Updates", action: "Updates", input: input, requiredLabels: updates)
+                    let library = Step(destination: "Library", action: "Library", input: input, requiredLabels: [libraryCount, firstApp])
+                    if staysInApps {
+                        steps = [enter, showUpdates, library, storage]
+                    } else {
+                        steps = [enter, showUpdates, storage,
+                            .init(destination: "Return to Updates", action: "Apps", input: input, requiredLabels: updates),
+                            .init(destination: "Left behind", action: "Left behind", input: input, requiredLabels: leftovers), storage,
+                            .init(destination: "Return to Left behind", action: "Apps", input: input, requiredLabels: leftovers),
+                            library, storage]
+                    }
                 case .reviewPages:
                     steps = [
                         .init(section: "Clean up", heading: "Cleanup summary"),

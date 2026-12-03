@@ -25,7 +25,7 @@ struct InspectedAppsBrowser: View {
         case .checking, .refreshing: status = "Checking files…"
         case .cancelling: status = "Stopping check…"
         case .stopped(_, _, let confirmation): status = confirmation.title(hasEarlierCheck: false)
-        case .ready(let ready): status = ready.report.complete ? "Ready to review" : "Partial check"
+        case .ready(let ready): status = ready.libraryStatus
         case .expired: status = "Check again"
         case .failed, .refreshFailed: status = "Check unavailable"
         case .catalogueChanged: status = "Refresh library"

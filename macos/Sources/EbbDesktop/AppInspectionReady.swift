@@ -13,6 +13,11 @@ struct AppInspectionReady {
     let keptCount: Int
     var clearedSelections: [AppReviewLocation] = []
 
+    var libraryStatus: String {
+        guard report.complete else { return "Partial result" }
+        return inventory.removablePaths.isEmpty ? "Files checked" : "Ready to review"
+    }
+
     var emptyReviewMessage: String? {
         guard inventory.removablePaths.isEmpty else { return nil }
         if !report.complete { return "No files available for removal in this partial check" }
