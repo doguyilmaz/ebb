@@ -23,7 +23,7 @@ enum FolderDuplicatePhase {
         }
     }
     func needsSubfolder(at path: String?) -> Bool {
-        if case .needsSubfolder(let root, _) = self { return path == root }
+        if case .needsSubfolder(let root, _) = self { return FilePathKey.matches(path, root) }
         return false
     }
     var ready: FolderDuplicateReady? {

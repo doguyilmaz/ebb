@@ -59,7 +59,7 @@ extension EbbStore {
 
     var cancellableBrowseOpening: UUID? {
         guard section == .explore, pages.activeSection == .explore, let destination = pendingFolderPath,
-              destination != browsePath, browseChartSlice?.root != nil, !browseChartIsStale else { return nil }
+              !FilePathKey.matches(destination, browsePath), browseChartSlice?.root != nil, !browseChartIsStale else { return nil }
         return pages.request
     }
 
@@ -70,20 +70,20 @@ extension EbbStore {
     }
 
     func stayInBrowseFileFolder(_ folder: String, cancelling destination: String, request: UUID) -> Bool {
-        guard section == .explore, expandedChart == nil, !folder.isEmpty, folder != destination,
-              pages.request == request, browseTargetPath == destination else { return false }
-        let previousMap = slice?.path == folder ? slice : pages.folders[folder]
+        guard section == .explore, expandedChart == nil, !folder.isEmpty, !FilePathKey.matches(folder, destination),
+              pages.request == request, FilePathKey.matches(browseTargetPath, destination) else { return false }
+        let previousMap = FilePathKey.matches(slice?.path, folder) ? slice : pages.folders[.init(path: folder)]
         cancelPageLoad()
         pendingFolderPath = nil
         exploreState.folderFailure = nil
         path = folder
         // The destination chart may already have displaced the previous map.
-        if slice?.path != folder { slice = previousMap }
+        if !FilePathKey.matches(slice?.path, folder) { slice = previousMap }
         return true
     }
 
     func canUseBrowseChart(at path: String, revision: Int) -> Bool {
-        section == .explore && browsePath == path && resultsRevision == revision && !browseChartIsStale
+        section == .explore && FilePathKey.matches(browsePath, path) && resultsRevision == revision && !browseChartIsStale
     }
 
     var browseChartSlice: DiskSlice? {
@@ -93,7 +93,7 @@ extension EbbStore {
 
     private func readyStorageMap(at folder: String) -> DiskSlice? {
         guard overviewPhase(.map) == .ready, let overviewSlice, overviewSlice.root != nil,
-              overviewSlice.path == status?.last?.root, overviewSlice.path == folder else { return nil }
+              FilePathKey.matches(overviewSlice.path, status?.last?.root), FilePathKey.matches(overviewSlice.path, folder) else { return nil }
         return overviewSlice
     }
 
@@ -103,21 +103,21 @@ extension EbbStore {
     func updateBrowseHover() {
         // Link the visible map and its Contents, including the shared Storage root.
         let map = section == .explore && client != nil && !browseChartIsStale ? browseChartSlice : nil
-        if let reveal = exploreState.contentsReveal, map?.path != reveal.path || browseChartRevision != reveal.revision {
+        if let reveal = exploreState.contentsReveal, !FilePathKey.matches(map?.path, reveal.path) || browseChartRevision != reveal.revision {
             exploreState.contentsReveal = nil
         }
         exploreState.mapHover.configure(map)
     }
 
     func cachedBrowseRoot(at path: String) -> DiskNode? {
-        pages.folders[path]?.root ?? readyStorageMap(at: path)?.root
+        pages.folders[.init(path: path)]?.root ?? readyStorageMap(at: path)?.root
     }
 
     func presentBrowseFolder(_ folder: String, from client: EbbClient, scanID: String) {
         guard !Task.isCancelled, section == .explore, expandedChart == nil, self.client === client,
-              status?.last?.id == scanID, browseTargetPath == folder, folder != path else { return }
+              status?.last?.id == scanID, FilePathKey.matches(browseTargetPath, folder), !FilePathKey.matches(folder, path) else { return }
         // The verified file result can define the folder before its map is ready.
-        if slice?.path != folder { slice = nil }
+        if !FilePathKey.matches(slice?.path, folder) { slice = nil }
         path = folder
     }
 
@@ -209,10 +209,10 @@ extension EbbStore {
             pendingFolderPath = folder
             exploreState.folderFailure = nil
         }
-        if requested == .explore, !force, folder != failedFolder,
-           let cached = pages.folders[folder] ?? readyStorageMap(at: folder) {
-            if slice != cached || browseChartIsStale { slice = cached }
-            if path != cached.path { path = cached.path }
+        if requested == .explore, !force, !FilePathKey.matches(folder, failedFolder),
+           let cached = pages.folders[.init(path: folder)] ?? readyStorageMap(at: folder) {
+            if !FilePathKey.matches(slice?.path, cached.path) || slice != cached || browseChartIsStale { slice = cached }
+            if !FilePathKey.matches(path, cached.path) { path = cached.path }
             if pendingFolderPath != nil { pendingFolderPath = nil }
             revealDisplayedSectionIfReady()
             return
@@ -255,7 +255,7 @@ extension EbbStore {
                     path = tree.path
                     // Retire opening feedback in the same display update as the
                     // verified map, without waiting for the parent task to resume.
-                    if pendingFolderPath == tree.path { pendingFolderPath = nil }
+                    if FilePathKey.matches(pendingFolderPath, tree.path) { pendingFolderPath = nil }
                     slice = tree
                 }
             case .findings:
@@ -359,7 +359,7 @@ extension EbbStore {
     }
 
     private func cacheFolder(_ tree: DiskSlice) {
-        let path = tree.path
+        let path = FilePathKey(path: tree.path)
         pages.folders[path] = tree
         pages.folderOrder.removeAll { $0 == path }
         pages.folderOrder.append(path)

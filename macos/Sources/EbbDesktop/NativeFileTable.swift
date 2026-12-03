@@ -29,7 +29,7 @@ struct NativeFileTable: NSViewRepresentable {
     func updateNSView(_ container: NativeFileTableContainer, context: Context) {
         context.coordinator.allowsLiveFileActions = allowsLiveFileActions
         context.coordinator.setInteractive(context.environment.isEnabled && !isUpdating)
-        let hideRows = !showsRows || (isUpdating && context.coordinator.displayedContext != contextKey)
+        let hideRows = !showsRows || (isUpdating && !FilePathKey.matches(context.coordinator.displayedContext, contextKey))
         if container.scroll.isHidden != hideRows { container.scroll.isHidden = hideRows }
         let hideCounts = !showsFileCount
         if let counts = context.coordinator.table?.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier("files")),

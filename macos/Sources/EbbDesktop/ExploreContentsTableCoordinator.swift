@@ -22,7 +22,7 @@ final class ExploreContentsTableCoordinator: NSObject, NSTableViewDataSource, NS
     func update(_ next: ExploreContentsScroll, enabled: Bool) {
         guard let table, let scroll else { return }
         let previous = contents
-        let viewportChanged = previous?.reading.path != next.reading.path ||
+        let viewportChanged = !FilePathKey.matches(previous?.reading.path, next.reading.path) ||
             previous?.reading.filter != next.reading.filter || previous?.reading.sort != next.reading.sort
         let rowsChanged = viewportChanged || previous?.rows != next.rows ||
             previous?.reading.emptyMessage != next.reading.emptyMessage
@@ -81,7 +81,7 @@ final class ExploreContentsTableCoordinator: NSObject, NSTableViewDataSource, NS
         guard !replacingRows, let contents else { return }
         let reading = contents.reading
         let store = contents.store
-        guard reading.filter.isEmpty, store.browsePath == reading.path, store.resultsRevision == reading.revision,
+        guard reading.filter.isEmpty, FilePathKey.matches(store.browsePath, reading.path), store.resultsRevision == reading.revision,
               store.exploreState.contentsFilter(at: reading.path).isEmpty,
               store.exploreState.folderOrder == reading.sort.order else { return }
         store.exploreState.rememberContentsPosition(position, at: reading.path, sort: reading.sort)

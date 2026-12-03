@@ -87,12 +87,12 @@ final class EbbStore: ObservableObject {
     var previousDashboard: StorageDashboardReading?
     @Published var path = "" {
         didSet {
-            if slice?.root == nil, oldValue != path { updateBrowseHover() }
+            if slice?.root == nil, !FilePathKey.matches(oldValue, path) { updateBrowseHover() }
         }
     }
     @Published var pendingFolderPath: String? {
         didSet {
-            if slice?.root == nil, path.isEmpty, oldValue != pendingFolderPath { updateBrowseHover() }
+            if slice?.root == nil, path.isEmpty, !FilePathKey.matches(oldValue, pendingFolderPath) { updateBrowseHover() }
         }
     }
     @Published var apps: [InstalledApp] = [] {
@@ -553,7 +553,7 @@ final class EbbStore: ObservableObject {
 
     func openFolder(_ requestedPath: String) async {
         let path = status?.last.flatMap { FolderBreadcrumb.recordedPath(requestedPath, root: $0.root) } ?? requestedPath
-        if section == .explore, pendingFolderPath == path, let pending = pages.task {
+        if section == .explore, FilePathKey.matches(pendingFolderPath, path), let pending = pages.task {
             // Repeated activation of the same presented folder shares the
             // admitted read instead of restarting it on every click.
             await pending.value

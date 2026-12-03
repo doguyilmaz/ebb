@@ -145,8 +145,8 @@ final class DiskMapNSView: NSView {
             // still identifies the same item and can follow it to the new map.
             hoverBinding.state.clear(from: hoverBinding.lease)
         }
-        let changedFolder = renderedLayout?.base != configuration.base
-        let isKeyboardDestination = keyboardNavigation?.destination == configuration.base
+        let changedFolder = !FilePathKey.matches(renderedLayout?.base, configuration.base)
+        let isKeyboardDestination = FilePathKey.matches(keyboardNavigation?.destination, configuration.base)
         let returnBranch: String?
         if changedFolder, isKeyboardDestination {
             returnBranch = keyboardNavigation?.returnBranch

@@ -8,6 +8,11 @@ struct ExploreContentsScroll: NSViewRepresentable {
         let sort: ContentsSort
         let revision: Int
         let emptyMessage: String?
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            FilePathKey.matches(lhs.path, rhs.path) && lhs.filter == rhs.filter && lhs.sort == rhs.sort &&
+                lhs.revision == rhs.revision && lhs.emptyMessage == rhs.emptyMessage
+        }
     }
 
     struct Appearance: Equatable {

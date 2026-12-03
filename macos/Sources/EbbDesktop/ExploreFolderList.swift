@@ -17,7 +17,7 @@ struct ExploreFolderList: View {
         let filter = state.contentsFilter(at: base)
         let sort = ContentsSort(order: state.folderOrder, unique: unique)
         let rows = state.contentsRows(root: root, at: base, sort: sort, filter: filter)
-        let reveal = state.contentsReveal.flatMap { $0.path == base && $0.revision == revision ? $0 : nil }
+        let reveal = state.contentsReveal.flatMap { FilePathKey.matches($0.path, base) && $0.revision == revision ? $0 : nil }
         let outsideFilter: ExploreFolderEntry? = reveal.flatMap { request in
             guard root != nil, !filter.isEmpty, !rows.visible.contains(where: { $0.id == request.item }) else { return nil }
             return state.contentsEntry(for: request.item)
@@ -52,11 +52,11 @@ struct ExploreFolderList: View {
             EbbSearchField(prompt: "Filter map contents", text: Binding(
                 get: { state.contentsFilter(at: base) },
                 set: { value in
-                    guard store.browsePath == base else { return }
+                    guard FilePathKey.matches(store.browsePath, base) else { return }
                     state.setContentsFilter(value, at: base)
                 }))
                 // Retire the AppKit field editor when a new folder arrives.
-                .id(base).disabled(root == nil)
+                .id(FilePathKey(path: base)).disabled(root == nil)
             ExploreContentsScroll(store: store, rows: rows,
                 reading: .init(path: base, filter: filter, sort: sort, revision: revision,
                     emptyMessage: root == nil ? nil : filter.isEmpty ? "No entries on this map" : "No matches on this map"),

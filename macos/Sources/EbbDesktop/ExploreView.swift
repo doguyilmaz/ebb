@@ -34,7 +34,7 @@ struct ExploreView: View {
     private var graphMode: Bool { mode != .list && mode != .files }
     private var root: DiskNode? {
         let chart = store.browseChartSlice
-        if graphMode || chart?.path == path { return chart?.root }
+        if graphMode || FilePathKey.matches(chart?.path, path) { return chart?.root }
         return store.cachedBrowseRoot(at: path)
     }
     // A chart can arrive while the native list still displays the previous folder.
@@ -86,7 +86,7 @@ struct ExploreView: View {
         mode == .files ? state.largeFiles.failure(for: largeFilesQuery) : directoryError
     }
     private var keepsEarlierFileFolder: Bool {
-        guard !fileResultsReady, let retainedFilePath, retainedFilePath != targetPath else { return false }
+        guard !fileResultsReady, let retainedFilePath, !FilePathKey.matches(retainedFilePath, targetPath) else { return false }
         return !state.directory.sourceChanged(for: directoryQuery)
     }
     private var fileReadPendingForAnotherFolder: Bool {
@@ -103,7 +103,7 @@ struct ExploreView: View {
         guard fileResultsReady else { return [] }
         return (mode == .files ? state.visibleLargeFiles(for: largeFilesQuery) : state.visibleDirectoryItems(for: directoryQuery)) ?? []
     }
-    private var atRoot: Bool { path.isEmpty || path == store.status?.last?.root }
+    private var atRoot: Bool { path.isEmpty || FilePathKey.matches(path, store.status?.last?.root) }
     private var scanTime: Double { DiskFormat.timestamp(store.status?.last?.time) }
 
     var body: some View {
@@ -183,10 +183,10 @@ struct ExploreView: View {
         return EbbSearchField(prompt: "Filter this folder", text: Binding(
             get: { state.fileFilter(at: folder) },
             set: { value in
-                guard path == folder, targetPath == folder else { return }
+                guard FilePathKey.matches(path, folder), FilePathKey.matches(targetPath, folder) else { return }
                 state.setFileFilter(value, at: folder)
             }))
-            .id(folder).frame(width: 200).disabled(folder.isEmpty || folder != targetPath)
+            .id(FilePathKey(path: folder)).frame(width: 200).disabled(folder.isEmpty || !FilePathKey.matches(folder, targetPath))
     }
 
     private var stayInDisplayedFileFolder: (() -> Void)? {
@@ -196,7 +196,7 @@ struct ExploreView: View {
         let directory = directoryQuery
         let files = largeFilesQuery
         return {
-            guard keepsEarlierFileFolder, retainedFilePath == displayed, targetPath == destination,
+            guard keepsEarlierFileFolder, FilePathKey.matches(retainedFilePath, displayed), FilePathKey.matches(targetPath, destination),
                   directoryQuery == directory, largeFilesQuery == files,
                   store.stayInBrowseFileFolder(displayed, cancelling: destination, request: request) else { return }
             if let restored = directoryQuery { state.restoreDirectoryAfterCancelling(to: restored) }
@@ -205,7 +205,7 @@ struct ExploreView: View {
     }
 
     private func retryFileOpening(_ destination: String) {
-        guard fileOpeningFailure?.path == destination else { return }
+        guard FilePathKey.matches(fileOpeningFailure?.path, destination) else { return }
         if mode == .files { largeFilesRetry &+= 1 }
         else { directoryRetry &+= 1 }
     }
@@ -370,7 +370,7 @@ struct ExploreView: View {
     private func fileReadFailure(title: String, message: String, retry: @escaping () -> Void) -> some View {
         let current = path
         let destination = targetPath
-        let canStay = !current.isEmpty && current != destination
+        let canStay = !current.isEmpty && !FilePathKey.matches(current, destination)
         return VStack(spacing: 12) {
             Text(canStay ? "Couldn’t open " + DiskFormat.locationName(destination) : title)
                 .font(EbbTheme.heading).lineLimit(1).truncationMode(.middle).help(destination)

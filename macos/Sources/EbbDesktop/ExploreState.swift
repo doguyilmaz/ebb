@@ -36,14 +36,14 @@ final class ExploreState: ObservableObject {
     var tableSortColumn = "size"
     var tableSortAscending = false
     var cachedFileRows: FileTableRows?
-    var tablePositions: [String: CGFloat] = [:]
-    private var filteredTablePositions: [String: [String: CGFloat]] = [:]
-    private var contentsPositions: [String: [ContentsSort: CGFloat]] = [:]
-    private var recentContentsFolders: [String] = []
-    @Published private var contentsFilters: [String: String] = [:]
+    var tablePositions: [FilePathKey: CGFloat] = [:]
+    private var filteredTablePositions: [FilePathKey: [FilePathKey: CGFloat]] = [:]
+    private var contentsPositions: [FilePathKey: [ContentsSort: CGFloat]] = [:]
+    private var recentContentsFolders: [FilePathKey] = []
+    @Published private var contentsFilters: [FilePathKey: String] = [:]
     private var contentsProjection: ContentsProjection?
-    @Published private var fileFilters: [String: String] = [:]
-    private var recentFileFilterFolders: [String] = []
+    @Published private var fileFilters: [FilePathKey: String] = [:]
+    private var recentFileFilterFolders: [FilePathKey] = []
     @Published var folderOrder: ExploreFolderOrder = .largest
     @Published var largeFiles: LargeFilesPhase = .idle {
         didSet { localFileMatches = nil }
@@ -60,6 +60,7 @@ final class ExploreState: ObservableObject {
     @Published var directoryLimit = 2000
     @Published var directoryRevision = 0
     @Published var recordedDirectory: RecordedDirectoryScope?
+    var requestedDirectory: DirectoryQuery?
     var directoryRequest = UUID()
     var scannedDirectories: [(query: DirectoryQuery, response: ChildrenResponse)] = []
     private(set) var detailPresentationID = UUID()
@@ -132,19 +133,20 @@ final class ExploreState: ObservableObject {
         return matches.items
     }
 
-    func fileFilter(at path: String) -> String { fileFilters[path] ?? "" }
+    func fileFilter(at path: String) -> String { fileFilters[.init(path: path)] ?? "" }
 
     func setFileFilter(_ filter: String, at path: String) {
-        guard !path.isEmpty, fileFilter(at: path) != filter else { return }
+        guard !path.isEmpty, !fileFilter(at: path).utf8.elementsEqual(filter.utf8) else { return }
+        let key = FilePathKey(path: path)
         var filters = fileFilters
-        filteredTablePositions.removeValue(forKey: path)
+        filteredTablePositions.removeValue(forKey: key)
         localFileMatches = nil
-        recentFileFilterFolders.removeAll { $0 == path }
+        recentFileFilterFolders.removeAll { $0 == key }
         if filter.isEmpty {
-            filters.removeValue(forKey: path)
+            filters.removeValue(forKey: key)
         } else {
-            filters[path] = filter
-            recentFileFilterFolders.append(path)
+            filters[key] = filter
+            recentFileFilterFolders.append(key)
             if recentFileFilterFolders.count > 24 {
                 let expired = recentFileFilterFolders.removeFirst()
                 filters.removeValue(forKey: expired)
@@ -155,15 +157,15 @@ final class ExploreState: ObservableObject {
     }
 
     func tablePosition(for context: String, path: String, filter displayedFilter: String) -> CGFloat {
-        if displayedFilter.isEmpty { return tablePositions[context] ?? 0 }
-        return fileFilter(at: path) == displayedFilter ? (filteredTablePositions[path]?[context] ?? 0) : 0
+        if displayedFilter.isEmpty { return tablePositions[.init(path: context)] ?? 0 }
+        return fileFilter(at: path).utf8.elementsEqual(displayedFilter.utf8) ? (filteredTablePositions[.init(path: path)]?[.init(path: context)] ?? 0) : 0
     }
 
     func rememberTablePosition(_ position: CGFloat, for context: String, path: String, filter displayedFilter: String) {
         if displayedFilter.isEmpty {
-            tablePositions[context] = position
-        } else if fileFilter(at: path) == displayedFilter {
-            filteredTablePositions[path, default: [:]][context] = position
+            tablePositions[.init(path: context)] = position
+        } else if fileFilter(at: path).utf8.elementsEqual(displayedFilter.utf8) {
+            filteredTablePositions[.init(path: path), default: [:]][.init(path: context)] = position
         }
     }
 
@@ -178,27 +180,28 @@ final class ExploreState: ObservableObject {
 
     func contentsEntry(for item: DiskMapHoverItem) -> ExploreFolderEntry? { contentsProjection?.entry(for: item) }
 
-    func contentsPosition(for path: String, sort: ContentsSort) -> CGFloat { contentsPositions[path]?[sort] ?? 0 }
+    func contentsPosition(for path: String, sort: ContentsSort) -> CGFloat { contentsPositions[.init(path: path)]?[sort] ?? 0 }
 
-    func contentsFilter(at path: String) -> String { contentsFilters[path] ?? "" }
+    func contentsFilter(at path: String) -> String { contentsFilters[.init(path: path)] ?? "" }
 
     func setContentsFilter(_ filter: String, at path: String) {
         guard !path.isEmpty, contentsFilter(at: path) != filter else { return }
-        if contentsReveal?.path == path { contentsReveal = nil }
-        contentsFilters[path] = filter.isEmpty ? nil : filter
+        if FilePathKey.matches(contentsReveal?.path, path) { contentsReveal = nil }
+        contentsFilters[.init(path: path)] = filter.isEmpty ? nil : filter
         rememberContentsFolder(path)
     }
 
     func rememberContentsPosition(_ position: CGFloat, at path: String, sort: ContentsSort) {
         guard !path.isEmpty, position.isFinite else { return }
-        contentsPositions[path, default: [:]][sort] = max(0, position)
+        contentsPositions[.init(path: path), default: [:]][sort] = max(0, position)
         rememberContentsFolder(path)
     }
 
     private func rememberContentsFolder(_ path: String) {
-        guard recentContentsFolders.last != path else { return }
-        recentContentsFolders.removeAll { $0 == path }
-        recentContentsFolders.append(path)
+        let key = FilePathKey(path: path)
+        guard recentContentsFolders.last != key else { return }
+        recentContentsFolders.removeAll { $0 == key }
+        recentContentsFolders.append(key)
         if recentContentsFolders.count > 24 {
             let expired = recentContentsFolders.removeFirst()
             contentsPositions.removeValue(forKey: expired)

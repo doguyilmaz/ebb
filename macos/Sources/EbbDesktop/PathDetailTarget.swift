@@ -25,14 +25,15 @@ struct PathDetailTarget: Sendable, Equatable {
     /// service request. Summary/out-of-tree nodes remain unknown-sized targets.
     init(path: String, root: DiskNode, base: String) {
         var node = root
-        if path != base {
+        if !FilePathKey.matches(path, base) {
             let prefix = base.hasSuffix("/") ? base : base + "/"
-            guard path.hasPrefix(prefix) else { self.init(path: path); return }
-            let components = path.dropFirst(prefix.count).split(separator: "/", omittingEmptySubsequences: false)
+            guard path.utf8.starts(with: prefix.utf8) else { self.init(path: path); return }
+            let components = path.utf8.dropFirst(prefix.utf8.count).split(separator: 47, omittingEmptySubsequences: false)
             guard !components.isEmpty, components.count <= 256 else { self.init(path: path); return }
             for component in components {
-                guard !component.isEmpty, component != ".", component != "..",
-                      let child = node.children?.first(where: { $0.name == component && !$0.isMapSummary }) else {
+                let name = String(decoding: component, as: UTF8.self)
+                guard !component.isEmpty, name != ".", name != "..",
+                      let child = node.children?.first(where: { FilePathKey.matches($0.name, name) && !$0.isMapSummary }) else {
                     self.init(path: path); return
                 }
                 node = child

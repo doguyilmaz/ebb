@@ -107,7 +107,7 @@ final class DuplicateChoices: ObservableObject {
     }
 
     private func carriedMatches(from previous: DuplicateResult?, to result: DuplicateResult?) -> (unchanged: Set<String>, changed: Set<String>) {
-        guard let previous, let result, previous.root == result.root, previous.referencePath == result.referencePath,
+        guard let previous, let result, FilePathKey.matches(previous.root, result.root), FilePathKey.matches(previous.referencePath, result.referencePath),
               previous.minSize == result.minSize, previous.verification == result.verification,
               let verification = result.verification, ["stable-files-v1", "owned-folder-v1"].contains(verification)
         else { return ([], []) }
@@ -214,8 +214,8 @@ final class DuplicateChoices: ObservableObject {
         leftCopies[group.id] = leaving.isEmpty ? nil : leaving
     }
 
-    func scope(for root: String?) -> String? { root == scopeRoot ? scopePath : nil }
-    func reference(for root: String?) -> String? { root == referenceRoot ? referencePath : nil }
+    func scope(for root: String?) -> String? { FilePathKey.matches(root, scopeRoot) ? scopePath : nil }
+    func reference(for root: String?) -> String? { FilePathKey.matches(root, referenceRoot) ? referencePath : nil }
     func clearReference() { referencePath = nil; referenceRoot = nil }
     func keep(_ path: String, in group: DuplicateGroup, filterHit: DuplicateFilterHit? = nil) {
         guard !needsLocationCheck(for: group), !previewChangedMatches.contains(group.id), group.copies.contains(where: { $0.path == path }) else { return }

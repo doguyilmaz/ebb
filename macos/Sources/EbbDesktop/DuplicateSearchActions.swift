@@ -28,6 +28,11 @@ struct DuplicateSearchSelection: Equatable {
     let path: String
     let target: Target
 
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        FilePathKey.matches(lhs.path, rhs.path) && lhs.target.minimumBytes == rhs.target.minimumBytes &&
+            FilePathKey.matches(lhs.target.reference, rhs.target.reference)
+    }
+
     init(path: String, minimum: Int, reference: String?) {
         self.path = path
         let size = Self.minimumOptions.contains(minimum) ? minimum : 10
@@ -50,10 +55,19 @@ enum DuplicateSearchSource: Equatable {
     case disk(id: String, root: String, identity: String?)
     case folder(String)
 
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        switch (lhs, rhs) {
+        case let (.disk(id, root, identity), .disk(otherID, otherRoot, otherIdentity)):
+            id == otherID && identity == otherIdentity && FilePathKey.matches(root, otherRoot)
+        case let (.folder(path), .folder(other)): FilePathKey.matches(path, other)
+        default: false
+        }
+    }
+
     func contains(_ path: String) -> Bool {
         switch self {
         case .disk(_, let root, _): DuplicateSearchScope.contains(path, in: root)
-        case .folder(let folder): path == folder
+        case .folder(let folder): FilePathKey.matches(path, folder)
         }
     }
 }

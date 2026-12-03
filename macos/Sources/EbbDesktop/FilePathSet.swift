@@ -14,6 +14,14 @@ struct FilePathKey: Hashable, Comparable, Sendable {
         lhs.path.utf8.elementsEqual(rhs.path.utf8)
     }
 
+    static func matches(_ lhs: String?, _ rhs: String?) -> Bool {
+        switch (lhs, rhs) {
+        case (let lhs?, let rhs?): lhs.utf8.elementsEqual(rhs.utf8)
+        case (nil, nil): true
+        default: false
+        }
+    }
+
     static func < (lhs: Self, rhs: Self) -> Bool {
         lhs.path.utf8.lexicographicallyPrecedes(rhs.path.utf8)
     }

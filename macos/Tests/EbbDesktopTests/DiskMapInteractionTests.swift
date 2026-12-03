@@ -7,6 +7,32 @@ import Testing
 @MainActor
 struct DiskMapInteractionTests {
 
+    @Test func equivalentFolderSpellingsReplaceTheMapAndRetireItsMenu() throws {
+        let root = try DiskMapRefinementFixture.configuration().root
+        let first = "/scan/caf\u{e9}", second = "/scan/cafe\u{301}"
+        for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
+            let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+            defer { view.detach() }
+            var selected: FilePathSet = []
+            view.cleanupSelection = Binding(get: { selected }, set: { selected = $0 })
+            func show(_ folder: String) {
+                view.configure(.init(root: root, base: folder, mode: mode, unique: false, age: false,
+                                     now: 1, canGoUp: true, reduceMotion: true))
+                view.layoutSubtreeIfNeeded()
+            }
+            show(first)
+            let oldMenu = try menu(for: first + "/Shared.dat", in: view)
+            let oldAdd = try #require(oldMenu.items.firstIndex { $0.title == "Add to cleanup" })
+            show(second)
+            oldMenu.performActionForItem(at: oldAdd)
+            #expect(selected.isEmpty)
+            #expect(view.renderingLayer(for: first + "/Shared.dat") == nil)
+            let newMenu = try menu(for: second + "/Shared.dat", in: view)
+            newMenu.performActionForItem(at: try #require(newMenu.items.firstIndex { $0.title == "Add to cleanup" }))
+            #expect(selected == FilePathSet([second + "/Shared.dat"]))
+        }
+    }
+
     @Test func equivalentHardLinkNamesHaveIndependentMapActionsAndLayers() throws {
         let json = #"{"id":0,"name":"scan","kind":0,"alloc":100,"unique":100,"files":2,"children":[{"id":7,"name":"caf\u00e9.pdf","kind":1,"alloc":60,"unique":60,"files":1},{"id":7,"name":"cafe\u0301.pdf","kind":1,"alloc":40,"unique":40,"files":1}]}"#
         let root = try JSONDecoder().decode(DiskNode.self, from: Data(json.utf8))

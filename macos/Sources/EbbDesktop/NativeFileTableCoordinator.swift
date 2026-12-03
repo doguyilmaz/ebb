@@ -36,7 +36,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     var allowsLiveFileActions: () -> Bool = { true }
     var basePath = "" {
         didSet {
-            guard basePath != oldValue else { return }
+            guard !FilePathKey.matches(basePath, oldValue) else { return }
             basePrefix = basePath.isEmpty || basePath.hasSuffix("/") ? basePath : basePath + "/"
         }
     }
@@ -74,14 +74,14 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         case (let previous?, let incoming?): incoming.sharesScope(with: previous)
         default: false
         }
-        let sameContext = self.key == key && sameDirectoryScope
-        let filterChanged = displayedFilter != filter
+        let sameContext = FilePathKey.matches(self.key, key) && sameDirectoryScope
+        let filterChanged = !displayedFilter.utf8.elementsEqual(filter.utf8)
         displayedFilter = filter
         if filterChanged { pendingReturnBranch = nil }
-        if !sameContext || displayedBasePath != basePath || columnsChanged || !reuseRows(for: items) {
+        if !sameContext || !FilePathKey.matches(displayedBasePath, basePath) || columnsChanged || !reuseRows(for: items) {
             pendingSort?.cancel()
             pendingSort = nil
-            let position = self.key == key && !filterChanged ? (scroll?.retainedPosition ?? 0)
+            let position = FilePathKey.matches(self.key, key) && !filterChanged ? (scroll?.retainedPosition ?? 0)
                 : state.tablePosition(for: key, path: basePath, filter: filter)
             if !sameContext {
                 pendingReturnBranch = nil
@@ -154,8 +154,8 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
                 newDetail = showsCountColumn || item.onlineOnly ? "" : "\(item.files.formatted()) \(item.files == 1 ? "file" : "files")"
             } else {
                 let parent = parentPath(of: item.path)
-                newDetail = parent == basePath ? ""
-                    : !basePrefix.isEmpty && parent.hasPrefix(basePrefix) ? String(parent.dropFirst(basePrefix.count))
+                newDetail = FilePathKey.matches(parent, basePath) ? ""
+                    : !basePrefix.isEmpty && parent.utf8.starts(with: basePrefix.utf8) ? String(decoding: parent.utf8.dropFirst(basePrefix.utf8.count), as: UTF8.self)
                     : (parent as NSString).abbreviatingWithTildeInPath
             }
             cell.name.stringValue = item.name

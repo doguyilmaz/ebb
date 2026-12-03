@@ -2,6 +2,14 @@ struct DirectoryQuery: Equatable {
     enum Source: Equatable {
         case live(filter: String, limit: Int)
         case scanned
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            switch (lhs, rhs) {
+            case (.scanned, .scanned): true
+            case let (.live(a, limit), .live(b, otherLimit)): limit == otherLimit && a.utf8.elementsEqual(b.utf8)
+            default: false
+            }
+        }
     }
 
     let path: String
@@ -10,9 +18,20 @@ struct DirectoryQuery: Equatable {
     let client: ObjectIdentifier
     let source: Source
 
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        FilePathKey.matches(lhs.path, rhs.path) && lhs.client == rhs.client &&
+            lhs.scanID == rhs.scanID && lhs.revision == rhs.revision && lhs.source == rhs.source
+    }
+
+    func isFilterEdit(after previous: Self?) -> Bool {
+        guard let previous, canRetainRows(from: previous),
+              case let .live(filter, limit) = source, case let .live(old, oldLimit) = previous.source else { return false }
+        return !filter.isEmpty && limit == oldLimit && !filter.utf8.elementsEqual(old.utf8)
+    }
+
     func canRetainRows(from previous: DirectoryQuery) -> Bool {
         guard case .live = source else { return false }
-        return path == previous.path && sharesScope(with: previous)
+        return FilePathKey.matches(path, previous.path) && sharesScope(with: previous)
     }
 
     func sharesScope(with previous: DirectoryQuery) -> Bool {

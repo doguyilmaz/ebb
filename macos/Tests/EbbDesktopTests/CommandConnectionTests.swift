@@ -353,7 +353,7 @@ struct CommandConnectionTests {
 
     @Test func protectionEventRetiresTheBrowseCacheWithoutDroppingSelectedPaths() async throws {
         try await fixture { store, _, _, _ in
-            store.pages.folderOrder = ["/old"]
+            store.pages.folderOrder = [.init(path: "/old")]
             store.pages.loadedSections.insert(.explore)
             store.selectedPaths = ["/old/keep"]
             let revision = store.resultsRevision

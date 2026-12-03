@@ -17,7 +17,7 @@ final class FolderDuplicateSearch: ObservableObject {
     @discardableResult
     func search(_ request: FolderDuplicatesRequest, client: any FolderDuplicatesClient) -> Task<Void, Never> {
         let previous = pendingRetirement ?? job, previousWork = worker
-        let display = phase.displayed.flatMap { $0.result.root == request.path ? $0 : nil }
+        let display = phase.displayed.flatMap { FilePathKey.matches($0.result.root, request.path) ? $0 : nil }
         previousWork?.cancel(); expiry?.cancel()
         let token = UUID(), next = FolderDuplicateJob(client: client, request: request)
         // A queued replacement must not overwrite the owner still being retired.
@@ -40,7 +40,7 @@ final class FolderDuplicateSearch: ObservableObject {
                 while true {
                     try Task.checkCancellation()
                     guard self?.revision == token else { _ = await next.release(); return }
-                    guard state.id == request.id, state.path == request.path else { throw EbbClientError.invalidResponse }
+                    guard state.id == request.id, FilePathKey.matches(state.path, request.path) else { throw EbbClientError.invalidResponse }
                     if state.state == "ready" {
                         guard let ready = FolderDuplicateReady(state, request: request) else { throw EbbClientError.invalidResponse }
                         self?.accept(ready, token: token)

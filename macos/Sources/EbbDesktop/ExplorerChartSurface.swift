@@ -16,7 +16,7 @@ struct ExplorerChartSurface: View {
     private var admitsInput: Bool { store.canUseBrowseChart(at: base, revision: revision) }
     private var mapFocusRequest: ExploreState.MapFocusRequest? {
         guard let request = store.exploreState.mapFocusRequest, request.expanded == expanded,
-              request.path == base, request.revision == revision else { return nil }
+              FilePathKey.matches(request.path, base), request.revision == revision else { return nil }
         return request
     }
     private var cleanupSelection: Binding<FilePathSet> {

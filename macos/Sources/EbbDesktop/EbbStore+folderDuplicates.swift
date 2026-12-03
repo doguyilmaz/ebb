@@ -67,7 +67,7 @@ extension EbbStore {
         guard source.contains(selection.path) else { return false }
         guard let reference = selection.target.reference else { return true }
         guard let path = DuplicateSearchScope.pathInScan(reference, root: selection.path) else { return false }
-        return duplicateReferenceSupported && path != selection.path
+        return duplicateReferenceSupported && !FilePathKey.matches(path, selection.path)
     }
 
     func useDiskScanForDuplicates() async {

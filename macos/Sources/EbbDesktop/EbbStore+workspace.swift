@@ -44,11 +44,13 @@ extension EbbStore {
 
     func showFolderContents(_ path: String, matching filter: String = "", defaults: UserDefaults = .standard) async {
         let folder = status?.last.flatMap { FolderBreadcrumb.recordedPath(path, root: $0.root) } ?? path
+        // The map action explicitly submits its filter, even when returning to the same folder.
+        exploreState.requestedDirectory = nil
         exploreState.setFileFilter(filter, at: folder)
         defaults.set(ExplorerMode.list.rawValue, forKey: "explore.mode")
         expandedChart = nil
         exploreState.mapFocusRequest = nil
-        if canUseBrowseChart(at: folder, revision: resultsRevision), browseChartSlice?.path == folder,
+        if canUseBrowseChart(at: folder, revision: resultsRevision), FilePathKey.matches(browseChartSlice?.path, folder),
            pendingFolderPath == nil, exploreState.folderFailure == nil { return }
         await openFolder(folder)
     }

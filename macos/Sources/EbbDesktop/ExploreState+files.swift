@@ -16,7 +16,7 @@ extension ExploreState {
             let response: FilesResponse = try await client.get(query.endpoint)
             try Task.checkCancellation()
             guard filesRequest == request else { return }
-            guard response.path == query.path else {
+            guard FilePathKey.matches(response.path, query.path) else {
                 largeFiles = .failed(query, "The engine returned a different folder.")
                 return
             }

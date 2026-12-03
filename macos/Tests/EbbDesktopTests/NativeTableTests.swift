@@ -55,7 +55,7 @@ final class NativeTableTests: XCTestCase {
 
     func testRestoresTheSavedPositionAfterTheNewTableReceivesItsWindowSize() throws {
         let state = ExploreState()
-        state.tablePositions["/scan|list"] = 1200
+        state.tablePositions[.init(path: "/scan|list")] = 1200
         let (container, coordinator, table) = try scrollFixture(state: state)
         coordinator.update(items: (0..<200).map { item("item-\($0)", size: UInt64($0)) }, key: "/scan|list")
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 900, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
@@ -65,7 +65,7 @@ final class NativeTableTests: XCTestCase {
         container.layoutSubtreeIfNeeded()
         table.layoutSubtreeIfNeeded()
         XCTAssertEqual(container.scroll.contentView.bounds.minY, 1200, accuracy: 1)
-        XCTAssertEqual(state.tablePositions["/scan|list"] ?? -1, 1200, accuracy: 1)
+        XCTAssertEqual(state.tablePositions[.init(path: "/scan|list")] ?? -1, 1200, accuracy: 1)
     }
 
     func testReturningFromAShortFolderPreservesTheLongFoldersScrollPosition() throws {
@@ -89,12 +89,12 @@ final class NativeTableTests: XCTestCase {
         container.layoutSubtreeIfNeeded()
         table.layoutSubtreeIfNeeded()
         XCTAssertEqual(container.scroll.contentView.bounds.minY, before, accuracy: 1)
-        XCTAssertEqual(state.tablePositions["/scan/long|list"] ?? -1, before, accuracy: 1)
+        XCTAssertEqual(state.tablePositions[.init(path: "/scan/long|list")] ?? -1, before, accuracy: 1)
     }
 
     func testConsecutiveUpdatesBeforeLayoutKeepThePendingRestoration() throws {
         let state = ExploreState()
-        state.tablePositions["/scan|list"] = 1200
+        state.tablePositions[.init(path: "/scan|list")] = 1200
         let (container, coordinator, table) = try scrollFixture(state: state)
         let items = (0..<200).map { item("item-\($0)", size: UInt64($0)) }
         coordinator.update(items: Array(items.dropLast()), key: "/scan|list")
@@ -106,7 +106,7 @@ final class NativeTableTests: XCTestCase {
         container.layoutSubtreeIfNeeded()
         table.layoutSubtreeIfNeeded()
         XCTAssertEqual(container.scroll.contentView.bounds.minY, 1200, accuracy: 1)
-        XCTAssertEqual(state.tablePositions["/scan|list"] ?? -1, 1200, accuracy: 1)
+        XCTAssertEqual(state.tablePositions[.init(path: "/scan|list")] ?? -1, 1200, accuracy: 1)
     }
 
     func testSameFilterRestoresItsOwnPositionWhenReopeningTheTable() throws {

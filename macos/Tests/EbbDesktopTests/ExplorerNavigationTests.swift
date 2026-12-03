@@ -28,6 +28,23 @@ final class ExplorerNavigationTests: XCTestCase {
         XCTAssertFalse(store.loading); XCTAssertNil(store.error)
         withExtendedLifetime(subscription) {}
     }
+    func testOpeningEquivalentFolderSpellingsDoesNotReuseTheOtherMap() async throws {
+        await DesktopTransport.shared.reset()
+        let store = try store(), first = "/scan/caf\u{e9}", second = "/scan/cafe\u{301}"
+        await store.openFolder(first)
+        await store.openFolder(second)
+        XCTAssertEqual(Array(store.browsePath.utf8), Array(second.utf8))
+        XCTAssertFalse(store.canUseBrowseChart(at: first, revision: store.resultsRevision))
+        await store.openFolder(first)
+        XCTAssertEqual(Array(store.browsePath.utf8), Array(first.utf8))
+        let reads = await DesktopTransport.shared.count("tree")
+        XCTAssertEqual(reads, 2)
+        await DesktopTransport.shared.reportTree(at: second)
+        await store.load(force: true)
+        XCTAssertNotNil(store.exploreState.folderFailure)
+        await store.stop()
+    }
+
     func testOlderEngineChartDoesNotRequestTheList() async throws {
         await DesktopTransport.shared.reset()
         await DesktopTransport.shared.holdOverviewRead("children")
@@ -131,7 +148,7 @@ final class ExplorerNavigationTests: XCTestCase {
         await store.openFolder(child)
         XCTAssertEqual(store.browsePath, original)
         XCTAssertEqual(store.exploreState.folderFailure?.path, child)
-        XCTAssertNil(store.pages.folders["/scan/Unrelated"])
+        XCTAssertNil(store.pages.folders[.init(path: "/scan/Unrelated")])
 
         await DesktopTransport.shared.reportTree(at: nil)
         await store.openFolder(child)

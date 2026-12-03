@@ -7,6 +7,6 @@ final class PageLoadState {
     var request = UUID()
     var activeSection: SidebarSection?
     var loadedSections: Set<SidebarSection> = []
-    var folders: [String: DiskSlice] = [:]
-    var folderOrder: [String] = []
+    var folders: [FilePathKey: DiskSlice] = [:]
+    var folderOrder: [FilePathKey] = []
 }

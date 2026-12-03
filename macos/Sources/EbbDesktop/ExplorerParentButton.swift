@@ -19,7 +19,7 @@ struct ExplorerParentButton: View {
         // SwiftUI handles the shortcut before AppKit delivers keyDown. Route
         // it through the focused map to preserve the branch on arrival.
         if let map = NSApp.keyWindow?.firstResponder as? DiskMapNSView,
-           map.readyForInteraction, map.configuration?.base == path, map.configuration?.canGoUp == true {
+           map.readyForInteraction, FilePathKey.matches(map.configuration?.base, path), map.configuration?.canGoUp == true {
             map.goUp(generation: map.generation, keyboard: true)
         } else {
             open(parent)

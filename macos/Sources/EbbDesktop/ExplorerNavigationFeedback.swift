@@ -11,7 +11,7 @@ struct ExplorerNavigationFeedback: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            if let path, path != staleMapPath {
+            if let path, !FilePathKey.matches(path, staleMapPath) {
                 ProgressView().controlSize(.small).frame(width: 14, height: 14)
                 folderMessage("Opening", path: path, help: path)
                 stayButton(hint: "Cancel opening " + DiskFormat.locationName(path))

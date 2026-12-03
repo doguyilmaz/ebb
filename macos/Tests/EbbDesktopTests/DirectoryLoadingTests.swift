@@ -17,6 +17,79 @@ final class DirectoryLoadingTests: XCTestCase {
                        client: ObjectIdentifier(client), source: source)
     }
 
+    func testTypingSupersedesAnUnsentDirectoryRead() async throws {
+        await DesktopTransport.shared.reset()
+        let state = ExploreState(), client = try client()
+        let path = "/scan"
+        await state.loadDirectory(client: client, query: query(path, state: state, client: client))
+        let first = query(path, state: state, client: client, source: .live(filter: "s", limit: 2000))
+        let last = query(path, state: state, client: client, source: .live(filter: "small", limit: 2000))
+        let pending = Task { await state.loadDirectory(client: client, query: first) }
+        let deadline = ProcessInfo.processInfo.systemUptime + 2
+        while state.requestedDirectory != first && ProcessInfo.processInfo.systemUptime < deadline { await Task.yield() }
+        XCTAssertEqual(state.requestedDirectory, first)
+        await state.loadDirectory(client: client, query: last)
+        await pending.value
+        let reads = await DesktopTransport.shared.count("directory")
+        XCTAssertEqual(reads, 2)
+        XCTAssertNotNil(state.directory.response(for: last))
+    }
+
+    func testOpeningAndExpandingSavedFolderFilter() async throws {
+        await DesktopTransport.shared.reset()
+        let state = ExploreState(), client = try client()
+        for index in 0..<5 {
+            let path = "/scan/filtered-\(index)"
+            for limit in [2000, 4000] {
+                let next = query(path, state: state, client: client, source: .live(filter: "small", limit: limit))
+                let start = ProcessInfo.processInfo.systemUptime
+                await state.loadDirectory(client: client, query: next)
+                if ProcessInfo.processInfo.environment["EBB_QA_DIRECTORY_TIMING"] == "1" {
+                    print("FILTERED_DIRECTORY", limit, (ProcessInfo.processInfo.systemUptime - start) * 1000)
+                }
+                XCTAssertEqual(state.directory.response(for: next)?.path, path)
+            }
+        }
+        let reads = await DesktopTransport.shared.count("directory")
+        XCTAssertEqual(reads, 10)
+    }
+
+    func testEachFolderSpellingOwnsItsFileRowsAndViewState() async throws {
+        await DesktopTransport.shared.reset()
+        let state = ExploreState(), client = try client()
+        let first = "/scan/caf\u{e9}", second = "/scan/cafe\u{301}"
+        for source in [DirectoryQuery.Source.live(filter: "", limit: 2000), .scanned] {
+            state.reset()
+            let a = query(first, state: state, client: client, source: source)
+            let b = query(second, state: state, client: client, source: source)
+            await state.loadDirectory(client: client, query: a)
+            XCTAssertNil(state.directory.response(for: b))
+            await state.loadDirectory(client: client, query: b)
+            XCTAssertEqual(state.directory.response?.path.utf8.map { $0 }, Array(second.utf8))
+            await state.loadDirectory(client: client, query: a)
+            XCTAssertEqual(state.directory.response?.path.utf8.map { $0 }, Array(first.utf8))
+            state.reset()
+            await DesktopTransport.shared.reportListing(at: first)
+            let wrong = query(second, state: state, client: client, source: source)
+            await state.loadDirectory(client: client, query: wrong)
+            XCTAssertNotNil(state.directory.error(for: wrong))
+            XCTAssertNil(state.directory.response)
+            await DesktopTransport.shared.reportListing(at: nil)
+        }
+        let large = LargeFilesQuery(path: second, scanID: "owned", revision: 0, client: ObjectIdentifier(client),
+                                    minimumBytes: 0, olderThanDays: 0)
+        await DesktopTransport.shared.reportFiles(at: first)
+        await state.loadLargeFiles(client: client, query: large)
+        XCTAssertNotNil(state.largeFiles.failure(for: large))
+        XCTAssertNil(state.largeFiles.items(for: large))
+        state.setFileFilter("Invoices", at: first)
+        state.setContentsFilter("2026", at: first)
+        state.rememberTablePosition(120, for: first + "|List", path: first, filter: "")
+        XCTAssertEqual(state.fileFilter(at: second), "")
+        XCTAssertEqual(state.contentsFilter(at: second), "")
+        XCTAssertEqual(state.tablePosition(for: second + "|List", path: second, filter: ""), 0)
+    }
+
     func testLateDirectoryResponseCannotReplaceNewerFolder() async throws {
         await DesktopTransport.shared.reset()
         let state = ExploreState(), client = try client()

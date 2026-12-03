@@ -829,7 +829,12 @@ final class BrowseFirstEntryTests: XCTestCase {
         defer { window.contentView = nil }
         let edges = try panelEdges(in: host)
         let treeReads = await DesktopTransport.shared.count("tree")
+        let prior = DirectoryQuery(path: root, scanID: try XCTUnwrap(store.status?.last?.id),
+            revision: store.exploreState.directoryRevision, client: ObjectIdentifier(try XCTUnwrap(store.client)),
+            source: .live(filter: "draft", limit: 2000))
+        await store.exploreState.loadDirectory(client: try XCTUnwrap(store.client), query: prior)
         await store.showFolderContents(root, matching: "small", defaults: defaults)
+        XCTAssertNotEqual(store.exploreState.requestedDirectory, prior)
         await waitForLayout(in: host) { self.table(in: host)?.numberOfRows == 1 }
         let client = try XCTUnwrap(store.client), scan = try XCTUnwrap(store.status?.last)
         let query = DirectoryQuery(path: root, scanID: scan.id, revision: store.exploreState.directoryRevision,

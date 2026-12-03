@@ -118,6 +118,25 @@ final class FolderDuplicateSearchTests: XCTestCase {
         XCTAssertEqual(cancelled.count, 1)
     }
 
+    func testCompletedSearchMustBelongToTheExactChosenFolderAndReference() {
+        let first = "/selected/caf\u{e9}", second = "/selected/cafe\u{301}"
+        XCTAssertFalse(DuplicateSearchSource.folder(first).contains(second))
+        XCTAssertNotEqual(DuplicateSearchSource.folder(first), .folder(second))
+        XCTAssertFalse(DuplicateSearchScope.contains(second + "/copy", in: first))
+        XCTAssertNotEqual(DuplicateSearchSelection(path: "/selected", minimum: 1, reference: first),
+                          DuplicateSearchSelection(path: "/selected", minimum: 1, reference: second))
+        let byFolder = FolderDuplicatesRequest(path: first)
+        let byFile = FolderDuplicatesRequest(path: "/selected", referencePath: first + ".pdf")
+        for (request, changed) in [
+            (byFolder, FolderDuplicatesRequest(id: byFolder.id, path: second)),
+            (byFile, FolderDuplicatesRequest(id: byFile.id, path: "/selected", referencePath: second + ".pdf"))
+        ] {
+            let snapshot = FolderDuplicateFixtureClient.ready(request)
+            XCTAssertNotNil(FolderDuplicateReady(snapshot, request: request))
+            XCTAssertNil(FolderDuplicateReady(snapshot, request: changed))
+        }
+    }
+
     func testReadyValidationAndPrivateProofCannotFallBackToLegacyRemoval() throws {
         let request = FolderDuplicatesRequest(path: "/selected")
         let snapshot = FolderDuplicateFixtureClient.ready(request)

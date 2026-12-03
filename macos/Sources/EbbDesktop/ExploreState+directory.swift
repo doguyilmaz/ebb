@@ -4,6 +4,8 @@ import Foundation
 extension ExploreState {
     func loadDirectory(client: EbbClient, query: DirectoryQuery) async {
         guard !Task.isCancelled, query.client == ObjectIdentifier(client), query.revision == directoryRevision else { return }
+        let debounce = query.isFilterEdit(after: requestedDirectory)
+        requestedDirectory = query
         let request = UUID()
         directoryRequest = request
         if directory.response(for: query) != nil { return }
@@ -12,14 +14,17 @@ extension ExploreState {
             return
         }
         let previous = directory.latest.flatMap { query.sharesScope(with: $0.query) ? $0 : nil }
-        let earlierFolder = previous.flatMap { $0.query.path != query.path ? $0 : nil }
+        let earlierFolder = previous.flatMap { !FilePathKey.matches($0.query.path, query.path) ? $0 : nil }
         directory = .loading(previous: previous)
         do {
             let listing: DirectoryListing
             switch query.source {
             case .live(let filter, let limit):
                 // Coalesce typing before enumerating a live directory.
-                if !filter.isEmpty { try await Task.sleep(nanoseconds: 150_000_000) }
+                if debounce {
+                    try await Task.sleep(nanoseconds: 150_000_000)
+                    guard directoryRequest == request else { return }
+                }
                 let response: DirectoryResponse = try await client.get(DiskFormat.query("/directory",
                     ["path": query.path, "q": filter, "limit": String(limit)]))
                 listing = .live(response)
@@ -30,7 +35,7 @@ extension ExploreState {
             }
             try Task.checkCancellation()
             guard directoryRequest == request else { return }
-            guard listing.path == query.path else {
+            guard FilePathKey.matches(listing.path, query.path) else {
                 directory = .failed(query, "The engine returned a different folder.", previous: earlierFolder)
                 return
             }
@@ -58,6 +63,7 @@ extension ExploreState {
 
     func restoreDirectoryAfterCancelling(to query: DirectoryQuery) {
         directoryRequest = UUID()
+        requestedDirectory = query
         let previous = directory.latest.flatMap { query.canRetainRows(from: $0.query) || query == $0.query ? $0 : nil }
         if let previous, previous.query == query {
             if directory.response(for: query) == nil { directory = .loaded(query, previous.listing) }
@@ -70,6 +76,7 @@ extension ExploreState {
     func invalidateDirectory() {
         cachedFileRows = nil
         directoryRequest = UUID()
+        requestedDirectory = nil
         directoryRevision &+= 1
         scannedDirectories.removeAll()
         directory = .idle

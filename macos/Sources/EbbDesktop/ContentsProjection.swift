@@ -18,7 +18,7 @@ struct ContentsProjection {
     }
 
     func matches(root: DiskNode, path: String, sort: ContentsSort, locale: Locale) -> Bool {
-        self.path == path && self.sort == sort && self.locale == locale && children == root.children
+        FilePathKey.matches(self.path, path) && self.sort == sort && self.locale == locale && children == root.children
     }
 
     mutating func rows(matching filter: String) -> ContentsRows {
