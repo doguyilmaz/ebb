@@ -32,7 +32,10 @@ struct DuplicateProjectionDisplay {
     private var pendingGeneration = 0
     private var keeping: [String: String] = [:]
     private var matches: [DuplicateResultMatch] = []
-    private var projection: DuplicateResultProjection = .empty
+    private var projection: DuplicateResultProjection = .empty {
+        didSet { cachedReview = nil }
+    }
+    private var cachedReview: (draft: DuplicateReviewDraft, scope: DuplicateReviewScope)?
     private let prepare: Prepare
     private(set) var buildCount = 0
     @Published private var loadVersion = 0
@@ -70,6 +73,20 @@ struct DuplicateProjectionDisplay {
     }
 
     func isCurrent(_ request: DuplicateProjectionRequest) -> Bool { publishedRequest == request }
+
+    func display(_ request: DuplicateProjectionRequest?, draft: DuplicateReviewDraft)
+        -> (matches: DuplicateProjectionDisplay, scope: DuplicateReviewScope) {
+        let matches = display(request, keeping: draft.keepers)
+        // A pending search can show either the previous filter or an empty workspace.
+        // Only a nonempty display belongs to the installed projection.
+        if !matches.projection.groups.isEmpty, let cachedReview, cachedReview.draft == draft {
+            return (matches, cachedReview.scope)
+        }
+        let scope = DuplicateReviewScope(matches.projection, skipping: draft.skippedGroups,
+                                         keeping: draft.keepers, leaving: draft.leftCopies)
+        if !matches.projection.groups.isEmpty { cachedReview = (draft, scope) }
+        return (matches, scope)
+    }
 
     func load(_ request: DuplicateProjectionRequest, keeping: [String: String]) async {
         pendingGeneration &+= 1

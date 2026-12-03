@@ -103,4 +103,40 @@ final class LargeListInteractionTests: XCTestCase {
         XCTAssertLessThan(available, 30)
         print("DUPLICATE_LIST_MS groups=\(groups.count) realized=\(available) updates=24 total=\(elapsed)")
     }
+
+    func testSelectingMatchesInTheNativeRailRetainsTheLargeMatchDecision() async throws {
+        let store = try OverviewFixture.store()
+        store.section = .duplicates
+        let count = ProcessInfo.processInfo.environment["EBB_BENCH_NATIVE_LISTS"] == "1" ? 8_192 : 640
+        let copies = (0..<count).map { DuplicateCopy(path: "/SampleDisk/Folder \($0)/Copy.bin", bytes: 10) }
+        let large = DuplicateGroup(size: 10, copies: copies)
+        let small = DuplicateGroup(size: 20, copies: [.init(path: "/SampleDisk/A.bin", bytes: 20), .init(path: "/SampleDisk/B.bin", bytes: 20)])
+        let result = DuplicateResult(root: "/SampleDisk", time: "checked", groups: [large, small])
+        store.duplicates = .init(result: result)
+        let choices = store.duplicateChoices
+        await choices.resultProjection.load(.init(result: result, filter: choices.resultFilter), keeping: [:])
+        choices.includeCopy(false, path: copies[1].path, in: large, revision: choices.resultRevision)
+        let suite = "ebb-duplicate-navigation-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: "duplicates.comparison")
+        let (host, window) = AppLibraryFixture.mount(ExactDuplicatesView(store: store).defaultAppStorage(defaults))
+        defer { window.contentView = nil }
+        let rail = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first { $0.delegate is DuplicateMatchListCoordinator })
+        XCTAssertEqual(rail.numberOfRows, 2)
+        let initialFrame = rail.convert(rail.visibleRect, to: host)
+        var cpuMS: [Double] = []
+        for row in [1, 0, 1, 0, 1, 0] {
+            let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+            rail.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+            host.layoutSubtreeIfNeeded()
+            cpuMS.append(Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start) / 1_000_000)
+            let outline = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
+            XCTAssertEqual(choices.selectedGroupID, row == 0 ? large.id : small.id)
+            XCTAssertEqual(outline.numberOfRows, row == 0 ? count : 2)
+            XCTAssertEqual(choices.leftCopies[large.id], [copies[1].path])
+            XCTAssertEqual(rail.convert(rail.visibleRect, to: host), initialFrame)
+        }
+        print("DUPLICATE_RAIL_CPU_MS copies=\(count) selectAndLayout=\(cpuMS)")
+    }
 }

@@ -28,13 +28,12 @@ struct ExactDuplicatesView: View {
         let outcome = DuplicateSearchOutcome(result: result, running: display?.running == true, error: display?.error, stopped: display?.stopped ?? false, discoveryProblems: discoveryProblems)
         let groups = result?.groups ?? []
         let request = result.map(projectionRequest)
-        let presentation = projection.display(request, keeping: choices.kept)
+        let draft = choices.reviewDraft
+        let (presentation, scope) = projection.display(request, draft: draft)
         let current = presentation.projection
         let visible = current.groups
         let selectedGroup = comparison ? nil : current.group(withID: choices.selectedGroupID)
-        let draft = choices.reviewDraft
         let resultRevision = draft.revision
-        let scope = DuplicateReviewScope(current, skipping: draft.skippedGroups, keeping: draft.keepers, leaving: draft.leftCopies)
         let locationCheck = current.locationCheckGroupIDs.first { !draft.skippedGroups.contains($0) }
         let changedCount = choices.changedMatches.isEmpty ? 0 : visible.lazy.filter { choices.changedMatches.contains($0.id) }.count
         let previewChanged = !choices.previewChangedMatches.isEmpty && visible.contains { choices.previewChangedMatches.contains($0.id) }

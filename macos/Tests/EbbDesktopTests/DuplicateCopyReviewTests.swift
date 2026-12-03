@@ -5,6 +5,65 @@ import XCTest
 
 @MainActor
 final class DuplicateCopyReviewTests: XCTestCase {
+    func testNavigatingMatchesKeepsReviewTotalsBoundToDisplayedResultsAndDecisions() async {
+        let measuring = ProcessInfo.processInfo.environment["EBB_BENCH_NATIVE_LISTS"] == "1"
+        let count = measuring ? 32_768 : 640
+        let copies = (0..<count).map { DuplicateCopy(path: "/source/Archive/\($0)", bytes: 10) }
+        let large = DuplicateGroup(size: 10, copies: copies)
+        let small = DuplicateGroup(size: 5, copies: [.init(path: "/a", bytes: 5), .init(path: "/b", bytes: 5)])
+        let result = DuplicateResult(root: "/source", time: "first", groups: [large, small])
+        let request = DuplicateProjectionRequest(result: result, filter: nil)
+        let choices = DuplicateChoices()
+        let cache = choices.resultProjection
+        await cache.load(request, keeping: [:])
+        choices.includeCopy(false, path: copies[1].path, in: large, revision: choices.resultRevision)
+        let expected = UInt64(count - 2) * 10 + 5
+        func navigate(reusingScope: Bool) -> Double {
+            let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+            for index in 0..<(measuring ? 100 : 4) {
+                choices.focus(index.isMultiple(of: 2) ? large : small)
+                let draft = choices.reviewDraft
+                let scope: DuplicateReviewScope
+                if reusingScope {
+                    scope = cache.display(request, draft: draft).scope
+                } else {
+                    let visible = cache.display(request, keeping: draft.keepers).projection
+                    scope = DuplicateReviewScope(visible, skipping: draft.skippedGroups, keeping: draft.keepers, leaving: draft.leftCopies)
+                }
+                XCTAssertEqual(scope.extraBytes, expected)
+                XCTAssertEqual(scope.leftCopyCount, 1)
+                XCTAssertEqual(scope.includedCount, 2)
+            }
+            return Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start) / 1_000_000
+        }
+        if measuring {
+            for round in 0..<5 {
+                let first = navigate(reusingScope: round.isMultiple(of: 2))
+                let second = navigate(reusingScope: !round.isMultiple(of: 2))
+                print("DUPLICATE_FOOTER_CPU_MS copies=\(count) selections=100 baseline=\(round.isMultiple(of: 2) ? second : first) candidate=\(round.isMultiple(of: 2) ? first : second)")
+            }
+        } else { _ = navigate(reusingScope: true) }
+
+        // Equal-sized copies: swapping the keeper doesn't change the projection's total,
+        // but the earlier left-in-place copy now *is* the keeper.
+        choices.keep(copies[1].path, in: large)
+        XCTAssertEqual(cache.display(request, draft: choices.reviewDraft).scope.extraBytes, expected + 10)
+        choices.include(false, group: large, revision: choices.resultRevision)
+        let draft = choices.reviewDraft
+        XCTAssertEqual(cache.display(request, draft: draft).scope.includedGroupIDs(), [small.id])
+        let next = DuplicateProjectionRequest(result: .init(root: "/source", time: "next", groups: [large]), filter: nil)
+        let pending = cache.display(next, draft: draft)
+        XCTAssertTrue(pending.matches.updating)
+        XCTAssertTrue(pending.scope.includedGroupIDs().isEmpty)
+        XCTAssertEqual(cache.display(request, draft: draft).scope.extraBytes, 5)
+        await cache.load(next, keeping: draft.keepers)
+        let replacement = cache.display(next, draft: draft)
+        XCTAssertFalse(replacement.matches.updating)
+        XCTAssertEqual(replacement.scope.extraBytes, 0)
+        XCTAssertTrue(replacement.scope.includedGroupIDs().isEmpty)
+        XCTAssertEqual(cache.display(nil, draft: draft).scope.skippedCount, 0)
+    }
+
     func testDraftActionsRequireTheRecordedPathSpellingForSmallAndIndexedMatches() {
         let recorded = "/scan/Café.mov"
         let otherSpelling = "/scan/Cafe\u{301}.mov"
