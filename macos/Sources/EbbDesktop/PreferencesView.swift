@@ -14,9 +14,9 @@ struct PreferencesView: View {
     @State private var folderIssue: String?
     @FocusState private var reviewButtonFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let service: ServiceSettingsService
+    private let service: ServiceSettingsService?
 
-    init(store: EbbStore, initialPage: PreferencesPage? = nil, service: ServiceSettingsService = .live) {
+    init(store: EbbStore, initialPage: PreferencesPage? = nil, service: ServiceSettingsService? = nil) {
         let page = initialPage ?? store.preferencesState.lastPage
         self.store = store; state = store.preferencesState; self.service = service
         _page = State(initialValue: page)

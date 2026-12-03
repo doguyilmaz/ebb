@@ -7,6 +7,7 @@ import Foundation
 @MainActor
 final class EbbStore: ObservableObject {
     weak var workspaceWindow: NSWindow?
+    lazy var serviceSettings = ServiceSettingsService.live
     @Published var connection: EbbConnection = .opening {
         didSet {
             capacityState.invalidate()

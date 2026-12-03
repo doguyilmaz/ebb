@@ -5,7 +5,7 @@ import ScreenCaptureKit
 @MainActor
 enum NativeNavigationProbe {
     enum Route {
-        case browse, browsePointer(root: String), duplicates, reviewPages, appsPages
+        case browse, browsePointer(root: String), duplicates(pointer: Bool), reviewPages, appsPages
     }
 
     @MainActor private struct Step {
@@ -25,12 +25,13 @@ enum NativeNavigationProbe {
         var hoverBranch: String?
         var usesBranchHeader = false
 
-        init(section: String, heading: String, additionalLabels: [String] = []) {
+        init(section: String, heading: String, additionalLabels: [String] = [], input: Input = .accessibility) {
             destination = section
             action = section
             requiredLabels = [heading] + additionalLabels
             checksSelection = true
             opensKeeperPreview = false
+            self.input = input
         }
 
         init(comparisonForward: Bool, expectsCachedPreview: Bool) {
@@ -79,14 +80,18 @@ enum NativeNavigationProbe {
             ]
         }
 
-        static func duplicateSteps(cycle: Int) -> [Self] {
+        static func duplicateSteps(cycle: Int, pointer: Bool = false) -> [Self] {
             let restoringPreviews = cycle > 0
+            let input: Input = pointer ? .buttonClick : .accessibility
             let duplicates = Self(section: "Duplicates", heading: "4 identical copies",
-                                  additionalLabels: restoringPreviews ? [keptPreview, comparedPreview] : [])
+                                  additionalLabels: restoringPreviews ? [keptPreview, comparedPreview] : (pointer ? ["Load preview"] : []),
+                                  input: input)
             let compare = Self(comparisonForward: cycle.isMultiple(of: 2), expectsCachedPreview: restoringPreviews)
-            let storage = Self(section: "Storage", heading: "What is taking up space")
+            let storage = Self(section: "Storage", heading: "What is taking up space", input: input)
             if restoringPreviews { return [duplicates, compare, storage] }
-            return [duplicates, .init(preview: "Read kept preview", opensKeeperPreview: true),
+            // Re-enter the same populated page once before opening either preview.
+            let unopened = pointer ? [duplicates, storage] : []
+            return unopened + [duplicates, .init(preview: "Read kept preview", opensKeeperPreview: true),
                     .init(preview: "Read comparison preview", opensKeeperPreview: false), compare,
                     .init(preview: "Read alternate preview", opensKeeperPreview: false), storage]
         }
@@ -117,6 +122,7 @@ enum NativeNavigationProbe {
 
     private enum Failure: Error {
         case permission, window, clock, press(String, AXError), missingButton(String), destination(String, String)
+        case fixtureWindow(String)
         case pointerTarget(String), pointerEvent(String)
         case movingBeforeInput, missingFrame(String)
         case coveredWindow(String, phase: String, owner: String?, layer: Int?, bounds: CGRect?)
@@ -135,7 +141,10 @@ enum NativeNavigationProbe {
                 try await Task.sleep(for: .milliseconds(400))
                 let deadline = ContinuousClock.now + .seconds(2)
                 while true {
-                    let labels = NativeLaunchProbe.windowLabels(accessibility, deadline: ProcessInfo.processInfo.systemUptime + 0.25)
+                    // Two open native preview canvases add accessibility descendants. Verify the
+                    // destination after the timed frame window with the same budget as the saved map.
+                    let labels = NativeLaunchProbe.windowLabels(accessibility, deadline: ProcessInfo.processInfo.systemUptime + 0.35,
+                                                               maxNodes: 512)
                     do {
                         try verify(step, labels: labels, in: accessibility)
                         break
@@ -158,13 +167,16 @@ enum NativeNavigationProbe {
         let accessibility = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(accessibility, 0.25)
         try await bringToFront(app, accessibility: accessibility, destination: "Storage")
-        if case .duplicates = route { try positionFixtureWindow(accessibility) }
         var initialPointer: CGPoint?
         var lastInjectedPointer: CGPoint?
-        if case .browsePointer = route {
+        switch route {
+        case .browsePointer, .duplicates(pointer: true):
             guard CGPreflightPostEventAccess() else { throw Failure.permission }
             try positionFixtureWindow(accessibility)
             initialPointer = CGEvent(source: nil)?.location
+        case .duplicates(pointer: false):
+            try positionFixtureWindow(accessibility)
+        default: break
         }
         defer {
             if let initialPointer, let lastInjectedPointer, let current = CGEvent(source: nil)?.location,
@@ -224,8 +236,8 @@ enum NativeNavigationProbe {
                         .init(section: "Apps", heading: "128 apps", additionalLabels: ["Harbor 000"]),
                         storage
                     ]
-                case .duplicates:
-                    steps = Step.duplicateSteps(cycle: cycle)
+                case .duplicates(let pointer):
+                    steps = Step.duplicateSteps(cycle: cycle, pointer: pointer)
                 }
                 for step in steps {
                     let destination = step.destination
@@ -312,7 +324,7 @@ enum NativeNavigationProbe {
             guard attribute(selected, kAXValueAttribute) as? String == "Selected"
             else { throw Failure.destination(step.destination, "sidebar selection") }
         }
-        if step.input == .buttonClick {
+        if step.input == .buttonClick && !step.checksSelection {
             let parent = try button(step.action, in: accessibility)
             guard attribute(parent, kAXEnabledAttribute) as? Bool == false
             else { throw Failure.destination(step.destination, "At the saved root") }
@@ -344,16 +356,16 @@ enum NativeNavigationProbe {
     }
 
     private static func positionFixtureWindow(_ accessibility: AXUIElement) throws {
-        guard let window = mainWindow(accessibility), let rect = geometry(window) else { throw Failure.window }
+        guard let window = mainWindow(accessibility), let rect = geometry(window) else { throw Failure.fixtureWindow("missing accessible window bounds") }
         let screen = CGDisplayBounds(CGMainDisplayID())
         // Keep the owned window left of the notification stack without
         // changing system settings or dismissing the owner's notifications.
-        guard screen.width >= rect.width, screen.height >= rect.height else { throw Failure.window }
+        guard screen.width >= rect.width, screen.height >= rect.height else { throw Failure.fixtureWindow("window \(rect) exceeds display \(screen)") }
         var point = CGPoint(x: screen.minX + min(24, (screen.width - rect.width) / 2),
                             y: screen.minY + min(64, (screen.height - rect.height) / 2))
-        guard let position = AXValueCreate(.cgPoint, &point),
-              AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, position) == .success
-        else { throw Failure.window }
+        guard let position = AXValueCreate(.cgPoint, &point) else { throw Failure.fixtureWindow("invalid position") }
+        let result = AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, position)
+        guard result == .success else { throw Failure.fixtureWindow("position returned \(result.rawValue)") }
     }
 
     private enum Input {

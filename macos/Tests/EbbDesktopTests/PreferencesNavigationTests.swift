@@ -21,7 +21,8 @@ final class PreferencesNavigationTests: XCTestCase {
             if reads == 1 { loaded.fulfill() } else { repeated.fulfill() }
             return ServiceReviewFixture.daemon("running")
         }, latest: base.latest, read: base.read, pid: base.pid, review: base.review, start: base.start, wait: base.wait, now: base.now)
-        let (host, window) = AppLibraryFixture.mount(PreferencesView(store: store, service: service).defaultAppStorage(preferences))
+        store.serviceSettings = service
+        let (host, window) = AppLibraryFixture.mount(PreferencesView(store: store).defaultAppStorage(preferences))
         defer { window.contentView = nil }
         let picker = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSSegmentedControl }.first { $0.segmentCount == 4 })
         let action = try XCTUnwrap(picker.action)

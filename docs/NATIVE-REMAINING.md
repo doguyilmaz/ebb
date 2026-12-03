@@ -832,6 +832,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 - [x] Build 864 reduces median Browse folder entry from 193.7 to 137.3 ms across 24 visits per build to a real scan of 1,750 generated projects with cleanup findings. Browse, Cleanup and Apps retain native row checkboxes with less construction work. [Packaged UI, helper CPU, memory and verification](qa/native-browse-navigation-864.md).
 
+- [x] Build 885 defers the Settings service during workspace navigation and reuses the sidebar artwork. A paired pointer trace measured Duplicates returns at 150 ms with unopened previews and 153 ms with restored previews. Page-entry latency remains open. [Foreground comparison](qa/native-duplicate-entry-885.md).
 - [x] Build 884 resolves visible Duplicates keepers and group positions as needed. The mounted 12,000-match comparison and signed 2,400-match review cover the last group, Compare handoff and exact retained file. [Native outline verification](qa/native-duplicate-outline-884.md).
 - [x] Build 863 shortens the return to a 5,000-file, name-sorted AppKit table from 48.1 to 21.2 ms and limits Duplicates and Apps status updates to materialized rows. Scrolling materialized at most eight rows. A first unprepared mount still took 61.8 ms. A later replay on the final signed executable measured 128.4 ms to return to the correct row from Storage, compared with 136.8 ms on 862. [File workloads, CPU, memory and limits](qa/native-list-navigation-863.md).
 

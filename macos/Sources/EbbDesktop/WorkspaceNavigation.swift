@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct WorkspaceNavigation: View {
+    private static let toolsMark = EbbBrandMark.image(size: 20, monochrome: false)
+    private static let workspaceMark = EbbBrandMark.image(size: 36, bands: true, monochrome: false)
     private enum Control: Hashable { case section(SidebarSection), more, back }
 
     @Binding var selection: SidebarSection
@@ -16,7 +18,7 @@ struct WorkspaceNavigation: View {
         VStack(spacing: 4) {
             if state.showsTools {
                 HStack(spacing: 6) {
-                    Image(nsImage: EbbBrandMark.image(size: 20, bands: false, monochrome: false)).frame(width: 20, height: 20)
+                    Image(nsImage: Self.toolsMark).frame(width: 20, height: 20)
                     Text("Tools").font(.system(size: 13, weight: .semibold))
                 }.frame(height: 30).padding(.top, 8).padding(.bottom, 2)
                 Button {
@@ -36,7 +38,7 @@ struct WorkspaceNavigation: View {
                     .padding(.bottom, 4)
             } else {
                 VStack(spacing: 4) {
-                    Image(nsImage: EbbBrandMark.image(size: 36, bands: true, monochrome: false)).frame(width: 36, height: 36)
+                    Image(nsImage: Self.workspaceMark).frame(width: 36, height: 36)
                     Text("ebb").font(.system(size: 15, weight: .semibold))
                 }.padding(.top, 10).padding(.bottom, 14).accessibilityElement(children: .ignore).accessibilityLabel("ebb")
             }

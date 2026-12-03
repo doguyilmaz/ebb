@@ -21,7 +21,7 @@ import zlib
 
 SCENARIOS = {"empty": 0, "small": 4, "wide": 2400}
 STATE = Path(".local/state/ebb")
-DUPLICATE_ROUTES = ("duplicates", "duplicates-resources")
+DUPLICATE_ROUTES = ("duplicates", "duplicates-pointer", "duplicates-resources")
 MILESTONES = ("windowMS", "openingAccessibilityMS", "helperRecordMS",
               "workspaceAccessibilityMS", "folderMapAccessibilityMS")
 
@@ -265,6 +265,8 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
         expected_navigation = ["Duplicates", "Read kept preview", "Read comparison preview",
                                "Compare copy", "Read alternate preview", "Storage"]
         expected_navigation += ["Duplicates", "Compare copy", "Storage"] * (navigation_cycles - 1)
+        if navigation_route == "duplicates-pointer":
+            expected_navigation = ["Duplicates", "Storage", *expected_navigation]
     elif navigation_route == "apps-pages":
         expected_navigation = ["Apps", "Updates", "Storage", "Return to Updates", "Left behind",
                                "Storage", "Return to Left behind", "Library", "Storage"] * navigation_cycles

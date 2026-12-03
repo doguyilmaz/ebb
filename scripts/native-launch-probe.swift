@@ -164,7 +164,8 @@ struct NativeLaunchProbe {
         let observeWindow = args.count == 9 && args[8] == "app-timing-window"
         let timingOnly = observeWindow || (args.count == 9 && args[8] == "app-timing-only")
         let recordAppTiming = timingOnly || (args.count == 9 && args[8] == "app-timing")
-        let duplicateNavigation = args.count == 9 && args[8] == "duplicates"
+        let duplicatePointer = args.count == 9 && args[8] == "duplicates-pointer"
+        let duplicateNavigation = duplicatePointer || (args.count == 9 && args[8] == "duplicates")
         let backgroundNavigation = args.count == 9 && args[8] == "duplicates-resources"
         let pointerNavigation = args.count == 9 && args[8] == "browse-pointer"
         let appsPages = args.count == 9 && args[8] == "apps-pages"
@@ -337,7 +338,7 @@ struct NativeLaunchProbe {
             } else if reviewPages {
                 route = .reviewPages
             } else {
-                route = duplicateNavigation ? .duplicates : .browse
+                route = duplicateNavigation ? .duplicates(pointer: duplicatePointer) : .browse
             }
             if sample.cpuTimebase == nil { sample.cpuTimebase = try CPUTimebase() }
             let beforeNavigation = try observeProcesses(process, helperPID: helperPID, launchAt: start, includeLifetimeCounts: true)

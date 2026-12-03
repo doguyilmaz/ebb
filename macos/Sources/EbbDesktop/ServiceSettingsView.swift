@@ -23,8 +23,9 @@ struct ServiceSettingsView: View {
     @State private var actionClient: EbbClient?
     @State private var webRequest: UUID?
     private let service: ServiceSettingsService
-    init(store: EbbStore, serviceOnly: Bool = false, showsDiskInventory: Bool = true, service: ServiceSettingsService = .live,
+    init(store: EbbStore, serviceOnly: Bool = false, showsDiskInventory: Bool = true, service: ServiceSettingsService? = nil,
          initialDaemon: DaemonState? = nil, initialChange: ServiceChange? = nil) {
+        let service = service ?? store.serviceSettings
         self.store = store; self.serviceOnly = serviceOnly; self.service = service
         self.showsDiskInventory = showsDiskInventory
         _daemon = State(initialValue: initialDaemon); _serviceChange = State(initialValue: initialChange)
