@@ -9,6 +9,12 @@ struct DuplicateResultProjection: Sendable {
     var locationCheckGroupIDs: Set<String> = []
     var positionsByGroup: [String: Int]?
 
+    func group(withID id: String?) -> DuplicateGroup? {
+        guard let id else { return nil }
+        if let positionsByGroup { return positionsByGroup[id].map { groups[$0] } }
+        return groups.first { $0.id == id }
+    }
+
     static let empty = Self(groups: [], filterHits: [:], extraBytes: 0, extraCopyCount: 0)
 }
 

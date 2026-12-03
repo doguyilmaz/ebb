@@ -253,8 +253,9 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             let row = table.row(forItem: root)
             guard row >= 0 else { continue }
             if root.rowIdentity == id { return row }
-            if table.isItemExpanded(root), let file = root.children.first(where: { $0.rowIdentity == id }) {
-                let fileRow = table.row(forItem: file)
+            if table.isItemExpanded(root), case let .copy(_, path) = id, case let .group(group) = root.content,
+               let offset = choices.copyOffset(of: path, in: group) {
+                let fileRow = table.row(forItem: root.children[offset])
                 if fileRow >= 0 { return fileRow }
             }
             if parentRow == nil { parentRow = row }

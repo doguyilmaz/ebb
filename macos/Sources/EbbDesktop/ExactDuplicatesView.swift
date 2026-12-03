@@ -31,6 +31,7 @@ struct ExactDuplicatesView: View {
         let presentation = projection.display(request, keeping: choices.kept)
         let current = presentation.projection
         let visible = current.groups
+        let selectedGroup = comparison ? nil : current.group(withID: choices.selectedGroupID)
         let draft = choices.reviewDraft
         let resultRevision = draft.revision
         let scope = DuplicateReviewScope(current, skipping: draft.skippedGroups, keeping: draft.keepers, leaving: draft.leftCopies)
@@ -56,7 +57,7 @@ struct ExactDuplicatesView: View {
                                 let ready = ownsProjection(presentation.reviewRequest) ? visible : []
                                 choices.handoffToGroups(ready, filterHits: current.filterHits, revision: resultRevision)
                             } else if !comparison && value, ownsProjection(presentation.reviewRequest),
-                                      let group = visible.first(where: { $0.id == choices.selectedGroupID }) {
+                                      let group = current.group(withID: choices.selectedGroupID) {
                                 choices.requestComparisonReveal(in: group, revision: resultRevision, filterHit: current.filterHits[group.id])
                             }
                             comparison = value
@@ -169,12 +170,12 @@ struct ExactDuplicatesView: View {
                         else { Spacer(minLength: 0) }
                         Button("Compare selected match") {
                             if openComparison(presentation.reviewRequest),
-                               let group = visible.first(where: { $0.id == choices.selectedGroupID }) {
+                               let group = current.group(withID: choices.selectedGroupID) {
                                 choices.requestComparisonReveal(in: group, revision: resultRevision, filterHit: current.filterHits[group.id])
                             }
                         }
                             .buttonStyle(EbbButtonStyle(tone: .secondary))
-                            .disabled(presentation.updating || !visible.contains { $0.id == choices.selectedGroupID })
+                            .disabled(presentation.updating || selectedGroup == nil)
                             .help("Open the selected group and its copies in Compare. Press Return from a group or copy row.")
                     }.padding(18)
                     WorkspaceDivider()
@@ -212,7 +213,7 @@ struct ExactDuplicatesView: View {
                         .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(note)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 if !comparison, !visible.isEmpty {
-                    DuplicateReviewToggle(choices: choices, group: visible.first { $0.id == choices.selectedGroupID },
+                    DuplicateReviewToggle(choices: choices, group: selectedGroup,
                         enabled: canChangeReviewScope)
                 }
                 if review.offersReconnect { Button("Reconnect") { Task { await store.reconnect() } }.disabled(store.working) }

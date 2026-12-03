@@ -1103,6 +1103,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 5. Duplicate discovery and comparison — partial
 
+Build 927 indexes keeper and exclusion changes within a wide exact match, checks the recorded spelling before accepting a copy choice, and reuses the displayed match positions in Groups. [Mounted native list, CPU and correctness checks](qa/native-wide-duplicate-decisions-927.md).
+
 - [x] Build 920 lets the user find an extra copy by name or location inside a match and open its comparison without changing the keeper or Trash draft. [Packaged interaction, search measurement and captures](qa/native-duplicate-copy-finder-920.md).
 
 - [x] Build 903 rechecks both sides of a duplicate pair at approval and returns changed reviews to the search. [File edit regressions and folder review measurements](qa/native-duplicate-approval-903.md).

@@ -202,9 +202,9 @@ final class DuplicateChoices: ObservableObject {
     }
 
     func includeCopy(_ included: Bool, path: String, in group: DuplicateGroup, revision: Int) {
-        guard resultRevision == revision, !needsLocationCheck(for: group), !skippedGroups.contains(group.id),
-              group.copyToKeep(preferred: kept[group.id])?.path != path,
-              group.copies.contains(where: { $0.path == path }) else { return }
+        guard resultRevision == revision, !needsLocationCheck(for: group), !skippedGroups.contains(group.id) else { return }
+        let index = comparisonIndex(for: group)
+        guard let offset = index.recordedOffset(of: path), offset != index.keeperOffset(preferred: kept[group.id]) else { return }
         var leaving = leftCopies[group.id] ?? []
         if included {
             guard leaving.remove(path) != nil else { return }
@@ -218,8 +218,10 @@ final class DuplicateChoices: ObservableObject {
     func reference(for root: String?) -> String? { FilePathKey.matches(root, referenceRoot) ? referencePath : nil }
     func clearReference() { referencePath = nil; referenceRoot = nil }
     func keep(_ path: String, in group: DuplicateGroup, filterHit: DuplicateFilterHit? = nil) {
-        guard !needsLocationCheck(for: group), !previewChangedMatches.contains(group.id), group.copies.contains(where: { $0.path == path }) else { return }
-        let previousKeeper = group.copyToKeep(preferred: kept[group.id])?.path
+        guard !needsLocationCheck(for: group), !previewChangedMatches.contains(group.id) else { return }
+        let index = comparisonIndex(for: group)
+        guard index.recordedOffset(of: path) != nil else { return }
+        let previousKeeper = index.keeperOffset(preferred: kept[group.id]).map { group.copies[$0].path }
         if comparison(in: group, filterHit: filterHit)?.path == path {
             compared[group.id] = previousKeeper
         }
@@ -230,7 +232,7 @@ final class DuplicateChoices: ObservableObject {
     func compare(_ path: String, in group: DuplicateGroup) {
         guard compared[group.id] != path else { return }
         let index = comparisonIndex(for: group)
-        guard let offset = index.offset(of: path), offset != index.keeperOffset(preferred: kept[group.id]) else { return }
+        guard let offset = index.recordedOffset(of: path), offset != index.keeperOffset(preferred: kept[group.id]) else { return }
         compared[group.id] = path
     }
 
@@ -267,7 +269,7 @@ final class DuplicateChoices: ObservableObject {
     func chooseComparison(_ path: String, in group: DuplicateGroup, revision: Int) {
         guard revision == resultRevision, !needsLocationCheck(for: group) else { return }
         let index = comparisonIndex(for: group)
-        guard let offset = index.offset(of: path), FilePathKey.matches(group.copies[offset].path, path),
+        guard let offset = index.recordedOffset(of: path),
               offset != index.keeperOffset(preferred: kept[group.id]) else { return }
         comparisonReveal = (group.id, path)
         focus(group, copy: path)

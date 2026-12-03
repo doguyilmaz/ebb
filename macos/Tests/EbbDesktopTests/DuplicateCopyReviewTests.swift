@@ -5,6 +5,57 @@ import XCTest
 
 @MainActor
 final class DuplicateCopyReviewTests: XCTestCase {
+    func testDraftActionsRequireTheRecordedPathSpellingForSmallAndIndexedMatches() {
+        let recorded = "/scan/Café.mov"
+        let otherSpelling = "/scan/Cafe\u{301}.mov"
+        for count in [2, 96] {
+            let copies = (1..<count).map { DuplicateCopy(path: "/scan/Copy-\($0).mov", bytes: 1) }
+            let group = DuplicateGroup(size: 10, copies: copies + [.init(path: recorded, bytes: 1)])
+            let choices = DuplicateChoices()
+            choices.compare(otherSpelling, in: group)
+            XCTAssertTrue(choices.compared.isEmpty)
+            choices.includeCopy(false, path: otherSpelling, in: group, revision: choices.resultRevision)
+            XCTAssertTrue(choices.leftCopies.isEmpty)
+            choices.keep(otherSpelling, in: group)
+            XCTAssertTrue(choices.kept.isEmpty)
+            choices.includeCopy(false, path: recorded, in: group, revision: choices.resultRevision)
+            XCTAssertEqual(choices.leftCopies[group.id], [recorded])
+            choices.keep(recorded, in: group)
+            XCTAssertTrue(FilePathKey.matches(choices.kept[group.id], recorded))
+            let request = DuplicateResult(root: "/scan", time: "fixture", groups: [group])
+                .removalSelection(keeping: choices.kept, leaving: choices.leftCopies)
+            XCTAssertTrue(FilePathKey.matches(request.copyGroups?.first?.keepPath ?? request.keepPaths.first, recorded))
+        }
+    }
+
+    func testWideMatchDecisionBenchmark() throws {
+        guard ProcessInfo.processInfo.environment["EBB_DUPLICATE_DECISION_BENCH"] == "1" else {
+            throw XCTSkip("Enable the wide-match decision benchmark explicitly.")
+        }
+        let copies = (0..<16_384).map { DuplicateCopy(path: "/scan/Project-\($0)/Preview.mov", bytes: UInt64($0 + 1)) }
+        let group = DuplicateGroup(size: 20_000, copies: copies)
+        let choices = DuplicateChoices()
+        let expectedTotal = copies.reduce(UInt64.zero) { $0 + $1.bytes }
+        _ = choices.comparisonSavings(in: group)
+        let left = copies[copies.count - 3]
+        let start = ProcessInfo.processInfo.systemUptime
+        let cpu = clock_gettime_nsec_np(CLOCK_PROCESS_CPUTIME_ID)
+        var checksum: UInt64 = 0
+        for iteration in 0..<96 {
+            let keeper = copies[copies.count - 1 - iteration % 2]
+            choices.keep(keeper.path, in: group)
+            choices.includeCopy(false, path: left.path, in: group, revision: choices.resultRevision)
+            let withoutLeft = choices.comparisonSavings(in: group)
+            choices.includeCopy(true, path: left.path, in: group, revision: choices.resultRevision)
+            let withLeft = choices.comparisonSavings(in: group)
+            XCTAssertEqual(withoutLeft, expectedTotal - keeper.bytes - left.bytes)
+            XCTAssertEqual(withLeft, expectedTotal - keeper.bytes)
+            checksum += withLeft + withoutLeft
+        }
+        let cpuMS = Double(clock_gettime_nsec_np(CLOCK_PROCESS_CPUTIME_ID) - cpu) / 1_000_000
+        print("DUPLICATE_DECISIONS copies=\(copies.count) cycles=96 wallMS=\((ProcessInfo.processInfo.systemUptime-start)*1000) cpuMS=\(cpuMS) checksum=\(checksum)")
+    }
+
     func testEditingOneMatchInALargeResultKeepsExactTotalsAndMembership() throws {
         let count = 16_000
         let matches = (0..<count).map { index in
