@@ -81,10 +81,17 @@ struct BrewView: View {
                         EmptyState(title: emptyListTitle,
                                    message: emptyListMessage,
                                    symbol: "shippingbox", background: .clear) {
-                            if state.query.isEmpty && state.filter == .updates && state.updateScope != .all,
+                            if searching {
+                                HStack(spacing: 10) {
+                                    if state.filter != .all && state.inventory?.packages.isEmpty == false {
+                                        Button("Search all installed") { state.filter = .all }
+                                    }
+                                    Button("Clear search") { state.query = "" }
+                                }
+                            } else if state.filter == .updates && state.updateScope != .all,
                                (state.updateCounts?.reported ?? 0) > 0 {
                                 Button("Show reported updates") { state.showUpdates(.all) }
-                            } else if !state.selectedOutsideResults && (state.filter != .all || !state.query.isEmpty) {
+                            } else if !state.selectedOutsideResults && state.filter != .all && state.inventory?.packages.isEmpty == false {
                                 Button("Show all installed") { state.revealSelection() }
                             }
                         }
@@ -109,8 +116,12 @@ struct BrewView: View {
         }
     }
 
+    private var searching: Bool { !state.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
     private var emptyListTitle: String {
-        guard state.filter == .updates, state.query.isEmpty else { return "No matching packages" }
+        if searching && state.filter == .updates { return "No matching updates" }
+        if state.inventory?.packages.isEmpty == true { return "No installed packages reported" }
+        guard state.filter == .updates, !searching else { return "No matching packages" }
         switch state.updateScope {
         case .all: return "No updates reported"
         case .reviewable: return "No reviewable updates"
@@ -119,7 +130,8 @@ struct BrewView: View {
     }
 
     private var emptyListMessage: String {
-        if !state.query.isEmpty { return "Try another name, version or package type." }
+        if searching { return "Try another package name or version." }
+        if state.inventory?.packages.isEmpty == true { return "Homebrew reported no packages for this installation." }
         if state.filter == .updates && state.updateScope != .all && (state.updateCounts?.reported ?? 0) > 0 {
             return "Other updates are available under Reported."
         }

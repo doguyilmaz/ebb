@@ -7,6 +7,22 @@ import Testing
 
 @MainActor
 struct BrewLayoutTests {
+    @Test func packageSearchCanExpandToTheFullInventoryWithItsQueryIntact() async throws {
+        let inventory = try BrewFixture.inventory(count: 18)
+        let state = BrewFixture.state(inventory)
+        let store = BrewFixture.store(state)
+        await state.read()
+        state.query = "tool-0004"
+        let (host, window) = AppLibraryFixture.mount(BrewView(store: store).environment(\.colorScheme, .dark),
+            size: CGSize(width: 900, height: 600), appearance: NSAppearance(named: .darkAqua))
+        defer { window.contentView = nil }
+        let labels = ["No matching updates", "Search all installed", "Clear search"]
+        let rendered = try RenderedViewText.frames(in: host, labels: labels, retryMissing: true)
+        for label in labels { #expect(rendered[label] != nil, "Missing \(label)") }
+        state.filter = .all
+        #expect(state.query == "tool-0004" && state.selected?.name == "tool-0004")
+    }
+
     @Test func workspaceKeepsItsNativeListFrameAcrossReadWorkAndFailure() async throws {
         for width in [900.0, 1112.0] {
             for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {

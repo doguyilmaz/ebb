@@ -195,6 +195,63 @@ struct AppUpdatesLayoutTests {
         }
     }
 
+    @Test func returningToAnEarlierAppShowsItsOwnResultAfterAnotherUpdate() async throws {
+        let executable = BrewInstallation.appleSilicon.executable
+        var inventory = try AppUpdateFixture.inventory(count: 12, executable: executable)
+        var updated: Set<Int> = []
+        let catalog = BrewState(read: { inventory }, prepare: { BrewReview(executable: executable, package: $0) }, perform: { review in
+            let target = try #require(review.package)
+            if target.token == "studio-3" { updated.insert(3) }
+            inventory = try AppUpdateFixture.inventory(count: 12, updated: updated, executable: executable)
+            return inventory
+        })
+        let store = BrewFixture.store(catalog)
+        await catalog.read()
+        for token in ["studio-3", "studio-6"] {
+            let app = try #require(store.appUpdates.listing.first { $0.token == token })
+            await catalog.prepare(app)
+            await catalog.perform(try #require(catalog.review))
+        }
+        await catalog.read()
+        let first = try #require(store.appUpdates.installedPackage("cask:studio-3"))
+        #expect(catalog.lastAppPackageChange?.package.token == "studio-6" && catalog.lastAppPackageChange?.heading == "Version unchanged")
+        #expect(catalog.recentChange(for: first.id)?.heading == "Updated")
+        store.showAppsPage(.library)
+        store.showAppsPage(.updates)
+        store.appUpdates.show(first.id)
+        let (host, window) = AppLibraryFixture.mount(AppUpdatesView(store: store).environment(\.colorScheme, .light),
+            size: CGSize(width: 900, height: 600), appearance: NSAppearance(named: .aqua))
+        defer { window.contentView = nil }
+        let labels = [first.name, "Last result", "Updated", "Latest app change", "Studio 0006"]
+        let painted = try RenderedViewText.frames(in: host, labels: labels, retryMissing: true)
+        for label in labels { #expect(painted[label] != nil, "Missing \(label)") }
+        try render(host, name: "app-updates-return-to-earlier-app")
+    }
+
+    @Test func unmatchedAppSearchOffersRecoveryWithinItsCurrentScope() async throws {
+        let catalog = AppUpdateFixture.catalog(try AppUpdateFixture.inventory(count: 12))
+        let store = BrewFixture.store(catalog)
+        store.showAppsPage(.updates)
+        await catalog.read()
+        let state = store.appUpdates
+        state.query = "studio-4" // Installed, but already current.
+        let (host, window) = AppLibraryFixture.mount(AppUpdatesView(store: store).environment(\.colorScheme, .light),
+            size: CGSize(width: 900, height: 600), appearance: NSAppearance(named: .aqua))
+        defer { window.contentView = nil }
+        let labels = ["No matching updates", "Search all managed apps", "Clear search"]
+        let filtered = try RenderedViewText.frames(in: host, labels: labels, retryMissing: true)
+        for label in labels { #expect(filtered[label] != nil, "Missing \(label)") }
+        try render(host, name: "app-updates-search-outside-scope")
+        state.filter = .managed
+        #expect(state.query == "studio-4" && state.selected?.token == "studio-4")
+        state.query = "no-such-package"
+        host.layoutSubtreeIfNeeded()
+        let managed = try RenderedViewText.frames(in: host, labels: ["Clear search", "No matching managed apps"])
+        #expect(managed.count == 2)
+        state.query = ""
+        #expect(state.filter == .managed && state.listing.count == 12)
+    }
+
     @Test func verifiedAppStaysReadableWhenItLeavesTheFilteredNativeList() async throws {
         for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
             let executable = BrewInstallation.appleSilicon.executable
@@ -235,7 +292,7 @@ struct AppUpdatesLayoutTests {
             await catalog.read()
             store.appUpdates.query = "studio-6"
             host.layoutSubtreeIfNeeded()
-            let footerLabels = ["Last app result", "Other packages", "Open App Store"]
+            let footerLabels = ["Latest app change", target.name, "Other packages", "Open App Store"]
             let footer = try RenderedViewText.frames(in: host, labels: footerLabels)
             for label in footerLabels { #expect(footer[label] != nil) }
             let currentCell = try #require(table.view(atColumn: 0, row: 0, makeIfNecessary: false) as? BrewPackageCell)

@@ -57,6 +57,7 @@ struct AppUpdatesView: View {
                     let executable = catalog.inventory?.executable
                     BrewPackageInspector(package: selected, enabled: allowed, needsRead: catalog.inventoryNeedsRefresh,
                                          inventoryShowsEarlierRead: catalog.inventoryShowsEarlierRead, activity: catalog.packageActivity,
+                                         recentChange: catalog.recentChange(for: selected.id),
                                          reveal: store.reveal, manage: { operation in
                         Task {
                             guard canChange(selected, from: executable) else { return }
@@ -72,8 +73,15 @@ struct AppUpdatesView: View {
                     }
                 } else {
                     EmptyState(title: emptyTitle, message: emptyMessage, symbol: "arrow.down.app") {
-                        if state.hasInventory && state.filter == .updates {
-                            if state.updateScope != .all && state.reportedCount > 0 && state.query.isEmpty {
+                        if state.hasInventory && searching {
+                            HStack(spacing: 12) {
+                                if state.filter == .updates && !state.packages.isEmpty {
+                                    Button("Search all managed apps") { state.filter = .managed }
+                                }
+                                Button("Clear search") { state.query = "" }
+                            }
+                        } else if state.hasInventory && state.filter == .updates && !state.packages.isEmpty {
+                            if state.updateScope != .all && state.reportedCount > 0 {
                                 Button("Show reported updates") { state.showUpdates(.all) }
                             } else {
                                 Button("Show managed apps") { state.filter = .managed }
@@ -84,19 +92,21 @@ struct AppUpdatesView: View {
             }
             Divider()
             HStack(spacing: 12) {
-                Text("For other apps, use their updater or the App Store.")
-                    .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                if let change = catalog.lastAppPackageChange {
+                if let change = catalog.lastAppPackageChange, change.package.id != state.selected?.id {
                     let installed = state.installedPackage(change.package.id) != nil
-                    BrewLastPackageChangeButton(change: change, title: "Last app result…",
+                    BrewLastPackageChangeButton(change: change, title: "Latest app change · " + change.package.name,
                                                 actionTitle: installed ? "View app" : "View in Homebrew") {
                         store.showAppPackageChange(change)
                         if state.visiblePackages.index(of: change.package.id) != nil { listRevealRequest = UUID() }
-                    }.font(EbbTheme.caption).fixedSize().id(change.id)
+                    }.font(EbbTheme.caption).id(change.id)
+                } else {
+                    Text("For other apps, use their updater or the App Store.")
+                        .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
                 }
+                Spacer(minLength: 0)
                 Button("Other packages…") { store.section = .homebrew }.buttonStyle(.borderless).font(.system(size: 12)).fixedSize()
                 Button("Open App Store") { store.openAppStore() }.font(.system(size: 13)).fixedSize()
+                    .help("For other apps, use their updater or the App Store.")
             }.padding(.horizontal, 24).frame(height: 54)
         }.background(EbbTheme.paper)
     }
@@ -180,9 +190,12 @@ struct AppUpdatesView: View {
         return catalog.statusTitle
     }
 
+    private var searching: Bool { !state.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
     private var emptyTitle: String {
         if !state.hasInventory { return "App updates, without a disk scan" }
-        if state.listing.isEmpty && !state.query.isEmpty { return "No matching managed apps" }
+        if searching { return state.filter == .updates ? "No matching updates" : "No matching managed apps" }
+        if state.packages.isEmpty { return "No managed apps reported" }
         if state.filter == .managed { return "No managed apps reported" }
         switch state.updateScope {
         case .all: return "No app updates reported"
@@ -192,7 +205,8 @@ struct AppUpdatesView: View {
     }
     private var emptyMessage: String {
         if !state.hasInventory { return "Read Homebrew’s installed versions or review a check for new update information. Homebrew may fetch missing metadata." }
-        if !state.query.isEmpty { return "Try another app name, version or location." }
+        if searching { return "Try another app name, version or location." }
+        if state.packages.isEmpty { return "This Homebrew installation didn’t report any installed apps." }
         if state.updateScope != .all && state.reportedCount > 0 { return "Other updates are available under Reported." }
         return "This view uses Homebrew’s available information. Apps that update themselves may already be current; other update sources aren’t checked here."
     }

@@ -7,7 +7,7 @@ import XCTest
 @MainActor
 final class BrewPackageNavigationTests: XCTestCase {
     func testSelectingDistantPackagesInBothBrowsers() async throws {
-        let inventory = try AppUpdateFixture.inventory(count: 160)
+        let inventory = try AppUpdateFixture.inventory(count: 2_000)
         let catalog = AppUpdateFixture.catalog(inventory)
         let apps = AppUpdatesState(catalog: catalog)
         await catalog.read()
@@ -45,13 +45,25 @@ final class BrewPackageNavigationTests: XCTestCase {
         let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first)
         let coordinator = try XCTUnwrap(table.delegate as? BrewPackageListCoordinator)
         let last = state.listing.count - 1
+        XCTAssertEqual(table.numberOfRows, state.listing.count)
+        var peakRows = 0
         for row in [last, 0, last - 1, 1, last - 2, 2, last - 3, 3] {
             let package = state.listing[row]
             state.selectedID = package.id
             coordinator.update()
+            coordinator.revealSelection(request: UUID())
+            host.layoutSubtreeIfNeeded()
+            XCTAssertTrue(table.visibleRect.intersects(table.rect(ofRow: row)))
+            var realizedRows = 0
+            table.enumerateAvailableRowViews { _, _ in realizedRows += 1 }
+            XCTAssertGreaterThan(realizedRows, 0)
+            let viewportRows = table.rows(in: table.visibleRect).length
+            XCTAssertLessThanOrEqual(realizedRows, viewportRows + 8)
+            peakRows = max(peakRows, realizedRows)
             let selection = state.selected
             XCTAssertEqual(selection, package)
             XCTAssertEqual(table.selectedRow, row)
         }
+        print("Brew navigation: \(table.numberOfRows) records, peak \(peakRows) realized rows")
     }
 }
