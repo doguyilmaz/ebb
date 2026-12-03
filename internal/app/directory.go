@@ -58,11 +58,14 @@ func (a *App) directory(ctx context.Context, r *ScanResult, id tree.ID, query st
 			heap.Fix(&kept, 0)
 		}
 	}
-	canRank := func(alloc uint64, liveName string) bool {
+	canRank := func(alloc uint64, onlineOnly bool, liveName string) bool {
 		if kept.Len() < limit {
 			return true
 		}
 		last := kept[0]
+		if onlineOnly != last.OnlineOnly {
+			return !onlineOnly
+		}
 		if alloc != last.Alloc {
 			return alloc > last.Alloc
 		}
@@ -82,44 +85,34 @@ func (a *App) directory(ctx context.Context, r *ScanResult, id tree.ID, query st
 	if id == r.Tree.Root() {
 		recordedPrefix = strings.TrimSuffix(real, "/") + "/"
 	}
-	// Each live entry is a direct child of this directory. Index the saved
-	// names once instead of walking the tree for each live name.
-	stored := make(map[string]tree.ID, len(children))
+	// Index the saved rows once. A cloud provider can evict a file after the
+	// scan, so rank these rows only after reading current directory metadata.
+	type savedEntry struct {
+		alloc      uint64
+		node       tree.ID
+		onlineOnly bool
+	}
+	stored := make(map[string]savedEntry, len(children))
 	for _, child := range children {
 		if err := ctx.Err(); err != nil {
 			return out, err
 		}
 		n := r.Tree.Node(child)
-		stored[n.Name] = child
-		if matches(n.Name) && canRank(n.Alloc, "") {
-			add(api.Item{Path: a.Links.Display(recordedPrefix + n.Name), Name: n.Name, Alloc: n.Alloc})
-		}
+		stored[n.Name] = savedEntry{node: child, alloc: n.Alloc}
 	}
 	rel, err := filepath.Rel(r.Tree.RootPath(), real)
 	if err != nil {
 		return out, err
 	}
-	// Only the retained recorded candidates can appear in the response. Build
-	// this bounded lookup on demand when the folder contains placeholders.
-	var recordedOnlineOnly map[string]bool
 	err = visit(ctx, rel, func(e walk.DirectoryEntry) error {
 		if e.Err != nil {
 			out.Unreadable++
 			return nil
 		}
-		if _, seen := stored[e.Name]; seen {
+		if recorded, seen := stored[e.Name]; seen {
 			if e.OnlineOnly {
-				if recordedOnlineOnly == nil {
-					recordedOnlineOnly = make(map[string]bool, kept.Len())
-					for _, candidate := range kept {
-						if _, saved := stored[candidate.Name]; saved {
-							recordedOnlineOnly[candidate.Name] = false
-						}
-					}
-				}
-				if _, retained := recordedOnlineOnly[e.Name]; retained {
-					recordedOnlineOnly[e.Name] = true
-				}
+				recorded.onlineOnly = true
+				stored[e.Name] = recorded
 			}
 			return nil
 		}
@@ -131,13 +124,21 @@ func (a *App) directory(ctx context.Context, r *ScanResult, id tree.ID, query st
 		if e.OnlineOnly {
 			alloc = 0
 		}
-		if matches(e.Name) && canRank(alloc, e.Name) {
+		if matches(e.Name) && canRank(alloc, e.OnlineOnly, e.Name) {
 			add(liveDirectoryItem(filepath.Join(out.Path, e.Name), e))
 		}
 		return nil
 	})
 	if err != nil {
 		return out, err
+	}
+	for name, recorded := range stored {
+		if err := ctx.Err(); err != nil {
+			return out, err
+		}
+		if matches(name) && canRank(recorded.alloc, recorded.onlineOnly, "") {
+			add(api.Item{Path: a.Links.Display(recordedPrefix + name), Name: name, Alloc: recorded.alloc, OnlineOnly: recorded.onlineOnly})
+		}
 	}
 	if len(kept) == 0 {
 		return out, ctx.Err()
@@ -152,18 +153,18 @@ func (a *App) directory(ctx context.Context, r *ScanResult, id tree.ID, query st
 		if err := ctx.Err(); err != nil {
 			return api.DirectoryResponse{}, err
 		}
-		node, saved := stored[item.Name]
+		entry, saved := stored[item.Name]
 		if !saved {
 			out.Items[index] = protection.item(item, r.Tree, id)
 			continue
 		}
-		item = r.itemAtPath(node, item.Path, notes)
-		if recordedOnlineOnly[item.Name] {
+		item = r.itemAtPath(entry.node, item.Path, notes)
+		if entry.onlineOnly {
 			item.OnlineOnly = true
 			item.Bytes = 0
 		}
 		out.Items[index] = out.Items[recorded]
-		out.Items[recorded] = protection.item(item, r.Tree, node)
+		out.Items[recorded] = protection.item(item, r.Tree, entry.node)
 		recorded++
 	}
 	if err := attachItemFindings(ctx, out.Items[:recorded], a.findings(r)); err != nil {
@@ -191,6 +192,9 @@ func (r *ScanResult) visitDirectory(ctx context.Context, relative string, visit 
 }
 
 func directoryBefore(a, b api.Item) bool {
+	if a.OnlineOnly != b.OnlineOnly {
+		return !a.OnlineOnly
+	}
 	if a.Alloc != b.Alloc {
 		return a.Alloc > b.Alloc
 	}

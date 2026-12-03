@@ -69,7 +69,7 @@ def verify_review(base, token, scan, finding, file, generated, original, generat
     print("ok    exact file details, mixed Trash and permanent review, and byte-for-byte preservation after discard")
 
 
-def run(engine, check_duplicates=False, check_review=False):
+def run(engine, check_duplicates=False, check_review=False, check_volumes=False):
     scratch = Path(tempfile.mkdtemp(prefix="ebb-bound-scan-smoke-")).resolve()
     home = scratch / "home"
     folder = home / "Documents"
@@ -78,6 +78,7 @@ def run(engine, check_duplicates=False, check_review=False):
     (folder / "keep.bin").write_bytes(original)
     if check_duplicates:
         (folder / "second.bin").write_bytes(original)
+    volume_mount = home / "QA mounted disk"
     alias = scratch / "home-alias"
     alias.symlink_to(home, target_is_directory=True)
     rule_dir = home / ".config/ebb/rules"
@@ -217,6 +218,12 @@ min_target = "1MiB"
             check(recovered["last"]["id"] != previous["id"] and recovered["last"]["rootIdentity"] == selection["identity"], "newly chosen folder was not published")
             check((moved / "keep.bin").read_bytes() == original and (folder / "replacement.bin").read_bytes() == replacement, "recovery changed fixture contents")
             print("ok    explicit fresh selection recovered and cleared the earlier error")
+            if check_volumes:
+                from qa.native_volume_reconnect import check_reconnect
+                check_reconnect(scratch, volume_mount,
+                                lambda method, route, body: request(base, token, method, route, body),
+                                lambda: settled(base, token))
+                print("ok    APFS eject, replacement at the same path, stale approval and read-only review")
     finally:
         if process is not None and process.poll() is None:
             process.terminate()
@@ -224,7 +231,9 @@ min_target = "1MiB"
                 process.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 pass
-        if process is None or process.poll() is not None:
+        if check_volumes and os.path.ismount(volume_mount):
+            print("Still mounted; retaining the fixture at " + str(scratch))
+        elif process is None or process.poll() is not None:
             shutil.rmtree(scratch)
         else:
             print("Owned helper is still draining; fixture retained at " + str(scratch))
@@ -235,7 +244,8 @@ if __name__ == "__main__":
     parser.add_argument("engine", type=Path)
     parser.add_argument("--check-duplicates", action="store_true")
     parser.add_argument("--check-review", action="store_true")
+    parser.add_argument("--check-volumes", action="store_true", help="mount and eject two temporary APFS disk images")
     args = parser.parse_args()
     engine = args.engine.resolve(strict=True)
     check(engine.is_file() and os.access(engine, os.X_OK), "engine must be executable")
-    run(engine, check_duplicates=args.check_duplicates, check_review=args.check_review)
+    run(engine, check_duplicates=args.check_duplicates, check_review=args.check_review, check_volumes=args.check_volumes)

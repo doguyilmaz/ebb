@@ -1189,6 +1189,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 6. Cloud and external storage — open
 
+Build 925 verifies bounded Browse results after folder eviction, disk ejection and a read-only replacement at the same mount path. [Reproduction, packaged checks and allocation measurements](qa/native-online-only-browse-925.md).
+
 - [x] Build 859 surfaces live online-only metadata for both recorded and newly found entries in Browse List. The row opens location details without requesting file contents and skips live actions. Ordinary reviews and the execution leaf check recheck availability. Mounted keyboard tests preserve the row, draft and workspace geometry. [Verification, runner timing and provider limits](qa/native-browse-online-only-859.md).
 
 - [x] Build 853 gives an unavailable saved root its own inspector in the location chooser. It can verify the original without scanning or start an explicit rescan of a recognized remount. Listed and custom choices also require a readable directory response before scan admission. The signed local CloudStorage and APFS-image replays preserve the payloads and earlier scan until the explicit rescan. [Verification and provider limits](qa/native-picker-saved-recovery-853.md).

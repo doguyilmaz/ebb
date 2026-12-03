@@ -82,6 +82,9 @@ func TestDirectoryKeepsOnlineOnlyEvidenceAcrossSavedAndLiveRows(t *testing.T) {
 			result.Total != 4 || result.Changed != 1 || result.Unreadable != 1 {
 			t.Fatalf("online-only listing with limit %d: %+v, %v", limit, result, err)
 		}
+		if result.Items[0].Name != "Local" {
+			t.Fatalf("limit %d: recorded sizes of online-only items displaced the local file: %+v", limit, result.Items)
+		}
 		for _, item := range result.Items {
 			switch item.Name {
 			case "Recorded":
@@ -105,6 +108,48 @@ func TestDirectoryKeepsOnlineOnlyEvidenceAcrossSavedAndLiveRows(t *testing.T) {
 	result, err := a.directory(ctx, saved, saved.Tree.Root(), "online folder", 1, visit)
 	if err != nil || len(result.Items) != 1 || result.Items[0].Name != "Online folder" || !result.Items[0].OnlineOnly {
 		t.Fatalf("filtered listing dropped the placeholder: %+v, %v", result, err)
+	}
+}
+
+func TestDirectoryLimitRetainsLocalRowsEvenWhenTheirAllocationIsZero(t *testing.T) {
+	a, root := testApp(t)
+	t.Cleanup(func() { <-a.BeginShutdown() })
+	ctx := context.Background()
+	root = filepath.Join(root, "Availability fixture")
+	write(t, filepath.Join(root, "A saved", "large"), 2<<20)
+	write(t, filepath.Join(root, "Z local folder", "small"), 1)
+	scan, err := a.Scan(ctx, ScanOptions{Root: root, Full: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := []walk.DirectoryEntry{
+		{Name: "A saved", Kind: tree.KindDir, OnlineOnly: true},
+		{Name: "B new placeholder", Kind: tree.KindFile, OnlineOnly: true},
+		{Name: "Y empty local", Kind: tree.KindFile},
+		{Name: "Z local folder", Kind: tree.KindDir},
+	}
+	for range 2 {
+		visit := func(_ context.Context, _ string, receive func(walk.DirectoryEntry) error) error {
+			for _, entry := range entries {
+				if err := receive(entry); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+		want := []string{"Z local folder", "Y empty local", "A saved", "B new placeholder"}
+		for limit := 1; limit <= len(want); limit++ {
+			got, err := a.directory(ctx, scan, scan.Tree.Root(), "", limit, visit)
+			if err != nil || len(got.Items) != limit || got.Total != 4 || got.Matched != 4 || got.Truncated != (limit < 4) {
+				t.Fatalf("limit %d: %+v, %v", limit, got, err)
+			}
+			for i, row := range got.Items {
+				if row.Name != want[i] || row.OnlineOnly != (i >= 2) {
+					t.Fatalf("limit %d, row %d: %+v", limit, i, row)
+				}
+			}
+		}
+		slices.Reverse(entries)
 	}
 }
 
