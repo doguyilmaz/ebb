@@ -107,6 +107,8 @@ enum NativeNavigationProbe {
 
     struct Observation: Encodable {
         var wheelPositions: WheelPositions?
+        var firstVisibleFileMS: Double?
+        var firstVisibleFileName: String?
         let destination: String
         let inputSource: String
         let verifiedLabels: [String]
@@ -195,7 +197,11 @@ enum NativeNavigationProbe {
         guard let window = content.windows.first(where: {
             $0.owningApplication?.processID == pid && $0.windowLayer == 0 && $0.frame.width > 600
         }) else { throw Failure.window }
-        let scale = min(1, 920 / window.frame.width)
+        let readsFileNames: Bool
+        if case .browseList = route {
+            readsFileNames = ProcessInfo.processInfo.environment["EBB_QA_BROWSE_ROW_TIMING"] == "1"
+        } else { readsFileNames = false }
+        let scale = readsFileNames ? 1 : min(1, 920 / window.frame.width)
         let configuration = SCStreamConfiguration()
         configuration.width = Int(window.frame.width * scale)
         configuration.height = Int(window.frame.height * scale)
@@ -209,7 +215,7 @@ enum NativeNavigationProbe {
         let quietTicks = UInt64(200 / millisecondsPerTick)
         let stream = SCStream(filter: SCContentFilter(desktopIndependentWindow: window), configuration: configuration, delegate: nil)
         let observesPixels = ProcessInfo.processInfo.environment["EBB_QA_CAPTURE_PIXEL_DELTAS"] == "1"
-        let collector = WindowFrames(recordsPixels: observesPixels)
+        let collector = WindowFrames(recordsPixels: observesPixels, recordsFileNames: readsFileNames)
         try stream.addStreamOutput(collector, type: .screen, sampleHandlerQueue: DispatchQueue(label: "ebb.qa.window-frames"))
         try await stream.startCapture()
         var savedScroll: Double?
@@ -326,6 +332,23 @@ enum NativeNavigationProbe {
                         completeFrames: afterInput.count, windowBefore: before, windowAfter: after,
                         foregroundBefore: true, foregroundAfter: true,
                         uncoveredByOtherAppsBefore: true, uncoveredByOtherAppsAfter: true))
+                    if readsFileNames, destination == "Browse" {
+                        guard baseline.fileNames != nil, try WindowFrames.fixtureRecording(in: baseline) == nil else {
+                            throw Failure.destination(destination, "Storage baseline clear of file-list names")
+                        }
+                        var previous = baseline.signature
+                        var found: (UInt64, String)?
+                        for frame in afterInput where frame.signature != previous {
+                            previous = frame.signature
+                            if let name = try WindowFrames.fixtureRecording(in: frame) {
+                                found = (frame.tick, name)
+                                break
+                            }
+                        }
+                        guard let (tick, name) = found else { throw Failure.destination(destination, "visible Recording file name") }
+                        observations[observations.count - 1].firstVisibleFileMS = latency(tick)
+                        observations[observations.count - 1].firstVisibleFileName = name
+                    }
                     if case .browseList(scroll: true) = route, destination == "Browse" {
                         let (bar, point) = try fileListWheelTarget(in: mainWindow)
                         let before = try scrollValue(bar)

@@ -128,7 +128,11 @@ var errProtectedCloud = errors.New("protected cloud location: removing synced fi
 
 // CloudLocations matches known cloud folder names without touching the disk.
 // Guard also checks resolved paths and filesystem identity before cleanup.
-type CloudLocations struct{ roots []string }
+type CloudLocations struct {
+	roots            []string
+	uniformPrefix    string
+	uniformProtected bool
+}
 
 func KnownCloudLocations(home string) CloudLocations {
 	roots := storage.CloudProtectionRoots(home)
@@ -138,7 +142,29 @@ func KnownCloudLocations(home string) CloudLocations {
 	return CloudLocations{roots: roots}
 }
 
+// ForDirectory caches the result for descendants when no cloud boundary can
+// occur beneath this folder. Firmlink rows displayed elsewhere still take the
+// full path check. The original matcher remains usable for every other path.
+func (c CloudLocations) ForDirectory(dir string) CloudLocations {
+	c.uniformPrefix = ""
+	if !filepath.IsAbs(dir) || within(dataVolume, dir) {
+		// A child can cross the alias from /System/Volumes/Data to /.
+		return c
+	}
+	parent := normalizedGuardPath(dir)
+	protected := c.containsNormalized(parent)
+	if !protected && slices.ContainsFunc(c.roots, func(root string) bool { return within(root, parent) }) {
+		return c
+	}
+	c.uniformPrefix = strings.TrimSuffix(dir, "/") + "/"
+	c.uniformProtected = protected
+	return c
+}
+
 func (c CloudLocations) Contains(path string) bool {
+	if c.uniformPrefix != "" && strings.HasPrefix(path, c.uniformPrefix) && utf8.ValidString(path) && strings.IndexByte(path, 0) < 0 {
+		return c.uniformProtected
+	}
 	return c.containsNormalized(normalizedGuardPath(path))
 }
 

@@ -1,4 +1,5 @@
 import ScreenCaptureKit
+import Vision
 
 final class WindowFrames: NSObject, SCStreamOutput, @unchecked Sendable {
     struct CapturedFrame: Encodable {
@@ -25,16 +26,21 @@ final class WindowFrames: NSObject, SCStreamOutput, @unchecked Sendable {
         let tick: UInt64
         let signature: UInt64
         let pixels: [UInt32]?
+        let fileNames: CGImage?
         let receivedAt: UInt64
         let contentRect: [Double]?
         let screenRect: [Double]?
     }
 
     private let recordsPixels: Bool
+    private let recordsFileNames: Bool
     private let lock = NSLock()
     private var frames: [Frame] = []
 
-    init(recordsPixels: Bool) { self.recordsPixels = recordsPixels }
+    init(recordsPixels: Bool, recordsFileNames: Bool = false) {
+        self.recordsPixels = recordsPixels
+        self.recordsFileNames = recordsFileNames
+    }
 
     func isQuiet(since tick: UInt64) -> Bool {
         lock.withLock {
@@ -77,10 +83,43 @@ final class WindowFrames: NSObject, SCStreamOutput, @unchecked Sendable {
         let screenRect: [Double]?
         if #available(macOS 13.1, *), recordsPixels { screenRect = Self.rect(attachments[.screenRect]) }
         else { screenRect = nil }
+        // The fixture window has fixed bounds. Copy its name column only on a changed
+        // frame so running text recognition later never pins the capture stream's buffers.
+        let previousNames = recordsFileNames ? lock.withLock { frames.last?.signature == signature ? frames.last?.fileNames : nil } : nil
+        let names = recordsFileNames ? previousNames ?? Self.copyFileNames(base, stride: stride, width: width, height: height) : nil
         lock.withLock {
             guard tick > (frames.last?.tick ?? 0) else { return }
-            frames.append(Frame(tick: tick, signature: signature, pixels: pixels,
+            frames.append(Frame(tick: tick, signature: signature, pixels: pixels, fileNames: names,
                                 receivedAt: receivedAt, contentRect: contentRect, screenRect: screenRect))
+        }
+    }
+
+    private static func copyFileNames(_ base: UnsafeMutableRawPointer, stride: Int, width: Int, height: Int) -> CGImage? {
+        let x = width / 8, y = height / 4
+        let w = width / 3, h = height * 5 / 8
+        let bytesPerRow = w * 4
+        var bytes = Data(capacity: bytesPerRow * h)
+        for row in y..<(y + h) {
+            bytes.append(base.advanced(by: row * stride + x * 4).assumingMemoryBound(to: UInt8.self), count: bytesPerRow)
+        }
+        guard let provider = CGDataProvider(data: bytes as CFData) else { return nil }
+        let bitmap: CGBitmapInfo = [.byteOrder32Little, CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue)]
+        return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: bytesPerRow,
+                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: bitmap, provider: provider, decode: nil,
+                       shouldInterpolate: false, intent: .defaultIntent)
+    }
+
+    // Only the generated Browse inventory contains these names. A footer, a
+    // heading, or rows in the Storage map cannot satisfy the observation.
+    static func fixtureRecording(in frame: Frame) throws -> String? {
+        guard let image = frame.fileNames else { return nil }
+        let read = VNRecognizeTextRequest()
+        read.recognitionLevel = .accurate
+        read.recognitionLanguages = ["en-US"]
+        read.usesLanguageCorrection = false
+        try VNImageRequestHandler(cgImage: image).perform([read])
+        return read.results?.compactMap { $0.topCandidates(1).first?.string }.first {
+            $0.range(of: #"^Recording [0-9]{4}\.txt$"#, options: .regularExpression) != nil
         }
     }
 
