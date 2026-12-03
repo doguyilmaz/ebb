@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -239,20 +240,24 @@ func (a *App) StartAppInspectionContext(requestCtx context.Context, req api.AppI
 				progress(state)
 			}
 		}
-		protection := clean.NewProtectionRules(a.Env.Home(), cfg.Clean.Protect)
+		protection := clean.NewLocationProtection(a.Env.Home(), cfg.Clean.Protect)
 		options := apps.InspectionOptions{
 			Home: a.Env.Home(), Links: a.Links, Threads: cfg.Scan.Threads,
 			SharedLaunchAgents: a.Env.SharedLaunchAgentDirectory(), SystemLaunchDaemons: a.Env.SystemLaunchDaemonDirectory(),
 			SystemBrowserLibrary: a.Env.SystemBrowserLibrary(),
-			ProtectionReason: func(path string) string {
-				match := protection.Match(path)
+			ProtectionReason: func(ctx context.Context, location walk.InspectionLocation) (string, error) {
+				match, err := protection.Match(ctx, location.Path(), location.ResolvedPath())
 				switch {
+				case err != nil:
+					return "", err
+				case match.Child != "":
+					return fmt.Sprintf("Contains %q, which matches your protect rule (%s).", match.Child, match.Pattern), nil
 				case match.Contains:
-					return "Contains a location on your protect list (" + match.Pattern + ")."
+					return "Contains a location on your protect list (" + match.Pattern + ").", nil
 				case match.Pattern != "":
-					return "On your protect list (" + match.Pattern + ")."
+					return "On your protect list (" + match.Pattern + ").", nil
 				default:
-					return ""
+					return "", nil
 				}
 			},
 		}

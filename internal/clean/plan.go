@@ -528,7 +528,7 @@ func (p *Planner) check(ctx context.Context, it *Item, snapshot *appProcessSnaps
 	}
 	g := Guard{Home: p.Env.Home(), Roots: p.Roots, Protect: p.Protect, Keep: OwnDirs(p.Env)}
 	if it.Action.Kind != "empty-trash" {
-		if err := g.Check(it.Path); err != nil {
+		if err := g.CheckContext(ctx, it.Path); err != nil {
 			it.Blocked = err.Error()
 			return
 		}

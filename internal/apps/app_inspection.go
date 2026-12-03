@@ -24,7 +24,7 @@ type InspectionOptions struct {
 	SystemLaunchDaemons  string
 	SystemBrowserLibrary string
 	// ProtectionReason uses the person's settings as they stood at the start of this check.
-	ProtectionReason func(path string) string
+	ProtectionReason func(context.Context, walk.InspectionLocation) (string, error)
 }
 
 func (o InspectionOptions) relatedRoots() relatedRoots {
@@ -174,7 +174,17 @@ func inspectRelatedApplication(ctx context.Context, opt InspectionOptions, bundl
 			continue
 		}
 		if opt.ProtectionReason != nil {
-			if reason := opt.ProtectionReason(location.Path); reason != "" {
+			reason, err := opt.ProtectionReason(ctx, original)
+			if err != nil {
+				if ctx.Err() != nil {
+					return nil, ctx.Err()
+				}
+				location.State = "unavailable"
+				location.Reason = "The folder could not be checked against your protect list."
+				i.report.Complete = false
+				continue
+			}
+			if reason != "" {
 				location.State = "kept"
 				location.Reason = reason
 				continue

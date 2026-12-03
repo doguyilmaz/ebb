@@ -9,7 +9,8 @@ import (
 
 type ProtectionMatch struct {
 	Pattern  string
-	Contains bool // removing the path would also remove a protected location
+	Contains bool   // removing the path would also remove a protected location
+	Child    string // a relative path actually observed while checking this folder
 }
 
 // ProtectionRules prepares the name check shared by cleanup and read-only
@@ -19,6 +20,7 @@ type ProtectionRules []protectionPattern
 type protectionPattern struct {
 	original, normalized, base string
 	literal, legacyBackslash   bool
+	immediateChildrenOnly      bool
 }
 
 func NewProtectionRules(home string, patterns []string) ProtectionRules {
@@ -37,7 +39,8 @@ func newProtectionPattern(home, pattern string) protectionPattern {
 	name = normalizedGuardPath(name)
 	base, literal := staticBase(name)
 	return protectionPattern{original: pattern, normalized: name, base: base, literal: literal,
-		legacyBackslash: literal && name != base && name != "" && !strings.ContainsAny(name, "*?[{")}
+		immediateChildrenOnly: !literal && filepath.Dir(name) == base && !strings.Contains(name, "**") && !strings.ContainsAny(name, "{}"),
+		legacyBackslash:       literal && name != base && name != "" && !strings.ContainsAny(name, "*?[{")}
 }
 
 func (r ProtectionRules) Match(path string) ProtectionMatch {

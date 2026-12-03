@@ -4,6 +4,7 @@
 package clean
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -64,10 +65,19 @@ func within(p, root string) bool {
 // composed), on the path the OS will actually reach, and on the identity
 // (device and inode) of the protected folders that exist.
 func (g Guard) Check(path string) error {
+	return g.CheckContext(context.Background(), path)
+}
+
+func (g Guard) CheckContext(ctx context.Context, path string) error {
+	return g.check(ctx, path, true)
+}
+
+func (g Guard) check(ctx context.Context, path string, checkContents bool) error {
 	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
 		return errors.New("not a plain absolute path")
 	}
-	if err := g.checkName(path); err != nil {
+	names := g.nameRules()
+	if err := names.check(path); err != nil {
 		return err
 	}
 	dir, err := filepath.EvalSymlinks(filepath.Dir(path))
@@ -76,7 +86,8 @@ func (g Guard) Check(path string) error {
 	}
 	resolved := filepath.Join(dir, filepath.Base(path))
 	rg := g.resolved()
-	if err := rg.checkName(resolved); err != nil {
+	resolvedNames := rg.nameRules()
+	if err := resolvedNames.check(resolved); err != nil {
 		return err
 	}
 	if err := rg.checkIdentity(resolved); err != nil {
@@ -87,7 +98,14 @@ func (g Guard) Check(path string) error {
 	if volume.ReadOnlyAt(dir) {
 		return errors.New("this disk is mounted read-only")
 	}
-	return nil
+	if !checkContents {
+		return ctx.Err()
+	}
+	protection := LocationProtection{display: names.protect}
+	if rg.Home != g.Home {
+		protection.physical = resolvedNames.protect
+	}
+	return protection.checkContents(ctx, path, resolved, nil)
 }
 
 // resolved returns the guard with home and roots spelled as the OS resolves
@@ -147,10 +165,6 @@ func (g Guard) protectedLists() (subs, exact, tops []string) {
 	// whole (the data volume's hidden databases, mounted disks, homes).
 	tops = []string{"/", dataVolume, home, "/Volumes", "/Users"}
 	return
-}
-
-func (g Guard) checkName(path string) error {
-	return g.nameRules().check(path)
 }
 
 type guardNameRules struct {

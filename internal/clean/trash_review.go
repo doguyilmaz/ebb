@@ -177,7 +177,11 @@ func (e *Executor) emptyReviewedTrash(ctx context.Context, parent *os.Root, name
 }
 
 func (e *Executor) removeReviewedTrashEntries(ctx context.Context, root *os.Root, displayDir, realDir string, entries []trashEntry, kept map[string]string, outcome *TrashOutcome) error {
-	protection := trashProtectionCheck(e.Guard, displayDir, realDir, e.Guard.Check)
+	// inspectTrash already enumerated the descendants. The branch check
+	// below tests their names without walking the directory a second time.
+	protection := trashProtectionCheck(e.Guard, displayDir, realDir, func(path string) error {
+		return e.Guard.check(ctx, path, false)
+	})
 	var firstError error
 	// WalkDir emits parent directories before their children. Process one
 	// top-level branch at a time, removing each child before its directory.
@@ -288,7 +292,7 @@ func reviewedTrashChildCheck(guard Guard, displayDir string) func(string) error 
 	// folder through the data-volume mount, whose ancestors differ.
 	realDir, err := filepath.EvalSymlinks(displayDir)
 	if err != nil {
-		return guard.Check
+		return func(path string) error { return guard.check(context.Background(), path, false) }
 	}
 	resolved := guard.resolved()
 	displayNames, resolvedNames := guard.nameRules(), resolved.nameRules()

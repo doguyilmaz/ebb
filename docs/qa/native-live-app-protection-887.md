@@ -6,7 +6,7 @@ In Apps → Library, check an installed application after adding one of its pref
 
 A packaged helper ran 19 checks in a disposable home. An exact rule protected a preference and a second rule protected a file inside the signed fixture app. Both locations appeared as kept, with the matching rule and no removal measurement. A cache-only plan named both kept items in its review. Restoring settings made the locations eligible for a fresh inspection. The fixture also exercised app removal, reset, undo, conflicting background helpers and a second installation. The helper exited and the fixture was removed. [Packaged checks](../../dist/native/Comparisons/886-887/live-inspection.json).
 
-The complete Go suite passed across 30 tested packages. The app, discovery and cleanup packages also passed with the race detector. The native test run passed 71 cases, including protected presets, stale report handling, owner retirement and navigation back to an earlier inspection. These protection fixtures cover direct matches and folders containing literal protected paths. Nested wildcard matches need a separate end-to-end check.
+The complete Go suite passed across 30 tested packages. The app, discovery and cleanup packages also passed with the race detector. The native test run passed 71 cases, including protected presets, stale report handling, owner retirement and navigation back to an earlier inspection. These protection fixtures cover direct matches and folders containing literal protected paths. Build 888 also checks actual descendants matched by wildcard rules. [Nested-folder verification](native-folder-protect-patterns-888.md).
 
 ## Large reports
 

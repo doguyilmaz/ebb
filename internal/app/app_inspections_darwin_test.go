@@ -284,6 +284,33 @@ func TestAppInspectionRejectsProtectionChangedDuringMeasurement(t *testing.T) {
 	}
 }
 
+func TestAppInspectionShowsActualNestedWildcardMatches(t *testing.T) {
+	a, path, data := inspectionApp(t)
+	rule := "~/Library/Caches/**/*.keep"
+	settings := a.Settings()
+	settings.Protect = append(settings.Protect, rule)
+	if _, err := a.SaveSettings(settings); err != nil {
+		t.Fatal(err)
+	}
+	cache := filepath.Join(a.Env.Home(), "Library/Caches/com.example.Notely")
+	write(t, filepath.Join(cache, "nested", "review.keep"), 16)
+	ready := readyInspection(t, a, path, strings.Repeat("9", 32))
+	for _, location := range ready.Report.Locations {
+		if location.Path == cache {
+			if location.State != "kept" || !strings.Contains(location.Reason, rule) || !strings.Contains(location.Reason, "nested/review.keep") || location.Bytes != nil {
+				t.Fatalf("wildcard match: %+v", location)
+			}
+			paths := []string{data}
+			plan, err := a.Plan(clean.Request{App: path, AppInspection: ready.ID, AppPaths: &paths})
+			if err != nil || len(plan.Items) != 1 || plan.Items[0].Blocked != "" {
+				t.Fatalf("unrelated preference: %+v %v", plan, err)
+			}
+			return
+		}
+	}
+	t.Fatalf("expected cache in the report: %s", cache)
+}
+
 func TestAppInspectionRevalidatesSelectionIdentityAndCurrentProtection(t *testing.T) {
 	for _, change := range []string{"content", "protect-before-plan", "protect-after-plan", "metadata"} {
 		t.Run(change, func(t *testing.T) {

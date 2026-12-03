@@ -76,7 +76,7 @@ func TestCleanupDirectoryReadsOnlyLocalMetadata(t *testing.T) {
 	for _, marker := range []string{"sync root", "online-only", "mount"} {
 		t.Run(marker, func(t *testing.T) {
 			var visits []string
-			err := checkCleanupDirectory(ctx, root, stamp.device, stamp.inode, func(ctx context.Context, file *os.File, buffers *scratch, clones bool, next directoryMetadataVisitor) error {
+			err := checkCleanupDirectory(ctx, root, stamp.device, stamp.inode, nil, func(ctx context.Context, file *os.File, buffers *scratch, clones bool, next directoryMetadataVisitor) error {
 				visits = append(visits, file.Name())
 				return visitDirectoryMetadata(ctx, file, buffers, clones, func(name []byte, entry DirectoryEntry) error {
 					if filepath.Join(file.Name(), string(name)) == protected {
@@ -114,7 +114,7 @@ func TestCleanupDirectoryRejectsReplacedReviewedFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = checkCleanupDirectory(context.Background(), root, stamp.device, stamp.inode, func(context.Context, *os.File, *scratch, bool, directoryMetadataVisitor) error {
+	err = checkCleanupDirectory(context.Background(), root, stamp.device, stamp.inode, nil, func(context.Context, *os.File, *scratch, bool, directoryMetadataVisitor) error {
 		if err := os.Rename(root, filepath.Join(parent, "original")); err != nil {
 			t.Fatal(err)
 		}
@@ -146,7 +146,7 @@ func TestCleanupDirectoryChecksNamesAndOnlineOnlyFilesWithoutOpeningThem(t *test
 		{name: "invalid\xff", want: os.ErrInvalid},
 		{name: "Préférences 東京.bin", dataless: true, want: ErrCleanupDirectorySynced},
 	} {
-		err := checkCleanupDirectory(t.Context(), root, stamp.device, stamp.inode, func(_ context.Context, _ *os.File, _ *scratch, _ bool, visit directoryMetadataVisitor) error {
+		err := checkCleanupDirectory(t.Context(), root, stamp.device, stamp.inode, nil, func(_ context.Context, _ *os.File, _ *scratch, _ bool, visit directoryMetadataVisitor) error {
 			return visit([]byte(entry.name), DirectoryEntry{Kind: tree.KindFile, OnlineOnly: entry.dataless})
 		})
 		if !errors.Is(err, entry.want) {
@@ -204,7 +204,7 @@ func TestCleanupDirectoryKeepsAliasesBoundToTheReviewedFolder(t *testing.T) {
 	if err := CheckCleanupDirectory(t.Context(), root, stamp.device, stamp.inode); err != nil {
 		t.Errorf("unchanged parent alias was refused: %v", err)
 	}
-	err = checkCleanupDirectory(t.Context(), root, stamp.device, stamp.inode, func(context.Context, *os.File, *scratch, bool, directoryMetadataVisitor) error {
+	err = checkCleanupDirectory(t.Context(), root, stamp.device, stamp.inode, nil, func(context.Context, *os.File, *scratch, bool, directoryMetadataVisitor) error {
 		if err := os.Remove(alias); err != nil {
 			return err
 		}

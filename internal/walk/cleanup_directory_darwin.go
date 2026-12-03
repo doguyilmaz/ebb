@@ -15,10 +15,17 @@ import (
 // CheckCleanupDirectory checks the current metadata of an entire reviewed
 // folder before it can be moved or removed as one item.
 func CheckCleanupDirectory(ctx context.Context, path string, device, inode uint64) error {
-	return checkCleanupDirectory(ctx, path, device, inode, visitDirectoryMetadata)
+	return checkCleanupDirectory(ctx, path, device, inode, nil, visitDirectoryMetadata)
+}
+
+// VisitCleanupNames uses the same identity and storage checks as a whole-folder
+// review. Paths are relative to the reviewed folder and include leaf links.
+func VisitCleanupNames(ctx context.Context, path string, device, inode uint64, visit func(string) error) error {
+	return checkCleanupDirectory(ctx, path, device, inode, visit, visitDirectoryMetadata)
 }
 
 func checkCleanupDirectory(ctx context.Context, path string, device, inode uint64,
+	onName func(relative string) error,
 	visit func(context.Context, *os.File, *scratch, bool, directoryMetadataVisitor) error,
 ) error {
 	if err := ctx.Err(); err != nil {
@@ -85,6 +92,11 @@ func checkCleanupDirectory(ctx context.Context, path string, device, inode uint6
 			}
 			if entry.mount {
 				return syscall.EXDEV
+			}
+			if onName != nil {
+				if err := onName(filepath.Join(current.relative, string(name))); err != nil {
+					return err
+				}
 			}
 			if entry.Kind == tree.KindDir {
 				pending = append(pending, folder{filepath.Join(current.relative, string(name)), entry.Ino})

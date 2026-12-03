@@ -279,7 +279,7 @@ def run_owned(engine, scratch, owner, configuration_references=False, other_inst
             if protected_locations:
                 code, settings = request(base, token, "GET", "/settings")
                 check(code == 200, "fixture protection unavailable")
-                rules = {str(app): str(payload), str(preferences): str(preferences)}
+                rules = {str(app): "~/Applications/**/payload.bin", str(preferences): str(preferences)}
                 code, _ = request(base, token, "POST", "/settings", {"protect": settings["protect"] + list(rules.values())})
                 check(code == 200, "fixture protection was not saved")
                 identifier, checked = read_inspection()
@@ -288,6 +288,7 @@ def run_owned(engine, scratch, owner, configuration_references=False, other_inst
                     row = rows[path]
                     check(row["state"] == "kept" and rule in row["reason"] and "bytes" not in row and "observationRevision" not in row,
                           "protected location lost its review status")
+                check("Contents/Resources/payload.bin" in rows[str(app)]["reason"], "the wildcard did not identify the actual protected child")
                 code, plan = request(base, token, "POST", "/plans", {"app": str(app), "appInspection": identifier, "appPaths": [str(cache)]})
                 check(code == 200 and [item["path"] for item in plan["items"] if not item.get("blocked")] == [str(cache)], "unprotected cache did not reach review")
                 outside = {item["path"]: item for item in plan["appReview"]["outside"]}

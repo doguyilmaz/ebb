@@ -180,7 +180,7 @@ func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot
 	}
 	real := e.Links.Real(it.Path)
 	if it.Action.Kind != "empty-trash" {
-		if err := e.Guard.Check(it.Path); err != nil {
+		if err := e.Guard.check(ctx, it.Path, false); err != nil {
 			return "", refuse("%v", err)
 		}
 	}
@@ -295,6 +295,12 @@ func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot
 		if ctx.Err() != nil || parentErr != nil || rootErr != nil || !os.SameFile(currentParent, originalParent) ||
 			fileErr != nil || !same(current, it) || it.fileVersion == nil || !it.fileVersion.Matches(current) {
 			return "", launchAgentTrashRefusal(serviceMayHaveStopped, errors.New("the file could not be verified again after the registration check"))
+		}
+	}
+	if fi.IsDir() && it.Action.Kind != "empty-trash" && len(e.Guard.Protect) > 0 {
+		protection := NewLocationProtection(e.Guard.Home, e.Guard.Protect)
+		if err := protection.checkContents(ctx, it.Path, filepath.Join(dir, name), fi); err != nil {
+			return "", refuse("%v", err)
 		}
 	}
 	switch it.Action.Kind {
