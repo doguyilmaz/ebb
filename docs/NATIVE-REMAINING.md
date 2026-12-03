@@ -832,6 +832,10 @@ Build 926 prevents confirmation when the search leaves only kept items or no row
 
 ## 3. Measured performance and resources — open
 
+- [ ] Reconcile hardlink and clone membership when refreshing a changed directory. With 158 of 160 folded hardlink pairs removed, the incremental tree retained old groups and counted twice the physical allocation. Verify partial removal, changed counted-copy location, outside copies and partial-directory refresh against a full walk. [Reproduction](qa/native-folded-shared-scan-930.md#remaining-incremental-case).
+
+- [x] Build 930 reopens dense hardlink and APFS clone scans written by 929 and cuts shared-record encoding and decoding costs. A physical full-scan control showed similar traversal times. [Package replay and paired measurements](qa/native-folded-shared-scan-930.md).
+
 - [x] Build 923 retains a fully covered Apps Library watch across workspace changes. Quiet returns avoid a full catalogue read, while pending changes and replaced directories trigger a fresh read. [Mounted, filesystem and navigation checks](qa/native-app-library-return-923.md).
 
 - [x] Build 922 keeps file-only incremental refreshes from accumulating superseded records. Twelve relistings of a 6,000-file folder kept 12,210 live records instead of growing to 84,210. Existing inflated snapshots recover in memory on open. The small-folder control still shows a compaction cost. [Resource measurements and compatibility](qa/native-incremental-tree-retention-922.md).

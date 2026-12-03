@@ -9,8 +9,9 @@ import (
 )
 
 const (
-	magic   = "EBBT"
-	version = uint32(3)
+	magic           = "EBBT"
+	version         = uint32(3)
+	groupRecordSize = 32 // key, link count, seen count, allocated bytes, first node, common ancestor
 )
 
 var le = binary.LittleEndian
@@ -53,15 +54,20 @@ func (t *Tree) Save(w io.Writer) error {
 	if _, err := bw.Write(t.names); err != nil {
 		return err
 	}
+	var record [groupRecordSize]byte
 	for _, m := range []map[uint64]*group{t.links, t.clones} {
 		if err := put(uint64(len(m))); err != nil {
 			return err
 		}
 		for key, g := range m {
-			for _, v := range []any{key, g.nlink, g.seen, g.alloc, g.first, g.lca} {
-				if err := put(v); err != nil {
-					return err
-				}
+			le.PutUint64(record[0:8], key)
+			le.PutUint32(record[8:12], g.nlink)
+			le.PutUint32(record[12:16], g.seen)
+			le.PutUint64(record[16:24], g.alloc)
+			le.PutUint32(record[24:28], uint32(g.first))
+			le.PutUint32(record[28:32], uint32(g.lca))
+			if _, err := bw.Write(record[:]); err != nil {
+				return err
 			}
 		}
 	}
@@ -116,17 +122,32 @@ func Load(r io.Reader) (*Tree, error) {
 	if _, err := io.ReadFull(br, t.names); err != nil {
 		return nil, err
 	}
+	var record [groupRecordSize]byte
+	maxGroups := nodes * 64
 	for _, m := range []map[uint64]*group{t.links, t.clones} {
-		if err := get(&n); err != nil || n > nodes*64 {
-			return nil, errors.New("corrupt tree file: shared groups")
+		if err := get(&n); err != nil {
+			return nil, err
+		}
+		if n > maxGroups {
+			// Small files share directory nodes, but each may have its own
+			// hardlink or clone group. Count them only for dense tables.
+			entries := nodes
+			for _, count := range t.smallCount {
+				entries += uint64(count)
+			}
+			if n > entries {
+				return nil, errors.New("corrupt tree file: shared groups")
+			}
+			maxGroups = entries
 		}
 		for range n {
-			var key uint64
-			g := &group{}
-			for _, v := range []any{&key, &g.nlink, &g.seen, &g.alloc, &g.first, &g.lca} {
-				if err := get(v); err != nil {
-					return nil, err
-				}
+			if _, err := io.ReadFull(br, record[:]); err != nil {
+				return nil, err
+			}
+			key := le.Uint64(record[0:8])
+			g := &group{
+				nlink: le.Uint32(record[8:12]), seen: le.Uint32(record[12:16]),
+				alloc: le.Uint64(record[16:24]), first: ID(le.Uint32(record[24:28])), lca: ID(le.Uint32(record[28:32])),
 			}
 			if uint64(g.first) >= nodes || uint64(g.lca) >= nodes {
 				return nil, errors.New("corrupt tree file: shared group location")
