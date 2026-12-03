@@ -35,7 +35,7 @@ struct AppBackgroundHelpersView: View {
             WorkspaceDivider()
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
-                    InstalledAppIcon(path: appPath, name: appName, size: 30)
+                    InstalledAppIcon(path: appPath, name: appName, size: 30, bundleID: context.historicalIdentifier, cachedOnly: context.historicalIdentifier != nil)
                     Text(appName).font(EbbTheme.body.weight(.medium)).lineLimit(1).truncationMode(.middle).help(appName)
                 }
                 HStack(spacing: 12) {

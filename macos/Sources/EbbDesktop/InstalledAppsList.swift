@@ -10,9 +10,11 @@ struct InstalledAppsList: NSViewRepresentable {
     let captions: [String: String]
     let accessibilityLabel: String
     let position: AppLibraryReadingPosition?
+    let cachedIconsOnly: Bool
 
-    init(listing: InstalledAppsListing, running: Set<String>, selection: Binding<String?>, context: UUID? = nil, captions: [String: String] = [:], position: AppLibraryReadingPosition? = nil, accessibilityLabel: String = "Installed applications") {
+    init(listing: InstalledAppsListing, running: Set<String>, selection: Binding<String?>, context: UUID? = nil, captions: [String: String] = [:], position: AppLibraryReadingPosition? = nil, accessibilityLabel: String = "Installed applications", cachedIconsOnly: Bool = false) {
         self.position = position
+        self.cachedIconsOnly = cachedIconsOnly
         self.listing = listing; self.running = running; _selection = selection; self.context = context
         self.captions = captions; self.accessibilityLabel = accessibilityLabel
     }
@@ -55,7 +57,7 @@ struct InstalledAppsList: NSViewRepresentable {
         guard !context.coordinator.isDetached else { return }
         context.coordinator.selection = $selection
         context.coordinator.setInteractive(context.environment.isEnabled)
-        context.coordinator.update(listing: listing, running: running, context: self.context, captions: captions)
+        context.coordinator.update(listing: listing, running: running, context: self.context, captions: captions, cachedIconsOnly: cachedIconsOnly)
     }
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: InstalledAppsListCoordinator) { coordinator.detach() }
 }

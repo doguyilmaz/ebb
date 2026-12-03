@@ -10,6 +10,33 @@ import XCTest
 final class AppInspectionWorkspaceTests: XCTestCase {
     private let app = ApplicationMetadata(name: "Archive Studio", bundleId: "com.example.Studio", path: "/Applications/Archive Studio.app", systemProtected: false)
 
+    func testRunningAppWithOnlyKeptFilesExplainsTheResultWithoutAskingToQuit() async throws {
+        let kept = ApplicationInspectionLocation(path: app.path, role: "application", state: "kept",
+                                                 reason: "Protected by your settings")
+        for complete in [true, false] {
+            let store = EbbStore()
+            let client = AppInspectionFixtureClient(report: .init(application: app, locations: [kept], complete: complete))
+            let ready = expectation(description: "Kept files checked")
+            let observer = store.appInspection.$phase.sink { if $0.ready != nil { ready.fulfill() } }
+            store.appInspection.inspect(app, client: client, paths: [])
+            await fulfillment(of: [ready], timeout: 3)
+            observer.cancel()
+            let view = LiveInstalledAppDetail(store: store, activity: AppActivity(runningPaths: [app.path]), app: app)
+                .buttonStyle(EbbButtonStyle()).environment(\.colorScheme, .light).background(EbbTheme.paper)
+            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 610, height: 540),
+                                                         appearance: NSAppearance(named: .aqua))
+            defer { window.contentView = nil }
+            let title = complete ? "Files checked" : "Partial result"
+            let message = complete ? "All checked files stay on your Mac" : "No files available for removal"
+            let labels = try RenderedViewText.frames(in: host, labels: [title, message, "1 kept", "Quit app", "Ready to review"])
+            for text in [title, message, "1 kept"] { XCTAssertNotNil(labels[text], text) }
+            XCTAssertNil(labels["Quit app"])
+            XCTAssertNil(labels["Ready to review"])
+            XCTAssertTrue(store.appInspection.selected.isEmpty)
+            await store.stop()
+        }
+    }
+
     func testMismatchedReadyReportRequestsCatalogueRefreshWithoutPublishingItsFiles() async throws {
         let store = try OverviewFixture.store()
         store.section = .apps

@@ -6,5 +6,6 @@ struct InstalledAppIcon: View {
     var size: CGFloat = 44
     var revision: String? = nil
     var bundleID: String? = nil
-    var body: some View { NativeInstalledAppIcon(path: path, name: name, revision: revision, bundleID: bundleID).frame(width: size, height: size).accessibilityHidden(true) }
+    var cachedOnly = false
+    var body: some View { NativeInstalledAppIcon(path: path, name: name, revision: revision, bundleID: bundleID, cachedOnly: cachedOnly).frame(width: size, height: size).accessibilityHidden(true) }
 }

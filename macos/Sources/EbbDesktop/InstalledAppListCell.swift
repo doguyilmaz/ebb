@@ -29,7 +29,7 @@ final class InstalledAppListCell: NSTableCellView {
         configure(entry: .scanned(app), running: running)
     }
 
-    func configure(entry app: ApplicationLibraryEntry, running: Bool, caption: String? = nil, installationHint: String? = nil) {
+    func configure(entry app: ApplicationLibraryEntry, running: Bool, caption: String? = nil, installationHint: String? = nil, cachedIconOnly: Bool = false) {
         representedPath = app.path
         name.stringValue = app.name
         let size = app.measuredBytes.map(DiskFormat.bytes)
@@ -47,7 +47,7 @@ final class InstalledAppListCell: NSTableCellView {
         }
         detail.font = caption == nil && installationHint == nil ? .monospacedDigitSystemFont(ofSize: 13, weight: .regular) : .systemFont(ofSize: 13)
         accessibilityName = [app.name, installationHint, caption ?? size ?? "Not checked", app.path].compactMap { $0 }.joined(separator: ", ") + (app.apple ? ", Apple app" : "")
-        icon.configure(path: app.path, name: app.name, revision: app.iconRevision, bundleID: app.bundleId)
+        icon.configure(path: app.path, name: app.name, revision: app.iconRevision, bundleID: app.bundleId, cachedOnly: cachedIconOnly)
         setRunning(running)
         toolTip = app.name + "\n" + app.path
         needsLayout = true

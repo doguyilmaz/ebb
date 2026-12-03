@@ -6,6 +6,7 @@ final class AppIconNSView: NSView {
     private let read: @Sendable (AppIconRequest) async -> CGImage?
     private let cache: AppIconImageCache
     private var request = UUID()
+    private var cachedOnly = false
     private(set) var task: Task<Void, Never>?
     private(set) var representedSource: AppIconRequest?
     var representedPath: String? { representedSource?.path }
@@ -24,12 +25,13 @@ final class AppIconNSView: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
     deinit { task?.cancel() }
 
-    func configure(path: String, name: String, revision: String? = nil, bundleID: String? = nil) {
+    func configure(path: String, name: String, revision: String? = nil, bundleID: String? = nil, cachedOnly: Bool = false) {
         guard !isDetached else { return }
         let letter = String(name.prefix(1))
         if initial.stringValue != letter { initial.stringValue = letter }
         let source = AppIconRequest(path: path, revision: revision, bundleID: bundleID)
-        guard representedSource != source else { return }
+        guard representedSource != source || self.cachedOnly != cachedOnly else { return }
+        self.cachedOnly = cachedOnly
         representedSource = source; request = UUID()
         task?.cancel(); task = nil
         if let cached = cache.image(for: source) {
@@ -38,6 +40,7 @@ final class AppIconNSView: NSView {
         }
         image.image = nil; initial.isHidden = false
         needsDisplay = true
+        guard !cachedOnly else { return }
         let token = request; let reader = read
         task = Task { [weak self] in
             let bitmap = await reader(source)

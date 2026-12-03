@@ -38,7 +38,8 @@ final class RemovedAppsLayoutTests: XCTestCase {
                         XCTAssertEqual(scroll.scrollerStyle, .overlay)
                         XCTAssertEqual(scroll.verticalScroller?.controlSize, .small)
                         let timestamp = phase == "refreshing" ? "Earlier check" : "Last check"
-                        let timeLabels = try RenderedViewText.frames(in: host, labels: [timestamp])
+                        let timeLabels = try RenderedViewText.frames(in: host, labels: [timestamp, "Choose files"])
+                        XCTAssertNotNil(timeLabels["Choose files"], label)
                         XCTAssertTrue(host.bounds.contains(try XCTUnwrap(timeLabels[timestamp], label)))
                         if phase == "rechecked" {
                             let notice = "1 earlier selection cleared"
@@ -67,6 +68,10 @@ final class RemovedAppsLayoutTests: XCTestCase {
             for width in [CGFloat(900), 1112] {
                 try render(InstalledAppsView(store: store, activity: AppActivity(runningPaths: [])), width: width, height: 704, dark: dark, name: "left-behind-workspace-\(Int(width))-\(dark ? "dark" : "light")") { host in
                     XCTAssertNotNil(self.outline(in: host))
+                    let date = try XCTUnwrap(store.appInspection.phase.ready?.receivedAt)
+                    let time = date.formatted(date: .omitted, time: .shortened)
+                    let stamp = try RenderedViewText.frames(in: host, labels: [time], retryMissing: true)
+                    XCTAssertNotNil(stamp[time], "Check time clipped at width \(width)")
                     let tables = self.tables(in: host)
                     XCTAssertTrue(tables.contains { $0.accessibilityLabel() == "Applications with files to review" })
                 }

@@ -33,6 +33,7 @@ final class AppInspectionPresentationTests: XCTestCase {
         let observation = ApplicationInspection(id: "receipt", path: app.path, state: "ready", created: "2026-01-01T00:00:00Z", expires: "2030-01-01T00:00:00Z", report: .init(application: app, locations: [], complete: true))
         let ready = try XCTUnwrap(AppInspectionReady(observation, receivedAt: received))
         XCTAssertEqual(ready.receivedAt, received)
+        XCTAssertEqual(ready.reviewableBytes, 0)
         XCTAssertEqual(AppInspectionPhase.expired(ready).displayed?.receivedAt, received)
         XCTAssertNil(AppInspectionPhase.expired(ready).ready)
     }
@@ -46,6 +47,7 @@ final class AppInspectionPresentationTests: XCTestCase {
         let observation = ApplicationInspection(id: "protected", path: app.path, state: "ready", created: "2026-01-01T00:00:00Z", expires: "2030-01-01T00:00:00Z", report: report)
         let prepared = await AppInspectionReady.prepare(observation)
         let ready = try XCTUnwrap(prepared)
+        XCTAssertEqual(ready.reviewableBytes, 2048)
         XCTAssertEqual(ready.keptCount, 1)
         XCTAssertEqual(ready.inventory.file(at: app.path)?.keptReason, reason)
         XCTAssertTrue(ready.inventory.initialSelection.isEmpty)

@@ -142,7 +142,7 @@ struct RemovedAppDetail: View {
     private func header(openHelpers: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 16) {
-                InstalledAppIcon(path: app.path, name: app.name, size: 54, revision: app.metadataRevision ?? app.version, bundleID: app.bundleId)
+                InstalledAppIcon(path: app.path, name: app.name, size: 54, revision: app.metadataRevision ?? app.version, bundleID: app.bundleId, cachedOnly: true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(app.name).font(EbbTheme.title).lineLimit(2).truncationMode(.middle)
                         .fixedSize(horizontal: false, vertical: true).help(app.name)
@@ -150,7 +150,7 @@ struct RemovedAppDetail: View {
                         .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(1).truncationMode(.middle)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 5) {
-                    Text(phase.displayed.map { DiskFormat.bytes($0.inventory.bytes(in: $0.inventory.removablePaths)) } ?? "—")
+                    Text(phase.displayed?.reviewableBytes.map(DiskFormat.bytes) ?? "—")
                         .font(EbbTheme.number).fixedSize()
                     Text(phase.displayed == nil ? "Not checked" : phase.ready == nil ? "Earlier check" : "Reviewable data")
                         .font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
@@ -177,9 +177,14 @@ struct RemovedAppDetail: View {
             }.frame(width: 14, height: 14).foregroundStyle(EbbTheme.green)
             VStack(alignment: .leading, spacing: 1) {
                 Text(statusTitle).font(.system(size: 14, weight: .medium)).lineLimit(1).help(statusTitle)
-                if let timestamp = evidenceCheck?.timestamp {
-                    Text(timestamp).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
-                        .lineLimit(1).help(timestamp)
+                if let check = evidenceCheck {
+                    let date = check.result.receivedAt
+                    let moment = Calendar.current.isDateInToday(date)
+                        ? date.formatted(date: .omitted, time: .shortened)
+                        : date.formatted(date: .numeric, time: .omitted)
+                    Text((check.isCurrent ? "Last check · " : "Earlier check · ") + moment)
+                        .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1)
+                        .help(check.timestamp).accessibilityLabel(check.timestamp)
                 }
                 if let notice = phase.displayed?.selectionChangeNotice {
                     AppSelectionChangesLink(title: notice, focus: $evidenceFocus) { showEvidence(.selectionChanges) }
@@ -192,15 +197,12 @@ struct RemovedAppDetail: View {
                 else { Button("Check again") { store.inspectRemovedApplication(entry, force: true) }.disabled(!canRecheck) }
             }.frame(width: 98, alignment: .trailing)
             if let ready = phase.displayed, !ready.inventory.removablePaths.isEmpty {
-                let serviceFiles = ready.report.locations.filter { $0.launchAgent?.match == "verified-earlier" }.map(\.path)
-                let regularData = ready.inventory.removablePaths.subtracting(serviceFiles)
-                Menu("Select…") {
-                    Button("Caches only") { inspection.selected = ready.inventory.cachePaths }
-                    Button(serviceFiles.isEmpty ? "All reviewable files" : "All regular app data") { inspection.selected = regularData }
-                        .disabled(regularData.isEmpty)
-                    Divider()
-                    Button("Deselect all") { inspection.selected = [] }
-                }.fixedSize().disabled(!current || phase.ready == nil || store.working)
+                AppSelectionButton(inventory: ready.inventory, selection: selection,
+                                   canSelect: ownsWorkspace && phase.ready != nil && !store.working && store.client != nil) { preset in
+                    guard ownsWorkspace, !store.working, store.reviewPlan == nil, store.client != nil,
+                          let live = phase.ready, live.id == ready.id, live.expires > Date() else { return }
+                    inspection.selected = preset?.paths(in: live.inventory) ?? []
+                }
             }
         }.padding(.horizontal, 22).frame(height: 54)
     }
@@ -208,12 +210,18 @@ struct RemovedAppDetail: View {
         EbbMotion.disclose(reduceMotion: reduceMotion) { evidencePage = page }
     }
 
+    private var selectionHint: String {
+        guard current, let ready = phase.ready else { return "Check current files before choosing what to remove" }
+        if let empty = ready.emptyReviewMessage { return empty }
+        return selection.isEmpty ? "Choose the files you want to review" : "Selected files move to Trash · Undo is available"
+    }
+
     private var footer: some View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 5) {
                 Text((phase.ready == nil && phase.displayed != nil ? "Previous selection · " : "") + "\(selection.count.formatted()) selected · \(DiskFormat.bytes(selectedBytes))")
                     .font(.system(size: 15, weight: .semibold)).monospacedDigit()
-                Text(!current || phase.ready == nil ? "Check current files before choosing what to remove" : selection.isEmpty ? "Choose the files you want to review" : "Selected files move to Trash · Undo is available")
+                Text(selectionHint)
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(2)
                 if let result = phase.displayed, result.keptCount > 0 || !result.report.complete || !result.report.issues.isEmpty {
                     AppInspectionReviewEvidence(result: result, focus: $evidenceFocus) { showEvidence($0) }
@@ -225,9 +233,11 @@ struct RemovedAppDetail: View {
         }.padding(.horizontal, 20).frame(height: 88).background(EbbTheme.panel)
     }
     private func review() {
+        guard ownsWorkspace, let owner = store.client, let ready = phase.ready, !selection.isEmpty else { return }
+        let request = PlanRequest(app: app.path, appPaths: selection.sorted(), appInspection: ready.id, source: "native-left-behind")
         Task {
-            guard !Task.isCancelled, current, let ready = phase.ready, !selection.isEmpty else { return }
-            await store.plan(PlanRequest(app: app.path, appPaths: selection.sorted(), appInspection: ready.id, source: "native-left-behind"))
+            guard !Task.isCancelled, store.client === owner, ownsWorkspace, ready.expires > Date() else { return }
+            await store.plan(request)
         }
     }
     private var statusTitle: String {

@@ -49,7 +49,7 @@ struct RemovedAppsView: View {
                                                                      state.select(match)
                                                                  }
                                                              }),
-                                          context: state.listContext, captions: state.captions, position: state.listPosition, accessibilityLabel: "Applications with files to review")
+                                          context: state.listContext, captions: state.captions, position: state.listPosition, accessibilityLabel: "Applications with files to review", cachedIconsOnly: true)
                             .id(ObjectIdentifier(state.listPosition))
                             .overlay(alignment: .top) {
                                 if state.listing.isEmpty {

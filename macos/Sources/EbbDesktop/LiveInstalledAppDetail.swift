@@ -161,14 +161,15 @@ struct LiveInstalledAppDetail: View {
     }
 
     private var footer: some View {
+        let emptyReview = phase.ready?.emptyReviewMessage != nil
         let hidden = phase.displayed.map { fileNavigation.filter.hiddenSelectionCount(in: $0.inventory, selection: selection) } ?? 0
-        return AppRemovalDecisionBar(title: selectionIntent, blocked: activity.isChecking || running || phase.ready == nil,
+        return AppRemovalDecisionBar(title: selectionIntent, blocked: emptyReview || activity.isChecking || running || phase.ready == nil,
             includesApp: selection.contains(app.path), selectedCount: selection.count, bytes: selectedBytes,
             selectionLink: fileNavigation.selectionLink(hiddenCount: hidden), toggleSelection: { fileNavigation.toggleSelectionView() },
             previous: phase.ready == nil && phase.displayed != nil,
             reviewEnabled: !selection.isEmpty && !activity.isChecking && !running && !store.working && phase.ready != nil && store.client != nil,
             review: { if let ready = phase.ready { review(ready, paths: selection) } }) {
-            if running { Button("Quit app") { activity.requestQuit(path: app.path) }.controlSize(.large).disabled(store.working) }
+            if running && !emptyReview { Button("Quit app") { activity.requestQuit(path: app.path) }.controlSize(.large).disabled(store.working) }
         } evidence: {
             if let result = phase.displayed, result.keptCount > 0 || !result.report.complete || !result.report.issues.isEmpty {
                 AppInspectionReviewEvidence(result: result, focus: $evidenceFocus) { showEvidence($0) }
@@ -177,6 +178,7 @@ struct LiveInstalledAppDetail: View {
     }
 
     private var selectionIntent: String {
+        if let empty = phase.ready?.emptyReviewMessage { return empty }
         if activity.isChecking { return "Checking which apps are running…" }
         if running { return "Quit this app before reviewing removal" }
         if phase.ready == nil { return "Check files before reviewing removal" }
@@ -223,7 +225,7 @@ struct LiveInstalledAppDetail: View {
         case .checking, .refreshing: "Checking app and related files…"
         case .cancelling: "Stopping check…"
         case .stopped(_, let previous, let confirmation): confirmation.title(hasEarlierCheck: previous != nil)
-        case .ready(let ready): ready.report.complete ? "Ready to review" : "Partial result"
+        case .ready(let ready): ready.report.complete ? (ready.inventory.removablePaths.isEmpty ? "Files checked" : "Ready to review") : "Partial result"
         case .expired: "Earlier results · check again"
         case .refreshFailed: "Check failed · earlier results"
         case .failed: "Couldn’t check this app"

@@ -19,6 +19,33 @@ struct AppIconLifecycleTests {
         replacement.detach()
     }
 
+    @Test func historicalIconUsesOnlyTheEarlierRevisionAndDiscardsAnInFlightLookup() async throws {
+        let path = "/Old.app", cache = AppIconImageCache(), gate = AppIconReadGate()
+        let icon = AppIconNSView(read: { await gate.read($0.revision ?? $0.path) }, cache: cache)
+        icon.configure(path: path, name: "Old", revision: "old")
+        let pending = try #require(icon.task)
+        await gate.waitUntilRequested("old")
+        icon.configure(path: path, name: "Old", revision: "old", cachedOnly: true)
+        await gate.release("old", image: try bitmap(.blue))
+        await pending.value
+        #expect(icon.image.image == nil)
+        #expect(icon.task == nil)
+        let archived = NSImage(cgImage: try bitmap(.red), size: .zero)
+        cache.insert(archived, for: .init(path: path, revision: "archived"))
+        icon.configure(path: path, name: "Old", revision: "archived", cachedOnly: true)
+        #expect(icon.image.image === archived)
+        icon.configure(path: path, name: "Old", revision: "uncached", cachedOnly: true)
+        #expect(icon.image.image == nil)
+        #expect(icon.task == nil)
+        #expect(icon.subviews.compactMap { $0 as? NSTextField }.contains { $0.stringValue == "O" && !$0.isHidden })
+        icon.configure(path: path, name: "Old", revision: "uncached")
+        let fresh = try #require(icon.task)
+        await gate.waitUntilRequested("uncached")
+        await gate.release("uncached", image: try bitmap(.blue))
+        await fresh.value
+        #expect(icon.image.image != nil)
+    }
+
     @Test func presentationCacheBoundsImagesAndNeverAliasesAnotherRevision() throws {
         let cache = AppIconImageCache(capacity: 2), image = NSImage(cgImage: try bitmap(.red), size: .zero)
         let a = AppIconRequest(path: "/A.app", revision: "one"), b = AppIconRequest(path: "/B.app"), c = AppIconRequest(path: "/C.app")

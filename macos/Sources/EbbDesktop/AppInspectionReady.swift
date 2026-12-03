@@ -9,8 +9,16 @@ struct AppInspectionReady {
     let observation: ApplicationInspection
     let receivedAt: Date
     let storage: AppInspectionStorageSummary
+    let reviewableBytes: UInt64?
     let keptCount: Int
     var clearedSelections: [AppReviewLocation] = []
+
+    var emptyReviewMessage: String? {
+        guard inventory.removablePaths.isEmpty else { return nil }
+        if !report.complete { return "No files available for removal in this partial check" }
+        if report.locations.isEmpty { return "No files found in this check" }
+        return "All checked files stay on your Mac"
+    }
 
     var selectionChangeNotice: String? {
         guard !clearedSelections.isEmpty else { return nil }
@@ -31,6 +39,7 @@ struct AppInspectionReady {
               let expires = (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(inspection.expires)) ?? (try? Date.ISO8601FormatStyle().parse(inspection.expires)) else { return nil }
         id = inspection.id; self.report = report; inventory = AppFileInventory(report: report); self.expires = expires; observation = inspection
         self.receivedAt = receivedAt
+        reviewableBytes = inventory.measuredBytes(in: inventory.removablePaths)
         storage = AppInspectionStorageSummary(report: report)
         keptCount = report.locations.reduce(0) { count, location in count + (location.canSelectForRemoval ? 0 : 1) }
     }

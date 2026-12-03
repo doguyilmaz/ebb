@@ -8,6 +8,7 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
     weak var table: NSTableView?
     private var listing = InstalledAppsListing(apps: [])
     private var running: Set<String> = []
+    private var cachedIconsOnly = false
     private var captions: [String: String] = [:]
     private var updating = false
     private var lastSelection: String?
@@ -23,7 +24,7 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
         readingPosition = position
     }
 
-    func update(listing: InstalledAppsListing, running: Set<String>, context: UUID? = nil, captions: [String: String] = [:]) {
+    func update(listing: InstalledAppsListing, running: Set<String>, context: UUID? = nil, captions: [String: String] = [:], cachedIconsOnly: Bool = false) {
         guard !isDetached else { return }
         updating = true
         defer { updating = false }
@@ -33,6 +34,8 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
         let top = max(0, Int(position / height))
         let anchor = self.listing.entries.indices.contains(top) ? self.listing.entries[top].path : nil
         let offset = position - CGFloat(top) * height
+        let iconModeChanged = self.cachedIconsOnly != cachedIconsOnly
+        self.cachedIconsOnly = cachedIconsOnly
         let dataChanged = self.listing !== listing
         let previousRunning = self.running, previousCaptions = self.captions
         let requested = selection.wrappedValue
@@ -42,11 +45,11 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
         self.context = context
         self.listing = listing; self.running = running; self.captions = captions
         if dataChanged { table?.reloadData() }
-        else if previousRunning != running || previousCaptions != captions {
+        else if iconModeChanged || previousRunning != running || previousCaptions != captions {
             table?.enumerateAvailableRowViews { rowView, row in
                 guard listing.entries.indices.contains(row), let cell = rowView.view(atColumn: 0) as? InstalledAppListCell else { return }
                 let entry = listing.entries[row]
-                if previousCaptions[entry.path] != captions[entry.path] { self.configure(cell, for: entry) }
+                if iconModeChanged || previousCaptions[entry.path] != captions[entry.path] { self.configure(cell, for: entry) }
                 else if previousRunning.contains(entry.path) != running.contains(entry.path) { cell.setRunning(running.contains(entry.path)) }
             }
         }
@@ -85,7 +88,7 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
 
     private func configure(_ cell: InstalledAppListCell, for entry: ApplicationLibraryEntry) {
         cell.configure(entry: entry, running: running.contains(entry.path), caption: captions[entry.path],
-                       installationHint: listing.installationHint(for: entry.path))
+                       installationHint: listing.installationHint(for: entry.path), cachedIconOnly: cachedIconsOnly)
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {
