@@ -53,7 +53,7 @@ final class DiskMapRowHighlightView: NSView, DiskMapHoverReceiver {
     func receiveHover(_ focus: DiskMapHoverFocus?) {
         let matches: Bool
         if let focus, let item, focus.lease.context == admittedContext {
-            matches = item == focus.part.hoverItem || item.kind == 0 && focus.part.path.hasPrefix(item.path + "/")
+            matches = item == focus.item || item.kind == 0 && focus.item.path.utf8.starts(with: (item.path + "/").utf8)
         } else { matches = false }
         if linkedHighlight != matches { linkedHighlight = matches; needsDisplay = true }
     }

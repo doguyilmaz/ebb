@@ -4,6 +4,40 @@ import XCTest
 
 @MainActor
 final class DiskMapHoverStateTests: XCTestCase {
+    func testFolderContextDefersBothMapLayoutsUntilInteractionIsNeeded() throws {
+        let slice = try DiskMapHoverTestFixture.slice(), root = try XCTUnwrap(slice.root)
+        var context = DiskMapHoverContext(root: root, base: slice.path)
+        XCTAssertNil(context.nodes)
+        context.prepareForInteraction()
+        let work = try XCTUnwrap(root.children?.first { $0.name == "Work" })
+        let key = DiskMapHoverItem(node: work, path: slice.path + "/Work")
+        XCTAssertEqual(context.nodes?[key], work)
+        var expected = Set([false, true].flatMap { SunburstLayout.parts(root: root, base: slice.path, unique: $0).map(\.hoverItem) })
+        let empty = try XCTUnwrap(root.children?.first { $0.name == "Empty" })
+        expected.insert(.init(node: empty, path: slice.path + "/Empty"))
+        XCTAssertEqual(Set(try XCTUnwrap(context.nodes).keys), expected)
+    }
+
+    func testEquivalentFolderSpellingsRetireHoverAndRejectThePreviousReceiver() throws {
+        let root = try XCTUnwrap(DiskMapHoverTestFixture.slice().root), state = DiskMapHoverState()
+        let first = "/caf\u{e9}", other = "/cafe\u{301}"
+        state.configure(root: root, base: first)
+        let previous = try XCTUnwrap(state.contextID(root: root, base: first))
+        let receiver = DiskMapHoverTestReceiver(), owner = UUID()
+        let lease = try XCTUnwrap(state.register(owner: owner, context: previous, source: .chart, receiver: receiver))
+        let work = try XCTUnwrap(root.children?.first { $0.name == "Work" })
+        state.focus(.init(node: work, path: first + "/Work"), from: lease)
+        XCTAssertNotNil(receiver.last)
+        state.configure(root: root, base: other)
+        XCTAssertNil(receiver.last)
+        XCTAssertNil(state.contextID(root: root, base: first))
+        XCTAssertNil(state.register(owner: owner, context: previous, source: .chart, receiver: receiver))
+        let next = try XCTUnwrap(state.contextID(root: root, base: other))
+        let nextLease = try XCTUnwrap(state.register(owner: owner, context: next, source: .chart, receiver: receiver))
+        state.focus(.init(node: work, path: other + "/Work"), from: nextLease)
+        XCTAssertEqual(receiver.last?.item.path.utf8.map { $0 }, Array((other + "/Work").utf8))
+    }
+
     func testRepeatedHoverDoesNotRepublishAndLateExitCannotClearANewerSource() throws {
         let slice = try DiskMapHoverTestFixture.slice(), root = try XCTUnwrap(slice.root), state = DiskMapHoverState()
         state.configure(slice)
@@ -13,7 +47,7 @@ final class DiskMapHoverStateTests: XCTestCase {
         let rowLease = try XCTUnwrap(state.register(owner: UUID(), context: context, source: .row, receiver: row))
         let work = try XCTUnwrap(SunburstLayout.parts(root: root, base: slice.path, unique: false).first { $0.node.name == "Work" })
         for _ in 0..<1000 { state.focus(work.hoverItem, from: rowLease) }
-        XCTAssertEqual(state.publications, 1); XCTAssertEqual(chart.last?.part.hoverItem, work.hoverItem)
+        XCTAssertEqual(state.publications, 1); XCTAssertEqual(chart.last?.item, work.hoverItem)
         state.focus(work.hoverItem, from: chartLease); state.clear(from: rowLease)
         XCTAssertEqual(state.current?.lease, chartLease)
         state.clear(from: chartLease); XCTAssertNil(row.last); XCTAssertNil(state.current)
@@ -32,7 +66,7 @@ final class DiskMapHoverStateTests: XCTestCase {
         state.focus(.init(node: work, path: "/SampleDisk/Work"), from: lease); XCTAssertNil(state.current)
         let newWork = try XCTUnwrap(newRoot.children?.first { $0.name == "Work" })
         state.focus(.init(node: newWork, path: "/SampleDisk/Work"), from: replacement)
-        state.unregister(lease); XCTAssertEqual(state.current?.part.node.id, 42)
+        state.unregister(lease); XCTAssertEqual(state.current?.node.id, 42)
         XCTAssertNil(state.register(owner: UUID(), context: oldContext, source: .row, receiver: receiver))
     }
     func testWeakReceiversDrainAndReentrantRetirementDoesNotReplayOldFocus() throws {

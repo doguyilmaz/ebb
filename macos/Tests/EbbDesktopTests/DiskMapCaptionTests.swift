@@ -134,7 +134,7 @@ final class DiskMapCaptionTests: XCTestCase {
             map.highlight(0, animated: false)
 
             row.beginHover()
-            XCTAssertEqual(state.current?.part.hoverItem, item)
+            XCTAssertEqual(state.current?.item, item)
             XCTAssertTrue(row.linkedHighlight)
             XCTAssertNil(map.hovered)
             XCTAssertEqual(caption.title.stringValue, "Empty")

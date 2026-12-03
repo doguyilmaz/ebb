@@ -413,6 +413,32 @@ final class BrowseFirstEntryTests: XCTestCase {
         }
     }
 
+    func testFirstFileReadReportsProgressBelowTheTable() async throws {
+        for (mode, endpoint, label) in [(ExplorerMode.list, "directory", "Reading folder"), (.files, "files", "Reading large files")] {
+            await DesktopTransport.shared.reset()
+            await DesktopTransport.shared.holdOverviewRead(endpoint)
+            let store = try fixture()
+            let suite = "ebb.file-status." + UUID().uuidString
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defaults.set(mode.rawValue, forKey: "explore.mode")
+            defer { defaults.removePersistentDomain(forName: suite) }
+            store.section = .explore
+            let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults),
+                size: CGSize(width: 1200, height: 740))
+            defer { window.contentView = nil }
+            await DesktopTransport.shared.waitUntilHeld()
+            host.layoutSubtreeIfNeeded()
+            let pending = Result { try RenderedViewText.frames(in: host, labels: [label]) }
+            let bounds = table(in: host)?.enclosingScrollView.map { $0.convert($0.bounds, to: host) }
+            await DesktopTransport.shared.release()
+            await waitForLayout(in: host) { self.table(in: host)?.numberOfRows == 1 }
+            XCTAssertGreaterThan(try XCTUnwrap(pending.get()[label]).minY, host.bounds.height * 0.85)
+            XCTAssertNil(try RenderedViewText.frames(in: host, labels: [label, "Review selection"])[label])
+            XCTAssertEqual(table(in: host)?.enclosingScrollView.map { $0.convert($0.bounds, to: host) }, bounds)
+            await store.stop()
+        }
+    }
+
     func testTheFirstListIsUsableWhileTheChartReadIsHeld() async throws {
         await DesktopTransport.shared.reset()
         await DesktopTransport.shared.holdOverviewRead("tree")

@@ -418,7 +418,7 @@ struct DiskMapInteractionTests {
             view.configure(parent); view.connectHover(state); view.layoutSubtreeIfNeeded()
 
             #expect(view.hovered.map { view.regions[$0].part.path } == child.base)
-            #expect(state.current?.part.path == child.base)
+            #expect(state.current?.item.path == child.base)
             #expect(view.regionLayers.allSatisfy { $0.animation(forKey: "opacity") == nil })
             #expect(view.handleKey(try key(36)))
             #expect(opened == [parent.base, child.base])
@@ -441,7 +441,7 @@ struct DiskMapInteractionTests {
             view.configure(parent); view.connectHover(state); view.layoutSubtreeIfNeeded()
             #expect(view.bounds == previousBounds)
             #expect(view.hovered.map { view.regions[$0].part.path } == child.base)
-            #expect(state.current?.part.path == child.base)
+            #expect(state.current?.item.path == child.base)
             #expect((view.pathMorph != nil) == (mode == .sunburst))
             #expect(selection == ["/Another folder/keep"])
 

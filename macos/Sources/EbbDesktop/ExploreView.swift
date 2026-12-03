@@ -92,6 +92,9 @@ struct ExploreView: View {
     private var fileReadPendingForAnotherFolder: Bool {
         keepsEarlierFileFolder && fileReadError == nil
     }
+    private var waitingForFileRows: Bool {
+        !fileResultsReady && fileReadError == nil && !keepsEarlierFileFolder
+    }
     private var fileOpeningFailure: ExplorerFolderFailure? {
         guard keepsEarlierFileFolder, let fileReadError else { return nil }
         return ExplorerFolderFailure(path: targetPath, message: fileReadError)
@@ -324,9 +327,7 @@ struct ExploreView: View {
         } else if mode == .files {
             if let error = state.largeFiles.failure(for: largeFilesQuery) {
                 fileReadFailure(title: "Couldn’t read large files", message: error) { largeFilesRetry &+= 1 }
-            } else if !fileResultsReady {
-                if !fileReadPendingForAnotherFolder { ProgressView("Reading large files…") }
-            } else if visible.isEmpty {
+            } else if fileResultsReady && visible.isEmpty {
                 Text("No matching files in this folder.").foregroundStyle(EbbTheme.secondary)
             }
         } else if !viewingSavedList && (liveDirectoryIssue != nil || state.directory.sourceChanged(for: directoryQuery)) {
@@ -334,11 +335,7 @@ struct ExploreView: View {
         } else if let error = directoryError {
             fileReadFailure(title: viewingSavedList ? "Couldn’t read the saved list" : "Couldn’t read this folder",
                             message: error) { directoryRetry &+= 1 }
-        } else if !fileResultsReady {
-            if !fileReadPendingForAnotherFolder && !state.directory.hasRetainedRows(for: directoryQuery) {
-                ProgressView(viewingSavedList ? "Reading saved list…" : "Reading folder…")
-            }
-        } else if visible.isEmpty {
+        } else if fileResultsReady && visible.isEmpty {
             Text(state.fileFilter(at: path).isEmpty ? "No files or folders to show." : "No matching files in this folder.")
                 .foregroundStyle(EbbTheme.secondary)
         }
@@ -421,7 +418,11 @@ struct ExploreView: View {
         let showSelectionHint = !viewingSavedList && sourceIssue == nil && fileResultsReady &&
             !visible.isEmpty && store.selectedPaths.isEmpty && store.selectedFindings.isEmpty
         return HStack(spacing: 12) {
-            if mode == .list { directoryStatus }
+            if mode == .list {
+                directoryStatus
+            } else if largeFilesQuery != nil && waitingForFileRows {
+                Text("Reading large files…")
+            }
             Spacer(minLength: 8)
             if !viewingSavedList, sourceIssue == nil, fileResultsReady {
                 BrowseHiddenSelection(checked: store.selectedPaths, items: store.selectedPaths.isEmpty ? [] : visible) { path in
@@ -440,7 +441,8 @@ struct ExploreView: View {
 
     @ViewBuilder private var directoryStatus: some View {
         if viewingSavedList {
-            Text("Saved list").fontWeight(.medium)
+            Text(directoryQuery != nil && waitingForFileRows
+                 ? "Reading saved list…" : "Saved list").fontWeight(.medium)
                 .help("Shows the items recorded in the scan. Folded small files are grouped into their folders.")
                 .accessibilityIdentifier("browse.saved-list-status")
             if liveDirectoryIssue == nil {
@@ -451,11 +453,17 @@ struct ExploreView: View {
                 SavedLocationRetryButton(live: store.liveScan, recheck: store.recheckSavedLocation)
             }
         } else if !supportsDirectory {
-            Text("Small files require an updated engine.")
+            if directoryQuery != nil && waitingForFileRows {
+                Text("Reading saved list…")
+            } else {
+                Text("Small files require an updated engine.")
+            }
         } else if fileOpeningFailure != nil {
             openSavedListButton
         } else if !fileResultsReady, state.directory.hasRetainedRows(for: directoryQuery) {
             Text("Updating file list…").help("The previous results stay visible while the new list loads.")
+        } else if directoryQuery != nil && waitingForFileRows {
+            Text("Reading folder…")
         } else if fileResultsReady, case .live(let response) = directoryResponse {
             if response.truncated {
                 Text("\(response.items.count.formatted()) of \(response.matched.formatted()) matches · Search to narrow")

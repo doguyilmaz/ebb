@@ -19,7 +19,7 @@ final class ExploreFolderListLayoutTests: XCTestCase {
         let checkbox = try XCTUnwrap(controls.first { $0.accessibilityLabel() == "Select Shared.dat" })
         let file = try XCTUnwrap(controls.first { $0.accessibilityLabel()?.hasPrefix("Shared.dat,") == true })
         XCTAssertTrue(window.makeFirstResponder(file))
-        XCTAssertEqual(store.exploreState.mapHover.current?.part.path, filePath)
+        XCTAssertEqual(store.exploreState.mapHover.current?.item.path, filePath)
         XCTAssertTrue(store.exploreState.mapHover.current?.fromKeyboard == true)
         XCTAssertTrue(store.selectedPaths.isEmpty)
 
@@ -388,7 +388,7 @@ final class ExploreFolderListLayoutTests: XCTestCase {
             await settle()
             XCTAssertTrue(scroll.documentVisibleRect.contains(table.rect(ofRow: branchRow)))
             XCTAssertEqual((window.firstResponder as? ExploreContentsButton)?.representedItem?.path, branch)
-            XCTAssertEqual(store.exploreState.mapHover.current?.part.path, branch)
+            XCTAssertEqual(store.exploreState.mapHover.current?.item.path, branch)
             XCTAssertEqual(map.geometryBuilds, builds)
 
             store.exploreState.setContentsFilter("Panel 1", at: tree.path)

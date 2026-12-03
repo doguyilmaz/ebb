@@ -2,11 +2,13 @@ import EbbCore
 import Foundation
 
 enum SunburstLayout {
+    static let maximumDepth = 4
+
     static func parts(root: DiskNode, base: String, unique: Bool, includesFolderTints: Bool = false,
                       includesSpan: (Double) -> Bool = { _ in true }) -> [DiskChartPart] {
         var result: [DiskChartPart] = []
         func walk(_ parent: DiskNode, path: String, start: Double, end: Double, depth: Int, color: Int, folder: Int?) {
-            guard depth <= 4, let children = parent.children, !children.isEmpty else { return }
+            guard depth <= maximumDepth, let children = parent.children, !children.isEmpty else { return }
             let total = max(Double(unique ? parent.unique : parent.alloc), children.reduce(0) { $0 + Double(unique ? $1.unique : $1.alloc) })
             guard total > 0 else { return }
             var angle = start

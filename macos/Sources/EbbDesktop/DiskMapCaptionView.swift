@@ -47,17 +47,16 @@ final class DiskMapCaptionView: NSView, DiskMapHoverReceiver {
             setAccessibilityLabel(title.stringValue + ". " + detail.stringValue)
             needsLayout = true; return
         }
-        let part = focus.part
-        let bytes = configuration.unique ? part.node.unique : part.node.alloc
+        let bytes = configuration.unique ? focus.node.unique : focus.node.alloc
         let base = configuration.base.hasSuffix("/") ? configuration.base : configuration.base + "/"
-        let parent = part.owningFolder
+        let parent = (focus.item.path as NSString).deletingLastPathComponent
         let relative = parent != base && parent.hasPrefix(base)
             ? String(parent.dropFirst(base.count)).replacingOccurrences(of: "/", with: " › ")
             : DiskFormat.locationName(configuration.base)
-        title.stringValue = part.node.mapTitle
+        title.stringValue = focus.node.mapTitle
         if bytes == 0 {
             detail.stringValue = relative + (configuration.unique ? " · No unique space to draw" : " · No on-disk space to draw")
-        } else if part.node.isMapSummary {
+        } else if focus.node.isMapSummary {
             detail.stringValue = relative + " · Browse contents for individual files"
         } else {
             let total = configuration.unique ? configuration.root.unique : configuration.root.alloc
@@ -65,7 +64,7 @@ final class DiskMapCaptionView: NSView, DiskMapHoverReceiver {
             detail.stringValue = relative + " · " + fraction + " of this folder"
         }
         value.stringValue = DiskFormat.bytes(bytes)
-        toolTip = part.node.isMapSummary ? part.owningFolder : part.path
+        toolTip = focus.node.isMapSummary ? parent : focus.item.path
         setAccessibilityLabel(title.stringValue + ", " + value.stringValue + ". " + detail.stringValue)
         needsLayout = true
     }

@@ -5,19 +5,33 @@ struct DiskMapHoverContext {
     let id = UUID()
     let root: DiskNode
     let base: String
-    let parts: [DiskMapHoverItem: DiskChartPart]
+    private(set) var nodes: [DiskMapHoverItem: DiskNode]?
     init(root: DiskNode, base: String) {
-        self.root = root; self.base = base
-        var parts: [DiskMapHoverItem: DiskChartPart] = [:]
-        for unique in [false, true] {
-            for part in SunburstLayout.parts(root: root, base: base, unique: unique) { parts[part.hoverItem] = part }
+        self.root = root
+        self.base = base
+    }
+
+    // List and Large Files share the folder context but have no linked hover receivers.
+    mutating func prepareForInteraction() {
+        guard nodes == nil else { return }
+        var index: [DiskMapHoverItem: DiskNode] = [:]
+        func visit(_ parent: DiskNode, path: String, depth: Int, allocated: Bool, unique: Bool) {
+            guard depth <= SunburstLayout.maximumDepth, let children = parent.children, !children.isEmpty else { return }
+            let prefix = path.hasSuffix("/") ? path : path + "/"
+            for child in children {
+                let inAllocated = allocated && child.alloc > 0
+                let inUnique = unique && child.unique > 0
+                // The Contents list can also focus a zero-size direct child.
+                let inContents = depth == 1 && (child.kind < 3 || child.isMapSummary)
+                guard inAllocated || inUnique || inContents else { continue }
+                let childPath = prefix + child.name
+                index[DiskMapHoverItem(node: child, path: childPath)] = child
+                if inAllocated || inUnique {
+                    visit(child, path: childPath, depth: depth + 1, allocated: inAllocated, unique: inUnique)
+                }
+            }
         }
-        let prefix = base.hasSuffix("/") ? base : base + "/"
-        // Zero-size entries still exist in Contents, even though they have no shape on the map.
-        for (index, node) in (root.children ?? []).enumerated() where node.alloc == 0 && node.unique == 0 && (node.kind < 3 || node.isMapSummary) {
-            let part = DiskChartPart(node: node, path: prefix + node.name, start: 0, end: 0, depth: 1, colorIndex: index, siblingIndex: index)
-            parts[part.hoverItem] = part
-        }
-        self.parts = parts
+        visit(root, path: base, depth: 1, allocated: true, unique: true)
+        nodes = index
     }
 }

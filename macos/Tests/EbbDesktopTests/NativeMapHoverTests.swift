@@ -210,7 +210,7 @@ final class NativeMapHoverTests: XCTestCase {
             map.highlight(index, animated: false, controlsCursor: false); row.endHover()
             XCTAssertEqual(state.current?.lease.source, .chart); XCTAssertEqual(map.hovered, index)
             map.highlight(child, animated: false, controlsCursor: false); XCTAssertTrue(row.linkedHighlight)
-            XCTAssertEqual(state.current?.part.path, "/SampleDisk/Work/report.bin")
+            XCTAssertEqual(state.current?.item.path, "/SampleDisk/Work/report.bin")
             XCTAssertEqual(map.geometryBuilds, builds); XCTAssertTrue(map.regionLayers[index] === originalLayer)
             XCTAssertTrue(actions.isEmpty)
             map.setInteractive(false); XCTAssertNil(map.hoverBinding); XCTAssertNil(state.current)

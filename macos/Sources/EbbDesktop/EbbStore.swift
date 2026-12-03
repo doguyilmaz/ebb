@@ -69,7 +69,7 @@ final class EbbStore: ObservableObject {
             if section == .explore && (newValue == .explorer || expandedChart == .explorer && newValue == nil) {
                 // Capture the branch before publication retires the outgoing map's hover lease.
                 exploreState.mapFocusRequest = .init(expanded: newValue == .explorer, path: browsePath,
-                    revision: resultsRevision, highlight: exploreState.mapHover.current?.part.hoverItem)
+                    revision: resultsRevision, highlight: exploreState.mapHover.current?.item)
             } else {
                 exploreState.mapFocusRequest = nil
             }

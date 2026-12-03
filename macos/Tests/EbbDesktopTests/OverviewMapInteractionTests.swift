@@ -29,7 +29,7 @@ final class OverviewMapInteractionTests: XCTestCase {
         defer { view.detach(); window.contentView = nil }
         let row = try XCTUnwrap(view.rows.first)
         XCTAssertTrue(window.makeFirstResponder(row))
-        XCTAssertEqual(view.hoverState.current?.part.path, row.part.path)
+        XCTAssertEqual(view.hoverState.current?.item.path, row.part.path)
         XCTAssertTrue(row.linkedHighlight)
         view.setFrameSize(NSSize(width: 638, height: 240))
         view.layoutSubtreeIfNeeded()

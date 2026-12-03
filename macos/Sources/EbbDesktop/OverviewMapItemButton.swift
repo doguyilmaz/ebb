@@ -48,7 +48,7 @@ final class OverviewMapItemButton: NSButton, DiskMapHoverReceiver {
         needsDisplay = true
     }
     func receiveHover(_ focus: DiskMapHoverFocus?) {
-        let matches = focus.map { $0.part.hoverItem == part.hoverItem || part.node.kind == 0 && $0.part.path.hasPrefix(part.path + "/") } ?? false
+        let matches = focus.map { $0.item == part.hoverItem || part.node.kind == 0 && $0.item.path.utf8.starts(with: (part.path + "/").utf8) } ?? false
         if linkedHighlight != matches { linkedHighlight = matches; needsDisplay = true }
     }
     func beginHover() {

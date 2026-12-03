@@ -22,7 +22,7 @@ extension DiskMapNSView: DiskMapHoverReceiver {
     }
     func applyLinkedHover(animated: Bool = true) {
         guard readyForInteraction, hoverBinding != nil else { return }
-        let item = linkedFocus?.part.hoverItem
+        let item = linkedFocus?.item
         let index = item.flatMap { hoverIndices[$0] }
         if hovered != index {
             highlight(index, animated: animated && linkedFocus?.fromKeyboard != true, broadcast: false, controlsCursor: false)

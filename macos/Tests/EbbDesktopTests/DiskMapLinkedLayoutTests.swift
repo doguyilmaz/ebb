@@ -38,7 +38,7 @@ final class DiskMapLinkedLayoutTests: XCTestCase {
                     try render(host, name: name + "-row")
                     let file = try XCTUnwrap(map.hoverIndices.first { $0.key.path == "/SampleDisk/Work/report.bin" }?.value)
                     map.highlight(file, animated: false, controlsCursor: false); row.endHover(); host.layoutSubtreeIfNeeded()
-                    XCTAssertTrue(row.linkedHighlight); XCTAssertEqual(store.exploreState.mapHover.current?.part.path, "/SampleDisk/Work/report.bin")
+                    XCTAssertTrue(row.linkedHighlight); XCTAssertEqual(store.exploreState.mapHover.current?.item.path, "/SampleDisk/Work/report.bin")
                     try render(host, name: name + "-chart")
                     map.highlight(nil, animated: false, controlsCursor: false); host.layoutSubtreeIfNeeded()
                     XCTAssertFalse(row.linkedHighlight)
