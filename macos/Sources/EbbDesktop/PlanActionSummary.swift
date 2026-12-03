@@ -46,8 +46,9 @@ struct PlanActionSummary {
         let withoutUndo: Int
 
         var hidesAllActions = false
+        var helperStops = 0
 
-        var blocksConfirmation: Bool { withoutUndo > 0 || hidesAllActions }
+        var blocksConfirmation: Bool { withoutUndo > 0 || hidesAllActions || helperStops > 0 }
     }
 
     let runnableCount: Int
@@ -59,11 +60,12 @@ struct PlanActionSummary {
     private let trashToDelete: Int
     private let trashToKeep: Int
     private let hasRecordedTrashScope: Bool
+    private let helperStops: Int
     private let deleteCount: Int
     private let kinds: Set<String>
 
     var movesToTrash: Bool { kinds == ["trash"] }
-    var needsCaution: Bool { runnableCount > 0 && !movesToTrash }
+    var needsCaution: Bool { runnableCount > 0 && (!movesToTrash || helperStops > 0) }
 
     func actionsOutsideSearch(_ filter: PlanReviewFilter?) -> HiddenActions? {
         guard let filter else { return nil }
@@ -74,13 +76,14 @@ struct PlanActionSummary {
         let withoutUndo = permanent + hidden(.tool) + hidden(.other)
         let total = hidden(.trash) + withoutUndo
         return total > 0 ? HiddenActions(total: total, permanent: permanent, withoutUndo: withoutUndo,
-                                         hidesAllActions: total == runnableCount) : nil
+                                         hidesAllActions: total == runnableCount, helperStops: helperStops - filter.helperStops) : nil
     }
 
     init(plan: Plan) {
         var kinds: Set<String> = []
         var itemIndices: [PlanReviewAction: [Int]] = [:]
         var groupSizes = PlanReviewGroupSizes()
+        var helperStops = 0
         var deleteCount = 0
         var trashToDelete = 0, trashToKeep = 0
         var missingTrashScope = false
@@ -99,6 +102,7 @@ struct PlanActionSummary {
                     trashToDelete += item.trashContents.count - kept
                 }
             }
+            if action == .trash && item.action.unload { helperStops += 1 }
             if action != .kept {
                 kinds.insert(item.action.kind)
                 if item.action.kind == "delete" { deleteCount += 1 }
@@ -112,6 +116,7 @@ struct PlanActionSummary {
         self.groupSizes = groupSizes
         self.kinds = kinds
         self.deleteCount = deleteCount
+        self.helperStops = helperStops
         runnableCount = plan.items.count - (itemIndices[.kept]?.count ?? 0)
         if let safety = plan.items.first?.safety, plan.items.allSatisfy({ $0.safety == safety }) {
             uniformSafety = safety
@@ -140,6 +145,7 @@ struct PlanActionSummary {
     var recoveryNote: String? {
         switch kinds {
         case ["trash"]:
+            if helperStops > 0 { return helperRecovery }
             return "Files in Trash still use disk space. Check Removed files for restore options."
         case ["delete"]:
             return "These items will be permanently deleted and cannot be restored from Removed files."
@@ -155,6 +161,11 @@ struct PlanActionSummary {
         default:
             return kinds.count == 1 ? "Other actions have no Undo in ebb." : nil
         }
+    }
+
+    private var helperRecovery: String {
+        helperStops == 1 ? "Ebb stops the helper if it’s loaded. Restoring its file won’t restart it." :
+            "Ebb stops the loaded helpers in this review. Restoring their files won’t restart them."
     }
 
     var mixedRecoveryEffects: [RecoveryEffect] {
@@ -177,8 +188,9 @@ struct PlanActionSummary {
         }
         if let count = itemIndices[.trash]?.count {
             let subject = count == 1 ? "1 item moves" : "\(count.formatted()) items move"
-            effects.append(.init(message: "\(subject) to Trash and still \(count == 1 ? "uses" : "use") space.",
-                                 symbol: "tray.and.arrow.down", caution: false))
+            let message = helperStops > 0 ? "\(subject) to Trash. Loaded helpers stop. Undo restores files only." :
+                "\(subject) to Trash and still \(count == 1 ? "uses" : "use") space."
+            effects.append(.init(message: message, symbol: "tray.and.arrow.down", caution: helperStops > 0))
         }
         switch kinds.subtracting(["delete", "empty-trash", "trash"]) {
         case []: break
@@ -196,6 +208,7 @@ struct PlanActionSummary {
         if deleteCount > 0 || kinds.contains("empty-trash") {
             return "I understand that ebb cannot undo permanent deletion."
         }
+        if movesToTrash && helperStops > 0 { return "I reviewed the background helper changes." }
         if needsCaution { return "I reviewed the actions that ebb cannot undo." }
         return "I reviewed these items and understand the proposed actions."
     }

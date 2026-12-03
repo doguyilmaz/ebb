@@ -460,7 +460,7 @@ struct PlanReviewView: View {
                         .disabled(busy)
                 }
                 if !finished && !approvedElsewhere && actions.runnableCount > 0 {
-                    if actions.movesToTrash && !approveOnly && !searchIsActive && !readingKeptLocations {
+                    if !actions.needsCaution && !approveOnly && !searchIsActive && !readingKeptLocations {
                         confirmButton(filter: filter).keyboardShortcut(.defaultAction)
                     } else {
                         confirmButton(filter: filter)
@@ -478,6 +478,9 @@ struct PlanReviewView: View {
     }
 
     private func hiddenActionsMessage(_ hidden: PlanActionSummary.HiddenActions) -> String {
+        if hidden.helperStops > 0 && hidden.withoutUndo == 0 {
+            return "\(hidden.total.formatted()) hidden · " + (hidden.helperStops == 1 ? "helper may stop" : "helpers may stop")
+        }
         guard hidden.withoutUndo > 0 else {
             return "\(hidden.total.formatted()) \(hidden.total == 1 ? "action" : "actions") outside search"
         }

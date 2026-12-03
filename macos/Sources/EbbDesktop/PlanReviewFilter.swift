@@ -8,6 +8,7 @@ struct PlanReviewFilter: Sendable {
     let indices: [Int]
     let groups: [PlanReviewAction: [Int]]
     let groupSizes: PlanReviewGroupSizes
+    let helperStops: Int
     let attentionIndices: [Int]
     let outcomeIndices: [PlanReviewOutcome: [Int]]
 
@@ -33,6 +34,7 @@ struct PlanReviewFilter: Sendable {
         var indices: [Int] = []
         var groups: [PlanReviewAction: [Int]] = [:]
         var groupSizes = PlanReviewGroupSizes()
+        var helperStops = 0
         var attentionIndices: [Int] = []
         var outcomeIndices: [PlanReviewOutcome: [Int]] = [:]
         for index in 0..<source.count {
@@ -44,6 +46,7 @@ struct PlanReviewFilter: Sendable {
                 indices.append(index)
                 let action = PlanReviewAction(item: item)
                 groups[action, default: []].append(index)
+                if action == .trash && item.action.unload { helperStops += 1 }
                 groupSizes.add(PlanItemPresentation(item: item).reviewedBytes, for: action)
             case .results(let results):
                 let row = results[index]
@@ -58,6 +61,7 @@ struct PlanReviewFilter: Sendable {
         self.indices = indices
         self.groups = groups
         self.groupSizes = groupSizes
+        self.helperStops = helperStops
         self.attentionIndices = attentionIndices
         self.outcomeIndices = outcomeIndices
     }

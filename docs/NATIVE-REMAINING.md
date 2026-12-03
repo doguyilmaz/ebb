@@ -754,6 +754,8 @@ Build 926 prevents confirmation when the search leaves only kept items or no row
 
 ## 2. Stable layout and interaction — active
 
+- [x] Build 929 keeps a background helper stop visible before local or client approval. A search that hides the service change offers a return to the whole review. [Mounted reviews and scope](qa/native-helper-review-search-929.md).
+
 - [x] Build 835 opens the Apps file selector within the native window and keeps a visible focus cue for keyboard input. Paired foreground runs cover the selection popover and copy-location control at 1200 × 792 light and 1380 × 900 dark, with the same exact three review scopes. [Window and keyboard verification](qa/native-app-review-focus-835.md).
 
 - [x] Build 801 brings the branch highlighted on a return to any ancestor into the same visible Contents list. The mounted test reproduces the gap in all three chart modes and verifies a complete row, fixed layout, preserved filters and no stale reveal after replacing the scan. [Comparison and verification](qa/native-browse-contents-return-801.md).

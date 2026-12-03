@@ -109,6 +109,63 @@ final class PlanReviewSearchTests: XCTestCase {
         XCTAssertEqual(hidden("/Generated/")?.blocksConfirmation, false)
     }
 
+    func testSearchCannotHideAHelperStopBehindAnOrdinaryTrashMove() throws {
+        let items = [
+            PlanItem(path: "/Studio/cache", safety: "caution", action: .init(kind: "trash")),
+            PlanItem(path: "/Studio/active.plist", safety: "caution", action: .init(kind: "trash", unload: true)),
+            PlanItem(path: "/Studio/protected.plist", safety: "caution", action: .init(kind: "trash", unload: true), blocked: "Kept")
+        ]
+        let plan = Plan(id: "review-helpers", created: "", expires: "2100-01-01T00:00:00Z", source: "ui",
+                        items: items, needsApproval: true)
+        let actions = PlanActionSummary(plan: plan)
+        func hidden(_ query: String) throws -> PlanActionSummary.HiddenActions {
+            try XCTUnwrap(actions.actionsOutsideSearch(.init(query: query, items: items)))
+        }
+        XCTAssertTrue(try hidden("cache").blocksConfirmation)
+        XCTAssertEqual(try hidden("cache").total, 1)
+        XCTAssertEqual(try hidden("cache").helperStops, 1)
+        XCTAssertFalse(try hidden("active.plist").blocksConfirmation)
+        XCTAssertTrue(actions.needsCaution)
+        XCTAssertTrue(actions.recoveryNote?.contains("restart") == true)
+        let mixedItems = items + [PlanItem(path: "/Studio/delete", safety: "caution", action: .init(kind: "delete"))]
+        let mixed = PlanActionSummary(plan: Plan(id: "mixed-helper", created: "", expires: "", source: "ui", items: mixedItems))
+        let outside = try XCTUnwrap(mixed.actionsOutsideSearch(.init(query: "cache", items: mixedItems)))
+        XCTAssertEqual(outside.total, 2)
+        XCTAssertEqual(outside.permanent, 1)
+        XCTAssertEqual(outside.helperStops, 1)
+        XCTAssertTrue(mixed.mixedRecoveryEffects.contains { $0.caution && $0.message.contains("helpers stop") })
+        let blocked = PlanActionSummary(plan: Plan(id: "protected-helper", created: "", expires: "", source: "ui",
+                                                   items: [items[0], items[2]]))
+        XCTAssertFalse(blocked.needsCaution)
+        XCTAssertNil(blocked.actionsOutsideSearch(.init(query: "cache", items: [items[0], items[2]])))
+    }
+
+    func testHelperOutsideSearchCanBeRevealedInBothApprovalModes() throws {
+        let items = (1...12).map { index in
+            PlanItem(path: "/Studio/Cache/part-\(index)", safety: "regenerable", action: .init(kind: "trash"))
+        } + [PlanItem(path: "/Studio/LaunchAgents/worker.plist", safety: "caution", action: .init(kind: "trash", unload: true))]
+        let plan = Plan(id: "helper-search", created: "", expires: "2100-01-01T00:00:00Z", source: "ui", items: items, needsApproval: true)
+        for approveOnly in [false, true] {
+            let (host, window) = AppLibraryFixture.mount(PlanReviewView(store: EbbStore(), plan: plan, approveOnly: approveOnly),
+                                                        size: CGSize(width: 820, height: 640))
+            defer { window.contentView = nil }
+            let field = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSSearchField }.first)
+            let search = try XCTUnwrap(field.action)
+            let confirmation = approveOnly ? "Approve for client" : "Move 13 items to Trash"
+            let labels = ["helper may stop", "Show all to continue", confirmation]
+            let initial = try XCTUnwrap(RenderedViewText.frames(in: host, labels: labels)[confirmation])
+            for query in ["Cache", "worker.plist", ""] {
+                field.stringValue = query
+                XCTAssertTrue(NSApp.sendAction(search, to: field.target, from: field))
+                host.layoutSubtreeIfNeeded()
+                let visible = try RenderedViewText.frames(in: host, labels: labels)
+                XCTAssertEqual(visible["helper may stop"] != nil, query == "Cache")
+                XCTAssertEqual(visible["Show all to continue"] != nil, query == "Cache")
+                XCTAssertEqual(try XCTUnwrap(visible[confirmation]).midY, initial.midY, accuracy: 2)
+            }
+        }
+    }
+
     func testSearchWithOnlyKeptOrUnmatchedRowsCannotRunHiddenTrashMoves() throws {
         let items = [
             PlanItem(path: "/Studio/Trash A", safety: "caution", action: .init(kind: "trash")),
