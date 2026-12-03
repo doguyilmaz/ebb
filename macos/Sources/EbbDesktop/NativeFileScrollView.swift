@@ -35,6 +35,13 @@ final class NativeFileScrollView: NSScrollView {
     // Explicit navigation supersedes a passive reload's saved viewport.
     func cancelRestoration() { restoration = nil }
 
+    override func scrollWheel(with event: NSEvent) {
+        if event.momentumPhase.isEmpty, event.scrollingDeltaY != 0 {
+            cancelRestoration()
+        }
+        super.scrollWheel(with: event)
+    }
+
     override func layout() {
         super.layout()
         guard let documentView else { return }
@@ -45,7 +52,16 @@ final class NativeFileScrollView: NSScrollView {
             if table.frame.width != width { table.setFrameSize(CGSize(width: width, height: table.frame.height)) }
             if column.width != width { column.width = width }
         }
-        guard restoration != nil, contentSize.height > 0 else { return }
+        guard let pending = restoration, contentSize.height > 0 else { return }
+        if pending.position == 0, pending.row == nil, documentView is NSTableView, documentView.isFlipped,
+           contentView.bounds.minY == 0 {
+            let top = NSRect(origin: .zero, size: contentView.bounds.size)
+            if contentView.constrainBoundsRect(top).origin == contentView.bounds.origin {
+                restoration = nil
+                reflectScrolledClipView(contentView)
+                return
+            }
+        }
         // Constrain against the post-reload document, with scroll callbacks
         // suppressed while AppKit is still laying out its new rows.
         documentView.layoutSubtreeIfNeeded()

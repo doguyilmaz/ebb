@@ -814,6 +814,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 898 gives direct wheel input precedence over a queued table position and avoids forcing a second table layout when the viewport is already at the top. [Mounted reproduction and signed Browse comparison](qa/native-browse-scroll-898.md).
 - [x] Build 897 reuses the file summary on Browse list re-entry and the visible paths while editing a checked draft. [Large-list mount and signed navigation measurements](qa/native-browse-list-return-897.md).
 - [x] Build 896 retires a pending Browse review after file evidence changes and refreshes an open detail when the same path receives a new saved record. [Reproduction and verification](qa/native-file-review-896.md).
 - [x] Build 895 reuses Finder name order across local Browse filters. The signed Large files workflow exercised two thousand files and kept a checked item through narrowing and clearing the search. [Filtering, CPU and memory measurements](qa/native-filtered-file-order-895.md).
