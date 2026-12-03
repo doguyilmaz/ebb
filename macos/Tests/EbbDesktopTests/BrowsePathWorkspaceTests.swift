@@ -32,6 +32,18 @@ final class BrowsePathWorkspaceTests: XCTestCase {
             (try? RenderedViewText.frames(in: host, labels: expected))?.count == expected.count
         }
         XCTAssertEqual(try RenderedViewText.frames(in: host, labels: expected).count, expected.count)
+        // The same path now has a different saved record. The detail pane must
+        // replace the earlier availability evidence without opening the file.
+        let updated = FileItem(path: missing.path, name: missing.name, kind: "dir", alloc: 4096,
+                               bytes: 4096, files: 1, modified: 2)
+        store.exploreState.detailTarget = PathDetailTarget(item: updated, recorded: true)
+        let changed = ["Recorded details", "Online only"]
+        await settle(host) {
+            (try? RenderedViewText.frames(in: host, labels: changed))?[changed[0]] != nil
+        }
+        let labels = try RenderedViewText.frames(in: host, labels: changed)
+        XCTAssertNotNil(labels[changed[0]])
+        XCTAssertNil(labels[changed[1]])
         let detailReads = await DesktopTransport.shared.count("explain")
         let ageReads = await DesktopTransport.shared.count("ages")
         XCTAssertEqual(detailReads, 0)
@@ -105,7 +117,7 @@ final class BrowsePathWorkspaceTests: XCTestCase {
         let location = try XCTUnwrap(loaded["Copy location"])
         XCTAssertLessThan(abs(review.midY - location.midY), 170, "The review action should stay close to the recorded location.")
 
-        let draft = try XCTUnwrap(BrowseDetailReview(store: store, path: chosen.path))
+        let draft = try XCTUnwrap(WorkspaceSelectionReview(store: store, detailPath: chosen.path))
         await draft.open(in: store)
         let request = await DesktopTransport.shared.lastPlanRequest()
         XCTAssertEqual(request?.pathScanId, "owned")

@@ -1,12 +1,14 @@
 import EbbCore
 import Foundation
 
-/// The checked draft from Storage, the Browse footer, or the global status bar.
+/// The checked draft visible when a file detail, workspace or status bar requests review.
 @MainActor
 struct WorkspaceSelectionReview {
     private let client: EbbClient
     private let visit: UUID
     private let selectionRevision: UInt64
+    private let scanID: String?
+    private let resultsRevision: Int
     private let selectedFindingRead: UUID?
     private let expandedChart: WorkspaceChart?
     private let detailPresentation: UUID
@@ -17,6 +19,8 @@ struct WorkspaceSelectionReview {
               !store.selectedPaths.isEmpty || !store.selectedFindings.isEmpty,
               store.selectedFindings.isEmpty || store.canReviewCleanupFindings else { return nil }
         self.client = client
+        scanID = store.status?.last?.id
+        resultsRevision = store.resultsRevision
         visit = store.workspaceVisit
         selectionRevision = store.cleanupSelectionRevision
         selectedFindingRead = store.selectedFindings.isEmpty ? nil : store.findingsState.read.id
@@ -25,10 +29,21 @@ struct WorkspaceSelectionReview {
         request = store.cleanupSelection
     }
 
+    init?(store: EbbStore, detailPath: String) {
+        guard let target = store.exploreState.detailTarget, target.recordedItem == nil,
+              target.path.utf8.elementsEqual(detailPath.utf8), store.status?.last != nil,
+              store.currentSavedLocationIssue == nil else { return nil }
+        self.init(store: store, section: store.section)
+    }
+
+    func isPresented(in store: EbbStore) -> Bool {
+        store.client === client && store.workspaceVisit == visit && store.reviewPlan == nil &&
+            store.cleanupSelectionRevision == selectionRevision && store.expandedChart == expandedChart &&
+            store.exploreState.detailPresentationID == detailPresentation && store.status?.last?.id == scanID
+    }
+
     func owns(in store: EbbStore) -> Bool {
-        guard store.client === client, store.workspaceVisit == visit, store.reviewPlan == nil,
-              store.cleanupSelectionRevision == selectionRevision, store.expandedChart == expandedChart,
-              store.exploreState.detailPresentationID == detailPresentation else { return false }
+        guard isPresented(in: store), store.resultsRevision == resultsRevision else { return false }
         if let selectedFindingRead {
             return store.canAnnotateCleanupFindings && store.findingsState.read.id == selectedFindingRead
         }

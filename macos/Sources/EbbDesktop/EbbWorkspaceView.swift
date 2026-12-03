@@ -53,7 +53,7 @@ struct EbbWorkspaceView: View {
             .overlay {
                 if let detailTarget {
                     PathDetailView(store: store, target: detailTarget, source: store.section, openedByKeyboard: detailOpenedByKeyboard,
-                                   close: closeDetail).id(detailTarget.id)
+                                   close: closeDetail).id(store.exploreState.detailPresentationID)
                 }
             }
             .onExitCommand(perform: exitDetails)

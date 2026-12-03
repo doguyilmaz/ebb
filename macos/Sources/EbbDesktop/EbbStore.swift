@@ -569,14 +569,14 @@ final class EbbStore: ObservableObject {
     }
 
     func plan(_ request: PlanRequest, appEntry: ApplicationLibraryEntry? = nil, duplicateDraft: DuplicateReviewDraft? = nil,
-              duplicateExpectation: DuplicateReviewExpectation? = nil, browseDetailReview: BrowseDetailReview? = nil,
+              duplicateExpectation: DuplicateReviewExpectation? = nil,
               cleanupReviewDraft: CleanupReviewDraft? = nil, workspaceSelection: WorkspaceSelectionReview? = nil) async {
         func ownsSelection() -> Bool {
             if let draft = cleanupReviewDraft {
                 guard cleanupReviewPreparation?.draft.id == draft.id,
                       cleanupReviewPreparation?.isCancelling == false, draft.owns(in: self) else { return false }
             }
-            return browseDetailReview?.owns(in: self) != false && workspaceSelection?.owns(in: self) != false
+            return workspaceSelection?.owns(in: self) != false
         }
         guard !Task.isCancelled, let client, !working, ownsAppReview(request, entry: appEntry),
               ownsSelection() else { return }
@@ -608,7 +608,7 @@ final class EbbStore: ObservableObject {
             if currentSavedLocationIssue != nil { showStoragePicker = true }
             return
         }
-        let fromSelection = workspaceSelection != nil || browseDetailReview != nil
+        let fromSelection = workspaceSelection != nil
         let selectionContext = fromSelection ? SavedSelectionContext(store: self) : nil
         if fromSelection, let saved = resumableSelectionReview {
             await openReview(saved, selectionIsCurrent: {
@@ -679,7 +679,12 @@ final class EbbStore: ObservableObject {
                         let _: EmptyResponse? = try? await client.post("/plans/\(prepared.id)/discard", timeout: 30)
                     }.value
                 }
-                guard ownsPresentedSelection else { return }
+                guard ownsPresentedSelection else {
+                    if !Task.isCancelled, workspaceSelection?.isPresented(in: self) == true {
+                        error = "File details changed while preparing this review. Check your selection and try again."
+                    }
+                    return
+                }
                 if !ownsBrowseScan, self.client === client, !Task.isCancelled { error = refreshBrowseSelection }
                 else if !ownsFindingScan, self.client === client, !Task.isCancelled { error = refreshFindingSelection }
                 else if !agreesWithCopies, self.client === client, !Task.isCancelled {

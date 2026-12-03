@@ -7,9 +7,20 @@ final class BrowseDetailReviewTests: XCTestCase {
     private let file = "/Studio Review/Archive/Review Copy.mov"
     private let other = "/Studio Review/Archive/Other.zip"
 
+    func testDetailPresentationTracksFilesystemSpelling() {
+        let state = ExploreState()
+        let target = PathDetailTarget(path: "/scan/café")
+        state.detailTarget = target
+        let first = state.detailPresentationID
+        state.detailTarget = target
+        XCTAssertEqual(state.detailPresentationID, first)
+        state.detailTarget = PathDetailTarget(path: target.path.decomposedStringWithCanonicalMapping)
+        XCTAssertNotEqual(state.detailPresentationID, first)
+    }
+
     func testTheDetailHandsOffTheExactDraftWithoutExecutingIt() async throws {
         try await fixture { store, token in
-            let draft = try XCTUnwrap(BrowseDetailReview(store: store, path: file))
+            let draft = try XCTUnwrap(WorkspaceSelectionReview(store: store, detailPath: file))
             XCTAssertNil(store.reviewPlan)
             let before = await ReviewFixtureTransport.shared.requests(token)
             XCTAssertTrue(before.isEmpty)
@@ -35,7 +46,7 @@ final class BrowseDetailReviewTests: XCTestCase {
             store.section = .explore
             store.exploreState.detailTarget = PathDetailTarget(path: file, layout: .file)
             store.supportsReviewLifecycle = true
-            let detail = try XCTUnwrap(BrowseDetailReview(store: store, path: file))
+            let detail = try XCTUnwrap(WorkspaceSelectionReview(store: store, detailPath: file))
             await detail.open(in: store)
             let plan = try XCTUnwrap(store.reviewPlan)
             store.reviewPlan = nil
@@ -62,7 +73,7 @@ final class BrowseDetailReviewTests: XCTestCase {
     func testResumeCanRetryAReadFailureWithoutMakingAnotherPlan() async throws {
         try await fixture { store, token in
             store.supportsReviewLifecycle = true
-            let detail = try XCTUnwrap(BrowseDetailReview(store: store, path: file))
+            let detail = try XCTUnwrap(WorkspaceSelectionReview(store: store, detailPath: file))
             await detail.open(in: store)
             let review = PendingReview(plan: try XCTUnwrap(store.reviewPlan))
             let transport = ReviewFixtureTransport.shared
@@ -92,7 +103,7 @@ final class BrowseDetailReviewTests: XCTestCase {
             let gate = await transport.hold(token, endpoint: "reviews")
             let fetching = Task { await store.refreshReviews() }
             await gate.waitUntilHeld()
-            let detail = try XCTUnwrap(BrowseDetailReview(store: store, path: file))
+            let detail = try XCTUnwrap(WorkspaceSelectionReview(store: store, detailPath: file))
             await detail.open(in: store)
             store.reviewPlan = nil
             await gate.release()
@@ -108,7 +119,7 @@ final class BrowseDetailReviewTests: XCTestCase {
     func testLateResumeNeverOpensAfterSelectionChanges() async throws {
         try await fixture { store, token in
             store.supportsReviewLifecycle = true
-            let detail = try XCTUnwrap(BrowseDetailReview(store: store, path: file))
+            let detail = try XCTUnwrap(WorkspaceSelectionReview(store: store, detailPath: file))
             await detail.open(in: store)
             let plan = try XCTUnwrap(store.reviewPlan)
             store.reviewPlan = nil
@@ -131,7 +142,7 @@ final class BrowseDetailReviewTests: XCTestCase {
     func testResumeRejectsAChangedPlanAndKeepsTheCheckedDraft() async throws {
         try await fixture { store, token in
             store.supportsReviewLifecycle = true
-            let detail = try XCTUnwrap(BrowseDetailReview(store: store, path: file))
+            let detail = try XCTUnwrap(WorkspaceSelectionReview(store: store, detailPath: file))
             await detail.open(in: store)
             store.reviewPlan = nil
             let changed = Plan(id: "detail-review", created: "", expires: "2100-01-01T00:00:00Z",
@@ -151,9 +162,9 @@ final class BrowseDetailReviewTests: XCTestCase {
 
     func testMixedDraftWaitsForCurrentCleanupSuggestions() async throws {
         try await fixture { store, token in
-            let draft = try XCTUnwrap(BrowseDetailReview(store: store, path: file))
+            let draft = try XCTUnwrap(WorkspaceSelectionReview(store: store, detailPath: file))
             store.findingsState.read.error = "Suggestions could not be refreshed"
-            XCTAssertNil(BrowseDetailReview(store: store, path: file))
+            XCTAssertNil(WorkspaceSelectionReview(store: store, detailPath: file))
             await draft.open(in: store)
             let writes = await ReviewFixtureTransport.shared.writes(token)
             XCTAssertTrue(writes.isEmpty)
@@ -166,7 +177,7 @@ final class BrowseDetailReviewTests: XCTestCase {
     func testAnUnselectedDetailCanReviewTheExistingDraftWithoutAddingItsFile() async throws {
         try await fixture { store, token in
             store.selectedPaths = [other]
-            let draft = try XCTUnwrap(BrowseDetailReview(store: store, path: file))
+            let draft = try XCTUnwrap(WorkspaceSelectionReview(store: store, detailPath: file))
             await draft.open(in: store)
             let requests = await ReviewFixtureTransport.shared.requests(token)
             XCTAssertEqual(requests.map(\.path), ["/api/v1/plans"])
@@ -182,7 +193,7 @@ final class BrowseDetailReviewTests: XCTestCase {
 
     func testAChangedDraftScanOrConnectionDoesNotOpenTheDetailReview() async throws {
         try await fixture { store, token in
-            let draft = try XCTUnwrap(BrowseDetailReview(store: store, path: file))
+            let draft = try XCTUnwrap(WorkspaceSelectionReview(store: store, detailPath: file))
             store.selectedFindings = ["different-cache"]
             await draft.open(in: store)
             store.selectedFindings = ["cache"]
@@ -201,7 +212,7 @@ final class BrowseDetailReviewTests: XCTestCase {
 
     func testChangingTheCheckedFilesWhilePreparingDiscardsTheRetiredReview() async throws {
         try await fixture { store, token in
-            let draft = try XCTUnwrap(BrowseDetailReview(store: store, path: file))
+            let draft = try XCTUnwrap(WorkspaceSelectionReview(store: store, detailPath: file))
             let transport = ReviewFixtureTransport.shared
             let gate = await transport.hold(token, endpoint: "plans")
             let preparing = Task { await draft.open(in: store) }
@@ -219,9 +230,63 @@ final class BrowseDetailReviewTests: XCTestCase {
         }
     }
 
+    func testDetailReviewRetiresWhenUserUnchecksAndRechecksTheSameFile() async throws {
+        try await fixture { store, token in
+            let draft = try XCTUnwrap(WorkspaceSelectionReview(store: store, detailPath: file))
+            let transport = ReviewFixtureTransport.shared
+            let gate = await transport.hold(token, endpoint: "plans")
+            let preparing = Task { await draft.open(in: store) }
+            await gate.waitUntilHeld()
+            store.togglePath(other)
+            store.togglePath(other)
+            await gate.release()
+            await preparing.value
+
+            XCTAssertNil(store.reviewPlan)
+            XCTAssertTrue(store.reviews.isEmpty)
+            XCTAssertEqual(store.selectedPaths, [file, other])
+            let writes = await transport.writes(token)
+            XCTAssertEqual(writes, ["plans", "discard"])
+        }
+    }
+
+    func testFileReviewRetiresWhenProtectionChangesWithoutChangingTheScanOrSelection() async throws {
+        for fromDetail in [true, false] {
+            try await fixture { store, token in
+                store.selectedFindings = []
+                @MainActor func currentDraft() throws -> WorkspaceSelectionReview {
+                    try XCTUnwrap(fromDetail ? WorkspaceSelectionReview(store: store, detailPath: file)
+                                             : WorkspaceSelectionReview(store: store, section: store.section))
+                }
+                let draft = try currentDraft()
+                let transport = ReviewFixtureTransport.shared
+                let gate = await transport.hold(token, endpoint: "plans")
+                let preparing = Task { await draft.open(in: store) }
+                await gate.waitUntilHeld()
+                store.invalidateResults()
+                await gate.release()
+                await preparing.value
+
+                XCTAssertNil(store.reviewPlan)
+                XCTAssertTrue(store.reviews.isEmpty)
+                XCTAssertEqual(store.selectedPaths, [file, other])
+                XCTAssertTrue(store.error?.contains("Check your selection") == true)
+                store.error = nil
+                let fresh = Plan(id: "fresh-review", created: "", expires: "2100-01-01T00:00:00Z",
+                                 source: "ui", needsApproval: true)
+                await transport.respondWith(token, method: "POST", path: "/plans", data: try JSONEncoder().encode(fresh))
+                try await currentDraft().open(in: store)
+                XCTAssertEqual(store.reviewPlan, fresh)
+                XCTAssertEqual(store.reviews.map(\.id), [fresh.id])
+                let writes = await transport.writes(token)
+                XCTAssertEqual(writes, ["plans", "discard", "plans"])
+            }
+        }
+    }
+
     func testReturningToTheSameFileDoesNotReopenAnEarlierPendingReview() async throws {
         try await fixture { store, token in
-            let draft = try XCTUnwrap(BrowseDetailReview(store: store, path: file))
+            let draft = try XCTUnwrap(WorkspaceSelectionReview(store: store, detailPath: file))
             let transport = ReviewFixtureTransport.shared
             let gate = await transport.hold(token, endpoint: "plans")
             let preparing = Task { await draft.open(in: store) }
@@ -307,9 +372,9 @@ final class BrowseDetailReviewTests: XCTestCase {
 
     func testDisconnectSendsAnExistingDraftToTheLocationPicker() async throws {
         try await fixture { store, token in
-            let draft = try XCTUnwrap(BrowseDetailReview(store: store, path: file))
+            let draft = try XCTUnwrap(WorkspaceSelectionReview(store: store, detailPath: file))
             store.liveScan.savedLocationIssue = .unmounted(try XCTUnwrap(store.status?.last?.root))
-            XCTAssertNil(BrowseDetailReview(store: store, path: file))
+            XCTAssertNil(WorkspaceSelectionReview(store: store, detailPath: file))
             await draft.open(in: store)
 
             XCTAssertTrue(store.showStoragePicker)

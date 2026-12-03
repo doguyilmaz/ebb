@@ -38,7 +38,7 @@ struct PathDetailView: View {
         guard store.section == source, store.exploreState.detailTarget == target,
               state.ownsCurrentDetails(client: store.client, path: path), let item = state.phase.details?.item,
               !store.selectedPaths.contains(path) || item.cleanupProtection == nil,
-              let review = BrowseDetailReview(store: store, path: path) else { return }
+              let review = WorkspaceSelectionReview(store: store, detailPath: path) else { return }
         Task { await review.open(in: store) }
     }
 }

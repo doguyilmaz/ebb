@@ -1,11 +1,14 @@
 import EbbCore
 import Foundation
 
-struct PathDetailTarget: Identifiable, Sendable, Equatable {
+struct PathDetailTarget: Sendable, Equatable {
     let path: String
     let layout: PathDetailLayout
     let recordedItem: FileItem?
-    var id: String { path }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.path.utf8.elementsEqual(rhs.path.utf8) && lhs.layout == rhs.layout && lhs.recordedItem == rhs.recordedItem
+    }
 
     init(path: String, layout: PathDetailLayout = .standard, recordedItem: FileItem? = nil) {
         self.path = path
