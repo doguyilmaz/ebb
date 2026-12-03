@@ -24,6 +24,14 @@ struct BrewLastPackageChangeButton: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Text("\(change.installation.rawValue) · \(change.recordedAt.formatted(date: .abbreviated, time: .shortened))")
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
+                if let message = change.errorMessage {
+                    DisclosureGroup("Reported error") {
+                        WorkspaceScrollView {
+                            Text(verbatim: message).font(EbbTheme.body).textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }.frame(height: 106)
+                    }
+                }
                 if let showPackage {
                     Button(actionTitle) { showing = false; showPackage() }
                         .buttonStyle(EbbButtonStyle(tone: .secondary))

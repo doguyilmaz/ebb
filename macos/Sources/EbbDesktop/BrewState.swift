@@ -98,7 +98,8 @@ final class BrewState: ObservableObject {
     var isReadingOperationResult: Bool { phase == .checkingInventory || readingVerification != nil }
     var needsResultVerification: Bool { currentRecovery?.verification != nil }
     var resultConfirmed: Bool? { observedConfirmation ?? upgradeResult?.confirmed }
-    var lastPackageChange: BrewLastPackageChange? { selectedInstallation.flatMap { recentPackageChanges[$0]?.first } }
+    var recentResults: [BrewLastPackageChange] { selectedInstallation.flatMap { recentPackageChanges[$0] } ?? [] }
+    var lastPackageChange: BrewLastPackageChange? { recentResults.first }
     var lastAppPackageChange: BrewLastPackageChange? { selectedInstallation.flatMap { lastAppPackageChanges[$0] } }
     var isRunning: Bool { owner != nil }
     var selected: BrewPackage? {
@@ -137,7 +138,7 @@ final class BrewState: ObservableObject {
     }
 
     func showLastPackageChange(_ change: BrewLastPackageChange) {
-        guard lastPackageChange?.id == change.id || lastAppPackageChange?.id == change.id else { return }
+        guard selectedInstallation == change.installation, recentChange(for: change.package.id)?.id == change.id else { return }
         revealPackage(change.package.id)
     }
 
@@ -342,7 +343,10 @@ final class BrewState: ObservableObject {
                         packageResultHeading = result.heading(observationOnly: false)
                     } else if let verification = BrewPendingVerification(review: reviewed, commandFinished: true) {
                         let outcome = verification.check(value)
-                        if outcome.confirmed { presentCompletion(work, inventory: value) }
+                        if outcome.confirmed {
+                            observedConfirmation = true
+                            presentCompletion(work, inventory: value)
+                        }
                         else { present(outcome) }
                     } else {
                         presentCompletion(work, inventory: value)
@@ -420,10 +424,10 @@ final class BrewState: ObservableObject {
                 }
             }
             guard owner == id else { return }
-            if let reviewed, let package = reviewed.package {
-                recordLastPackageChange(package, executable: reviewed.executable)
+            if let reviewed, let package = reviewed.package, let operation = reviewed.action.operation {
+                recordLastPackageChange(package, operation: operation, executable: reviewed.executable)
             } else if verifiedResult, let verification = readingVerification, let executable = inventoryExecutable {
-                recordLastPackageChange(verification.package, executable: executable)
+                recordLastPackageChange(verification.package, operation: verification.operation, executable: executable, earlierError: recentChange(for: verification.package.id)?.errorMessage)
             }
             if prepared != nil, let feedback = feedbackBeforePreparation {
                 operationPackage = feedback.package
@@ -460,10 +464,10 @@ final class BrewState: ObservableObject {
         packageResultHeading = work.packageCompletionHeading
     }
 
-    private func recordLastPackageChange(_ package: BrewPackage, executable: String) {
+    private func recordLastPackageChange(_ package: BrewPackage, operation: BrewPackageOperation, executable: String, earlierError: String? = nil) {
         guard let installation = BrewInstallation(executable: executable), installation == selectedInstallation else { return }
-        let change = BrewLastPackageChange(installation: installation, package: package,
-            heading: packageResultHeading, title: notice, detail: noticeDetail, recordedAt: Date(),
+        let change = BrewLastPackageChange(installation: installation, package: package, operation: operation,
+            heading: packageResultHeading, title: notice, detail: noticeDetail, errorMessage: error ?? earlierError, recordedAt: Date(), confirmed: resultConfirmed == true,
             needsAttention: error != nil || needsResultVerification || resultConfirmed == false)
         recentPackageChanges[installation, default: []].removeAll { $0.package.id == package.id }
         recentPackageChanges[installation, default: []].insert(change, at: 0)

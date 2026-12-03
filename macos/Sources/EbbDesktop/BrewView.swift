@@ -5,6 +5,7 @@ struct BrewView: View {
     @ObservedObject var store: EbbStore
     @ObservedObject private var state: BrewState
     @State private var showingInstallation = false
+    @State private var showingResults = false
     @State private var listRevealRequest: UUID?
     init(store: EbbStore) { self.store = store; state = store.brewState }
     private var allowed: Bool { store.status?.sandboxed == false && !store.working }
@@ -164,7 +165,16 @@ struct BrewView: View {
                      ?? "Catalog freshness unknown").lineLimit(1)
             }
             Spacer(minLength: 8)
-            if let change = state.lastPackageChange, state.selected?.id != change.package.id {
+            if state.recentResults.count > 1 {
+                Button { showingResults = true } label: {
+                    Label("Recent results…", systemImage: "clock.arrow.circlepath")
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(EbbTheme.tide)
+                .sheet(isPresented: $showingResults) {
+                    BrewRecentResults(state: state, close: { showingResults = false })
+                }
+            } else if let change = state.lastPackageChange, state.selected?.id != change.package.id {
                 BrewLastPackageChangeButton(change: change) { state.showLastPackageChange(change) }
                     .id(change.id).fixedSize()
             }
