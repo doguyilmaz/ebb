@@ -32,14 +32,20 @@ extension EbbNativeSmoke {
         let keep = group.copies[0].path
         let keptURL = URL(fileURLWithPath: keep)
         let extraPaths = Set(group.copies.dropFirst().map(\.path))
-        let plan: Plan = try await client.post("/plans", body: PlanRequest(source: "ui", duplicates: .init(resultTime: result.time, keepPaths: [keep])))
+        let request = PlanRequest(source: "ui", duplicates: .init(resultTime: result.time, keepPaths: [keep]))
+        let plan: Plan = try await client.post("/plans", body: request)
         try check(plan.needsApproval && Set(plan.items.map(\.path)) == extraPaths && plan.duplicateKeepPaths == [keep],
                   "Duplicate plan did not report the chosen keeper and its exact extra copies")
+        let _: Plan = try await client.post("/plans/\(plan.id)/approve")
+        let pending: Plan = try await client.post("/plans", body: request)
         let writer = try FileHandle(forWritingTo: keptURL)
         do { try writer.write(contentsOf: Data([9, 7, 5])); try writer.close() }
         catch { try? writer.close(); throw error }
         defer { try? originals[keep]?.write(to: keptURL) }
-        let _: Plan = try await client.post("/plans/\(plan.id)/approve")
+        do {
+            let _: Plan = try await client.post("/plans/\(pending.id)/approve")
+            throw failure("A review with an edited keeper was approved")
+        } catch EbbClientError.http(status: 409, message: _, code: "duplicates-changed") {}
         let refused: PlanResult = try await client.post("/plans/\(plan.id)/execute")
         try check(refused.done == 0 && refused.refused == extraPaths.count && refused.failed == 0, "Edited kept copy did not protect its extras")
         for path in extraPaths {

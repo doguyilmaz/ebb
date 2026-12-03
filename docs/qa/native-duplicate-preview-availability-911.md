@@ -1,0 +1,11 @@
+# Comparing exact copies above the preview limit
+
+Build 911 uses the recorded file type, logical size, identity stamp and path to decide whether to offer an image or PDF preview. Checking these fields opens no file. The reader still checks the current file identity, rejects changed or unavailable local files and prevents cloud downloads. Recoverable space can be smaller than logical file size on APFS. Only logical size controls the 32 MiB preview limit.
+
+In the native comparison fixture, each copy of Map.pdf is 40 MiB and reports 4 KiB recoverable. Build 910 offered two Load preview buttons and linked pages. Build 911 shows the size limit and gives the space to the file list. Expanding the pane exposes both full paths. A second fixture pairs a small PDF with a file using an unsupported extension. The PDF keeps its preview and the other copy has a file-type explanation. Both fixtures retain the keeper and review controls. [Same-size captures of both builds](../../dist/native/Comparisons/910-911/duplicates.html).
+
+## Verification
+
+- The new mounted regression reproduced four failed assertions on the build 910 source, covering the missing limit and unusable load action at both sizes of the comparison pane. All 91 targeted cases passed on the new source. Runtime cases include an empty file, the exact size boundary, an incomplete identity stamp and a relative path.
+- The signed packaged helper passed the native integration run. Two reviews selected the same keeper. Editing that keeper prevented approval of the pending review and execution of the already-approved Trash operations. A fresh search after restoring the keeper allowed the exact selection to be moved to Trash. Undo restored every file byte for byte. The smoke harness now covers both checkpoints. The targeted Go duplicate, clean and server suites also passed.
+- The packaged [photo](../../dist/native/Comparisons/910-911/photo.json) and [PDF](../../dist/native/Comparisons/910-911/pdf.json) integration runs used temporary local files. In the PDF candidate-switch fixture, 24 switches reused the verified reference 24 times in 73.84 ms total elapsed and 41.62 ms CPU. These are fixture totals. The Mac was locked during this run, so foreground frame pacing and sustained memory use remain open.

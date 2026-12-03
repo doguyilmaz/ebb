@@ -21,9 +21,20 @@ public struct DuplicatePreviewRequest: Hashable, Sendable {
     public func selectingResolution(_ resolution: DuplicatePreviewResolution) -> Self {
         Self(path: path, logicalBytes: logicalBytes, modified: modified, resultTime: resultTime, stamp: stamp, page: page, resolution: resolution)
     }
-    public var isPDF: Bool { URL(fileURLWithPath: path).pathExtension.lowercased() == "pdf" }
+    /// Checks the recorded metadata without opening the file. Reads still verify the live identity.
+    public var previewRestriction: DuplicatePreviewError? {
+        guard supported else { return .unsupported }
+        guard logicalBytes > 0 else { return .emptyFile }
+        guard logicalBytes <= Self.maximumBytes else { return .tooLarge }
+        guard let stamp, stamp.ino != 0, stamp.changed != 0, stamp.links > 0 else { return .unverified }
+        guard path.hasPrefix("/"), !path.utf8.contains(0), path.utf8.count <= 4096 else { return .unavailable }
+        return nil
+    }
+    public static let maximumBytes: UInt64 = 32 * 1_048_576
+
+    public var isPDF: Bool { URL(fileURLWithPath: path, isDirectory: false).pathExtension.lowercased() == "pdf" }
     public var supported: Bool { Self.supports(path: path) }
     public static func supports(path: String) -> Bool {
-        ["pdf", "png", "jpg", "jpeg", "heic", "heif", "tif", "tiff", "gif", "bmp", "webp", "avif"].contains(URL(fileURLWithPath: path).pathExtension.lowercased())
+        ["pdf", "png", "jpg", "jpeg", "heic", "heif", "tif", "tiff", "gif", "bmp", "webp", "avif"].contains(URL(fileURLWithPath: path, isDirectory: false).pathExtension.lowercased())
     }
 }

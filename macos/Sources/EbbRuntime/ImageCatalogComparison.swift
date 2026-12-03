@@ -44,7 +44,7 @@ public actor ImageCatalogComparison {
             for candidate in page.candidates {
                 guard Self.contains(candidate.path, root: request.path), paths.insert(candidate.path).inserted,
                       Self.isPDF(candidate.path) == comparesPDFs,
-                      candidate.logicalBytes > 0, candidate.logicalBytes <= DuplicatePreviewReader.maximumBytes else { throw ImageCatalogComparisonError.invalidCatalog }
+                      candidate.logicalBytes > 0, candidate.logicalBytes <= DuplicatePreviewRequest.maximumBytes else { throw ImageCatalogComparisonError.invalidCatalog }
                 bytes += candidate.logicalBytes // bounded by 20,000 * 32 MiB
             }
             for skip in page.skipped {

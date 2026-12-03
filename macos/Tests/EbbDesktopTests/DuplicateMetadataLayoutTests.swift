@@ -6,6 +6,49 @@ import XCTest
 
 @MainActor
 final class DuplicateMetadataLayoutTests: XCTestCase {
+    func testComparisonOffersOnlyUsablePreviewsAndRetainsTheReviewDraft() throws {
+        for (name, logicalBytes, peerName) in [("large", 40 * 1_048_576, "Map.pdf"), ("mixed", 4096, "Map.bin")] {
+            func copy(_ path: String, inode: UInt64, modified: Int64) -> DuplicateCopy {
+                let stamp = DuplicateFileStamp(dev: 1, ino: inode, size: Int64(logicalBytes),
+                    modified: modified * 1_000_000_000, changed: modified * 1_000_000_000, mode: 0o600, links: 1)
+                return DuplicateCopy(path: path, mtime: modified, bytes: 4096, stamp: stamp)
+            }
+            let kept = copy("/SampleDisk/Originals/Map.pdf", inode: 2, modified: 1_790_000_000)
+            let other = copy("/SampleDisk/Backups/" + peerName, inode: 3, modified: 1_791_000_000)
+            let group = DuplicateGroup(size: UInt64(logicalBytes), copies: [kept, other])
+            let result = DuplicateResult(root: "/SampleDisk", time: "fixture", groups: [group])
+            let choices = DuplicateChoices()
+            choices.keep(kept.path, in: group)
+            for expanded in [false, true] {
+                choices.comparisonExpanded = expanded
+                let view = DuplicateComparisonWorkspace(result: result, matches: [group], choices: choices,
+                    reveal: { _ in }, canReview: true, supportsCopyReview: true)
+                    .buttonStyle(EbbButtonStyle()).background(EbbTheme.paper)
+                let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 1112, height: 600))
+                defer { window.contentView = nil }
+                let labels = ["Preview limit", "Load preview", "No preview for this file type", "Review copy",
+                              "Review 1 extra copy", "Search again for previews"]
+                let rendered = try RenderedViewText.frames(in: host, labels: labels, retryMissing: true)
+                XCTAssertEqual(rendered["Preview limit"] != nil, name == "large")
+                XCTAssertEqual(rendered["Load preview"] != nil, name == "mixed")
+                XCTAssertEqual(rendered["No preview for this file type"] != nil, name == "mixed")
+                XCTAssertNotNil(rendered["Review copy"])
+                XCTAssertNotNil(rendered["Review 1 extra copy"])
+                XCTAssertNil(rendered["Search again for previews"])
+                let captions = AppLibraryFixture.views(host).compactMap { $0 as? DuplicateCaptionView }
+                XCTAssertEqual(Set(captions.map(\.path)), [kept.path, other.path])
+                XCTAssertEqual(result.removalSelection(keeping: choices.kept).keepPaths, [kept.path])
+                if let directory = ProcessInfo.processInfo.environment["EBB_DUPLICATE_RENDER_DIR"] {
+                    let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                    host.cacheDisplay(in: host.bounds, to: bitmap)
+                    let file = "preview-\(name)-\(expanded ? "expanded" : "standard").png"
+                    try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to:
+                        URL(fileURLWithPath: directory).appendingPathComponent(file))
+                }
+            }
+        }
+    }
+
     func testFileDetailsAlignBothRolesAndShowDifferentTimesOnTheSameDay() throws {
         let file = "Studio archive — İstanbul 東京.pdf"
         let kept = DuplicateCopy(path: "/SampleDisk/Final deliverables/2026/Camera library/Approved files/\(file)",

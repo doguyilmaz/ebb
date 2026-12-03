@@ -50,7 +50,10 @@ struct DuplicateComparisonWorkspace: View {
                                                        leftInPlace: left, matchSkipped: matchSkipped)
                 let reviewCount = copyList.reviewCount(total: group.copies.count)
                 let copies = [keeper, other]
-                let hasPreview = copies.contains(where: DuplicatePreviewCard.offersPreview)
+                let keptPreview = DuplicateComparisonPreview(keeper, bytes: group.size, resultTime: result.time)
+                let comparedPreview = DuplicateComparisonPreview(other, bytes: group.size, resultTime: result.time)
+                let restrictions = [keptPreview.restriction, comparedPreview.restriction]
+                let hasPreview = restrictions.contains(nil)
                 let showLocations = enlarged && !hasPreview
                 let showsOutline = !enlarged || !hasPreview
                 let canOpenExpandedCopies = enlarged && hasPreview
@@ -82,9 +85,16 @@ struct DuplicateComparisonWorkspace: View {
                                 }
                         }
                         Spacer()
-                        if copies.contains(where: { $0.stamp == nil && DuplicatePreviewRequest.supports(path: $0.path) }) {
+                        if restrictions.contains(.unverified) {
                             Text("Search again for previews").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                                 .lineLimit(1).help("Use the search button above to verify current copies before opening previews.")
+                        }
+                        if restrictions.contains(.tooLarge) {
+                            Text("Preview limit: \(DuplicatePreviewRequest.maximumBytes / 1_048_576) MiB")
+                                .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1)
+                                .help("Compare the file details below or show a copy in Finder.")
+                        } else if restrictions.contains(.emptyFile) {
+                            Text("Empty files").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                         }
                         let recoverable = reviewCount > 0 ? choices.comparisonSavings(in: group) : nil
                         DuplicateMatchReadout(fileBytes: group.size, recoverable: recoverable)
@@ -145,7 +155,7 @@ struct DuplicateComparisonWorkspace: View {
                     }
                     if hasPreview {
                         ZStack {
-                            DuplicateComparisonPreviews(keeper: keeper, compared: other, bytes: group.size, resultTime: result.time,
+                            DuplicateComparisonPreviews(keeper: keptPreview, compared: comparedPreview,
                                 width: previewWidth, height: previewHeight, cache: choices.previews,
                                 fileChanged: { choices.markPreviewChanged(in: group, revision: revision) })
                                 .id(revision)

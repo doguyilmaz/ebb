@@ -6,6 +6,31 @@ import XCTest
 @testable import EbbRuntime
 
 final class DuplicatePreviewTests: XCTestCase {
+    func testMetadataRestrictionsMatchReaderBeforeAccessingAnyFile() {
+        let limit = DuplicatePreviewRequest.maximumBytes
+        let stamp = DuplicateFileStamp(dev: 1, ino: 2, size: Int64(limit), modified: 1, changed: 2, mode: 0o600, links: 1)
+        let incomplete = DuplicateFileStamp(dev: 1, ino: 2, size: 4, modified: 1, changed: 0, mode: 0o600, links: 1)
+        let cases: [(String, UInt64, DuplicateFileStamp?, DuplicatePreviewError?)] = [
+            ("/fixture/Frame.png", limit, stamp, nil),
+            ("/fixture/Book.PDF", limit + 1, stamp, .tooLarge),
+            ("/fixture/Book.PDF", limit + 1, nil, .tooLarge),
+            ("/fixture/Empty.pdf", 0, stamp, .emptyFile),
+            ("/fixture/Frame.png", 4, nil, .unverified),
+            ("/fixture/Frame.png", 4, incomplete, .unverified),
+            ("relative.png", 4, stamp, .unavailable),
+            ("/fixture/Frame.bin", 4, stamp, .unsupported)
+        ]
+        for (path, bytes, identity, expected) in cases {
+            let request = DuplicatePreviewRequest(path: path, logicalBytes: bytes, modified: 1, resultTime: "fixture", stamp: identity)
+            XCTAssertEqual(request.previewRestriction, expected, path)
+            if let expected {
+                XCTAssertThrowsError(try DuplicatePreviewReader.revalidate(request)) {
+                    XCTAssertEqual($0 as? DuplicatePreviewError, expected)
+                }
+            }
+        }
+    }
+
     func testLocalReadRestoresTheThreadPolicyAfterSuccessAndFailure() throws {
         enum ReadError: Error { case cancelled }
         let type = IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES
@@ -153,7 +178,7 @@ final class DuplicatePreviewTests: XCTestCase {
         let file = root.appendingPathComponent("image.png"); try Data([1, 2, 3]).write(to: file)
         XCTAssertThrowsError(try DuplicatePreviewReader.read(request(file, bytes: 4)))
         XCTAssertThrowsError(try DuplicatePreviewReader.read(request(file, modified: 1)))
-        XCTAssertThrowsError(try DuplicatePreviewReader.read(request(file, bytes: DuplicatePreviewReader.maximumBytes + 1)))
+        XCTAssertThrowsError(try DuplicatePreviewReader.read(request(file, bytes: DuplicatePreviewRequest.maximumBytes + 1)))
         XCTAssertThrowsError(try DuplicatePreviewReader.read(.init(path: root.appendingPathComponent("file.html").path, logicalBytes: 3, modified: 1, resultTime: "fixture")))
     }
     func testSymlinkLeafSymlinkParentAndFIFOAreNotRead() throws {

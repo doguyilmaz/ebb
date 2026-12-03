@@ -24,9 +24,6 @@ struct DuplicatePreviewCard: View {
         self.viewportLink = viewportLink
         _preview = StateObject(wrappedValue: DuplicatePreviewState(cache: cache, request: request, fileChanged: fileChanged))
     }
-    static func offersPreview(_ copy: DuplicateCopy) -> Bool {
-        copy.stamp != nil && DuplicatePreviewRequest.supports(path: copy.path)
-    }
     var body: some View {
         previewSurface
             .onAppear { pdfPages?.attach(preview, for: request) }
