@@ -338,3 +338,61 @@ func TestRecordedSyncRootAllowsExplainingKeptItemsOnly(t *testing.T) {
 		t.Fatalf("a previously runnable review was accepted: %v", err)
 	}
 }
+
+func TestReviewCannotApproveOrRunAfterLosingAccessToAnItem(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("requires unprivileged directory access")
+	}
+	a, root := testApp(t)
+	ctx := context.Background()
+	first := filepath.Join(root, "A", "earlier.bin")
+	parent := filepath.Join(root, "Z", "session")
+	second := filepath.Join(parent, "recording.wav")
+	write(t, first, 2<<20)
+	write(t, second, 2<<20)
+	if _, err := a.Scan(ctx, ScanOptions{Root: root, Full: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	review, err := a.PlanContext(ctx, clean.Request{Paths: []string{first, second}, Source: "ui"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(parent, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(parent, 0700) })
+	if approved, err := a.Approve(review.ID); approved != nil || !errors.Is(err, ErrReviewItemUnavailable) || !strings.Contains(err.Error(), "access denied") || !strings.Contains(err.Error(), second) {
+		t.Errorf("approval while the location was inaccessible: %+v, %v", approved, err)
+	}
+	if err := os.Chmod(parent, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Approve(review.ID); err != nil {
+		t.Fatal(err)
+	}
+	result, err := a.Execute(ctx, review.ID, func(event clean.Event) {
+		if event.State == "running" && event.Path == second {
+			if err := os.Chmod(parent, 0); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+	if !errors.Is(err, ErrReviewItemUnavailable) || !strings.Contains(err.Error(), "access denied") || result.Done != 1 || result.Unprocessed != 1 ||
+		len(result.Ops) != 1 || result.Ops[0].Path != first || result.Ops[0].TrashURL == "" {
+		t.Fatalf("partial cleanup: %+v, %v", result, err)
+	}
+	if err := os.Chmod(parent, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Execute(ctx, review.ID, nil); !errors.Is(err, ErrPlanFinished) {
+		t.Fatalf("replay: %v", err)
+	}
+	if err := a.Undo(result.Ops[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{first, second} {
+		if data, err := os.ReadFile(path); err != nil || !bytes.Equal(data, make([]byte, 2<<20)) {
+			t.Fatalf("file not preserved: %s, %v", path, err)
+		}
+	}
+}

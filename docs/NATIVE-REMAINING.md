@@ -1207,6 +1207,8 @@ Build 927 indexes keeper and exclusion changes within a wide exact match, checks
 
 ## 6. Cloud and external storage — open
 
+Build 938 rechecks access to each actionable item before approving a saved scan review. A late loss of access stops the remaining batch with the earlier receipts available. [Verification](qa/native-cleanup-location-access-938.md).
+
 Build 925 verifies bounded Browse results after folder eviction, disk ejection and a read-only replacement at the same mount path. [Reproduction, packaged checks and allocation measurements](qa/native-online-only-browse-925.md).
 
 - [x] Build 859 surfaces live online-only metadata for both recorded and newly found entries in Browse List. The row opens location details without requesting file contents and skips live actions. Ordinary reviews and the execution leaf check recheck availability. Mounted keyboard tests preserve the row, draft and workspace geometry. [Verification, runner timing and provider limits](qa/native-browse-online-only-859.md).

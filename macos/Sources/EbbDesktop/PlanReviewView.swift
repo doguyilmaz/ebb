@@ -745,6 +745,7 @@ struct PlanReviewView: View {
                 confirmed = false
             } else {
                 error = message
+                if code == "review-item-unavailable" { confirmed = false }
                 sourceChanged = code == "scan-location-changed" || code == "scan-location-protected"
                 invalidReview = ["no-plan", "plan-expired", "plan-finished", "plan-running"].contains(code ?? "")
             }

@@ -59,6 +59,24 @@ func within(p, root string) bool {
 	return ok && strings.HasPrefix(rest, "/")
 }
 
+// LocationReadReason describes only what the filesystem confirmed. An
+// inaccessible entry may still exist on the disk or at the sync provider.
+func LocationReadReason(err error) string {
+	switch {
+	case errors.Is(err, os.ErrPermission):
+		return "access denied. Restore access to this location and review again"
+	case errors.Is(err, syscall.ENOTDIR):
+		return "a parent location is not a folder. Check the path and review again"
+	case errors.Is(err, os.ErrNotExist):
+		return "item not found at this location"
+	case errors.Is(err, syscall.ESTALE), errors.Is(err, syscall.ENODEV), errors.Is(err, syscall.ENXIO),
+		errors.Is(err, syscall.ENOTCONN), errors.Is(err, syscall.ETIMEDOUT):
+		return "storage location unavailable. Check its connection and review again"
+	default:
+		return "could not verify this location. Check that it is accessible and review again"
+	}
+}
+
 // Check returns why path must not be removed, or nil. APFS ignores case and
 // Unicode normalization, and a symlinked parent sends a path elsewhere, so
 // the check runs on the name as given (ignoring case and how letters are

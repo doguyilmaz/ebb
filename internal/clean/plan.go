@@ -524,7 +524,7 @@ func (p *Planner) check(ctx context.Context, it *Item, snapshot *appProcessSnaps
 	}
 	fi, err := os.Lstat(real)
 	if err != nil {
-		it.Blocked = "no longer exists"
+		it.Blocked = LocationReadReason(err)
 		return
 	}
 	if it.scanPath && p.Tree != nil {

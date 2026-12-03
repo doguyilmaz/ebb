@@ -518,6 +518,39 @@ final class AppReviewPresentationTests: XCTestCase {
         }
     }
 
+    func testLostFileAccessShowsWhyApprovalStoppedWithoutExecuting() async throws {
+        let file = "/Studio/Sessions/Field recording.wav"
+        let item = PlanItem(path: file, bytes: 4096, safety: "caution", action: .init(kind: "trash"))
+        let plan = Plan(id: "unreadable-file", created: "", expires: "2100-01-01T00:00:00Z", source: "ui",
+                        items: [item], bytes: 4096)
+        let token = UUID().uuidString
+        await ReviewFixtureTransport.shared.register(token, reviews: [PendingReview(plan: plan)])
+        addTeardownBlock { await ReviewFixtureTransport.shared.unregister(token) }
+        let message = "Cannot verify the reviewed item: access denied. Restore access to this location and review again (\(file))"
+        let payload = try JSONSerialization.data(withJSONObject: ["error": message, "code": "review-item-unavailable"])
+        await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/plans/\(plan.id)/approve", status: 409, data: payload)
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [ReviewURLProtocol.self]
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let store = EbbStore()
+        store.connection = .ready(try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: token, session: session))
+        store.supportsReviewLifecycle = true
+        let (host, window) = AppLibraryFixture.mount(PlanReviewView(store: store, plan: plan, approveOnly: false),
+                                                     size: CGSize(width: 820, height: 502))
+        defer { window.contentView = nil }
+        try sendKey("\r", code: 36, window: window)
+        for _ in 0..<80 {
+            if await ReviewFixtureTransport.shared.reads(token).contains("reviews"), !store.cleaning { break }
+            try await Task.sleep(for: .milliseconds(15))
+        }
+        host.layoutSubtreeIfNeeded()
+        XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: ["access denied"])["access denied"])
+        XCTAssertNil(store.currentSavedLocationIssue)
+        let writes = await ReviewFixtureTransport.shared.writes(token)
+        XCTAssertEqual(writes, ["approve"])
+    }
+
     private func recordReview(_ host: NSView, name: String, scheme: ColorScheme) throws {
         guard let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] else { return }
         let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))

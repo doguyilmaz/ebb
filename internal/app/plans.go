@@ -207,6 +207,7 @@ func (a *App) ApproveContext(ctx context.Context, id string) (*clean.Plan, error
 		savedPlan = *entry.plan
 	}
 	a.mu.Unlock()
+	var duplicateErr error
 	if entry != nil && entry.scanSource.path != "" {
 		current, err := a.last(ctx)
 		if err != nil {
@@ -216,15 +217,19 @@ func (a *App) ApproveContext(ctx context.Context, id string) (*clean.Plan, error
 			return nil, err
 		}
 		if err := a.verifyCleanupTargets(ctx, entry.scanSource, savedPlan.Items); err != nil {
-			return nil, err
+			if !errors.Is(err, ErrReviewItemUnavailable) || len(savedPlan.DuplicateKeepPaths) == 0 {
+				return nil, err
+			}
+			// A saved exact-copy review that loses a selected file must still
+			// retire its proof and direct the client back to duplicate search.
+			duplicateErr = fmt.Errorf("%w: %v", clean.ErrDuplicateResultChanged, err)
 		}
 	}
-	var duplicateErr error
 	if folderProof != nil {
 		if err := folderProof.Revalidate(ctx); err != nil {
 			duplicateErr = fmt.Errorf("%w: %v", ErrFolderDuplicatesChanged, err)
 		}
-	} else if len(savedPlan.DuplicateKeepPaths) > 0 {
+	} else if duplicateErr == nil && len(savedPlan.DuplicateKeepPaths) > 0 {
 		duplicateErr = savedPlan.CheckDuplicateFiles(ctx, a.Links)
 	}
 	a.mu.Lock()
@@ -380,7 +385,7 @@ func (a *App) Execute(ctx context.Context, id string, fn func(clean.Event)) (cle
 	a.mu.Lock()
 	e.ran = true
 	a.mu.Unlock()
-	if !errors.Is(err, walk.ErrScanRootChanged) && !errors.Is(err, ErrReviewSyncScope) && !errors.Is(err, ErrReviewDirectoryChanged) && !errors.Is(err, ErrReviewOnlineOnly) {
+	if !errors.Is(err, walk.ErrScanRootChanged) && !errors.Is(err, ErrReviewSyncScope) && !errors.Is(err, ErrReviewDirectoryChanged) && !errors.Is(err, ErrReviewOnlineOnly) && !errors.Is(err, ErrReviewItemUnavailable) {
 		if uerr := a.afterClean(r, res); uerr != nil {
 			err = errors.Join(err, fmt.Errorf("cleanup results could not be saved to the scan; scan again to refresh the displayed files: %w", uerr))
 		}

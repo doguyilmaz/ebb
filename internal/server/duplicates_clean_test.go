@@ -106,3 +106,37 @@ func TestDuplicatePlanAPIRefusesAChangedKeptCopyAndPreservesApprovalAndUndo(t *t
 		}
 	}
 }
+
+func TestUnavailableExtraCopyRetiresTheSavedDuplicateReview(t *testing.T) {
+	c, home := cleanClient(t)
+	kept, extra := filepath.Join(home, "w", "keep.bin"), filepath.Join(home, "w", "extra.bin")
+	for _, path := range []string{kept, extra} {
+		if err := os.WriteFile(path, make([]byte, 1<<20), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := c.app.Scan(t.Context(), app.ScanOptions{Root: home, Full: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	search, err := c.app.FindDuplicates(t.Context(), "", 1<<20, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := c.app.Plan(clean.Request{Source: "ui", Duplicates: &clean.DuplicateSelection{ResultTime: search.Time, KeepPaths: []string{kept}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(extra, extra+".away"); err != nil {
+		t.Fatal(err)
+	}
+	approve := "/api/v1/plans/" + p.ID + "/approve"
+	if status, response := c.post(approve, "", true, ""); status != 409 || response["code"] != "duplicates-changed" {
+		t.Fatalf("missing extra: %d %v", status, response)
+	}
+	if err := os.Rename(extra+".away", extra); err != nil {
+		t.Fatal(err)
+	}
+	if status, response := c.post(approve, "", true, ""); status != 409 || response["code"] != "duplicates-changed" || len(c.app.Reviews()) != 0 {
+		t.Fatalf("retired review: %d %v", status, response)
+	}
+}

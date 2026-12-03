@@ -203,7 +203,7 @@ func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot
 	}
 	dir, err := filepath.EvalSymlinks(filepath.Dir(real))
 	if err != nil {
-		return "", refuse("no longer exists")
+		return "", refuse("%s", LocationReadReason(err))
 	}
 	if sys.Sandboxed(e.Env) && it.Action.Kind != "command" {
 		home, homeErr := filepath.EvalSymlinks(e.Env.Home())
@@ -220,15 +220,16 @@ func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot
 			return "", refuse("sandboxed sessions only change files inside %s", e.Env.Home())
 		}
 	}
-	parent, err := os.OpenRoot(dir)
+	// Require a directory during the open itself, even if the parent was replaced.
+	parent, err := os.OpenRoot(dir + string(filepath.Separator))
 	if err != nil {
-		return "", refuse("no longer exists")
+		return "", refuse("%s", LocationReadReason(err))
 	}
 	defer parent.Close()
 	name := filepath.Base(real)
 	fi, err := parent.Lstat(name)
 	if err != nil {
-		return "", refuse("no longer exists")
+		return "", refuse("%s", LocationReadReason(err))
 	}
 	if !same(fi, it) {
 		return "", refuse("changed since the plan was made")
