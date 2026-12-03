@@ -13,15 +13,19 @@ public struct FileItem: Codable, Sendable, Equatable, Identifiable {
     public let cloudProtected: Bool
     public let ruleProtection: String?
     public let readOnlyVolume: Bool
+    public let recordedIssue: String?
     public let onlineOnly: Bool
 
+    public var usesRecordedDetails: Bool { onlineOnly || recordedIssue != nil }
+
     public var cleanupProtection: CleanupProtection? {
-        onlineOnly ? .onlineOnly : CleanupProtection(cloud: cloudProtected, rule: ruleProtection, readOnlyVolume: readOnlyVolume)
+        if let recordedIssue { return .recordedEntry(recordedIssue) }
+        return onlineOnly ? .onlineOnly : CleanupProtection(cloud: cloudProtected, rule: ruleProtection, readOnlyVolume: readOnlyVolume)
     }
 
     public var id: String { path }
 
-    public init(path: String, name: String, kind: String, alloc: UInt64, bytes: UInt64, files: Int, modified: Int64, findings: [String] = [], note: String? = nil, cloudProtected: Bool = false, ruleProtection: String? = nil, readOnlyVolume: Bool = false, onlineOnly: Bool = false) {
+    public init(path: String, name: String, kind: String, alloc: UInt64, bytes: UInt64, files: Int, modified: Int64, findings: [String] = [], note: String? = nil, cloudProtected: Bool = false, ruleProtection: String? = nil, readOnlyVolume: Bool = false, onlineOnly: Bool = false, recordedIssue: String? = nil) {
         self.path = path
         self.name = name
         self.kind = kind
@@ -34,10 +38,11 @@ public struct FileItem: Codable, Sendable, Equatable, Identifiable {
         self.cloudProtected = cloudProtected
         self.ruleProtection = ruleProtection
         self.readOnlyVolume = readOnlyVolume
+        self.recordedIssue = recordedIssue
         self.onlineOnly = onlineOnly
     }
 
-    private enum CodingKeys: String, CodingKey { case path, name, kind, alloc, bytes, files, modified, findings, note, cloudProtected, ruleProtection, readOnlyVolume, onlineOnly }
+    private enum CodingKeys: String, CodingKey { case path, name, kind, alloc, bytes, files, modified, findings, note, cloudProtected, ruleProtection, readOnlyVolume, onlineOnly, recordedIssue }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -53,6 +58,7 @@ public struct FileItem: Codable, Sendable, Equatable, Identifiable {
         cloudProtected = try c.decodeIfPresent(Bool.self, forKey: .cloudProtected) ?? false
         ruleProtection = try c.decodeIfPresent(String.self, forKey: .ruleProtection)
         readOnlyVolume = try c.decodeIfPresent(Bool.self, forKey: .readOnlyVolume) ?? false
+        recordedIssue = try c.decodeIfPresent(String.self, forKey: .recordedIssue)
         onlineOnly = try c.decodeIfPresent(Bool.self, forKey: .onlineOnly) ?? false
     }
 }

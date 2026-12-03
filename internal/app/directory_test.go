@@ -7,8 +7,10 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/doguyilmaz/ebb/internal/api"
+	"github.com/doguyilmaz/ebb/internal/clean"
 	"github.com/doguyilmaz/ebb/internal/tree"
 	"github.com/doguyilmaz/ebb/internal/volume"
 	"github.com/doguyilmaz/ebb/internal/walk"
@@ -197,21 +199,21 @@ func TestDirectoryRanksStoredAndLiveRowsAndKeepsTheirEvidence(t *testing.T) {
 	write(t, filepath.Join(dir, "Harbor Large.bin"), 2<<20)
 
 	list, err := a.Directory(ctx, dir, "HARBOR", 2)
-	if err != nil || list.Path != dir || list.Total != 5 || list.Matched != 5 || list.Changed != 3 || list.Unreadable != 0 || !list.Truncated {
+	if err != nil || list.Path != dir || list.Total != 5 || list.Matched != 5 || list.Changed != 4 || list.Unreadable != 0 || !list.Truncated {
 		t.Fatalf("limited listing: %+v, %v", list, err)
 	}
 	if len(list.Items) != 2 || list.Items[0].Path != draft || list.Items[1].Path != linked || list.Items[1].Bytes != 0 {
 		t.Fatalf("ranked live rows: %+v", list.Items)
 	}
 	kept, err := a.Directory(ctx, dir, "HARBOR SEALED", 1)
-	if err != nil || kept.Total != 5 || kept.Matched != 1 || kept.Changed != 3 || kept.Truncated || len(kept.Items) != 1 {
+	if err != nil || kept.Total != 5 || kept.Matched != 1 || kept.Changed != 4 || kept.Truncated || len(kept.Items) != 1 {
 		t.Fatalf("filtered listing: %+v, %v", kept, err)
 	}
 	if got := kept.Items[0]; got.Path != protected || got.RuleProtection != "rule" || got.Note != "Retain the approved delivery" {
 		t.Fatalf("stored evidence: %+v", got)
 	}
 	retired, err := a.Directory(ctx, dir, "withdrawn", 1)
-	if err != nil || len(retired.Items) != 1 || retired.Items[0].Path != withdrawn {
+	if err != nil || len(retired.Items) != 1 || retired.Items[0].Path != withdrawn || retired.Items[0].RecordedIssue != "missing" || retired.Items[0].Bytes != 0 {
 		t.Fatalf("saved row must remain readable: %+v, %v", retired, err)
 	}
 }
@@ -269,6 +271,84 @@ func TestDirectoryRanksDirectFirmlinksByTheirDisplayedPaths(t *testing.T) {
 			if item.Path != expected[index].Path || item.Alloc != expected[index].Alloc {
 				t.Fatalf("directory rank %d with limit %d: %+v, want %+v", index, limit, item, expected[index])
 			}
+		}
+	}
+}
+
+func TestLiveDirectoryKeepsUnverifiedRowsInTheScanOnly(t *testing.T) {
+	a, home := testApp(t)
+	t.Cleanup(func() { <-a.BeginShutdown() })
+	root := filepath.Join(home, "Projects", "Deliveries")
+	edited, replaced := filepath.Join(root, "Edited.bin"), filepath.Join(root, "Replaced")
+	unreadable := filepath.Join(root, "Check failed.bin")
+	missing := filepath.Join(root, "Moved.bin")
+	ready := filepath.Join(root, "Current.txt")
+	write(t, edited, 2<<20)
+	write(t, unreadable, 2<<20)
+	write(t, missing, 2<<20)
+	write(t, filepath.Join(replaced, "draft"), 16)
+	write(t, ready, 512)
+	saved, err := a.Scan(t.Context(), ScanOptions{Root: root, Full: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(edited)
+	if err != nil {
+		t.Fatal(err)
+	}
+	later := info.ModTime().Add(2 * time.Hour)
+	if err := os.Chtimes(edited, later, later); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(replaced, filepath.Join(home, "relocated")); err != nil {
+		t.Fatal(err)
+	}
+	write(t, replaced, 1024)
+	if err := os.Remove(missing); err != nil {
+		t.Fatal(err)
+	}
+	visit := func(ctx context.Context, rel string, receive func(walk.DirectoryEntry) error) error {
+		return saved.visitDirectory(ctx, rel, func(e walk.DirectoryEntry) error {
+			if e.Name == filepath.Base(unreadable) {
+				e.Err = os.ErrPermission
+			}
+			return receive(e)
+		})
+	}
+	result, err := a.directory(t.Context(), saved, saved.Tree.Root(), "", 5, visit)
+	if err != nil || len(result.Items) != 5 || result.Unreadable != 1 || result.Changed != 3 {
+		t.Fatalf("live list: %+v, %v", result, err)
+	}
+	if result.Items[0].Path != ready {
+		t.Fatalf("first row: %+v", result.Items[0])
+	}
+	for _, row := range result.Items {
+		want := map[string]string{edited: "changed", replaced: "changed", missing: "missing", unreadable: "unreadable"}[row.Path]
+		if row.RecordedIssue != want || want != "" && row.Bytes != 0 {
+			t.Fatalf("row: %+v, want issue %q", row, want)
+		}
+	}
+	top, err := a.directory(t.Context(), saved, saved.Tree.Root(), "", 1, visit)
+	if err != nil || len(top.Items) != 1 || top.Items[0].Path != ready {
+		t.Fatalf("limited list: %+v, %v", top, err)
+	}
+	for _, path := range []string{edited, replaced, missing} {
+		plan, err := a.Plan(clean.Request{Paths: []string{path}, PathScanID: saved.Meta.ID, Source: "ui"})
+		if err != nil || len(plan.Items) != 1 || plan.Items[0].Blocked == "" || plan.Bytes != 0 {
+			t.Fatalf("stale selection %s: %+v, %v", path, plan, err)
+		}
+	}
+	fresh, err := a.Scan(t.Context(), ScanOptions{Root: root, Full: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := a.Plan(clean.Request{Paths: []string{edited, replaced}, PathScanID: fresh.Meta.ID, Source: "ui"})
+	if err != nil || len(plan.Items) != 2 {
+		t.Fatalf("review after refresh: %+v, %v", plan, err)
+	}
+	for _, it := range plan.Items {
+		if it.Blocked != "" {
+			t.Fatalf("fresh path unexpectedly kept: %+v", it)
 		}
 	}
 }

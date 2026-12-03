@@ -27,6 +27,13 @@ const (
 	KindSmall // virtual node in slices only
 )
 
+// MatchesListing compares the evidence kept in a saved scan with a current
+// directory entry. Folder timestamps describe their contents and can change
+// independently of the folder itself. This is not an inode identity check.
+func (kind Kind) MatchesListing(savedMtime int64, current Kind, currentMtime int64) bool {
+	return kind == current && (kind != KindFile || savedMtime == 0 || currentMtime == savedMtime)
+}
+
 type Flag uint8
 
 const (

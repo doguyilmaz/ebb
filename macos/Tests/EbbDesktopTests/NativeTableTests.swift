@@ -435,6 +435,40 @@ final class NativeTableTests: XCTestCase {
         XCTAssertTrue(container.header.accessibilityChildren()?.isEmpty ?? true)
     }
 
+    func testRecordedRowRetainsDetailsAndCanOnlyBeRemovedFromSelection() throws {
+        var picked: FilePathSet = []
+        let (container, coordinator, table) = try scrollFixture(state: ExploreState(),
+            selection: Binding(get: { picked }, set: { picked = $0 }))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 1120, height: 620),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = container
+        defer { window.contentView = nil }
+        for (issue, label) in [("missing", "No longer here"), ("changed", "Changed since scan"), ("unreadable", "Couldn’t verify item")] {
+            let item = FileItem(path: "/scan/Work", name: "Work", kind: "dir", alloc: 8192, bytes: 0,
+                                files: 4, modified: 1, recordedIssue: issue)
+            let other = self.item("A local file", size: 128)
+            let rows = FileTableRows([item, other])
+            XCTAssertEqual(rows[0].path, other.path)
+            XCTAssertEqual(rows.listedBytes, 128)
+            XCTAssertTrue(rows.protectedPaths.contains(item.path))
+            XCTAssertEqual(PathDetailTarget(item: item).recordedItem, item)
+            picked = []
+            coordinator.update(items: [item], key: "/scan|list")
+            window.layoutIfNeeded()
+            container.layoutSubtreeIfNeeded()
+            let cell = try XCTUnwrap(table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? NativeFileCell)
+            let finder = try XCTUnwrap(table.view(atColumn: table.numberOfColumns - 1, row: 0, makeIfNecessary: true) as? NativeFileActionButton)
+            XCTAssertTrue(cell.detail.stringValue.contains(label))
+            XCTAssertTrue(cell.check.isHidden)
+            XCTAssertFalse(finder.isEnabled)
+            picked = [item.path]
+            coordinator.update(items: [item], key: "/scan|list")
+            XCTAssertTrue(cell.check.isEnabled)
+            cell.check.performClick(nil)
+            XCTAssertTrue(picked.isEmpty)
+        }
+    }
+
     func testReusedRowsUpdateCleanupAndFinderWhenOnlyTheActionPolicyChanges() throws {
         let state = ExploreState()
         var picked: FilePathSet = []

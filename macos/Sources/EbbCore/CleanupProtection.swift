@@ -1,4 +1,5 @@
 public enum CleanupProtection: Sendable, Equatable {
+    case recordedEntry(String)
     case onlineOnly, cloud, containsCloud, folderRule, containsRule, readOnlyVolume, unknown
 
     init?(cloud: Bool, rule: String?, readOnlyVolume: Bool = false) {

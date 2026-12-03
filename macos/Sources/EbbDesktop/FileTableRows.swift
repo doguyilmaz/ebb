@@ -15,6 +15,7 @@ struct FileTableRows: RandomAccessCollection, Sendable {
         }
 
         func precedes(_ first: FileItem, _ second: FileItem) -> Bool {
+            if column != "name", column != "modified", (first.recordedIssue == nil) != (second.recordedIssue == nil) { return first.recordedIssue == nil }
             if column != "name", column != "modified", first.onlineOnly != second.onlineOnly { return !first.onlineOnly }
             let result: ComparisonResult
             switch column {
@@ -58,7 +59,7 @@ struct FileTableRows: RandomAccessCollection, Sendable {
         var listedBytes = 0.0
         for item in source {
             if item.cleanupProtection != nil { protectedPaths.insert(item.path) }
-            if !item.onlineOnly { listedBytes += Double(item.alloc) }
+            if !item.usesRecordedDetails { listedBytes += Double(item.alloc) }
         }
         self.protectedPaths = protectedPaths
         self.listedBytes = listedBytes

@@ -19,7 +19,7 @@ struct PathDetailSummary: View {
         } else {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(DiskFormat.bytes(item.alloc)).font(EbbTheme.display).monospacedDigit()
-                Text("on disk").font(.system(size: 14)).foregroundStyle(EbbTheme.muted)
+                Text(item.recordedIssue == nil ? "on disk" : "at last scan").font(.system(size: 14)).foregroundStyle(EbbTheme.muted)
             }.fixedSize(horizontal: true, vertical: false)
         }
     }
@@ -33,7 +33,7 @@ struct PathDetailSummary: View {
             Text("Last modified").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
             Text(item.modified > 0 ? DiskFormat.fileDate(item.modified) : "Not available").font(.system(size: 14, weight: .medium))
         }
-        if !item.onlineOnly, item.bytes != item.alloc {
+        if !item.usesRecordedDetails, item.bytes != item.alloc {
             VStack(alignment: .leading, spacing: 5) {
                 Text("Estimated reclaimable").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
                 Text(DiskFormat.bytes(item.bytes)).font(.system(size: 14, weight: .medium)).monospacedDigit()

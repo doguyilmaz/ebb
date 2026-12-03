@@ -4,11 +4,15 @@ extension CleanupProtection {
     static let symbol = "lock"
 
     var title: String {
-        self == .unknown ? "Kept by protection" : "Kept · " + reason
+        if case .recordedEntry = self { return reason }
+        return self == .unknown ? "Kept by protection" : "Kept · " + reason
     }
 
     var reason: String {
         switch self {
+        case .recordedEntry("missing"): "No longer here"
+        case .recordedEntry("changed"): "Changed since scan"
+        case .recordedEntry: "Couldn’t verify item"
         case .onlineOnly: "Online only"
         case .cloud: "Cloud location"
         case .containsCloud: "Contains synced items"
@@ -21,6 +25,9 @@ extension CleanupProtection {
 
     var explanation: String {
         switch self {
+        case .recordedEntry("missing"): "The scan recorded this item here. The latest folder listing no longer contains it."
+        case .recordedEntry("changed"): "The item at this path differs from the saved scan. Scan again before choosing it for cleanup."
+        case .recordedEntry: "ebb couldn’t verify this item in the latest folder listing. These details come from the saved scan."
         case .onlineOnly: "This item hasn’t been downloaded. ebb keeps it in place."
         case .cloud: "Cleanup keeps files in this cloud location."
         case .containsCloud: "Removing this folder would also remove synced files."

@@ -18,7 +18,7 @@ struct PathDetailTarget: Sendable, Equatable {
 
     init(item: FileItem, recorded: Bool = false) {
         self.init(path: item.path, layout: item.kind == "file" || item.kind == "link" ? .file : .standard,
-                  recordedItem: recorded || item.onlineOnly ? item : nil)
+                  recordedItem: recorded || item.usesRecordedDetails ? item : nil)
     }
 
     /// Uses only the already-rendered tree, never filesystem I/O or a second

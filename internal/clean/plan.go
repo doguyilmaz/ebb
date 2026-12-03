@@ -42,6 +42,7 @@ type Item struct {
 	DuplicateKeeperPath        string             `json:"duplicateKeeperPath,omitempty"` // Presentation derived from private proof.
 	TrashContents              []TrashReviewEntry `json:"trashContents,omitempty"`
 	TrashSizeScoped            bool               `json:"trashSizeScoped,omitempty"`
+	scanPath                   bool
 	duplicate                  *duplicateProof
 	folderDuplicate            *dupes.FolderSelection
 	fileVersion                *dupes.FileStamp
@@ -173,7 +174,9 @@ func (p *Planner) PlanContext(ctx context.Context, req Request) (*Plan, error) {
 		}
 	}
 	for _, path := range req.Paths {
-		items = append(items, p.pathItem(path))
+		item := p.pathItem(path)
+		item.scanPath = true
+		items = append(items, item)
 	}
 	if req.App != "" {
 		its, err := p.appItems(req.App, req.AppPaths)
@@ -464,6 +467,9 @@ func outermost(items []Item) []Item {
 	var out []Item
 	for _, it := range items {
 		if len(out) > 0 && within(it.Path, out[len(out)-1].Path) {
+			if it.scanPath && it.Path == out[len(out)-1].Path {
+				out[len(out)-1].scanPath = true
+			}
 			continue
 		}
 		out = append(out, it)
@@ -520,6 +526,24 @@ func (p *Planner) check(ctx context.Context, it *Item, snapshot *appProcessSnaps
 	if err != nil {
 		it.Blocked = "no longer exists"
 		return
+	}
+	if it.scanPath && p.Tree != nil {
+		if id, ok := p.Tree.Lookup(real); ok {
+			node := p.Tree.Node(id)
+			kind := tree.KindOther
+			switch {
+			case fi.IsDir():
+				kind = tree.KindDir
+			case fi.Mode().IsRegular():
+				kind = tree.KindFile
+			case fi.Mode()&os.ModeSymlink != 0:
+				kind = tree.KindLink
+			}
+			if !node.Kind.MatchesListing(node.OwnMtime, kind, fi.ModTime().Unix()) {
+				it.Blocked = "this item changed since the scan: scan again before including it in cleanup"
+				return
+			}
+		}
 	}
 	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
 		it.Dev, it.Ino = int64(st.Dev), st.Ino

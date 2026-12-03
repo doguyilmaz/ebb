@@ -166,8 +166,8 @@ struct PathDetailPanel: View {
     }
 
     private func evidence(_ item: FileItem) -> some View {
-        let openFolder: (() -> Void)? = item.kind == "dir" && !item.onlineOnly ? { browseFolder() } : nil
-        let reveal: (() -> Void)? = item.onlineOnly ? nil : { if allowsLiveActions { store.revealSavedPath(path) } }
+        let openFolder: (() -> Void)? = item.kind == "dir" && !item.usesRecordedDetails ? { browseFolder() } : nil
+        let reveal: (() -> Void)? = item.usesRecordedDetails ? nil : { if allowsLiveActions { store.revealSavedPath(path) } }
         return VStack(alignment: .leading, spacing: 0) {
             PathDetailLocation(path: path, showInFinder: reveal,
                 openFolder: openFolder,

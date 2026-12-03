@@ -121,13 +121,17 @@ func TestSelectedSyncRootProtectsBrowseAndReviewAfterReload(t *testing.T) {
 		if err := os.WriteFile(path, []byte("owned fixture"), 0o600); err != nil {
 			t.Fatal(err)
 		}
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
 		tr := tree.New(root)
 		tr.Write(func(w *tree.Writer) {
 			if synced {
 				w.SetFlags(tr.Root(), tree.FlagSyncRoot)
 			}
 			dir := w.AddDir(tr.Root(), []byte("Delivered"), 0, 0)
-			w.AddFile(dir, []byte("Master.bin"), tree.KindFile, 4096, 4096, 13, 1, 0)
+			w.AddFile(dir, []byte("Master.bin"), tree.KindFile, 4096, 4096, 13, info.ModTime().Unix(), 0)
 		})
 		tr.Finish()
 		env := &sys.Fake{HomeDir: home, GOOS: "darwin", Envs: map[string]string{sys.HomeEnv: home, sys.SandboxEnv: "1"}}

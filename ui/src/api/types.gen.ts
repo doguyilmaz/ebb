@@ -154,6 +154,7 @@ export interface Item {
   findings?: string[] | null;
   note?: string;
   cloudProtected?: boolean;
+  recordedIssue?: string;
   onlineOnly?: boolean;
   ruleProtection?: string;
   readOnlyVolume?: boolean;

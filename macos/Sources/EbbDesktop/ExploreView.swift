@@ -469,7 +469,7 @@ struct ExploreView: View {
                     .help("Folder and large-file sizes come from the scan. Small-file sizes are checked when this list loads. Size means allocated disk space; cleanup reviews estimate reclaimable space.")
             }
             if response.unreadable > 0 || response.changed > 0 {
-                Text("Scan again for changes").help("\(response.unreadable) entries could not be read. \(response.changed) new folders or larger files need a fresh scan.")
+                Text("Scan again for changes").help("\(response.unreadable) entries could not be read. \(response.changed) items differ from the saved scan.")
             }
         }
     }

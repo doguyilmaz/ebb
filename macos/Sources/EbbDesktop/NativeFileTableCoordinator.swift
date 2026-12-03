@@ -151,7 +151,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             let hadDetail = !cell.detail.stringValue.isEmpty
             let newDetail: String
             if isDir {
-                newDetail = showsCountColumn || item.onlineOnly ? "" : "\(item.files.formatted()) \(item.files == 1 ? "file" : "files")"
+                newDetail = showsCountColumn || item.usesRecordedDetails ? "" : "\(item.files.formatted()) \(item.files == 1 ? "file" : "files")"
             } else {
                 let parent = parentPath(of: item.path)
                 newDetail = FilePathKey.matches(parent, basePath) ? ""
@@ -193,11 +193,11 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             if isFinder {
                 button.image = Self.finderImage
                 button.contentTintColor = .secondaryLabelColor
-                button.isEnabled = isInteractive && !item.onlineOnly && allowsLiveFileActions()
-                button.toolTip = item.onlineOnly ? item.cleanupProtection?.explanation : "Show in Finder"
+                button.isEnabled = isInteractive && !item.usesRecordedDetails && allowsLiveFileActions()
+                button.toolTip = item.usesRecordedDetails ? item.cleanupProtection?.explanation : "Show in Finder"
                 button.setAccessibilityLabel("Show \(item.name) in Finder")
             } else {
-                let opensFolder = item.kind == "dir" && !item.onlineOnly
+                let opensFolder = item.kind == "dir" && !item.usesRecordedDetails
                 button.image = opensFolder ? Self.openImage : Self.detailsImage
                 button.contentTintColor = opensFolder ? EbbTheme.nativeTide : .secondaryLabelColor
                 button.isEnabled = isInteractive
@@ -211,15 +211,15 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         cell.identifier = id
         cell.leadingInset = id.rawValue == "modified" ? NativeFileColumnLayout.modifiedLeading : 4
         cell.reservesSecondaryLine = true
-        cell.setSizeShare(id.rawValue == "size" && !item.onlineOnly && rows.listedBytes > 0 ? Double(item.alloc) / rows.listedBytes : nil)
+        cell.setSizeShare(id.rawValue == "size" && !item.usesRecordedDetails && rows.listedBytes > 0 ? Double(item.alloc) / rows.listedBytes : nil)
         let field = cell.value
         field.font = ["size", "files"].contains(id.rawValue) ? .monospacedDigitSystemFont(ofSize: 14, weight: id.rawValue == "size" ? .medium : .regular) : .systemFont(ofSize: 14)
         field.textColor = id.rawValue == "size" ? .labelColor : .secondaryLabelColor
         field.alignment = id.rawValue == "modified" ? .left : .right
         field.lineBreakMode = .byTruncatingTail
         switch id.rawValue {
-        case "size": field.stringValue = item.onlineOnly ? "—" : DiskFormat.bytes(item.alloc)
-        case "files": field.stringValue = item.onlineOnly ? "—" : item.files.formatted()
+        case "size": field.stringValue = item.usesRecordedDetails ? "—" : DiskFormat.bytes(item.alloc)
+        case "files": field.stringValue = item.usesRecordedDetails ? "—" : item.files.formatted()
         default: field.stringValue = DiskFormat.fileDate(item.modified)
         }
         return cell
@@ -265,7 +265,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
                open.isEnabled != isInteractive {
                 open.isEnabled = isInteractive
             }
-            let canReveal = canAdd && !item.onlineOnly
+            let canReveal = canAdd && !item.usesRecordedDetails
             if finderColumn >= 0, let finder = table.view(atColumn: finderColumn, row: row, makeIfNecessary: false) as? NativeFileActionButton,
                finder.isEnabled != canReveal {
                 finder.isEnabled = canReveal
@@ -330,11 +330,11 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         openItem(rows[row])
     }
     private func openItem(_ item: FileItem) {
-        item.kind == "dir" && !item.onlineOnly ? open(item.path) : inspect(item)
+        item.kind == "dir" && !item.usesRecordedDetails ? open(item.path) : inspect(item)
     }
     @objc private func revealRow(_ sender: NativeFileActionButton) {
         guard isInteractive, allowsLiveFileActions(), let row = table?.row(for: sender),
-              rows.indices.contains(row), rows[row].path.utf8.elementsEqual(sender.filePath.utf8), !rows[row].onlineOnly else { return }
+              rows.indices.contains(row), rows[row].path.utf8.elementsEqual(sender.filePath.utf8), !rows[row].usesRecordedDetails else { return }
         reveal(sender.filePath)
     }
     @objc private func toggleCheck(_ sender: NativeFileActionButton) {
@@ -389,7 +389,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         }
         addItem("Details", .details(rows[row]))
         let canAdd = allowsLiveFileActions()
-        if canAdd, !rows[row].onlineOnly { addItem("Show in Finder", .reveal(path)) }
+        if canAdd, !rows[row].usesRecordedDetails { addItem("Show in Finder", .reveal(path)) }
         menu.addItem(.separator())
         let paths = highlightedPaths
         let addable = paths.subtracting(rows.protectedPaths)

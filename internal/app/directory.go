@@ -58,11 +58,14 @@ func (a *App) directory(ctx context.Context, r *ScanResult, id tree.ID, query st
 			heap.Fix(&kept, 0)
 		}
 	}
-	canRank := func(alloc uint64, onlineOnly bool, liveName string) bool {
+	canRank := func(alloc uint64, onlineOnly bool, issue, liveName string) bool {
 		if kept.Len() < limit {
 			return true
 		}
 		last := kept[0]
+		if (issue == "") != (last.RecordedIssue == "") {
+			return issue == ""
+		}
 		if onlineOnly != last.OnlineOnly {
 			return !onlineOnly
 		}
@@ -90,6 +93,9 @@ func (a *App) directory(ctx context.Context, r *ScanResult, id tree.ID, query st
 	type savedEntry struct {
 		alloc      uint64
 		node       tree.ID
+		kind       tree.Kind
+		mtime      int64
+		issue      directoryObservation
 		onlineOnly bool
 	}
 	stored := make(map[string]savedEntry, len(children))
@@ -98,22 +104,29 @@ func (a *App) directory(ctx context.Context, r *ScanResult, id tree.ID, query st
 			return out, err
 		}
 		n := r.Tree.Node(child)
-		stored[n.Name] = savedEntry{node: child, alloc: n.Alloc}
+		stored[n.Name] = savedEntry{node: child, alloc: n.Alloc, kind: n.Kind, mtime: n.OwnMtime, issue: directoryMissing}
 	}
 	rel, err := filepath.Rel(r.Tree.RootPath(), real)
 	if err != nil {
 		return out, err
 	}
 	err = visit(ctx, rel, func(e walk.DirectoryEntry) error {
+		recorded, saved := stored[e.Name]
 		if e.Err != nil {
 			out.Unreadable++
-			return nil
-		}
-		if recorded, seen := stored[e.Name]; seen {
-			if e.OnlineOnly {
-				recorded.onlineOnly = true
+			if saved {
+				recorded.issue = directoryUnreadable
 				stored[e.Name] = recorded
 			}
+			return nil
+		}
+		if saved {
+			recorded.issue = directoryCurrent
+			recorded.onlineOnly = e.OnlineOnly
+			if recorded.kind != e.Kind || !e.OnlineOnly && !recorded.kind.MatchesListing(recorded.mtime, e.Kind, e.Modified) {
+				recorded.issue = directoryChanged
+			}
+			stored[e.Name] = recorded
 			return nil
 		}
 		if !canListLiveDirectoryItem(e) {
@@ -124,7 +137,7 @@ func (a *App) directory(ctx context.Context, r *ScanResult, id tree.ID, query st
 		if e.OnlineOnly {
 			alloc = 0
 		}
-		if matches(e.Name) && canRank(alloc, e.OnlineOnly, e.Name) {
+		if matches(e.Name) && canRank(alloc, e.OnlineOnly, "", e.Name) {
 			add(liveDirectoryItem(filepath.Join(out.Path, e.Name), e))
 		}
 		return nil
@@ -136,8 +149,11 @@ func (a *App) directory(ctx context.Context, r *ScanResult, id tree.ID, query st
 		if err := ctx.Err(); err != nil {
 			return out, err
 		}
-		if matches(name) && canRank(recorded.alloc, recorded.onlineOnly, "") {
-			add(api.Item{Path: a.Links.Display(recordedPrefix + name), Name: name, Alloc: recorded.alloc, OnlineOnly: recorded.onlineOnly})
+		if recorded.issue == directoryChanged || recorded.issue == directoryMissing {
+			out.Changed++
+		}
+		if matches(name) && canRank(recorded.alloc, recorded.onlineOnly, recorded.issue.reason(), "") {
+			add(api.Item{Path: a.Links.Display(recordedPrefix + name), Name: name, Alloc: recorded.alloc, OnlineOnly: recorded.onlineOnly, RecordedIssue: recorded.issue.reason()})
 		}
 	}
 	if len(kept) == 0 {
@@ -160,8 +176,9 @@ func (a *App) directory(ctx context.Context, r *ScanResult, id tree.ID, query st
 			continue
 		}
 		item = r.itemAtPath(entry.node, item.Path, notes)
-		if entry.onlineOnly {
-			item.OnlineOnly = true
+		item.RecordedIssue = entry.issue.reason()
+		item.OnlineOnly = entry.onlineOnly
+		if entry.onlineOnly || entry.issue != directoryCurrent {
 			item.Bytes = 0
 		}
 		out.Items[index] = out.Items[recorded]
@@ -193,6 +210,9 @@ func (r *ScanResult) visitDirectory(ctx context.Context, relative string, visit 
 }
 
 func directoryBefore(a, b api.Item) bool {
+	if (a.RecordedIssue == "") != (b.RecordedIssue == "") {
+		return a.RecordedIssue == ""
+	}
 	if a.OnlineOnly != b.OnlineOnly {
 		return !a.OnlineOnly
 	}
@@ -200,6 +220,20 @@ func directoryBefore(a, b api.Item) bool {
 		return a.Alloc > b.Alloc
 	}
 	return a.Path < b.Path
+}
+
+// A recorded row starts missing until its exact name is seen in the listing.
+type directoryObservation uint8
+
+const (
+	directoryMissing directoryObservation = iota
+	directoryCurrent
+	directoryChanged
+	directoryUnreadable
+)
+
+func (state directoryObservation) reason() string {
+	return [...]string{"missing", "", "changed", "unreadable"}[state]
 }
 
 type directoryHeap []api.Item
