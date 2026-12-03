@@ -14,7 +14,10 @@ var errChanged = errors.New("file changed while duplicate content was being chec
 
 // A matching worker owns one buffer for its current pass. It allocates only
 // after admitting a read and keeps no storage between passes or searches.
-type digestBuffer struct{ bytes []byte }
+type digestBuffer struct {
+	bytes  []byte
+	onRead func(int)
+}
 
 func (b *digestBuffer) sized(size int) []byte {
 	if cap(b.bytes) < size {
@@ -95,7 +98,7 @@ func readDigestWithOpener(ctx context.Context, path string, size uint64, sampled
 	}
 	buf := buffer.sized(bufferSize)
 	if !sampled {
-		n, err := io.CopyBuffer(h, io.LimitReader(ctxReader{ctx, f}, checked.Size), buf)
+		n, err := io.CopyBuffer(h, io.LimitReader(ctxReader{ctx, f, buffer.onRead}, checked.Size), buf)
 		if err != nil {
 			return "", FileStamp{}, err
 		}
@@ -103,18 +106,22 @@ func readDigestWithOpener(ctx context.Context, path string, size uint64, sampled
 			return "", FileStamp{}, errChanged
 		}
 	} else {
-		n, err := io.ReadFull(f, buf[:min(sample, checked.Size)])
+		reader := ctxReader{ctx: ctx, r: f}
+		n, err := io.ReadFull(reader, buf[:min(sample, checked.Size)])
 		if err != nil {
 			return "", FileStamp{}, err
 		}
 		h.Write(buf[:n])
 		if size > 2*sample {
+			if err := ctx.Err(); err != nil {
+				return "", FileStamp{}, err
+			}
 			if _, err := f.ReadAt(buf[:sample], checked.Size-sample); err != nil {
 				return "", FileStamp{}, err
 			}
 			h.Write(buf[:sample])
 		} else if size > sample {
-			n, err := io.ReadFull(f, buf[:checked.Size-sample])
+			n, err := io.ReadFull(reader, buf[:checked.Size-sample])
 			if err != nil {
 				return "", FileStamp{}, err
 			}
@@ -136,13 +143,18 @@ func readDigestWithOpener(ctx context.Context, path string, size uint64, sampled
 
 // ctxReader checks cancellation between file reads.
 type ctxReader struct {
-	ctx context.Context
-	r   io.Reader
+	ctx    context.Context
+	r      io.Reader
+	onRead func(int)
 }
 
 func (c ctxReader) Read(p []byte) (int, error) {
 	if err := c.ctx.Err(); err != nil {
 		return 0, err
 	}
-	return c.r.Read(p)
+	n, err := c.r.Read(p)
+	if c.onRead != nil && n > 0 {
+		c.onRead(n)
+	}
+	return n, err
 }

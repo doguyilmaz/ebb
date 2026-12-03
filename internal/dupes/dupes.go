@@ -8,6 +8,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"math"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -49,9 +50,11 @@ type Result struct {
 }
 
 type Progress struct {
-	Phase string `json:"phase"` // sample | hash
-	Done  int    `json:"done"`
-	Total int    `json:"total"`
+	Phase      string `json:"phase"` // sample | hash
+	Done       int    `json:"done"`
+	Total      int    `json:"total"`
+	ReadBytes  uint64 `json:"readBytes,omitempty"`
+	TotalBytes uint64 `json:"totalBytes,omitempty"`
 }
 
 // Folders whose files belong to something else are skipped: bundles and
@@ -119,9 +122,6 @@ func findWithReader(ctx context.Context, t *tree.Tree, links volume.Firmlinks, r
 	if err := ValidateScope(t, root); err != nil {
 		return Result{}, err
 	}
-	if progress == nil {
-		progress = func(Progress) {}
-	}
 	bySize := map[uint64]sizeCandidate{}
 	var sized [][]cand
 	var selected *cand
@@ -171,6 +171,9 @@ func findWithReader(ctx context.Context, t *tree.Tree, links volume.Firmlinks, r
 	total := 0
 	for _, cs := range sized {
 		for i := range cs {
+			if err := ctx.Err(); err != nil {
+				return Result{}, err
+			}
 			cs[i].path = t.Path(cs[i].id)
 			cs[i].bytes = t.Reclaimable(cs[i].id)
 		}
@@ -188,7 +191,7 @@ func findWithReader(ctx context.Context, t *tree.Tree, links volume.Firmlinks, r
 	if selected != nil {
 		res.ReferencePath = links.Display(selected.path)
 	}
-	sampled, err := regroup(ctx, sized, total, "sample", progress, func(c *cand, buffer *digestBuffer) (string, error) {
+	sampled, err := regroup(ctx, sized, Progress{Phase: "sample", Total: total}, progress, func(c *cand, buffer *digestBuffer) (string, error) {
 		if selected != nil && c.id == reference {
 			c.stamp, c.hash, c.mtime = selected.stamp, selected.hash, selected.mtime
 			return c.hash, nil
@@ -204,11 +207,25 @@ func findWithReader(ctx context.Context, t *tree.Tree, links volume.Firmlinks, r
 		})
 	}
 	total = 0
+	var totalBytes uint64
 	for _, g := range sampled {
 		total += len(g)
+		// Small files were already read whole during sampling. Fall back
+		// to file counts if the combined stream size cannot be represented.
+		size := g[0].size
+		if size > 2*sample {
+			if size > (math.MaxUint64-totalBytes)/uint64(len(g)) {
+				totalBytes = math.MaxUint64
+			} else {
+				totalBytes += size * uint64(len(g))
+			}
+		}
+	}
+	if totalBytes == math.MaxUint64 {
+		totalBytes = 0
 	}
 	referenceChecked := len(sampled) == 0
-	full, err := regroup(ctx, sampled, total, "hash", progress, func(c *cand, buffer *digestBuffer) (string, error) {
+	full, err := regroup(ctx, sampled, Progress{Phase: "hash", Total: total, TotalBytes: totalBytes}, progress, func(c *cand, buffer *digestBuffer) (string, error) {
 		// A file of at most two samples was read whole already.
 		if c.size <= 2*sample {
 			if c.stamp == nil {
@@ -287,9 +304,15 @@ func findWithReader(ctx context.Context, t *tree.Tree, links volume.Firmlinks, r
 
 // regroup splits each group by key, keeping groups of two or more; files
 // that cannot be read drop out.
-func regroup(ctx context.Context, groups [][]cand, total int, phase string, progress func(Progress), key func(*cand, *digestBuffer) (string, error)) ([][]cand, error) {
-	if total == 0 {
+func regroup(ctx context.Context, groups [][]cand, status Progress, progress func(Progress), key func(*cand, *digestBuffer) (string, error)) ([][]cand, error) {
+	if status.Total == 0 || ctx.Err() != nil {
 		return nil, ctx.Err()
+	}
+	if progress != nil {
+		progress(status)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 	}
 	type job struct {
 		g, i int
@@ -297,23 +320,41 @@ func regroup(ctx context.Context, groups [][]cand, total int, phase string, prog
 	keys := make([][]string, len(groups))
 	jobs := make(chan job)
 	var mu sync.Mutex
-	done := 0
+	last := time.Now()
+	publish := func() {
+		if ctx.Err() == nil && (status.Done == status.Total || time.Since(last) >= 250*time.Millisecond) {
+			progress(status)
+			last = time.Now()
+		}
+	}
+	var onRead func(int)
+	if progress != nil && status.TotalBytes > 0 {
+		onRead = func(n int) {
+			mu.Lock()
+			status.ReadBytes += uint64(n)
+			publish()
+			mu.Unlock()
+		}
+	}
 	var wg sync.WaitGroup
-	for range min(4, total) {
+	for range min(4, status.Total) {
 		wg.Go(func() {
-			var buffer digestBuffer
+			buffer := digestBuffer{onRead: onRead}
 			for j := range jobs {
+				if ctx.Err() != nil {
+					return
+				}
 				k, err := key(&groups[j.g][j.i], &buffer)
 				if err != nil {
 					k = ""
 				}
-				mu.Lock()
 				keys[j.g][j.i] = k
-				done++
-				if done%64 == 0 || done == total {
-					progress(Progress{Phase: phase, Done: done, Total: total})
+				if progress != nil {
+					mu.Lock()
+					status.Done++
+					publish()
+					mu.Unlock()
 				}
-				mu.Unlock()
 			}
 		})
 	}
@@ -342,6 +383,9 @@ feed:
 	for g, cs := range groups {
 		by := map[string][]cand{}
 		for i, c := range cs {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			if k := keys[g][i]; k != "" {
 				by[k] = append(by[k], c)
 			}

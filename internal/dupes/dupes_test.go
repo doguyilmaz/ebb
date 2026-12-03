@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/doguyilmaz/ebb/internal/volume"
@@ -59,8 +60,8 @@ func TestFindGroupsIdenticalFilesOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var phases []string
-	res, err := Find(context.Background(), scan.Tree, volume.Firmlinks{}, scan.Tree.Root(), 1<<20, func(p Progress) { phases = append(phases, p.Phase) })
+	var events []Progress
+	res, err := Find(context.Background(), scan.Tree, volume.Firmlinks{}, scan.Tree.Root(), 1<<20, func(p Progress) { events = append(events, p) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,8 +82,14 @@ func TestFindGroupsIdenticalFilesOnly(t *testing.T) {
 	if res.Wasted < 3<<20 || res.Groups[0].Size != 3<<20 {
 		t.Fatalf("wasted %d size %d", res.Wasted, res.Groups[0].Size)
 	}
-	if !slices.Contains(phases, "hash") {
-		t.Fatalf("progress %q", phases)
+	full := slices.IndexFunc(events, func(p Progress) bool { return p.Phase == "hash" })
+	if full < 1 || events[0].Phase != "sample" || events[0].Done != 0 ||
+		events[full].Done != 0 || events[full].ReadBytes != 0 || events[full].TotalBytes != 3*(3<<20) {
+		t.Fatalf("missing phase boundaries or incorrect read budget: %+v", events)
+	}
+	last := events[len(events)-1]
+	if last.Done != 3 || last.Total != 3 || last.ReadBytes != last.TotalBytes || last.TotalBytes != events[full].TotalBytes {
+		t.Fatalf("incorrect whole-file progress: %+v", last)
 	}
 }
 
@@ -145,8 +152,41 @@ func TestDigestStopsMidFile(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "big")
 	write(t, p, content(4, 3<<20))
 	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	if _, err := digest(ctx, p, 3<<20, false); !errors.Is(err, context.Canceled) {
-		t.Fatalf("a stopped search still read the whole file: %v", err)
+	defer cancel()
+	var read int
+	buffer := digestBuffer{onRead: func(n int) {
+		read += n
+		cancel()
+	}}
+	hash, _, err := readDigestWithOpener(ctx, p, 3<<20, false, &buffer, nil)
+	if !errors.Is(err, context.Canceled) || hash != "" || read <= 0 || read > 1<<20 {
+		t.Fatalf("cancelled digest returned %q after reading %d bytes: %v", hash, read, err)
 	}
+}
+
+func TestWholeFileProgressAdvancesBeforeAnyFileFinishes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		status := Progress{Phase: "hash", Total: 2, TotalBytes: 4 << 20}
+		var events []Progress
+		_, err := regroup(t.Context(), [][]cand{{{}, {}}}, status, func(p Progress) {
+			events = append(events, p)
+		}, func(_ *cand, buffer *digestBuffer) (string, error) {
+			for range 2 {
+				time.Sleep(250 * time.Millisecond)
+				buffer.onRead(1 << 20)
+			}
+			return "matching", nil
+		})
+		if err != nil || len(events) < 3 || len(events) > 4 {
+			t.Fatalf("unexpected progress frequency: %+v, %v", events, err)
+		}
+		firstRead := events[1]
+		if firstRead.Done != 0 || firstRead.ReadBytes == 0 || firstRead.ReadBytes >= status.TotalBytes {
+			t.Fatalf("missing progress during the first file: %+v", events)
+		}
+		last := events[len(events)-1]
+		if last.Done != 2 || last.ReadBytes != status.TotalBytes {
+			t.Fatalf("incomplete final progress: %+v", last)
+		}
+	})
 }

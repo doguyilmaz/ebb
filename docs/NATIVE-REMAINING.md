@@ -1076,6 +1076,7 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 ## 5. Duplicate discovery and comparison — partial
 
 - [x] Build 903 rechecks both sides of a duplicate pair at approval and returns changed reviews to the search. [File edit regressions and folder review measurements](qa/native-duplicate-approval-903.md).
+- [x] Build 905 reports actual read progress during whole-file matching in saved and selected-folder searches. Both packaged paths were stopped during a partial read and completed on retry. [Progress, cancellation and resource measurements](qa/native-duplicate-read-progress-905.md).
 
 - [x] Build 877 preserves similarity rank through filtering and uses the other PDF pages to resolve a worst-page tie. In two photo sets, 48 of 48 known transformations appeared among the first three results, up from 40. An altered caption still ranked first in eight close-lookalike searches. Exact-copy verification remains a separate action. [Resources, native captures and limits](qa/native-similarity-ranking-877.md).
 - [x] Build 871 shows when changing the keeper puts the reference file into the Trash review. A verified rename with different path bytes retires the old choice. Ambiguous selected paths stop review. Native PNG and PDF folder searches check the initial and swapped drafts against the signed helper. [Evidence](qa/native-duplicate-reference-871.md).

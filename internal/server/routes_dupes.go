@@ -3,8 +3,6 @@ package server
 import (
 	"errors"
 	"net/http"
-	"sync"
-	"time"
 
 	"github.com/doguyilmaz/ebb/internal/api"
 	"github.com/doguyilmaz/ebb/internal/app"
@@ -23,8 +21,6 @@ func (s *Server) dupesRoutes() {
 				return nil, err
 			}
 		}
-		var mu sync.Mutex
-		var last time.Time
 		start := func(progress func(dupes.Progress), done func(*dupes.Result, error)) error {
 			if req.ReferencePath != "" {
 				return s.app.StartDuplicatesForFile(req.Path, req.ReferencePath, progress, done)
@@ -33,12 +29,7 @@ func (s *Server) dupesRoutes() {
 		}
 		err := start(
 			func(p dupes.Progress) {
-				mu.Lock()
-				defer mu.Unlock()
-				if time.Since(last) >= 250*time.Millisecond || p.Done == p.Total {
-					last = time.Now()
-					s.Notify(api.EventDupesProgress, p)
-				}
+				s.Notify(api.EventDupesProgress, p)
 			},
 			func(_ *dupes.Result, err error) {
 				msg := ""

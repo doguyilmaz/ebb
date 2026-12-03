@@ -64,6 +64,8 @@ export interface DupesProgress {
   phase: string;
   done: number;
   total: number;
+  readBytes?: number;
+  totalBytes?: number;
 }
 
 export interface DuplicateActivity {
