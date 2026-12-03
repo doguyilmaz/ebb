@@ -105,9 +105,9 @@ struct LiveInstalledAppDetail: View {
         AppDetailHeader(path: app.path, name: displayedApp.name, version: displayedApp.version, bundleID: displayedApp.bundleId,
             iconRevision: app.metadataRevision ?? displayedApp.metadataRevision ?? app.version ?? displayedApp.version,
             installationHint: store.appsState.listing.installationHint(for: app.path)) {
-            let report = phase.displayed?.report
-            let sizes = AppInspectionStorageSummary(report: report)
-            AppDetailStorage(appLabel: report?.steamShortcut == nil ? "Application" : "Shortcut", app: sizes.app, data: sizes.data)
+            let result = phase.displayed
+            AppDetailStorage(appLabel: result?.report.steamShortcut == nil ? "Application" : "Shortcut",
+                             app: result?.storage.app ?? "—", data: result?.storage.data ?? "—")
         } actions: {
             Button("Show in Finder") { store.reveal(app.path) }
             AppUpdateLink(store: store, path: app.path)

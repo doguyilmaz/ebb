@@ -271,6 +271,22 @@ final class RemovedAppsLayoutTests: XCTestCase {
         XCTAssertEqual(store.appInspection.presenceSelection?.candidate, open.id, "A stale detail action cannot restart the earlier app check")
     }
 
+    func testReturningToAnEarlierAppDuringRetirementUsesTheReviewDestination() async throws {
+        let other = AppPresenceFixtureClient.candidate(2, name: "Other")
+        let (store, _, _, _) = try await fixture(additional: [other])
+        store.showAppsPage(.updates)
+        store.showApplicationFromReview(.init(name: other.application.name, path: other.application.path, bundleId: other.application.bundleId, applicationMissing: true, complete: true))
+        XCTAssertEqual(store.appInspection.presenceSelection?.candidate, other.id)
+        XCTAssertEqual(store.appInspection.phase.path, other.application.path)
+        XCTAssertTrue(store.appInspection.phase.canStop)
+        XCTAssertNil(store.appInspection.phase.ready)
+        store.section = .overview
+        store.section = .apps
+        XCTAssertTrue(store.appInspection.phase.canStop)
+        XCTAssertEqual(store.appInspection.presenceSelection?.candidate, other.id)
+        await store.stop()
+    }
+
     private func fixture(additional: [ApplicationPresenceCandidate] = []) async throws -> (EbbStore, AppPresenceFixtureClient, AppLibraryFeedFixture, AppInspectionFixtureClient) {
         let candidate = AppPresenceFixtureClient.candidate(name: "Archive Studio — customer workspace 東京 — production projects and shared media")
         let backend = AppPresenceFixtureClient(initialCandidates: [candidate] + additional), feed = AppLibraryFeedFixture()

@@ -5,7 +5,7 @@ import ScreenCaptureKit
 @MainActor
 enum NativeNavigationProbe {
     enum Route {
-        case browse, browsePointer(root: String), duplicates(pointer: Bool), reviewPages, appsPages
+        case browse, browsePointer(root: String), duplicates(pointer: Bool), reviewPages, appsPages(pointer: Bool)
     }
 
     @MainActor private struct Step {
@@ -170,7 +170,7 @@ enum NativeNavigationProbe {
         var initialPointer: CGPoint?
         var lastInjectedPointer: CGPoint?
         switch route {
-        case .browsePointer, .duplicates(pointer: true):
+        case .browsePointer, .duplicates(pointer: true), .appsPages(pointer: true):
             guard CGPreflightPostEventAccess() else { throw Failure.permission }
             try positionFixtureWindow(accessibility)
             initialPointer = CGEvent(source: nil)?.location
@@ -218,17 +218,19 @@ enum NativeNavigationProbe {
                     steps = [.init(section: "Browse", heading: "Rings")] +
                         Step.pointerSteps(mode: "Blocks", root: root) +
                         Step.pointerSteps(mode: "Columns", root: root) + [storage]
-                case .appsPages:
+                case .appsPages(let pointer):
+                    let input: Step.Input = pointer ? .buttonClick : .accessibility
+                    let storage = Step(section: "Storage", heading: "What is taking up space", input: input)
                     let libraryCount = "128 apps", firstApp = "Harbor 000"
                     let updates = ["Homebrew apps"]
                     let leftovers = ["Watch for leftover files"]
                     steps = [
-                        .init(section: "Apps", heading: libraryCount, additionalLabels: [firstApp]),
-                        .init(destination: "Updates", action: "Updates", input: .accessibility, requiredLabels: updates), storage,
-                        .init(destination: "Return to Updates", action: "Apps", input: .accessibility, requiredLabels: updates),
-                        .init(destination: "Left behind", action: "Left behind", input: .accessibility, requiredLabels: leftovers), storage,
-                        .init(destination: "Return to Left behind", action: "Apps", input: .accessibility, requiredLabels: leftovers),
-                        .init(destination: "Library", action: "Library", input: .accessibility, requiredLabels: [libraryCount, firstApp]), storage
+                        .init(section: "Apps", heading: libraryCount, additionalLabels: [firstApp], input: input),
+                        .init(destination: "Updates", action: "Updates", input: input, requiredLabels: updates), storage,
+                        .init(destination: "Return to Updates", action: "Apps", input: input, requiredLabels: updates),
+                        .init(destination: "Left behind", action: "Left behind", input: input, requiredLabels: leftovers), storage,
+                        .init(destination: "Return to Left behind", action: "Apps", input: input, requiredLabels: leftovers),
+                        .init(destination: "Library", action: "Library", input: input, requiredLabels: [libraryCount, firstApp]), storage
                     ]
                 case .reviewPages:
                     steps = [
@@ -324,7 +326,7 @@ enum NativeNavigationProbe {
             guard attribute(selected, kAXValueAttribute) as? String == "Selected"
             else { throw Failure.destination(step.destination, "sidebar selection") }
         }
-        if step.input == .buttonClick && !step.checksSelection {
+        if step.action == "Parent folder" {
             let parent = try button(step.action, in: accessibility)
             guard attribute(parent, kAXEnabledAttribute) as? Bool == false
             else { throw Failure.destination(step.destination, "At the saved root") }

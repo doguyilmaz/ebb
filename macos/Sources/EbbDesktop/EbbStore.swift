@@ -43,7 +43,12 @@ final class EbbStore: ObservableObject {
             cancelPageLoad()
             if section != .explore { pendingFolderPath = nil }
             if oldValue == .explore || section == .explore { updateBrowseHover() }
-            if section != .apps { appsState.pendingURL = nil; appInspection.cancel() }
+            if section == .apps {
+                startInspectionOnAppsPageEntry()
+            } else if oldValue == .apps || appInspection.phase.path != nil || appsState.pendingURL != nil {
+                appsState.pendingURL = nil
+                appInspection.cancel()
+            }
             if section != .maintenance { maintenanceState.cancelFolderReview() }
             brewState.cancelReview()
             backgroundItemsState.cancelReview()

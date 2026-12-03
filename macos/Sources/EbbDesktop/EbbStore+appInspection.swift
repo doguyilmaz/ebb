@@ -7,6 +7,27 @@ extension EbbStore {
         busyAction == nil && reviewPlan == nil && !maintenanceState.isRunning && !brewState.isRunning && !backgroundItemsState.isRunning
     }
 
+    var libraryInspectionPath: String? {
+        guard section == .apps, appsState.page == .library, appsState.usesLiveCatalogue, canInspectApplication else { return nil }
+        return appsState.selectedPath
+    }
+
+    var selectedAppForInspection: ApplicationMetadata? {
+        guard appsState.pendingURL == nil, case .live(let app) = appsState.entry(at: libraryInspectionPath) else { return nil }
+        return app
+    }
+
+    @discardableResult
+    func startInspectionOnAppsPageEntry() -> Bool {
+        guard section == .apps else { return false }
+        if let app = selectedAppForInspection {
+            inspectApplication(app, force: true)
+            return true
+        }
+        guard appsState.page == .leftovers, watchesRemovedApps, let entry = removedApps.selected else { return false }
+        return inspectRemovedApplication(entry, force: true)
+    }
+
     func inspectApplication(_ app: ApplicationMetadata, force: Bool = false) {
         guard canInspectApplication, let client else { return }
         if !force, appInspection.presenceSelection == nil, appInspection.phase.path == app.path,
@@ -42,11 +63,11 @@ extension EbbStore {
             appInspection.needsRecheck(id: checked.id)
         }
         if scope.applicationMissing {
-            showAppsPage(.leftovers)
             removedApps.selectedID = removedApps.earlierApp(at: scope.path)?.id
+            showAppsPage(.leftovers)
         } else {
-            showAppsPage(.library)
             appsState.returnToReviewedApp(destination)
+            showAppsPage(.library)
         }
     }
 

@@ -168,7 +168,8 @@ struct NativeLaunchProbe {
         let duplicateNavigation = duplicatePointer || (args.count == 9 && args[8] == "duplicates")
         let backgroundNavigation = args.count == 9 && args[8] == "duplicates-resources"
         let pointerNavigation = args.count == 9 && args[8] == "browse-pointer"
-        let appsPages = args.count == 9 && args[8] == "apps-pages"
+        let appsPointer = args.count == 9 && args[8] == "apps-pointer"
+        let appsPages = appsPointer || (args.count == 9 && args[8] == "apps-pages")
         let reviewPages = args.count == 9 && args[8] == "review-pages"
         let windowIdle = args.count == 9 && args[8] == "window-idle"
         guard ((6...8).contains(args.count) || recordAppTiming || duplicateNavigation || backgroundNavigation || pointerNavigation || reviewPages || appsPages || windowIdle),
@@ -334,7 +335,7 @@ struct NativeLaunchProbe {
             if pointerNavigation {
                 route = .browsePointer(root: home.appendingPathComponent("Launch fixture").path)
             } else if appsPages {
-                route = .appsPages
+                route = .appsPages(pointer: appsPointer)
             } else if reviewPages {
                 route = .reviewPages
             } else {

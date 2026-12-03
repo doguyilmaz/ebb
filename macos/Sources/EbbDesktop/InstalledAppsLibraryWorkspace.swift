@@ -26,14 +26,10 @@ struct InstalledAppsLibraryWorkspace: View {
         .task(id: libraryWatchKey) { await observeLibrary() }
         .onReceive(Just(canRefreshQuietly)) { freshness.setEligible($0) }
         .onChange(of: state.catalogueReadID) { _ in freshness.didReadCatalogue() }
-        .task(id: inspectionPath) {
-            guard !Task.isCancelled, let path = inspectionPath, case .live(let app) = state.entry(at: path) else { return }
+        .task(id: store.libraryInspectionPath) {
+            guard !Task.isCancelled, let app = store.selectedAppForInspection else { return }
             store.inspectApplication(app)
         }
-    }
-
-    private var inspectionPath: String? {
-        state.page == .library && state.usesLiveCatalogue && store.canInspectApplication ? state.selectedPath : nil
     }
 
     private var canRefreshQuietly: Bool { !store.loading && !store.working && store.reviewPlan == nil && !state.choosingApplication }

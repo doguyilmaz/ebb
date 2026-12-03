@@ -32,13 +32,17 @@ final class InstalledAppListCell: NSTableCellView {
     func configure(entry app: ApplicationLibraryEntry, running: Bool, caption: String? = nil, installationHint: String? = nil) {
         representedPath = app.path
         name.stringValue = app.name
-        let parent = URL(fileURLWithPath: app.path).deletingLastPathComponent().lastPathComponent
         let size = app.measuredBytes.map(DiskFormat.bytes)
         if let installationHint {
             detail.stringValue = installationHint
             detailStatus.stringValue = caption ?? size ?? "Not checked"
         } else {
-            detail.stringValue = caption ?? size.map { $0 + " · " + parent } ?? parent
+            if let caption {
+                detail.stringValue = caption
+            } else {
+                let parent = URL(fileURLWithPath: app.path, isDirectory: true).deletingLastPathComponent().lastPathComponent
+                detail.stringValue = size.map { $0 + " · " + parent } ?? parent
+            }
             detailStatus.stringValue = ""
         }
         detail.font = caption == nil && installationHint == nil ? .monospacedDigitSystemFont(ofSize: 13, weight: .regular) : .systemFont(ofSize: 13)

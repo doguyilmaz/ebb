@@ -31,7 +31,7 @@ struct InspectedAppsBrowser: View {
         case .catalogueChanged: status = "Refresh library"
         }
         if listing.installationHint(for: path) != nil { return [path: status] }
-        let parent = URL(fileURLWithPath: path).deletingLastPathComponent().lastPathComponent
+        let parent = URL(fileURLWithPath: path, isDirectory: true).deletingLastPathComponent().lastPathComponent
         return [path: status + " · " + parent]
     }
 }

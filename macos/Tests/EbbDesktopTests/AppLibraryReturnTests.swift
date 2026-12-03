@@ -1,11 +1,54 @@
 import AppKit
 import Combine
+import EbbCore
 import SwiftUI
 import XCTest
 @testable import EbbDesktop
 
 @MainActor
 final class AppLibraryReturnTests: XCTestCase {
+    func testReturningBeforeCancellationFinishesChecksTheVisibleApp() async throws {
+        let token = "ebb.library-handoff.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: token))
+        defer { defaults.removePersistentDomain(forName: token) }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [ReviewURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+        let store = EbbStore(appsState: InstalledAppsState(preferences: defaults))
+        store.connection = .ready(try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: token, session: session))
+        store.engineCapabilities = ["direct-app-inspection-v1"]
+        let first = ApplicationMetadata(name: "First", bundleId: "test.first", path: "/fixture/First.app")
+        let other = ApplicationMetadata(name: "Other", bundleId: "test.other", path: "/fixture/Other.app")
+        store.appsState.replaceCatalogue(.init(apps: [first, other], complete: true))
+        store.appsState.selectApp(first.path, revealing: true)
+        store.section = .apps
+        XCTAssertTrue(store.appInspection.phase.canStop)
+        // Do not yield: the previous job cannot have finished retiring.
+        store.showAppsPage(.leftovers)
+        XCTAssertNil(store.selectedAppForInspection)
+        store.showAppsPage(.library)
+        XCTAssertTrue(store.appInspection.phase.canStop)
+        XCTAssertEqual(store.appInspection.phase.path, first.path)
+        XCTAssertNil(store.appInspection.phase.ready)
+
+        store.appInspection.stopCheck()
+        store.showAppsPage(.library)
+        store.inspectApplication(first)
+        XCTAssertFalse(store.appInspection.phase.canStop, "A redraw on the same tab must respect an explicit Stop")
+        store.section = .overview
+        store.showApplicationFromReview(.init(name: other.name, path: other.path, bundleId: other.bundleId, applicationMissing: false, complete: true))
+        XCTAssertTrue(store.appInspection.phase.canStop)
+        XCTAssertEqual(store.appInspection.phase.path, other.path)
+
+        store.showAppsPage(.updates)
+        store.appsState.pendingURL = URL(fileURLWithPath: first.path)
+        store.showAppsPage(.library)
+        XCTAssertNil(store.selectedAppForInspection)
+        XCTAssertFalse(store.appInspection.phase.canStop, "Wait for the dropped app's identity to be resolved")
+        await store.appInspection.stop()
+    }
+
     func testTabsPublishOnlyTheirOwnChangesAndStillOpenAppsFromStorage() {
         let store = EbbStore()
         store.showAppsPage(.leftovers)

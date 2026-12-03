@@ -59,7 +59,8 @@ struct RemovedAppsView: View {
                 }.background(EbbTheme.panel.opacity(0.35))
             }
         }.task(id: state.phase == .watching ? state.selectedID : nil) {
-            guard let selected = state.selected else { return }
+            guard !Task.isCancelled, store.section == .apps, store.appsState.page == .leftovers,
+                  store.watchesRemovedApps, let selected = state.selected else { return }
             store.inspectRemovedApplication(selected)
         }
     }

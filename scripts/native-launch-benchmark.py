@@ -21,6 +21,7 @@ import zlib
 
 SCENARIOS = {"empty": 0, "small": 4, "wide": 2400}
 STATE = Path(".local/state/ebb")
+APPS_ROUTES = ("apps-pages", "apps-pointer")
 DUPLICATE_ROUTES = ("duplicates", "duplicates-pointer", "duplicates-resources")
 MILESTONES = ("windowMS", "openingAccessibilityMS", "helperRecordMS",
               "workspaceAccessibilityMS", "folderMapAccessibilityMS")
@@ -67,7 +68,7 @@ def seed_fixture(home, leaves, helper, scratch, navigation_route="browse"):
     home.mkdir(mode=0o700)
     if not leaves:
         return []
-    review_pages = navigation_route in ("review-pages", "apps-pages")
+    review_pages = navigation_route in ("review-pages", *APPS_ROUTES)
     source = home / (".npm" if review_pages else "Launch fixture")
     files = []
     for branch_index in range(7):
@@ -267,7 +268,7 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
         expected_navigation += ["Duplicates", "Compare copy", "Storage"] * (navigation_cycles - 1)
         if navigation_route == "duplicates-pointer":
             expected_navigation = ["Duplicates", "Storage", *expected_navigation]
-    elif navigation_route == "apps-pages":
+    elif navigation_route in APPS_ROUTES:
         expected_navigation = ["Apps", "Updates", "Storage", "Return to Updates", "Left behind",
                                "Storage", "Return to Left behind", "Library", "Storage"] * navigation_cycles
     elif navigation_route == "review-pages":
@@ -298,7 +299,7 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
         baseline = {}
         for scenario in scenarios:
             baseline.update(fingerprint(seed_fixture(homes[scenario], SCENARIOS[scenario], helper, scratch, navigation_route)))
-            if navigation_route in ("review-pages", "apps-pages"):
+            if navigation_route in ("review-pages", *APPS_ROUTES):
                 for _, build in staged:
                     build["scenarios"][scenario].update(files=SCENARIOS[scenario] * 7 + 1, libraryApps=128)
             if navigation_route in DUPLICATE_ROUTES:
@@ -406,8 +407,8 @@ if __name__ == "__main__":
     parser.add_argument("--window-idle", action="store_true",
                         help="sample minimized and closed idle, then reopen the saved workspace in the same process")
     parser.add_argument("--navigation-cycles", type=int, default=0, help="verified round trips from Storage per launch")
-    parser.add_argument("--navigation-route", choices=("browse", "browse-pointer", "review-pages", "apps-pages", *DUPLICATE_ROUTES), default="browse",
-                        help="capture workspace navigation; duplicates-pointer clicks the sidebar before and after opening photos; duplicates-resources skips capture and activation")
+    parser.add_argument("--navigation-route", choices=("browse", "browse-pointer", "review-pages", *APPS_ROUTES, *DUPLICATE_ROUTES), default="browse",
+                        help="capture workspace navigation; apps-pointer clicks Apps tabs and sidebar destinations; duplicates-pointer clicks the sidebar before and after opening photos; duplicates-resources skips capture and activation")
     timing = parser.add_mutually_exclusive_group()
     timing.add_argument("--app-timing", action="store_const", const=1, dest="timed_apps",
                         help="record in-process startup phases for the first app")

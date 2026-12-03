@@ -1,26 +1,28 @@
 import EbbCore
-import Foundation
 
-@MainActor
 struct AppInspectionStorageSummary {
-    let app: String
-    let data: String
+    private let applicationBytes: UInt64?
+    private let relatedBytes: UInt64?
+    private let partial: Bool
 
-    init(report: ApplicationInspectionReport?) {
-        guard let report else { app = "—"; data = "—"; return }
-        app = report.locations.first { $0.role == "application" && $0.path == report.application.path }?.bytes.map(DiskFormat.bytes) ?? "—"
-        let locations = report.locations.filter { $0.role != "application" }
-        let known = locations.compactMap(\.bytes)
-        guard report.complete || !known.isEmpty else { data = "—"; return }
-        guard !known.isEmpty || locations.isEmpty else { data = "—"; return }
+    @MainActor var app: String { applicationBytes.map(DiskFormat.bytes) ?? "—" }
+    @MainActor var data: String {
+        guard let relatedBytes else { return "—" }
+        return (partial ? "≥ " : "") + DiskFormat.bytes(relatedBytes)
+    }
+
+    init(report: ApplicationInspectionReport) {
+        applicationBytes = report.locations.first { $0.role == "application" && $0.path == report.application.path }?.bytes
         var total: UInt64 = 0
-        for bytes in known {
+        var missingSize = false
+        var overflow = false
+        for location in report.locations where location.role != "application" {
+            guard let bytes = location.bytes else { missingSize = true; continue }
             let sum = total.addingReportingOverflow(bytes)
-            guard !sum.overflow else { data = "—"; return }
+            if sum.overflow { overflow = true; break }
             total = sum.partialValue
         }
-        let partial = known.count != locations.count || !report.complete
-        guard !partial || total > 0 else { data = "—"; return }
-        data = (partial ? "≥ " : "") + DiskFormat.bytes(total)
+        partial = missingSize || !report.complete
+        relatedBytes = overflow || (partial && total == 0) ? nil : total
     }
 }

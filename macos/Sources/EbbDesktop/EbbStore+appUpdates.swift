@@ -6,8 +6,8 @@ extension EbbStore {
         if appsState.page != page {
             brewState.cancelReview()
             cancelPageLoad()
-            appInspection.cancel()
             appsState.page = page
+            if !startInspectionOnAppsPageEntry() { appInspection.cancel() }
         }
         if section != .apps { section = .apps }
     }

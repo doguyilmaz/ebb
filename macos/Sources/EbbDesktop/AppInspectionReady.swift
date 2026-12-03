@@ -8,6 +8,7 @@ struct AppInspectionReady {
     let expires: Date
     let observation: ApplicationInspection
     let receivedAt: Date
+    let storage: AppInspectionStorageSummary
     let keptCount: Int
     var clearedSelections: [AppReviewLocation] = []
 
@@ -30,6 +31,7 @@ struct AppInspectionReady {
               let expires = (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(inspection.expires)) ?? (try? Date.ISO8601FormatStyle().parse(inspection.expires)) else { return nil }
         id = inspection.id; self.report = report; inventory = AppFileInventory(report: report); self.expires = expires; observation = inspection
         self.receivedAt = receivedAt
+        storage = AppInspectionStorageSummary(report: report)
         keptCount = report.locations.reduce(0) { count, location in count + (location.canSelectForRemoval ? 0 : 1) }
     }
 }
