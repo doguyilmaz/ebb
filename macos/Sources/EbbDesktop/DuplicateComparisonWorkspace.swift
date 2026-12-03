@@ -2,6 +2,13 @@ import EbbCore
 import EbbRuntime
 import SwiftUI
 
+private struct CopyFinderAnchor: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
 struct DuplicateComparisonWorkspace: View {
     let result: DuplicateResult
     let matches: [DuplicateGroup]
@@ -14,6 +21,7 @@ struct DuplicateComparisonWorkspace: View {
     @ObservedObject var scanDetails = ScanDetailsPresentation()
     var supportsCopyReview = false
     var reviewMatch: (DuplicateGroup) -> Void = { _ in }
+    @State private var findingCopy = false
     @State private var fileDetails: DuplicateFileDetailsSheet.Selection?
     private var enlarged: Bool { choices.comparisonExpanded }
     private let railWidth: CGFloat = 300
@@ -195,12 +203,42 @@ struct DuplicateComparisonWorkspace: View {
             }
         }.frame(width: geometry.size.width, height: geometry.size.height, alignment: .leading)
             .modifier(StorageWorkspacePanel())
+            .disabled(findingCopy)
+            .accessibilityHidden(findingCopy)
+            .overlayPreferenceValue(CopyFinderAnchor.self) { anchor in
+                if findingCopy, let anchor, let group = selected,
+                   let pair = choices.comparisonPair(in: group, filterHit: filterHit),
+                   let keeper = choices.copyOffset(of: pair.kept.path, in: group) {
+                    GeometryReader { bounds in
+                        let button = bounds[anchor]
+                        let width = min(384, max(1, bounds.size.width - 16))
+                        let height = min(308, max(1, bounds.size.height - 16))
+                        let x = min(max(8, button.maxX - width), bounds.size.width - width - 8)
+                        let below = button.maxY + 6
+                        let y = below + height <= bounds.size.height - 8 ? below : max(8, button.minY - height - 6)
+                        Color.clear.contentShape(Rectangle()).onTapGesture { findingCopy = false }
+                            .accessibilityHidden(true)
+                        DuplicateCopyFinder(group: group, keeper: keeper, position: pair.position, root: result.root, choose: { path in
+                            guard !updatingMatches, choices.resultRevision == revision,
+                                  choices.visibleMatchIndex(in: matches).map({ matches[$0].id == group.id }) == true else { return }
+                            choices.chooseComparison(path, in: group, revision: revision)
+                            findingCopy = false
+                        }, close: { findingCopy = false })
+                        .frame(width: width, height: height)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(EbbTheme.secondary.opacity(0.3)))
+                        .shadow(color: .black.opacity(0.16), radius: 8, y: 3)
+                        .offset(x: x, y: y)
+                    }
+                }
+            }
         }.sheet(item: $fileDetails) { selection in
             DuplicateFileDetailsSheet(selection: selection, choices: choices,
                                       canEditDraft: canChangeReviewScope && !updatingMatches,
                                       supportsCopyReview: supportsCopyReview) { fileDetails = nil }
         }
         .onChange(of: choices.resultRevision) { _ in fileDetails = nil }
+        .onDisappear { findingCopy = false }
         .onChange(of: choices.previewChangedMatches) { changed in
             if let fileDetails, changed.contains(fileDetails.id) { self.fileDetails = nil }
         }
@@ -256,9 +294,15 @@ struct DuplicateComparisonWorkspace: View {
         DuplicateReviewToggle(choices: choices, group: group, enabled: canChangeReviewScope, compact: compact)
         if pair.extraCount > 1 {
             DuplicateComparisonNavigation(subject: .extraCopy, position: pair.position, count: pair.extraCount,
-                                          compactCounter: compact && pair.extraCount >= 1000) { forward in
+                                          isAvailable: !updatingMatches, compactCounter: compact && pair.extraCount >= 1000,
+                                          find: { findingCopy = true }) { forward in
                 choices.stepComparison(in: group, forward: forward, revision: revision, filterHit: filterHit)
             }
+            .anchorPreference(key: CopyFinderAnchor.self, value: .bounds) { $0 }
+            .onChange(of: group.id) { _ in findingCopy = false }
+            .onChange(of: pair.kept.path) { _ in findingCopy = false }
+            .onChange(of: choices.resultRevision) { _ in findingCopy = false }
+            .onChange(of: choices.resultFilter) { _ in findingCopy = false }
         }
     }
 

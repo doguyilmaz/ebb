@@ -261,6 +261,14 @@ final class DuplicateChoices: ObservableObject {
     func stepComparison(in group: DuplicateGroup, forward: Bool, revision: Int, filterHit: DuplicateFilterHit? = nil) {
         guard revision == resultRevision, let pair = comparisonPair(in: group, filterHit: filterHit),
               let path = forward ? pair.nextPath : pair.previousPath else { return }
+        chooseComparison(path, in: group, revision: revision)
+    }
+
+    func chooseComparison(_ path: String, in group: DuplicateGroup, revision: Int) {
+        guard revision == resultRevision, !needsLocationCheck(for: group) else { return }
+        let index = comparisonIndex(for: group)
+        guard let offset = index.offset(of: path), FilePathKey.matches(group.copies[offset].path, path),
+              offset != index.keeperOffset(preferred: kept[group.id]) else { return }
         comparisonReveal = (group.id, path)
         focus(group, copy: path)
     }

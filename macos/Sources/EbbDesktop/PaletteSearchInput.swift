@@ -8,6 +8,8 @@ struct PaletteSearchInput: NSViewRepresentable {
     let cancel: () -> Void
     var placeholder = "Search tasks and files"
 
+    var accessibilityName = "Search tasks and files"
+
     func makeCoordinator() -> PaletteSearchInputCoordinator { PaletteSearchInputCoordinator(input: self) }
     func makeNSView(context: Context) -> PaletteSearchField {
         let field = PaletteSearchField()
@@ -21,12 +23,12 @@ struct PaletteSearchInput: NSViewRepresentable {
         field.sendsSearchStringImmediately = true
         field.sendsWholeSearchString = false
         field.delegate = context.coordinator
-        field.setAccessibilityLabel("Search tasks and files")
+        field.setAccessibilityLabel(accessibilityName)
         return field
     }
     func updateNSView(_ field: PaletteSearchField, context: Context) {
         context.coordinator.input = self
         field.placeholderString = placeholder
-        if field.stringValue != text { field.stringValue = text }
+        if !field.stringValue.utf8.elementsEqual(text.utf8) { field.stringValue = text }
     }
 }

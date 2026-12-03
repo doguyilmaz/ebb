@@ -19,24 +19,45 @@ struct DuplicateComparisonNavigation: View {
     let count: Int
     var isAvailable = true
     var compactCounter = false
+    var find: (() -> Void)?
     let move: (Bool) -> Void
     @FocusState private var focusedDirection: Bool?
+
+    @FocusState private var finderFocused: Bool
 
     var body: some View {
         HStack(spacing: 4) {
             stepButton(forward: false, available: isAvailable && position > 1)
-            ZStack {
-                Text(counter(count)).hidden().accessibilityHidden(true)
-                Text(counter(position)).accessibilityLabel(countLabel(position))
+            if let find {
+                Button(action: find) {
+                    HStack(spacing: 3) {
+                        counterLabel
+                        Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
+                    }.foregroundStyle(EbbTheme.tide)
+                }
+                .buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 4, focused: finderFocused))
+                .focused($finderFocused)
+                .disabled(!isAvailable)
+                .accessibilityLabel("Find a comparison copy")
+                .accessibilityValue(countLabel(position))
+                .help("Choose a copy by name or folder")
+            } else {
+                counterLabel
             }
-                .font(EbbTheme.caption.weight(.medium)).monospacedDigit()
-                .foregroundStyle(EbbTheme.secondary).fixedSize()
             stepButton(forward: true, available: isAvailable && position < count)
         }
         .padding(.horizontal, 2)
         .background(EbbTheme.raised, in: RoundedRectangle(cornerRadius: 6))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Choose " + subject.actionName)
+    }
+
+    private var counterLabel: some View {
+        ZStack {
+            Text(counter(count)).hidden().accessibilityHidden(true)
+            Text(counter(position)).accessibilityLabel(countLabel(position))
+        }.font(EbbTheme.caption.weight(.medium)).monospacedDigit()
+            .fixedSize()
     }
 
     private func countLabel(_ index: Int) -> String {

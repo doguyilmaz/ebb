@@ -1094,6 +1094,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 5. Duplicate discovery and comparison — partial
 
+- [x] Build 920 lets the user find an extra copy by name or location inside a match and open its comparison without changing the keeper or Trash draft. [Packaged interaction, search measurement and captures](qa/native-duplicate-copy-finder-920.md).
+
 - [x] Build 903 rechecks both sides of a duplicate pair at approval and returns changed reviews to the search. [File edit regressions and folder review measurements](qa/native-duplicate-approval-903.md).
 - [x] Build 905 reports actual read progress during whole-file matching in saved and selected-folder searches. Both packaged paths were stopped during a partial read and completed on retry. [Progress, cancellation and resource measurements](qa/native-duplicate-read-progress-905.md).
 
