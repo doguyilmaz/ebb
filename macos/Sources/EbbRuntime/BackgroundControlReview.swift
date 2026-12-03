@@ -4,6 +4,7 @@ public struct BackgroundControlReview: Identifiable, Equatable, Sendable {
     public let id: UUID
     public let item: BackgroundItem
     public var action: BackgroundControlAction { proof.action }
+    public var targetProgram: String { proof.definition.program }
     public let before: BackgroundLaunchState
     public let expiresAt: Date
     let proof: BackgroundControlProof

@@ -43,7 +43,7 @@ struct BackgroundControlLayoutTests {
             }
         }
     }
-    @Test func pauseAndResumeReviewsKeepLongPathsInSmallNativeScrollers() throws {
+    @Test func pauseAndResumeReviewsKeepBothPathsTogetherWithActionsOutsideTheScroll() throws {
         let item = try #require(BackgroundWorkspaceFixture.inventory(long: true).items.first)
         for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
             for action in [BackgroundControlAction.pause, .resume] {
@@ -53,11 +53,37 @@ struct BackgroundControlLayoutTests {
                 defer { window.contentView = nil }; window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
                 #expect(host.bounds.width == 550 && host.bounds.height <= 680)
                 let scrollers = SourcesFixture.views(host).compactMap { $0 as? NSScrollView }
-                #expect(scrollers.count == 2 && scrollers.allSatisfy { $0.scrollerStyle == .overlay && $0.verticalScroller?.controlSize == .small })
+                #expect(scrollers.count == 1 && scrollers.allSatisfy { $0.scrollerStyle == .overlay && $0.verticalScroller?.controlSize == .small })
+                let controls = try RenderedViewText.frames(in: host, labels: ["Configuration", "Target program", "Go back"])
+                #expect(controls["Configuration"] != nil && controls["Target program"] != nil && controls["Go back"] != nil)
                 try render(host, name: "helper-review-\(action == .pause ? "pause" : "resume")-\(name)")
             }
         }
     }
+    @Test func reviewingAHelperWithSeveralAppReferencesShowsTheAccountWideImpact() throws {
+        let item = BackgroundItem(path: "/Users/demo/Library/LaunchAgents/com.example.export.plist",
+                                  label: "com.example.export", executable: "/Applications/Studio.app/Contents/MacOS/Export",
+                                  scope: .userAgents, status: .targetFound,
+                                  applicationReferences: [.program(applicationPath: "/Applications/Studio.app"),
+                                                          .argument(applicationPath: "/Applications/Studio Photos.app")])
+        #expect(BackgroundItemFilter.review.includes(item))
+        for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+            let host = NSHostingView(rootView: BackgroundControlReviewView(review: BackgroundWorkspaceFixture.review(.pause, item),
+                                      allowed: true, run: {}).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme))
+            host.frame.size = host.fittingSize
+            let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua)
+            window.contentView = host
+            defer { window.contentView = nil }
+            window.layoutIfNeeded()
+            host.layoutSubtreeIfNeeded()
+            let labels = ["Studio Photos", "Configuration", "Target program", "Pause helper"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels, retryMissing: true)
+            #expect(labels.allSatisfy { frames[$0] != nil })
+            try render(host, name: "several-apps-\(name)")
+        }
+    }
+
     private func render(_ host: NSView, name: String) throws {
         guard let directory = ProcessInfo.processInfo.environment["EBB_HELPER_RENDER_DIR"] else { return }
         let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: bitmap)

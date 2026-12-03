@@ -19,7 +19,11 @@ final class BackgroundItemCell: NSTableCellView {
     func configure(item: BackgroundItem, reveal: @escaping (String) -> Void = { _ in }) {
         name.stringValue = item.title
         label.stringValue = item.title == item.label ? URL(fileURLWithPath: item.path).lastPathComponent : item.label
-        let status = item.hasAmbiguousAppAssociation && !item.status.needsReview ? "Multiple app matches" : item.status.title
+        let status: String
+        if item.status.needsReview { status = item.status.title }
+        else if item.hasAmbiguousAppAssociation { status = "Multiple app matches" }
+        else if item.referencesMultipleApps { status = "Several apps referenced" }
+        else { status = item.status.title }
         scope.stringValue = item.scope.title + " · " + status
         symbol.image = NSImage(systemSymbolName: item.scope == .systemDaemons ? "gearshape.2" : "app.connected.to.app.below.fill", accessibilityDescription: nil)
         if let path = item.applicationPath { symbol.isHidden = true; appIcon.isHidden = false; appIcon.configure(path: path, name: item.title) }

@@ -48,7 +48,7 @@ struct AppBackgroundHelpersView: View {
             }.padding(.horizontal, 22).padding(.vertical, 14)
             WorkspaceDivider()
             if visible.isEmpty {
-                EmptyState(title: emptyTitle, message: emptyMessage, symbol: "app.connected.to.app.below") { EmptyView() }
+                EmptyState(title: emptyTitle, message: emptyMessage, symbol: "app.connected.to.app.below.fill") { EmptyView() }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 WorkspaceScrollView {

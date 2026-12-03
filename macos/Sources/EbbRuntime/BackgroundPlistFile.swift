@@ -22,7 +22,7 @@ struct BackgroundPlistFile: Equatable, Sendable {
         guard fstat(descriptor, &info) == 0, BackgroundFileIdentity(info) == before,
               data.count == before.size, try BackgroundFileIdentity.read(path) == alias,
               try BackgroundFileIdentity.read(resolved) == before,
-              url.resolvingSymlinksInPath().path == resolved else { throw BackgroundControlError.configurationChanged }
+              url.resolvingSymlinksInPath().path.utf8.elementsEqual(resolved.utf8) else { throw BackgroundControlError.configurationChanged }
         return BackgroundPlistFile(path: path, resolved: resolved, alias: alias, target: before, data: data)
     }
 

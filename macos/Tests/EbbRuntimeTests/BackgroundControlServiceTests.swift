@@ -4,6 +4,37 @@ import XCTest
 @testable import EbbRuntime
 
 final class BackgroundControlServiceTests: XCTestCase {
+    func testLabelCheckExcludesOnlyTheExactReviewedConfigurationPath() throws {
+        let root = try BackgroundControlFixture.root()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let item = try BackgroundControlFixture.write(root, name: "Café")
+        let current = try BackgroundDefinition.read(item, home: root, uid: getuid())
+        let directory = root.appendingPathComponent("Library/LaunchAgents")
+        let entries = try BackgroundDirectory.entries(at: directory, limit: 2, deadline: ProcessInfo.processInfo.systemUptime + 3)
+        let actual = try XCTUnwrap(entries.urls.first?.path)
+        let composed = actual.precomposedStringWithCanonicalMapping
+        let alternate = actual.utf8.elementsEqual(composed.utf8) ? actual.decomposedStringWithCanonicalMapping : composed
+        XCTAssertFalse(alternate.utf8.elementsEqual(actual.utf8))
+        let different = BackgroundDefinition(path: alternate, resolved: current.resolved, label: current.label, program: current.program,
+                                            disabled: current.disabled, binding: current.binding, invocation: current.invocation)
+        XCTAssertThrowsError(try BackgroundAgentLabelCheck.verify(different, directories: [directory])) { error in
+            guard case BackgroundControlError.duplicateLabel(let path) = error else { return XCTFail("Unexpected error: \(error)") }
+            XCTAssertTrue(path.utf8.elementsEqual(actual.utf8))
+        }
+    }
+
+    func testAChangedProgramSpellingRequiresAnotherInventoryRead() throws {
+        let root = try BackgroundControlFixture.root()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let item = try BackgroundControlFixture.write(root, program: "/owned/Café")
+        let stale = BackgroundItem(path: item.path, label: item.label, executable: "/owned/Cafe\u{301}",
+                                   scope: item.scope, status: item.status)
+        XCTAssertThrowsError(try BackgroundDefinition.read(stale, home: root, uid: getuid())) { error in
+            guard case BackgroundControlError.staleReview = error else { return XCTFail("Unexpected error: \(error)") }
+        }
+        XCTAssertNoThrow(try BackgroundDefinition.read(item, home: root, uid: getuid()))
+    }
+
     func testAnUnloadedLabelWithTwoConfigurationsCannotBeCheckedOrPrepared() async throws {
         for action in [BackgroundControlAction.pause, .resume] {
             let root = try BackgroundControlFixture.root(); defer { try? FileManager.default.removeItem(at: root) }

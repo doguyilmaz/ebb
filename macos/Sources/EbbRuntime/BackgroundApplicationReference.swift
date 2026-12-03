@@ -5,6 +5,26 @@ public enum BackgroundApplicationReference: Sendable, Equatable, Hashable {
     case association(identifier: String, resolvedPath: String?)
     case ambiguousAssociation(identifier: String, candidatePaths: [String], hasMore: Bool)
 
+    private var hasAdditionalCandidates: Bool {
+        if case .ambiguousAssociation(_, _, let hasMore) = self { return hasMore }
+        return false
+    }
+
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.source == rhs.source && lhs.declaredIdentifier == rhs.declaredIdentifier &&
+            lhs.hasAdditionalCandidates == rhs.hasAdditionalCandidates &&
+            lhs.applicationPaths.elementsEqual(rhs.applicationPaths) { $0.utf8.elementsEqual($1.utf8) }
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(source)
+        hasher.combine(declaredIdentifier)
+        hasher.combine(hasAdditionalCandidates)
+        for var path in applicationPaths {
+            path.withUTF8 { hasher.combine(bytes: .init($0)) }
+        }
+    }
+
     public var applicationPath: String? {
         switch self {
         case .program(let path), .argument(let path): path

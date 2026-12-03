@@ -16,6 +16,10 @@ struct BackgroundHelperInspector: View {
         let label = item.label.lowercased()
         return item.scope != .systemDaemons && item.status != .unreadable && item.executable != nil && label != "com.apple" && !label.hasPrefix("com.apple.") && label != "com.doguyilmaz.ebb" && !label.hasPrefix("com.doguyilmaz.ebb.")
     }
+    private var referenceTitle: String {
+        if item.hasAmbiguousAppAssociation { return "App references · multiple possible apps" }
+        return item.referencesMultipleApps ? "References to several apps" : "App references · ownership unverified"
+    }
     var body: some View {
         VStack(spacing: 0) {
             WorkspaceScrollView {
@@ -69,7 +73,7 @@ struct BackgroundHelperInspector: View {
                         BackgroundHelperLocation(title: "Configuration", path: item.path, symbol: "doc.text", reveal: reveal)
                     }
                     if !item.applicationReferences.isEmpty {
-                        DisclosureGroup(item.hasAmbiguousAppAssociation ? "App references · multiple possible apps" : "App references · ownership unverified") {
+                        DisclosureGroup(referenceTitle) {
                             BackgroundReferenceDetails(references: item.applicationReferences).padding(.top, 12)
                         }.font(EbbTheme.body)
                     }

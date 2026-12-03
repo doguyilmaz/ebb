@@ -15,7 +15,7 @@ struct BackgroundDefinition: Equatable, Sendable {
 
     static func read(_ item: BackgroundItem, home: URL, uid: UInt32) throws -> BackgroundDefinition {
         guard item.scope != .systemDaemons, validLabel(item.label),
-              URL(fileURLWithPath: item.path).deletingLastPathComponent().path == item.scope.directory(home: home).path,
+              URL(fileURLWithPath: item.path).deletingLastPathComponent().path.utf8.elementsEqual(item.scope.directory(home: home).path.utf8),
               (item.path as NSString).pathExtension.lowercased() == "plist" else { throw BackgroundControlError.unsupported }
         let folded = item.label.lowercased()
         guard folded != "com.apple", !folded.hasPrefix("com.apple."), folded != "com.doguyilmaz.ebb", !folded.hasPrefix("com.doguyilmaz.ebb.") else { throw BackgroundControlError.protectedHelper }
@@ -29,7 +29,7 @@ struct BackgroundDefinition: Equatable, Sendable {
               let value = try PropertyListSerialization.propertyList(from: file.data, options: [], format: nil) as? [String: Any],
               value["Label"] as? String == item.label else { throw BackgroundControlError.unsupported }
         let invocation = try BackgroundInvocation.read(value)
-        guard item.executable == invocation.program else { throw BackgroundControlError.staleReview }
+        guard item.executable?.utf8.elementsEqual(invocation.program.utf8) == true else { throw BackgroundControlError.staleReview }
         let disabled: Bool
         if let raw = value["Disabled"] {
             guard let number = raw as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else { throw BackgroundControlError.unsupported }

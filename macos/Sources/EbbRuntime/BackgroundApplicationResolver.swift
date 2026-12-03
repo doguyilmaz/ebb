@@ -47,7 +47,7 @@ enum BackgroundApplicationResolver {
         }
         for value in (plist["ProgramArguments"] as? [String] ?? []).prefix(16) {
             // argv[0] can be the already-recorded program. Other mentions stay hints.
-            if value != program, let app = applicationPath(in: value) {
+            if program?.utf8.elementsEqual(value.utf8) != true, let app = applicationPath(in: value) {
                 let reference = BackgroundApplicationReference.argument(applicationPath: app)
                 if !result.contains(reference) { result.append(reference) }
             }

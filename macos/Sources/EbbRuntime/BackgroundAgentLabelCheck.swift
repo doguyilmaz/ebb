@@ -28,7 +28,7 @@ enum BackgroundAgentLabelCheck {
                 var remaining = 1_048_576
                 let result = try BackgroundDirectory.entries(at: directory, limit: 256, deadline: deadline, expected: before) { descriptor, name in
                     let path = directory.appendingPathComponent(name).path
-                    guard path != definition.path else { return }
+                    guard !path.utf8.elementsEqual(definition.path.utf8) else { return }
                     do {
                         guard let bytes = try BackgroundPlistFile.controlBytes(in: descriptor, named: name, limit: min(65_536, remaining)) else { return }
                         remaining -= bytes.count

@@ -8,7 +8,7 @@ final class BackgroundItemsState: ObservableObject {
     @Published var filter: BackgroundItemFilter = .all { didSet { if filter != oldValue { rebuild(resetPosition: true) } } }
     @Published private(set) var snapshot: BackgroundInventorySnapshot?
     @Published private(set) var listing: [BackgroundItem] = []
-    @Published var selectedID: String? { didSet { if selectedID != oldValue { checked = nil; conflictingConfiguration = nil; cancelReview() } } }
+    @Published var selectedID: String? { didSet { if !FilePathKey.matches(selectedID, oldValue) { checked = nil; conflictingConfiguration = nil; cancelReview() } } }
     @Published private(set) var loading = false
     @Published private(set) var error: String?
     @Published private(set) var revision = 0
@@ -19,7 +19,7 @@ final class BackgroundItemsState: ObservableObject {
     @Published var review: BackgroundControlReview?
     private(set) var listContext = UUID()
     var position: CGFloat = 0
-    var selected: BackgroundItem? { listing.first { $0.id == selectedID } }
+    var selected: BackgroundItem? { listing.first { FilePathKey.matches($0.id, selectedID) } }
     var isRunning: Bool { owner != nil }
     private let readInventory: () async throws -> BackgroundInventorySnapshot
     private let checkItem: (BackgroundItem) async throws -> BackgroundLaunchState
@@ -57,11 +57,11 @@ final class BackgroundItemsState: ObservableObject {
         } catch is CancellationError {} catch { if request == current { self.error = error.localizedDescription } }
     }
     func check(_ item: BackgroundItem) async {
-        guard selectedID == item.id else { return }; let read = checkItem
+        guard FilePathKey.matches(selectedID, item.id) else { return }; let read = checkItem
         await run(.checking, itemID: item.id) { .checked(item.id, try await read(item)) }
     }
     func prepare(_ action: BackgroundControlAction, for item: BackgroundItem) async {
-        guard selectedID == item.id, checked != nil else { return }; let prepare = prepareItem
+        guard FilePathKey.matches(selectedID, item.id), checked != nil else { return }; let prepare = prepareItem
         await run(.preparing, itemID: item.id) { .review(try await prepare(action, item)) }
     }
     func perform(_ value: BackgroundControlReview) async {
@@ -80,11 +80,11 @@ final class BackgroundItemsState: ObservableObject {
                 guard let self, owner == token else { return }
                 switch response {
                 case .checked(let path, let state):
-                    if selectedID == path { checked = state; notice = state.title }
+                    if FilePathKey.matches(selectedID, path) { checked = state; notice = state.title }
                 case .review(let value):
-                    if selectedID == value.item.id { review = value }
+                    if FilePathKey.matches(selectedID, value.item.id) { review = value }
                 case .completed(let path, let name, let action, let state):
-                    if selectedID == path { checked = state }
+                    if FilePathKey.matches(selectedID, path) { checked = state }
                     notice = action == .pause ? "\(name) paused for your account · configuration kept" : "\(name) allowed and loaded · macOS controls when it runs"
                 }
             } catch {
@@ -93,7 +93,7 @@ final class BackgroundItemsState: ObservableObject {
                 if error is CancellationError { notice = work.isReadOnly ? "Check cancelled" : "Request stopped · startup settings may have changed. Check again." }
                 else {
                     self.error = error.localizedDescription
-                    if let controlError = error as? BackgroundControlError, case .duplicateLabel(let path) = controlError, selectedID == itemID {
+                    if let controlError = error as? BackgroundControlError, case .duplicateLabel(let path) = controlError, FilePathKey.matches(selectedID, itemID) {
                         conflictingConfiguration = path
                         notice = "More than one configuration uses this service label"
                     } else {
@@ -120,6 +120,6 @@ final class BackgroundItemsState: ObservableObject {
                     reference.applicationPaths.contains { $0.localizedStandardContains(words) }
             }
         }
-        if !listing.contains(where: { $0.id == selectedID }) { selectedID = listing.first?.id }
+        if !listing.contains(where: { FilePathKey.matches($0.id, selectedID) }) { selectedID = listing.first?.id }
     }
 }

@@ -20,10 +20,10 @@ final class BackgroundItemsListCoordinator: NSObject, NSTableViewDataSource, NST
             let same = context == state?.listContext, anchor = same && self.items.indices.contains(top) ? self.items[top].id : nil
             let offset = position - CGFloat(top) * 76
             updating = true; self.items = items; context = state?.listContext; table?.reloadData()
-            let retained = anchor.flatMap { id in items.firstIndex { $0.id == id } }.map { CGFloat($0) * 76 + offset } ?? (same ? position : state?.position ?? 0)
+            let retained = anchor.flatMap { id in items.firstIndex { FilePathKey.matches($0.id, id) } }.map { CGFloat($0) * 76 + offset } ?? (same ? position : state?.position ?? 0)
             scroll?.restore(to: retained); updating = false
         }
-        let indexes = selected.flatMap { selected in items.firstIndex { $0.id == selected } }.map { IndexSet(integer: $0) } ?? []
+        let indexes = selected.flatMap { selected in items.firstIndex { FilePathKey.matches($0.id, selected) } }.map { IndexSet(integer: $0) } ?? []
         if table?.selectedRowIndexes != indexes { updating = true; table?.selectRowIndexes(indexes, byExtendingSelection: false); updating = false }
     }
     func scrolled(_ y: CGFloat) { if !updating && !detached { state?.position = y } }

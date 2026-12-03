@@ -13,7 +13,7 @@ enum BackgroundItemFilter: String, CaseIterable {
         switch self {
         case .all: true
         case .personal: item.scope == .userAgents
-        case .review: item.status.needsReview || item.hasAmbiguousAppAssociation
+        case .review: item.status.needsReview || item.referencesMultipleApps || item.hasAmbiguousAppAssociation
         }
     }
 }

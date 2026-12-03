@@ -6,6 +6,29 @@ import Testing
 
 @MainActor
 struct BackgroundControlStateTests {
+    @Test func selectingAnotherSpellingRetiresThePreviousCheckAndReview() async throws {
+        func helper(_ name: String) -> BackgroundItem {
+            BackgroundItem(path: "/owned/\(name).plist", label: "org.example.helper",
+                           executable: "/owned/program", scope: .userAgents, status: .targetFound)
+        }
+        let first = helper("Café"), second = helper("Cafe\u{301}")
+        let inventory = BackgroundInventorySnapshot(items: [first, second], unreadableSources: [], limited: false, checkedAt: Date())
+        let state = BackgroundWorkspaceFixture.state(inventory)
+        await state.load()
+        await state.check(first)
+        await state.prepare(.pause, for: first)
+        let earlier = try #require(state.review)
+        state.selectedID = second.id
+        #expect(state.selected?.path.utf8.elementsEqual(second.path.utf8) == true)
+        #expect(state.checked == nil && state.review == nil)
+        await state.perform(earlier)
+        await state.check(first)
+        #expect(state.checked == nil)
+        await state.check(second)
+        await state.prepare(.pause, for: second)
+        #expect(state.review?.item.path.utf8.elementsEqual(second.path.utf8) == true)
+    }
+
     @Test func aConflictingConfigurationStaysWithItsSelectedHelper() async throws {
         let inventory = BackgroundWorkspaceFixture.inventory()
         let path = "/Library/LaunchAgents/other-config.plist"

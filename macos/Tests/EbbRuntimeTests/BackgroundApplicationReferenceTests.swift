@@ -3,6 +3,22 @@ import XCTest
 @testable import EbbRuntime
 
 final class BackgroundApplicationReferenceTests: XCTestCase {
+    func testArgumentsWithDistinctPathSpellingsKeepTheirOwnReferences() {
+        let first = "/Apps/Café.app", second = "/Apps/Cafe\u{301}.app"
+        let refs = BackgroundApplicationResolver.references(
+            ["ProgramArguments": [first, second, second + "/helper", first + "/other"]], program: first)
+        XCTAssertEqual(refs.count, 3)
+        XCTAssertEqual(Set(refs).count, 3)
+        let item = BackgroundItem(path: "/owned/helper.plist", label: "org.example.helper", executable: first,
+                                  scope: .userAgents, status: .targetFound, applicationReferences: refs)
+        XCTAssertTrue(item.referencesMultipleApps)
+        let snapshot = BackgroundInventorySnapshot(items: [item], unreadableSources: [], limited: false, checkedAt: Date())
+        XCTAssertEqual(snapshot.references(to: second).first?.references, [.argument(applicationPath: second)])
+        let single = BackgroundItem(path: item.path, label: item.label, executable: first, scope: .userAgents,
+                                    status: .targetFound, applicationReferences: [.program(applicationPath: first), .argument(applicationPath: first)])
+        XCTAssertFalse(single.referencesMultipleApps)
+    }
+
     func testUnresolvedDeclarationsSurviveWithoutInventingAnApplicationPath() {
         let identifiers = ["org.example.missing", "org.example.missing", "org.example.present"]
         let references = BackgroundApplicationResolver.references(["AssociatedBundleIdentifiers": identifiers], program: nil,
@@ -79,6 +95,7 @@ final class BackgroundApplicationReferenceTests: XCTestCase {
         let item = BackgroundItem(path: "/owned/studio-helper.plist", label: "org.example.render-worker", executable: "/bin/sh",
             scope: .userAgents, status: .targetFound, applicationReferences: [reference])
         XCTAssertTrue(item.hasAmbiguousAppAssociation)
+        XCTAssertFalse(item.referencesMultipleApps, "Several possible copies are a single identifier declaration")
         XCTAssertNil(item.applicationPath)
         XCTAssertEqual(item.title, item.label)
         let direct = BackgroundItem(path: "/owned/direct-helper.plist", label: "org.example.studio-helper",

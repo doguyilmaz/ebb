@@ -57,16 +57,16 @@ final class AppBackgroundRelationshipTests: XCTestCase {
         let unrelated = item(4, references: [.association(identifier: identifier + ".extra", resolvedPath: nil)])
         let snapshot = BackgroundInventorySnapshot(items: [direct, missing, elsewhere, unrelated], unreadableSources: [], limited: false, checkedAt: Date())
         let installed = AppBackgroundRelationship.matching(path: app, in: snapshot)
-        XCTAssertEqual(installed.map(\.id), [direct.id])
+        XCTAssertEqual(installed.map(\.item.id), [direct.id])
         XCTAssertEqual(installed.first?.references, [oldPath])
         let historical = AppBackgroundRelationship.matching(path: app, context: .earlier(identifier: identifier), in: snapshot)
-        XCTAssertEqual(historical.map(\.id), [direct.id, missing.id, elsewhere.id])
+        XCTAssertEqual(historical.map(\.item.id), [direct.id, missing.id, elsewhere.id])
         XCTAssertEqual(historical[0].references, [oldPath, unresolved])
         XCTAssertEqual(historical[1].references, [unresolved])
         XCTAssertEqual(historical[2].references, [otherCopy])
         XCTAssertEqual(historical[2].references.first?.applicationPath, "/Volumes/Other/Studio.app")
         XCTAssertEqual(historical.map(\.item), [direct, missing, elsewhere], "A historical join cannot mutate the recorded definition or status")
-        XCTAssertEqual(AppBackgroundRelationship.matching(path: app, context: .earlier(identifier: ""), in: snapshot).map(\.id), [direct.id])
+        XCTAssertEqual(AppBackgroundRelationship.matching(path: app, context: .earlier(identifier: ""), in: snapshot).map(\.item.id), [direct.id])
     }
 
     func testBoundedInventoryJoinRetainsAllMatchesAndRecordsItsCost() {
