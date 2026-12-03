@@ -55,13 +55,15 @@ struct InstalledAppsView: View {
         .onChange(of: state.page) { page in
             if page == .library { hasPresentedLibrary = true }
         }
-        .task(id: state.page) { if store.section == .apps, store.client != nil { await store.load() } }
+        .task(id: state.page) {
+            if state.page == .library, store.section == .apps, store.client != nil { await store.load() }
+        }
     }
 
     private var subtitle: String {
         switch state.page {
         case .library: "Choose an app to check its files and decide what stays."
-        case .leftovers: "A quiet place to review files left behind."
+        case .leftovers: "Review files when an app leaves a watched folder."
         case .updates: "Review updates for apps managed by Homebrew."
         }
     }

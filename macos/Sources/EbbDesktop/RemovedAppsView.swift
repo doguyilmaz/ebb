@@ -15,14 +15,9 @@ struct RemovedAppsView: View {
             if !store.supportsAppObservation {
                 EmptyState(title: "A newer ebb engine is needed", message: "Connect to an engine that supports watching app changes. Your app library is still available.", symbol: "app.badge") { EmptyView() }
             } else if !store.watchesRemovedApps {
-                EmptyState(title: "Watch for leftover files", message: "While ebb is open, apps that disappear from checked locations appear here. You choose which leftover files to review.", symbol: "app.dashed") {
-                    HStack(spacing: 12) {
-                        Button("Watch this session") { store.setApplicationObservation(true) }
-                            .buttonStyle(EbbButtonStyle(tone: .primary))
-                        Button("Watch on every launch") { store.startApplicationObservationOnEveryLaunch() }
-                            .help("Start a fresh app watch each time ebb opens")
-                    }.disabled(!store.canEnableApplicationObservation)
-                }
+                AppWatchWelcome(startSession: { store.setApplicationObservation(true) },
+                                startEveryLaunch: store.startApplicationObservationOnEveryLaunch)
+                    .disabled(!store.canEnableApplicationObservation)
             } else if state.count == 0 {
                 EmptyState(title: emptyTitle, message: emptyMessage, symbol: "app.dashed") {
                     if case .failed = state.phase {
@@ -34,9 +29,16 @@ struct RemovedAppsView: View {
                     VStack(spacing: 12) {
                         EbbSearchField(prompt: "Find an app", text: $state.query).padding(.horizontal, 18).padding(.top, 16)
                         HStack {
-                            Text(listCount).monospacedDigit()
+                            Text(state.selectionOutsideSearch ? "Open app outside search" : listCount).monospacedDigit().help(listCount)
                             Spacer()
-                            Text(state.selectionOutsideSearch ? "Open app outside search" : "Recent first")
+                            if state.selectionOutsideSearch, let selected = state.selected {
+                                Button("Show open app") { state.query = "" }
+                                    .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                                    .help("Clear the search and show " + selected.application.name)
+                                    .accessibilityLabel("Show " + selected.application.name + " in the list")
+                            } else {
+                                Text("Recent first")
+                            }
                         }.font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1).padding(.horizontal, 18)
                         InstalledAppsList(listing: state.appListing, running: [],
                                           selection: Binding(get: { state.selectionOutsideSearch ? nil : state.selected?.application.path },
@@ -99,7 +101,7 @@ struct RemovedAppsView: View {
     private var statusTitle: String {
         if state.waitingForTask { return "Waiting for the current task" }
         switch state.phase {
-        case .off: return store.watchesRemovedApps ? "Waiting to start app watch" : "Optional · nothing is removed automatically"
+        case .off: return store.watchesRemovedApps ? "Waiting to start app watch" : "App watch is off"
         case .waiting: return "Waiting for the current task"
         case .starting: return "Preparing app watch…"
         case .stopping: return "Stopping watch…"

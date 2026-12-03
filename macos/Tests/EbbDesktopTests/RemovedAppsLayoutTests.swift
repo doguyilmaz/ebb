@@ -84,7 +84,16 @@ final class RemovedAppsLayoutTests: XCTestCase {
         for supported in [false, true] {
             store.engineCapabilities = supported ? ["direct-app-inspection-v1", "app-observation-review-v1"] : ["direct-app-inspection-v1"]
             for dark in [false, true] {
-                try render(InstalledAppsView(store: store, activity: AppActivity(runningPaths: [])), width: 900, height: 704, dark: dark, name: "left-behind-\(supported ? "welcome" : "unsupported")-\(dark ? "dark" : "light")") { _ in }
+                try render(InstalledAppsView(store: store, activity: AppActivity(runningPaths: [])), width: 900, height: 704, dark: dark, name: "left-behind-\(supported ? "welcome" : "unsupported")-\(dark ? "dark" : "light")") { host in
+                    let labels = ["Watch for leftover files", "Example file review", "App cache", "Shared app data"]
+                    let shown = try RenderedViewText.frames(in: host, labels: labels)
+                    if supported {
+                        for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(shown[label], label))) }
+                        XCTAssertLessThan(try XCTUnwrap(shown[labels[0]]).maxX, try XCTUnwrap(shown[labels[1]]).minX)
+                    } else {
+                        XCTAssertTrue(shown.isEmpty)
+                    }
+                }
             }
         }
         XCTAssertTrue(AppsPage.allCases.contains(.library)); XCTAssertTrue(AppsPage.allCases.contains(.updates))
@@ -245,7 +254,7 @@ final class RemovedAppsLayoutTests: XCTestCase {
             XCTAssertEqual(removed.selected?.id, open.id)
             XCTAssertTrue(outline(in: host) === files)
             XCTAssertEqual(files.convert(files.bounds, to: host), fileBounds)
-            let labels = ["Open app outside search", "Motion Mixer", "Review selected files"]
+            let labels = ["Open app outside search", "Show open app", "Motion Mixer", "Review selected files"]
             let words = try RenderedViewText.frames(in: host, labels: labels)
             for label in labels { XCTAssertNotNil(words[label], label) }
             XCTAssertEqual(store.appInspection.phase.ready?.id, ready.id)
@@ -260,7 +269,17 @@ final class RemovedAppsLayoutTests: XCTestCase {
             await searchFor("No matching app name")
             XCTAssertEqual(list.numberOfRows, 0)
             XCTAssertTrue(outline(in: host) === files)
-            await searchFor("")
+            let label = try XCTUnwrap(words["Show open app"])
+            let center = CGPoint(x: label.midX, y: label.midY)
+            let buttons = AppLibraryFixture.views(host).compactMap { $0 as? NSButton }
+            let reveal = try XCTUnwrap(buttons.first { $0.convert($0.bounds, to: host).contains(center) })
+            reveal.performClick(nil)
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            host.layoutSubtreeIfNeeded()
+            XCTAssertTrue(removed.query.isEmpty)
+            XCTAssertEqual(search.stringValue, "")
+            XCTAssertTrue(outline(in: host) === files)
+            XCTAssertEqual(store.appInspection.phase.ready?.id, ready.id)
             XCTAssertEqual(list.numberOfRows, 2)
             XCTAssertGreaterThanOrEqual(list.selectedRow, 0)
             XCTAssertEqual(store.appInspection.selected, [path])
