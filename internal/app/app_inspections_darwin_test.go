@@ -202,6 +202,88 @@ func TestAppInspectionResetUsesExactTargetsAndKeepsTheApplication(t *testing.T) 
 	}
 }
 
+func TestAppInspectionKeepsProtectedLocationsOutOfLiveReview(t *testing.T) {
+	a, path, preference := inspectionApp(t)
+	cache := filepath.Join(a.Env.Home(), "Library/Caches/com.example.Notely")
+	write(t, filepath.Join(cache, "data"), 512)
+	settings := a.Settings()
+	info := filepath.Join(path, "Contents", "Info.plist")
+	protected := settings
+	protected.Protect = append(append([]string(nil), settings.Protect...), info, preference)
+	if _, err := a.SaveSettings(protected); err != nil {
+		t.Fatal(err)
+	}
+	id := strings.Repeat("7", 32)
+	state := readyInspection(t, a, path, id)
+	kept := map[string]string{path: info, preference: preference}
+	for _, item := range state.Report.Locations {
+		if rule, ok := kept[item.Path]; ok {
+			if item.State != "kept" || !strings.Contains(item.Reason, rule) || item.Bytes != nil || item.ObservationRevision != "" {
+				t.Fatalf("protected item: %+v", item)
+			}
+			delete(kept, item.Path)
+		}
+	}
+	if len(kept) != 0 {
+		t.Fatalf("missing protected locations: %v", kept)
+	}
+	for _, target := range []string{preference, path} {
+		paths := []string{target}
+		if _, err := a.Plan(clean.Request{App: path, AppInspection: id, AppPaths: &paths}); err == nil {
+			t.Fatalf("protected item entered review: %s", target)
+		}
+	}
+	paths := []string{cache}
+	plan, err := a.Plan(clean.Request{App: path, AppInspection: id, AppPaths: &paths})
+	if err != nil || len(plan.Items) != 1 || plan.Items[0].Blocked != "" {
+		t.Fatalf("unprotected cache review: %+v %v", plan, err)
+	}
+	if _, err := a.SaveSettings(settings); err != nil {
+		t.Fatal(err)
+	}
+	paths = []string{path, preference}
+	if _, err := a.Plan(clean.Request{App: path, AppInspection: id, AppPaths: &paths}); !errors.Is(err, ErrAppInspectionChanged) {
+		t.Fatalf("outdated inspection: %v", err)
+	}
+	id = strings.Repeat("8", 32)
+	readyInspection(t, a, path, id)
+	if _, err := a.Plan(clean.Request{App: path, AppInspection: id, AppPaths: &paths}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAppInspectionRejectsProtectionChangedDuringMeasurement(t *testing.T) {
+	a, path, data := inspectionApp(t)
+	id := strings.Repeat("1", 32)
+	edited := make(chan error, 1)
+	var once sync.Once
+	_, err := a.StartAppInspection(api.AppInspectionRequest{ID: id, Path: path}, func(api.AppInspectionState) {
+		once.Do(func() {
+			settings := a.Settings()
+			settings.Protect = append(settings.Protect, data)
+			_, err := a.SaveSettings(settings)
+			edited <- err
+		})
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	state, err := a.AppInspection(ctx, id, true)
+	if err != nil || state.State != "failed" || state.Error != ErrAppInspectionChanged.Error() || state.Report != nil {
+		t.Fatalf("outdated report: %+v %v", state, err)
+	}
+	select {
+	case err := <-edited:
+		if err != nil {
+			t.Fatal(err)
+		}
+	default:
+		t.Fatal("protection was never edited")
+	}
+}
+
 func TestAppInspectionRevalidatesSelectionIdentityAndCurrentProtection(t *testing.T) {
 	for _, change := range []string{"content", "protect-before-plan", "protect-after-plan", "metadata"} {
 		t.Run(change, func(t *testing.T) {

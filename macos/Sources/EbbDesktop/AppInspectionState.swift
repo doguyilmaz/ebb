@@ -147,7 +147,10 @@ final class AppInspectionState: ObservableObject {
                     if !released, self?.revision == token { self?.pendingRetirement = request }
                     return
                 }
-                guard let ready = AppInspectionReady(result), ready.expires > Date() else {
+                let prepared = await AppInspectionReady.prepare(result)
+                try Task.checkCancellation()
+                guard self?.revision == token else { _ = await request.release(); return }
+                guard let ready = prepared, ready.expires > Date() else {
                     self?.fail(app, message: result.error ?? "This check is no longer available. Check the app again.")
                     _ = await request.release()
                     return

@@ -3,18 +3,24 @@ import Foundation
 
 struct InspectedAppFilePresentation {
     let location: ApplicationInspectionLocation
+    private let url: URL
+
+    init(location: ApplicationInspectionLocation) {
+        self.location = location
+        // These labels use path components only, including for directories which may be offline.
+        url = URL(fileURLWithPath: location.path, isDirectory: false)
+    }
 
     var group: AppFileGroup {
         switch location.relation {
         case "native-host": .connections
         case "recent-documents": .personalHistory
         case "launch-agent-reference", "launch-daemon-reference": .helpers
-        default: .containing(location.path)
+        default: .containing(url)
         }
     }
 
     var title: String {
-        let url = URL(fileURLWithPath: location.path)
         switch location.relation {
         case "recent-documents": return "Recent documents · " + url.pathExtension.uppercased()
         case "container-metadata":
@@ -37,7 +43,7 @@ struct InspectedAppFilePresentation {
         case "container-metadata": return location.containerMetadata?.identifier ?? "Container metadata"
         case "recent-documents": return "Recently opened document shortcuts"
         default:
-            let parent = URL(fileURLWithPath: location.path).deletingLastPathComponent().path
+            let parent = url.deletingLastPathComponent().path
             guard let library = parent.range(of: "/Library", options: .backwards) else { return parent }
             return String(parent[parent.index(after: library.lowerBound)...])
         }

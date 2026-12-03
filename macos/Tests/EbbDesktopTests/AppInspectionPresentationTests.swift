@@ -37,6 +37,23 @@ final class AppInspectionPresentationTests: XCTestCase {
         XCTAssertNil(AppInspectionPhase.expired(ready).ready)
     }
 
+    func testLiveProtectionKeepsTheBundleOutOfPresetsWhileItsCacheCanBeReviewed() async throws {
+        let reason = "Contains a location on your protect list (~/Applications/Studio.app/Contents/Info.plist)."
+        let bundle = ApplicationInspectionLocation(path: app.path, role: "application", state: "kept", reason: reason)
+        let cache = ApplicationInspectionLocation(path: "/Users/sample/Library/Caches/com.example.Studio",
+            relation: "identifier", role: "data", state: "measured", bytes: 2048, alloc: 4096)
+        let report = ApplicationInspectionReport(application: app, locations: [bundle, cache], complete: true)
+        let observation = ApplicationInspection(id: "protected", path: app.path, state: "ready", created: "2026-01-01T00:00:00Z", expires: "2030-01-01T00:00:00Z", report: report)
+        let prepared = await AppInspectionReady.prepare(observation)
+        let ready = try XCTUnwrap(prepared)
+        XCTAssertEqual(ready.keptCount, 1)
+        XCTAssertEqual(ready.inventory.file(at: app.path)?.keptReason, reason)
+        XCTAssertTrue(ready.inventory.initialSelection.isEmpty)
+        XCTAssertTrue(ready.inventory.applicationPaths.isEmpty)
+        XCTAssertEqual(ready.inventory.resetPaths, [cache.path])
+        XCTAssertEqual(ready.inventory.cachePaths, [cache.path])
+    }
+
     func testAssociationExplanationCannotMakeAProtectedLocationSelectable() throws {
         for relation in ["identifier", "name", "documented", "entitlement", "future-rule"] {
             let location = ApplicationInspectionLocation(path: dataPath, relation: relation, shared: true, uncertain: true, keptBecause: "Another app may use these files.", role: "data", state: "kept")

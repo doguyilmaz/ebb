@@ -30,7 +30,7 @@ func TestRecentDocumentsInspectionOnlyReviewsExactFileAndRejectsChanges(t *testi
 			t.Fatalf("unreviewed history scope admitted: %s", path)
 		}
 	}
-	proof, err := inspection.Proof([]string{owned})
+	_, _, proof, err := inspection.ReviewSelection([]string{owned})
 	if err != nil {
 		t.Fatal(err)
 	}

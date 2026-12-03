@@ -97,7 +97,7 @@ struct AppFileEvidence {
         } else {
             switch location.relation {
             case "identifier":
-                if URL(fileURLWithPath: location.path).deletingLastPathComponent().path.hasSuffix("/Library/Preferences/ByHost") {
+                if URL(fileURLWithPath: location.path, isDirectory: false).deletingLastPathComponent().path.hasSuffix("/Library/Preferences/ByHost") {
                     title = "Host-specific preferences"
                     explanation = "App identifier plus a host suffix. These settings may come from another Mac. Shared or unverified files stay kept."
                 } else {

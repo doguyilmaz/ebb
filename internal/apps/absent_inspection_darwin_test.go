@@ -319,7 +319,7 @@ func TestAbsentInspectionMeasuresFreshExactDataAndKeepsHistoricalAndSharedMatche
 			t.Fatal("unmeasured/uncertain selection allowed", path)
 		}
 	}
-	proof, err := inspection.Proof(selection)
+	_, _, proof, err := inspection.ReviewSelection(selection)
 	if err != nil {
 		t.Fatal(err)
 	}

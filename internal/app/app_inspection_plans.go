@@ -49,11 +49,7 @@ func (a *App) planAppInspection(ctx context.Context, req clean.Request) (*clean.
 	if err := inspection.Revalidate(ctx); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrAppInspectionChanged, err)
 	}
-	application, scopes, err := inspection.Selection(*req.AppPaths)
-	if err != nil {
-		return nil, err
-	}
-	proof, err := inspection.Proof(*req.AppPaths)
+	application, scopes, proof, err := inspection.ReviewSelection(*req.AppPaths)
 	if err != nil {
 		return nil, err
 	}

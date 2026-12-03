@@ -34,7 +34,7 @@ func TestContainerInspectionBindsExactTargetAndMetadataAcrossRefresh(t *testing.
 	if err := inspection.Revalidate(context.Background()); err != nil {
 		t.Fatal("public summary changed proof", err)
 	}
-	proof, err := inspection.Proof([]string{container})
+	_, _, proof, err := inspection.ReviewSelection([]string{container})
 	if err != nil {
 		t.Fatal(err)
 	}

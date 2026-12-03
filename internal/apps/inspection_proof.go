@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/doguyilmaz/ebb/internal/tree"
 	"github.com/doguyilmaz/ebb/internal/walk"
 )
 
@@ -21,29 +22,14 @@ type InspectionProof struct {
 	valid        bool
 }
 
-func (i *Inspection) Proof(paths []string) (*InspectionProof, error) {
-	if _, _, err := i.Selection(paths); err != nil {
-		return nil, err
+func (i *Inspection) ReviewSelection(paths []string) (App, map[string]*tree.Tree, *InspectionProof, error) {
+	p := &InspectionProof{measurements: make(map[string]inspectionMeasurement)}
+	application, scopes, err := i.selection(paths, p)
+	if err != nil {
+		return App{}, nil, nil, err
 	}
-	p := &InspectionProof{options: i.options, related: i.related, paths: slices.Clone(paths), measurements: map[string]inspectionMeasurement{}, valid: true}
-	seen := map[string]bool{}
-	for _, path := range paths {
-		if seen[path] {
-			continue
-		}
-		seen[path] = true
-		p.proofs = append(p.proofs, i.proofs[path])
-		if real := i.options.Links.Real(path); real != path {
-			p.proofs = append(p.proofs, i.proofs[real])
-		}
-		for _, location := range i.report.Locations {
-			if location.Path == path {
-				p.measurements[path] = inspectionMeasurement{*location.Bytes, *location.Alloc}
-				break
-			}
-		}
-	}
-	return p, nil
+	p.options, p.related, p.paths, p.valid = i.options, i.related, slices.Clone(paths), true
+	return application, scopes, p, nil
 }
 
 func (p *InspectionProof) Paths() []string {

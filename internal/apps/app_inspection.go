@@ -23,6 +23,8 @@ type InspectionOptions struct {
 	SharedLaunchAgents   string
 	SystemLaunchDaemons  string
 	SystemBrowserLibrary string
+	// ProtectionReason uses the person's settings as they stood at the start of this check.
+	ProtectionReason func(path string) string
 }
 
 func (o InspectionOptions) relatedRoots() relatedRoots {
@@ -171,6 +173,13 @@ func inspectRelatedApplication(ctx context.Context, opt InspectionOptions, bundl
 			location.Reason = "Not included in this review."
 			continue
 		}
+		if opt.ProtectionReason != nil {
+			if reason := opt.ProtectionReason(location.Path); reason != "" {
+				location.State = "kept"
+				location.Reason = reason
+				continue
+			}
+		}
 		parent := filepath.Dir(real)
 		if groups[parent] == nil {
 			groups[parent] = &group{}
@@ -315,6 +324,10 @@ func (i *Inspection) Revalidate(ctx context.Context) error {
 // Selection is exact membership, never a prefix grant. The caller must also
 // Revalidate and run the current configuration/protection/approval guards.
 func (i *Inspection) Selection(paths []string) (App, map[string]*tree.Tree, error) {
+	return i.selection(paths, nil)
+}
+
+func (i *Inspection) selection(paths []string, proof *InspectionProof) (App, map[string]*tree.Tree, error) {
 	if i == nil || !i.valid {
 		return App{}, nil, errors.New("application inspection is unavailable")
 	}
@@ -329,8 +342,9 @@ func (i *Inspection) Selection(paths []string) (App, map[string]*tree.Tree, erro
 	if len(paths) == 0 || len(paths) > 513 {
 		return App{}, nil, errors.New("choose measured application items to remove")
 	}
-	allowed := map[string]InspectedLocation{}
-	for _, location := range i.report.Locations {
+	allowed := make(map[string]*InspectedLocation, len(i.report.Locations))
+	for index := range i.report.Locations {
+		location := &i.report.Locations[index]
 		allowed[location.Path] = location
 	}
 	installedAgents := make(map[string]launchAgentProof, len(i.related.launchAgents))
@@ -344,6 +358,15 @@ func (i *Inspection) Selection(paths []string) (App, map[string]*tree.Tree, erro
 			return App{}, nil, fmt.Errorf("%s was not measured as an eligible application item", path)
 		}
 		real := i.options.Links.Real(path)
+		if proof != nil {
+			if _, recorded := proof.measurements[path]; !recorded {
+				proof.measurements[path] = inspectionMeasurement{*location.Bytes, *location.Alloc}
+				proof.proofs = append(proof.proofs, i.proofs[path])
+				if real != path {
+					proof.proofs = append(proof.proofs, i.proofs[real])
+				}
+			}
+		}
 		if scopes[real] != nil {
 			continue
 		}

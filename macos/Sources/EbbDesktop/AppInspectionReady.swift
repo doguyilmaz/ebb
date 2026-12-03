@@ -17,6 +17,13 @@ struct AppInspectionReady {
         return "\(count.formatted()) earlier \(count == 1 ? "selection" : "selections") cleared"
     }
 
+    // Build and sort the outline away from the main actor. Its UI owner receives
+    // the finished inventory and is the only actor that mutates its filter cache.
+    static func prepare(_ inspection: ApplicationInspection) async -> sending AppInspectionReady? {
+        guard !Task.isCancelled else { return nil }
+        return AppInspectionReady(inspection)
+    }
+
     init?(_ inspection: ApplicationInspection, receivedAt: Date = Date()) {
         guard inspection.state == "ready", let report = inspection.report,
               report.application.path == inspection.path,

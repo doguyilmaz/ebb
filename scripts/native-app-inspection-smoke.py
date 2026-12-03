@@ -37,14 +37,14 @@ def request(base, token, method, path, body=None):
         return response.status, json.loads(raw) if raw else None
 
 
-def run(engine, output, configuration_references=False, other_installations=False):
+def run(engine, output, configuration_references=False, other_installations=False, protected_locations=False):
     # The reference reader reports canonical paths, including under macOS /var.
     scratch = Path(tempfile.mkdtemp(prefix="ebb-native-app-inspection-")).resolve()
     identity = scratch.stat()
     owner = {"safeToRemove": True}
     result = None
     try:
-        result = run_owned(engine, scratch, owner, configuration_references, other_installations)
+        result = run_owned(engine, scratch, owner, configuration_references, other_installations, protected_locations)
     finally:
         if owner["safeToRemove"]:
             current = scratch.lstat()
@@ -57,7 +57,7 @@ def run(engine, output, configuration_references=False, other_installations=Fals
     print("all packaged app inspection, review, reset, removal and undo checks passed")
 
 
-def run_owned(engine, scratch, owner, configuration_references=False, other_installations=False):
+def run_owned(engine, scratch, owner, configuration_references=False, other_installations=False, protected_locations=False):
     home = scratch / "home"
     home.mkdir(mode=0o700)
     temporary = scratch / "tmp"
@@ -177,17 +177,21 @@ def run_owned(engine, scratch, owner, configuration_references=False, other_inst
             check(all("bytes" not in item and "alloc" not in item for item in catalogue["apps"]), "live catalogue invented size measurements")
             result["checks"].append("live catalogue without a disk scan")
 
+            def read_inspection():
+                identifier = uuid.uuid4().hex
+                code, _ = request(base, token, "POST", "/apps/inspections", {"id": identifier, "path": str(app)})
+                check(code == 202, "owned application check was not accepted")
+                code, checked = request(base, token, "GET", "/apps/inspections/" + identifier + "?wait=1")
+                check(code == 200 and checked.get("state") == "ready", "owned application check did not become ready")
+                return identifier, checked
+
             def inspect(label_conflict=None):
                 code, observed = request(base, token, "POST", "/apps/catalogue", {})
                 check(code == 200 and re.fullmatch(r"[a-f0-9]{64}", observed.get("revision", "")), "catalogue observation tag missing")
                 metadata = next((item for item in observed["apps"] if item["path"] == str(app)), {})
                 check(re.fullmatch(r"[a-f0-9]{64}", metadata.get("metadataRevision", "")) is not None, "bundle metadata observation tag missing")
                 started = time.monotonic()
-                identifier = uuid.uuid4().hex
-                code, _ = request(base, token, "POST", "/apps/inspections", {"id": identifier, "path": str(app)})
-                check(code == 202, "owned application check was not accepted")
-                code, checked = request(base, token, "GET", "/apps/inspections/" + identifier + "?wait=1")
-                check(code == 200 and checked.get("state") == "ready", "owned application check did not become ready")
+                identifier, checked = read_inspection()
                 check(checked["report"].get("catalogueRevision") == observed["revision"], "inspection is linked to a different catalogue observation")
                 check(checked["report"]["application"].get("metadataRevision") == metadata["metadataRevision"], "inspection metadata observation changed unexpectedly")
                 signature = checked["report"].get("signature", {})
@@ -271,6 +275,29 @@ def run_owned(engine, scratch, owner, configuration_references=False, other_inst
                 contexts = {item["path"]: item.get("appContext") for item in plan["items"]}
                 check(all(op.get("appContext") == contexts[op["path"]] for op in receipt["ops"]), "execution lost recorded app context")
                 return receipt
+
+            if protected_locations:
+                code, settings = request(base, token, "GET", "/settings")
+                check(code == 200, "fixture protection unavailable")
+                rules = {str(app): str(payload), str(preferences): str(preferences)}
+                code, _ = request(base, token, "POST", "/settings", {"protect": settings["protect"] + list(rules.values())})
+                check(code == 200, "fixture protection was not saved")
+                identifier, checked = read_inspection()
+                rows = {item["path"]: item for item in checked["report"]["locations"]}
+                for path, rule in rules.items():
+                    row = rows[path]
+                    check(row["state"] == "kept" and rule in row["reason"] and "bytes" not in row and "observationRevision" not in row,
+                          "protected location lost its review status")
+                code, plan = request(base, token, "POST", "/plans", {"app": str(app), "appInspection": identifier, "appPaths": [str(cache)]})
+                check(code == 200 and [item["path"] for item in plan["items"] if not item.get("blocked")] == [str(cache)], "unprotected cache did not reach review")
+                outside = {item["path"]: item for item in plan["appReview"]["outside"]}
+                check(all(outside[path]["disposition"] == "kept" and rule in outside[path]["reason"] for path, rule in rules.items()),
+                      "review did not explain what stays")
+                code, _ = request(base, token, "POST", "/plans/" + plan["id"] + "/discard")
+                check(code == 204, "cache review was not discarded")
+                code, _ = request(base, token, "POST", "/settings", {"protect": settings["protect"]})
+                check(code == 200, "fixture protection could not be restored")
+                result["checks"].append("live inspection and cache review explain both the protected preference and the protected item in the app")
 
             identifier = inspect()
             result["checks"].append("catalogue and bundle observation tags match the owned inspection")
@@ -506,7 +533,8 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path)
     parser.add_argument("--check-configuration-references", action="store_true")
     parser.add_argument("--check-other-installations", action="store_true")
+    parser.add_argument("--check-protected-locations", action="store_true")
     arguments = parser.parse_args()
     engine = arguments.engine.resolve(strict=True)
     check(engine.is_file() and os.access(engine, os.X_OK), "engine must be an executable file")
-    run(engine, arguments.output, arguments.check_configuration_references, arguments.check_other_installations)
+    run(engine, arguments.output, arguments.check_configuration_references, arguments.check_other_installations, arguments.check_protected_locations)

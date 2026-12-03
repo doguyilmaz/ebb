@@ -11,6 +11,7 @@ import (
 
 	"github.com/doguyilmaz/ebb/internal/api"
 	"github.com/doguyilmaz/ebb/internal/apps"
+	"github.com/doguyilmaz/ebb/internal/clean"
 	"github.com/doguyilmaz/ebb/internal/rules"
 	"github.com/doguyilmaz/ebb/internal/walk"
 )
@@ -170,17 +171,16 @@ func (a *App) StartAppInspectionContext(requestCtx context.Context, req api.AppI
 			cancel()
 			finish()
 			var currentConfig [32]byte
-			if entry.presence != nil {
+			if workErr == nil {
 				currentConfig = a.appInspectionConfigStamp(a.reloadConfig())
 			}
 			a.mu.Lock()
 			entry.stop = nil
+			if workErr == nil && currentConfig != entry.config {
+				workErr = ErrAppInspectionChanged
+			}
 			if workErr == nil && entry.presence != nil {
-				if currentConfig != entry.config {
-					workErr = ErrAppInspectionChanged
-				} else {
-					workErr = a.absentInspectionOwnerLocked(entry.presence, entry.candidate, entry.config)
-				}
+				workErr = a.absentInspectionOwnerLocked(entry.presence, entry.candidate, entry.config)
 			}
 			if workErr == nil && a.shutdown != nil {
 				workErr = ErrShuttingDown
@@ -239,10 +239,22 @@ func (a *App) StartAppInspectionContext(requestCtx context.Context, req api.AppI
 				progress(state)
 			}
 		}
+		protection := clean.NewProtectionRules(a.Env.Home(), cfg.Clean.Protect)
 		options := apps.InspectionOptions{
 			Home: a.Env.Home(), Links: a.Links, Threads: cfg.Scan.Threads,
 			SharedLaunchAgents: a.Env.SharedLaunchAgentDirectory(), SystemLaunchDaemons: a.Env.SystemLaunchDaemonDirectory(),
 			SystemBrowserLibrary: a.Env.SystemBrowserLibrary(),
+			ProtectionReason: func(path string) string {
+				match := protection.Match(path)
+				switch {
+				case match.Contains:
+					return "Contains a location on your protect list (" + match.Pattern + ")."
+				case match.Pattern != "":
+					return "On your protect list (" + match.Pattern + ")."
+				default:
+					return ""
+				}
+			},
 		}
 		if presence != nil {
 			var absent apps.AbsentApplication
