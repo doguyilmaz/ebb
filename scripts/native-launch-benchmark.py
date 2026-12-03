@@ -82,7 +82,7 @@ def seed_fixture(home, leaves, helper, scratch, navigation_route="browse"):
             files.append(file)
 
     growth_file = files[-1]
-    if navigation_route == "browse-list":
+    if navigation_route in ("browse-list", "browse-list-scroll"):
         # Seven branch folders and these files fit exactly in the first directory response.
         for index in range(1993):
             file = source / f"Recording {index:04}.txt"
@@ -309,7 +309,7 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
             if navigation_route in ("review-pages", *APPS_ROUTES):
                 for _, build in staged:
                     build["scenarios"][scenario].update(files=SCENARIOS[scenario] * 7 + 1, libraryApps=128)
-            if navigation_route == "browse-list":
+            if navigation_route in ("browse-list", "browse-list-scroll"):
                 for _, build in staged:
                     build["scenarios"][scenario]["files"] += 1993
                     build["scenarios"][scenario]["rootEntries"] = 2000
@@ -344,6 +344,12 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
                             completed_navigation = [point["destination"] for point in sample.get("navigation", [])]
                         if completed_navigation != expected_navigation:
                             raise RuntimeError("incomplete navigation observations")
+                        if navigation_route == "browse-list-scroll":
+                            positions = [step.get("wheelPositions") for step in sample["navigation"]
+                                         if step["destination"] == "Browse"]
+                            if (not positions or any(pos is None or not 0 <= pos["before"] < pos["after"] <= 1
+                                                     for pos in positions) or positions[0]["before"] != 0):
+                                raise RuntimeError("incomplete file list scroll observations")
                         if navigation_cycles and len(sample.get("navigationResources", [])) != 2:
                             raise RuntimeError("incomplete resource observations during navigation")
                         if [point["cyclesCompleted"] for point in sample.get("navigationCheckpoints", [])] != list(range(1, navigation_cycles + 1)):
@@ -418,8 +424,8 @@ if __name__ == "__main__":
     parser.add_argument("--window-idle", action="store_true",
                         help="sample minimized and closed idle, then reopen the saved workspace in the same process")
     parser.add_argument("--navigation-cycles", type=int, default=0, help="verified round trips from Storage per launch")
-    parser.add_argument("--navigation-route", choices=("browse", "browse-list", "browse-pointer", "review-pages", *APPS_ROUTES, *DUPLICATE_ROUTES), default="browse",
-                        help="capture workspace navigation; browse-list clicks between Storage and a 2,000-entry directory; apps-pointer clicks Apps tabs and sidebar destinations; duplicates-pointer clicks the sidebar before and after opening photos; duplicates-resources skips capture and activation")
+    parser.add_argument("--navigation-route", choices=("browse", "browse-list", "browse-list-scroll", "browse-pointer", "review-pages", *APPS_ROUTES, *DUPLICATE_ROUTES), default="browse",
+                        help="capture workspace navigation; browse-list clicks between Storage and a 2,000-entry directory; browse-list-scroll also scrolls it and verifies the restored position; apps-pointer clicks Apps tabs and sidebar destinations; duplicates-pointer clicks the sidebar before and after opening photos; duplicates-resources skips capture and activation")
     timing = parser.add_mutually_exclusive_group()
     timing.add_argument("--app-timing", action="store_const", const=1, dest="timed_apps",
                         help="record in-process startup phases for the first app")

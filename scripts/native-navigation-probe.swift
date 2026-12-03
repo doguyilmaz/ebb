@@ -5,7 +5,7 @@ import ScreenCaptureKit
 @MainActor
 enum NativeNavigationProbe {
     enum Route {
-        case browse, browseList, browsePointer(root: String), duplicates(pointer: Bool), reviewPages, appsPages(pointer: Bool)
+        case browse, browseList(scroll: Bool), browsePointer(root: String), duplicates(pointer: Bool), reviewPages, appsPages(pointer: Bool)
     }
 
     @MainActor private struct Step {
@@ -100,7 +100,13 @@ enum NativeNavigationProbe {
     private static let keptPreview = "Loaded preview · Kept copy"
     private static let comparedPreview = "Loaded preview · Comparison copy"
 
+    struct WheelPositions: Encodable {
+        let before: Double
+        let after: Double
+    }
+
     struct Observation: Encodable {
+        var wheelPositions: WheelPositions?
         let destination: String
         let inputSource: String
         let verifiedLabels: [String]
@@ -206,6 +212,7 @@ enum NativeNavigationProbe {
         let collector = WindowFrames(recordsPixels: observesPixels)
         try stream.addStreamOutput(collector, type: .screen, sampleHandlerQueue: DispatchQueue(label: "ebb.qa.window-frames"))
         try await stream.startCapture()
+        var savedScroll: Double?
         var observations: [Observation] = []
         do {
             for cycle in 0..<cycles {
@@ -315,6 +322,18 @@ enum NativeNavigationProbe {
                         completeFrames: afterInput.count, windowBefore: before, windowAfter: after,
                         foregroundBefore: true, foregroundAfter: true,
                         uncoveredByOtherAppsBefore: true, uncoveredByOtherAppsAfter: true))
+                    if case .browseList(scroll: true) = route, destination == "Browse" {
+                        let (bar, point) = try fileListWheelTarget(in: mainWindow)
+                        let before = try scrollValue(bar)
+                        if let savedScroll, abs(savedScroll - before) > 0.00001 {
+                            throw Failure.destination("Restored file list", "expected \(savedScroll), found \(before)")
+                        }
+                        try checkVisibility(window, pid: pid, destination: destination, phase: "before scrolling")
+                        lastInjectedPointer = point
+                        let after = try await scrollFileList(at: point, bar: bar, from: before)
+                        observations[observations.count - 1].wheelPositions = WheelPositions(before: before, after: after)
+                        savedScroll = after
+                    }
                 }
                 try cycleCompleted(cycle + 1)
             }
@@ -491,6 +510,54 @@ enum NativeNavigationProbe {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, key as CFString, &value) == .success else { return nil }
         return value
+    }
+
+    private static func fileListWheelTarget(in window: AXUIElement) throws -> (AXUIElement, CGPoint) {
+        var nodes = [window]
+        var index = 0
+        while index < min(nodes.count, 320) {
+            let node = nodes[index]
+            index += 1
+            let role = attribute(node, kAXRoleAttribute) as? String
+            if role == kAXTableRole || role == kAXRowRole { continue }
+            let children = attribute(node, kAXChildrenAttribute) as? [AXUIElement] ?? []
+            if role == kAXScrollAreaRole, let bounds = geometry(node),
+               children.contains(where: { attribute($0, kAXRoleAttribute) as? String == kAXTableRole }),
+               let bar = attribute(node, kAXVerticalScrollBarAttribute), CFGetTypeID(bar) == AXUIElementGetTypeID() {
+                return (bar as! AXUIElement, CGPoint(x: bounds.midX, y: bounds.midY))
+            }
+            nodes.append(contentsOf: children)
+        }
+        throw Failure.pointerTarget("File list scrollbar")
+    }
+
+    private static func scrollValue(_ bar: AXUIElement) throws -> Double {
+        guard let value = attribute(bar, kAXValueAttribute) as? Double, (0...1).contains(value)
+        else { throw Failure.pointerTarget("File list position") }
+        return value
+    }
+
+    private static func scrollFileList(at point: CGPoint, bar: AXUIElement, from start: Double) async throws -> Double {
+        guard let move = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left),
+              let wheel = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: -460, wheel2: 0, wheel3: 0)
+        else { throw Failure.pointerEvent("Wheel") }
+        move.post(tap: .cghidEventTap)
+        wheel.location = point
+        wheel.post(tap: .cghidEventTap)
+        let deadline = ContinuousClock.now + .seconds(2)
+        var previous = start
+        var lastChange = ContinuousClock.now
+        repeat {
+            try await Task.sleep(for: .milliseconds(30))
+            let value = try scrollValue(bar)
+            if previous != value {
+                previous = value
+                lastChange = .now
+            } else if value > start, ContinuousClock.now - lastChange >= .milliseconds(120) {
+                return value
+            }
+        } while ContinuousClock.now < deadline
+        throw Failure.destination("Wheel", "file list did not settle below \(start)")
     }
 
     private static func button(_ name: String, in accessibility: AXUIElement, preferLeftmost: Bool = false,
