@@ -384,7 +384,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             item.target = self
             item.representedObject = node
             if selector == #selector(keepMenu(_:)) {
-                item.isEnabled = canChangeKeeper && !choices.previewChangedMatches.contains(groupID)
+                item.isEnabled = canChangeKeeper && !needsLocationCheck(at: node.groupOffset, groupID: groupID) && !choices.previewChangedMatches.contains(groupID)
             } else if selector == #selector(revealMenu(_:)) {
                 item.isEnabled = reveal != nil
             }
@@ -395,9 +395,10 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
 
     private func configure(_ button: DuplicateFileButton, node: DuplicateOutlineNode, changedPreviews: Set<String>? = nil) {
         guard case let .copy(groupID, copy) = node.content else { return }
-        let kept = keeper(at: node.groupOffset, in: groupID) == copy.path
+        let ambiguous = needsLocationCheck(at: node.groupOffset, groupID: groupID)
+        let kept = !ambiguous && keeper(at: node.groupOffset, in: groupID) == copy.path
         button.state = kept ? .on : .off
-        let title = kept ? "Kept" : "Keep this"
+        let title = ambiguous ? "In place" : kept ? "Kept" : "Keep this"
         if button.title != title {
             button.title = title
             let indicator = NSImage(systemSymbolName: kept ? "largecircle.fill.circle" : "circle", accessibilityDescription: nil)
@@ -406,8 +407,9 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             button.contentTintColor = kept ? EbbTheme.nativeTide : .secondaryLabelColor
         }
         let needsSearch = (changedPreviews ?? choices.previewChangedMatches).contains(groupID)
-        button.isEnabled = canChangeKeeper && !needsSearch
-        let help = needsSearch ? "Search again before changing the keeper."
+        button.isEnabled = canChangeKeeper && !needsSearch && !ambiguous
+        let help = ambiguous ? "Open Compare to inspect the recorded paths."
+            : needsSearch ? "Search again before changing the keeper."
             : kept ? "This copy stays on your Mac" : "Keep this copy instead"
         if button.toolTip != help { button.toolTip = help }
     }
@@ -465,8 +467,14 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
         return path
     }
 
+    private func needsLocationCheck(at offset: Int, groupID: String) -> Bool {
+        guard let group = group(at: offset, id: groupID) else { return true }
+        return choices.needsLocationCheck(for: group)
+    }
+
     private func disposition(for copy: DuplicateCopy, in groupID: String, offset: Int) -> DuplicateCopyDisposition {
-        DuplicateCopyDisposition(isKeeper: keeper(at: offset, in: groupID) == copy.path, leftInPlace: leftCopies[groupID]?.contains(copy.path) == true,
+        if needsLocationCheck(at: offset, groupID: groupID) { return .skipped }
+        return DuplicateCopyDisposition(isKeeper: keeper(at: offset, in: groupID) == copy.path, leftInPlace: leftCopies[groupID]?.contains(copy.path) == true,
                                  matchSkipped: choices.skippedGroups.contains(groupID))
     }
 

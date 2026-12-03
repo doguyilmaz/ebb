@@ -84,7 +84,7 @@ final class DuplicateMatchListCoordinator: NSObject, NSTableViewDataSource, NSTa
             cell.folder.stringValue = parent.lastPathComponent.isEmpty ? parent.path : parent.lastPathComponent
         }
         let extra = group.extraBytes(keeping: keeps[group.id], leaving: leftCopies[group.id] ?? [])
-        let status = skippedGroups.contains(group.id) ? "Skipped" : "\(DiskFormat.bytes(extra)) extra"
+        let status = skippedGroups.contains(group.id) ? "Skipped" : choices.needsLocationCheck(for: group) ? "Check locations" : "\(DiskFormat.bytes(extra)) extra"
         cell.summary.stringValue = "\(group.copies.count.formatted()) copies · \(status)"
         let category = DuplicateFileCategory.category(path: path)
         cell.symbol.image = NSImage(systemSymbolName: category.symbol, accessibilityDescription: nil)

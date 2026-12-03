@@ -35,6 +35,7 @@ struct PreparedDuplicateProjection: Sendable {
         groups.reserveCapacity(matches.count)
         var positions: [String: Int]? = Dictionary(minimumCapacity: matches.count)
         var filterHits: [String: DuplicateFilterHit] = [:]
+        var locationChecks = Set<String>()
         var extraCopyCount = 0
         var extraBytes: UInt64 = 0
         for (index, match) in matches.enumerated() {
@@ -44,12 +45,13 @@ struct PreparedDuplicateProjection: Sendable {
             // and use the full membership check for those results.
             if positions?.updateValue(index, forKey: id) != nil { positions = nil }
             if let hit = match.filterHit { filterHits[id] = hit }
+            if match.group.hasIndistinguishablePaths { locationChecks.insert(id) }
             groups.append(match.group)
             extraCopyCount += DuplicateReviewScope.extraCopies(in: match.group)
             extraBytes += match.extraBytes
         }
         projection = .init(groups: groups, filterHits: filterHits,
-            extraBytes: extraBytes, extraCopyCount: extraCopyCount, positionsByGroup: positions)
+            extraBytes: extraBytes, extraCopyCount: extraCopyCount, locationCheckGroupIDs: locationChecks, positionsByGroup: positions)
     }
 }
 

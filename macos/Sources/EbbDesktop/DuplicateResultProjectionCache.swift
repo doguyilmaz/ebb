@@ -6,6 +6,7 @@ struct DuplicateResultProjection: Sendable {
     let filterHits: [String: DuplicateFilterHit]
     let extraBytes: UInt64
     let extraCopyCount: Int
+    var locationCheckGroupIDs: Set<String> = []
     var positionsByGroup: [String: Int]?
 
     static let empty = Self(groups: [], filterHits: [:], extraBytes: 0, extraCopyCount: 0)
@@ -106,7 +107,7 @@ struct DuplicateProjectionDisplay {
         let groups = publishedRequest?.filter?.order == .space ? rankedGroups(afterChanging: changedRows) : projection.groups
         projection = .init(groups: groups, filterHits: projection.filterHits,
             extraBytes: projection.extraBytes - previousBytes + adjustedBytes,
-            extraCopyCount: projection.extraCopyCount, positionsByGroup: projection.positionsByGroup)
+            extraCopyCount: projection.extraCopyCount, locationCheckGroupIDs: projection.locationCheckGroupIDs, positionsByGroup: projection.positionsByGroup)
     }
 
     private func rankedGroups(afterChanging changedRows: [Int]) -> [DuplicateGroup] {
@@ -144,6 +145,11 @@ struct DuplicateProjectionDisplay {
     private func refreshPositions(in range: Range<Int>) {
         guard projection.positionsByGroup != nil else { return }
         for index in range { projection.positionsByGroup?[matches[index].group.id] = index }
+    }
+
+    func needsLocationCheck(for group: DuplicateGroup) -> Bool? {
+        guard let offset = projection.positionsByGroup?[group.id], projection.groups[offset] == group else { return nil }
+        return projection.locationCheckGroupIDs.contains(group.id)
     }
 
     func position(of groupID: String, in groups: [DuplicateGroup]) -> Int? {

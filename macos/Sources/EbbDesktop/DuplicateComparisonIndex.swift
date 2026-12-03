@@ -5,6 +5,7 @@ import EbbCore
 final class DuplicateComparisonIndex {
     let group: DuplicateGroup
     private let offsets: [String: Int]?
+    private(set) lazy var hasIndistinguishablePaths = offsets.map { $0.count != group.copies.count } ?? group.hasIndistinguishablePaths
     private var estimate: (keeper: String?, left: Set<String>, bytes: UInt64)?
     private lazy var folders = DistinctFileFolders(group.copies.lazy.map(\.path))
 

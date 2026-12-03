@@ -8,6 +8,13 @@ public struct DuplicateGroup: Codable, Sendable, Equatable, Identifiable {
 
     public var id: String { copies.first?.path ?? String(size) }
 
+    /// The native review draft keys choices by user-visible String equality.
+    public var hasIndistinguishablePaths: Bool {
+        if copies.count == 2 { return copies[0].path == copies[1].path }
+        var seen = Set<String>()
+        return copies.contains { !seen.insert($0.path).inserted }
+    }
+
     public init(size: UInt64, copies: [DuplicateCopy] = [], wasted: UInt64 = 0, contentHash: String? = nil) {
         self.size = size
         self.copies = copies

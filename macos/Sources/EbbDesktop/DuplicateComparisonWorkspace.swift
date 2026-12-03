@@ -38,7 +38,22 @@ struct DuplicateComparisonWorkspace: View {
                     .background(EbbTheme.paper.opacity(0.5))
                 Divider()
             }
-            if let selectedIndex, let group = selected, let pair = choices.comparisonPair(in: group, filterHit: filterHit) {
+            if let selectedIndex, let group = selected, choices.needsLocationCheck(for: group) {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text("Check file locations").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
+                        matchNavigation(at: selectedIndex, revision: revision)
+                        Spacer()
+                        comparisonSizeButton(closesCopiesFirst: false)
+                    }
+                    DuplicatePathInspection(group: group, reveal: reveal,
+                        skipped: choices.skippedGroups.contains(group.id),
+                        canSkip: canChangeReviewScope && !updatingMatches) {
+                            choices.include(false, group: group, revision: revision)
+                        }.id(group.id)
+                }.padding(.horizontal, 20).padding(.vertical, inset)
+                    .frame(width: detailWidth, height: geometry.size.height, alignment: .topLeading)
+            } else if let selectedIndex, let group = selected, let pair = choices.comparisonPair(in: group, filterHit: filterHit) {
                 let keeper = pair.kept
                 let other = pair.compared
                 let left = choices.leftCopies[group.id] ?? []
@@ -75,15 +90,7 @@ struct DuplicateComparisonWorkspace: View {
                         Text(stackedTools && !needsSearch ? "\(group.copies.count.formatted()) copies" : matchTitle)
                             .font(EbbTheme.heading).lineLimit(1)
                             .accessibilityLabel(matchTitle).accessibilityAddTraits(.isHeader)
-                        if enlarged && matches.count > 1 {
-                            DuplicateComparisonNavigation(subject: .match, position: selectedIndex + 1,
-                                count: matches.count, isAvailable: !updatingMatches) { forward in
-                                    let destination = selectedIndex + (forward ? 1 : -1)
-                                    if revision == choices.resultRevision, matches.indices.contains(destination) {
-                                        choices.focus(matches[destination])
-                                    }
-                                }
-                        }
+                        matchNavigation(at: selectedIndex, revision: revision)
                         Spacer()
                         if restrictions.contains(.unverified) {
                             Text("Search again for previews").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
@@ -205,6 +212,18 @@ struct DuplicateComparisonWorkspace: View {
         }, set: { included in
             if supportsCopyReview && canChangeReviewScope { choices.includeCopy(included, path: path, in: group, revision: revision) }
         })
+    }
+
+    @ViewBuilder private func matchNavigation(at selectedIndex: Int, revision: Int) -> some View {
+        if enlarged && matches.count > 1 {
+            DuplicateComparisonNavigation(subject: .match, position: selectedIndex + 1,
+                count: matches.count, isAvailable: !updatingMatches) { forward in
+                    let destination = selectedIndex + (forward ? 1 : -1)
+                    if revision == choices.resultRevision, matches.indices.contains(destination) {
+                        choices.focus(matches[destination])
+                    }
+                }
+        }
     }
 
     private func copyListControls(_ group: DuplicateGroup, compared: String, list: DuplicateCopyListFilter, reviewCount: Int,

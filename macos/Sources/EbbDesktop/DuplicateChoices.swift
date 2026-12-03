@@ -202,7 +202,7 @@ final class DuplicateChoices: ObservableObject {
     }
 
     func includeCopy(_ included: Bool, path: String, in group: DuplicateGroup, revision: Int) {
-        guard resultRevision == revision, !skippedGroups.contains(group.id),
+        guard resultRevision == revision, !needsLocationCheck(for: group), !skippedGroups.contains(group.id),
               group.copyToKeep(preferred: kept[group.id])?.path != path,
               group.copies.contains(where: { $0.path == path }) else { return }
         var leaving = leftCopies[group.id] ?? []
@@ -218,7 +218,7 @@ final class DuplicateChoices: ObservableObject {
     func reference(for root: String?) -> String? { root == referenceRoot ? referencePath : nil }
     func clearReference() { referencePath = nil; referenceRoot = nil }
     func keep(_ path: String, in group: DuplicateGroup, filterHit: DuplicateFilterHit? = nil) {
-        guard !previewChangedMatches.contains(group.id), group.copies.contains(where: { $0.path == path }) else { return }
+        guard !needsLocationCheck(for: group), !previewChangedMatches.contains(group.id), group.copies.contains(where: { $0.path == path }) else { return }
         let previousKeeper = group.copyToKeep(preferred: kept[group.id])?.path
         if comparison(in: group, filterHit: filterHit)?.path == path {
             compared[group.id] = previousKeeper
@@ -270,6 +270,10 @@ final class DuplicateChoices: ObservableObject {
         if compared[group.id] != nil { compared.removeValue(forKey: group.id) }
         focus(group)
         requestComparisonReveal(in: group, revision: revision, filterHit: filterHit)
+    }
+
+    func needsLocationCheck(for group: DuplicateGroup) -> Bool {
+        resultProjection.needsLocationCheck(for: group) ?? comparisonIndex(for: group).hasIndistinguishablePaths
     }
 
     func comparisonIndex(for group: DuplicateGroup) -> DuplicateComparisonIndex {

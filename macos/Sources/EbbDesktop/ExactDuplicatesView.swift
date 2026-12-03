@@ -34,6 +34,7 @@ struct ExactDuplicatesView: View {
         let draft = choices.reviewDraft
         let resultRevision = draft.revision
         let scope = DuplicateReviewScope(current, skipping: draft.skippedGroups, keeping: draft.keepers, leaving: draft.leftCopies)
+        let locationCheck = current.locationCheckGroupIDs.first { !draft.skippedGroups.contains($0) }
         let changedCount = choices.changedMatches.isEmpty ? 0 : visible.lazy.filter { choices.changedMatches.contains($0.id) }.count
         let previewChanged = !choices.previewChangedMatches.isEmpty && visible.contains { choices.previewChangedMatches.contains($0.id) }
         let resultFiltered = result?.referencePath == nil && choices.resultFilter.isActive
@@ -205,7 +206,7 @@ struct ExactDuplicatesView: View {
                         .font(EbbTheme.caption.weight(.semibold)).monospacedDigit().lineLimit(1)
                     let note = presentation.updating ? "Review is available when the matches are ready." :
                         locationIssue?.recoveryAdvice ??
-                            scopeNote(scope, changedCount: changedCount, previewChanged: previewChanged,
+                            scopeNote(scope, needsLocationCheck: locationCheck != nil, changedCount: changedCount, previewChanged: previewChanged,
                                       filtered: resultFiltered, readiness: review)
                     Text(note)
                         .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(note)
@@ -223,14 +224,22 @@ struct ExactDuplicatesView: View {
                         .accessibilityElement(children: .combine)
                         .help("Estimated recoverable space for the extra copies. Files in Trash still use space.")
                 }
-                Button(reviewTitle(count: scope.includedCount, filtered: resultFiltered, skipped: scope.skippedCount > 0,
-                                   updating: presentation.updating)) {
-                    if let committed = presentation.reviewRequest {
-                        requestReview(committed, groups: scope.includedGroupIDs(), draft: draft)
+                if let locationCheck, !presentation.updating {
+                    if !comparison || choices.visibleMatchIndex(in: visible).map({ visible[$0].id }) != locationCheck {
+                        Button("Check file locations") {
+                            if openComparison(presentation.reviewRequest) { choices.selectedGroupID = locationCheck }
+                        }.buttonStyle(EbbButtonStyle(tone: .secondary)).fixedSize()
                     }
-                }.buttonStyle(EbbButtonStyle(tone: .primary)).fixedSize()
-                    .disabled(presentation.updating || !scope.hasExtras || store.working || !review.canReview)
-                    .help("Review the selected extra copies in the included matches.")
+                } else {
+                    Button(reviewTitle(count: scope.includedCount, filtered: resultFiltered, skipped: scope.skippedCount > 0,
+                                       updating: presentation.updating)) {
+                        if let committed = presentation.reviewRequest {
+                            requestReview(committed, groups: scope.includedGroupIDs(), draft: draft)
+                        }
+                    }.buttonStyle(EbbButtonStyle(tone: .primary)).fixedSize()
+                        .disabled(presentation.updating || !scope.hasExtras || store.working || !review.canReview)
+                        .help("Review the selected extra copies in the included matches.")
+                }
             }.padding(.horizontal, 24).frame(height: 60).background(EbbTheme.panel)
                 .overlay(alignment: .top) { Rectangle().fill(EbbTheme.line).frame(height: 0.5) }
         }.task(id: request) {
@@ -260,8 +269,9 @@ struct ExactDuplicatesView: View {
         }
     }
 
-    private func scopeNote(_ scope: DuplicateReviewScope, changedCount: Int, previewChanged: Bool, filtered: Bool,
+    private func scopeNote(_ scope: DuplicateReviewScope, needsLocationCheck: Bool, changedCount: Int, previewChanged: Bool, filtered: Bool,
                            readiness: DuplicateReviewReadiness) -> String {
+        if needsLocationCheck { return "An included match has paths that look identical." }
         guard readiness.canReview else { return readiness.message }
         if previewChanged { return "Search again to review matches with changed copies." }
         if changedCount == 1 { return "1 changed match stays out of review." }

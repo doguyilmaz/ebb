@@ -26,7 +26,7 @@ struct DuplicateReviewExpectation {
             // The selection controls key choices by Swift String. Refuse a review
             // if those controls could refer to more than one on-disk identity.
             guard matchedIDs.insert(group.id).inserted,
-                  Set(group.copies.lazy.map(\.path)).count == group.copies.count else { return nil }
+                  !group.hasIndistinguishablePaths else { return nil }
             let copies = group.copies.map { Self.pathBytes($0.path) }
             guard let keeper = copies.first(where: remaining.contains) else { continue }
             remaining.remove(keeper)
