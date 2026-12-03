@@ -5,6 +5,7 @@ final class DuplicateMatchReadoutView: NSView {
     static let height: CGFloat = 28
     let fileSize = NSTextField(labelWithString: "")
     let estimate = NSTextField(labelWithString: "")
+    private var fullEstimate: String?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -22,9 +23,19 @@ final class DuplicateMatchReadoutView: NSView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    func configure(size: String, estimate value: String?) {
+    func configure(size: String, amount: String?, zeroSavings: Bool) {
         if fileSize.stringValue != size { fileSize.stringValue = size }
-        if estimate.stringValue != (value ?? "") { estimate.stringValue = value ?? "" }
+        let value = amount.map { zeroSavings ? "No estimated savings" : "Est. \($0) savings" }
+        if fullEstimate != value {
+            fullEstimate = value
+            if let value, let amount, estimate.singleLineWidth(for: value) > Self.width {
+                let compact = "≈ \(amount) savings"
+                estimate.stringValue = estimate.singleLineWidth(for: compact) <= Self.width ? compact : "≈ \(amount)"
+            } else {
+                estimate.stringValue = value ?? ""
+            }
+            estimate.setAccessibilityLabel(value)
+        }
         estimate.isHidden = value == nil
         toolTip = value.map { size + " · " + $0 + ". Files in Trash still use space." } ?? size
     }

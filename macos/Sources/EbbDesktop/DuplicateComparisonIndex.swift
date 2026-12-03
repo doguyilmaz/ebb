@@ -3,6 +3,7 @@ import EbbCore
 /// Reused while comparing copies of one immutable match.
 @MainActor
 final class DuplicateComparisonIndex {
+    static let linearLookupLimit = 64
     let group: DuplicateGroup
     private let offsets: [String: Int]?
     private(set) lazy var hasIndistinguishablePaths = offsets.map { $0.count != group.copies.count } ?? group.hasIndistinguishablePaths
@@ -21,7 +22,7 @@ final class DuplicateComparisonIndex {
     init(_ group: DuplicateGroup) {
         self.group = group
         // Ordinary two- or three-copy matches need no hash table.
-        offsets = group.copies.count > 64
+        offsets = group.copies.count > Self.linearLookupLimit
             ? Dictionary(group.copies.enumerated().lazy.map { ($0.element.path, $0.offset) }, uniquingKeysWith: { first, _ in first })
             : nil
     }

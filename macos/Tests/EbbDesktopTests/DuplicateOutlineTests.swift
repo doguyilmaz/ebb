@@ -111,6 +111,31 @@ final class DuplicateOutlineTests: XCTestCase {
         XCTAssertEqual(first.rowIdentity, .copy(group: match.id, path: keeper.path))
     }
 
+    func testFlatCopiesKeepGroupOffsetsAndRetireEarlierItemIdentities() throws {
+        let first = DuplicateGroup(size: 10, copies: ["/A", "/B"].map { DuplicateCopy(path: $0, bytes: 10) })
+        let second = DuplicateGroup(size: 20, copies: ["/C", "/D", "/E"].map { DuplicateCopy(path: $0, bytes: 20) })
+        let choices = DuplicateChoices()
+        let coordinator = DuplicateOutlineCoordinator(choices: choices)
+        coordinator.showsGroups = false
+        let scroll = DuplicateFilesOutline.makeScrollView(coordinator: coordinator)
+        defer { scroll.documentView = nil }
+        let table = try XCTUnwrap(coordinator.table)
+        coordinator.update([first, second])
+        XCTAssertEqual(table.numberOfRows, 5)
+        let last = try XCTUnwrap(table.item(atRow: 4) as? DuplicateOutlineNode)
+        XCTAssertTrue(last === table.item(atRow: 4) as? DuplicateOutlineNode)
+        XCTAssertEqual(last.groupOffset, 1)
+        coordinator.keep(last)
+        XCTAssertEqual(choices.kept[second.id], "/E")
+        let staying = DuplicateCopyListFilter(scope: .staying, keeper: "/E", leftInPlace: ["/A"], matchSkipped: false)
+        coordinator.update([first, second], copyListFilter: staying)
+        XCTAssertEqual(table.numberOfRows, 2)
+        let remaining = try XCTUnwrap(table.item(atRow: 1) as? DuplicateOutlineNode)
+        XCTAssertEqual(remaining.rowIdentity, last.rowIdentity)
+        XCTAssertFalse(remaining === last)
+        XCTAssertEqual(table.row(forItem: last), -1)
+    }
+
     func testEditingAllCopiesKeepsTheReadingPositionAndTheSameNativeRows() throws {
         let choices = DuplicateChoices()
         let coordinator = DuplicateOutlineCoordinator(choices: choices)

@@ -13,11 +13,15 @@ final class DuplicateOutlineNode: NSObject {
 
     let groupOffset: Int
     let content: Content
-    lazy var children: [DuplicateOutlineNode] = {
-        guard case let .group(group) = content else { return [] }
-        let groupID = group.id
-        return group.copies.map { DuplicateOutlineNode(copy: $0, groupID: groupID, groupOffset: groupOffset) }
-    }()
+    private var children: [Int: DuplicateOutlineNode] = [:]
+
+    func child(at index: Int) -> DuplicateOutlineNode {
+        if let child = children[index] { return child }
+        guard case let .group(group) = content else { preconditionFailure("Only matches have children") }
+        let child = DuplicateOutlineNode(copy: group.copies[index], groupID: group.id, groupOffset: groupOffset)
+        children[index] = child
+        return child
+    }
 
     var childCount: Int {
         guard case let .group(group) = content else { return 0 }

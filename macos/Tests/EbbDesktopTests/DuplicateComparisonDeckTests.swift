@@ -6,6 +6,22 @@ import XCTest
 
 @MainActor
 final class DuplicateComparisonDeckTests: XCTestCase {
+    func testLongSavingsEstimateFitsTheHeaderAndKeepsItsFullDescription() {
+        let view = DuplicateMatchReadoutView(frame: CGRect(x: 0, y: 0, width: DuplicateMatchReadoutView.width,
+                                                            height: DuplicateMatchReadoutView.height))
+        view.configure(size: "16.8 MB each", amount: "137.41 GB", zeroSavings: false)
+        view.layoutSubtreeIfNeeded()
+        XCTAssertTrue(view.estimate.stringValue.contains("137.41 GB"))
+        XCTAssertLessThanOrEqual(view.estimate.singleLineWidth(), view.estimate.frame.width)
+        XCTAssertEqual(view.estimate.accessibilityLabel(), "Est. 137.41 GB savings")
+        XCTAssertTrue(view.toolTip?.contains("Est. 137.41 GB savings") == true)
+        view.configure(size: "16.8 MB each", amount: nil, zeroSavings: false)
+        XCTAssertTrue(view.estimate.isHidden)
+        view.configure(size: "16.8 MB each", amount: "0 B", zeroSavings: true)
+        XCTAssertEqual(view.estimate.stringValue, "No estimated savings")
+        XCTAssertFalse(view.estimate.isHidden)
+    }
+
     func testEstimateFollowsTheOpenMatchAndDraftWithoutMovingTheCopies() async throws {
         let first = DuplicateGroup(size: 8_000_000, copies: [
             .init(path: "/SampleDisk/Originals/Study.dat", bytes: 8_000_000),

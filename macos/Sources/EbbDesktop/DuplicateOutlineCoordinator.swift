@@ -10,6 +10,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     weak var table: DuplicateOutlineView?
     weak var scroll: DuplicateOutlineScrollView?
     private var roots: [DuplicateOutlineNode] = []
+    private var flatOffsets: [(group: Int, copy: Int)]?
     private var groups: [DuplicateGroup] = []
     private var root: String?
     private var filterHits: [String: DuplicateFilterHit] = [:]
@@ -95,22 +96,18 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             presentedRevision = choices.resultRevision
             updateComparisonRow()
             table?.setAccessibilityLabel(showsGroups ? "Duplicate groups and copies" : copyListFilter?.scope.title ?? "Copies of the selected file")
-            if showsGroups {
-                filteredCopyRows = [:]
-                roots = groups.enumerated().map { DuplicateOutlineNode(group: $0.element, groupOffset: $0.offset) }
-            } else {
-                roots = groups.enumerated().flatMap { offset, group in
-                    group.copies.lazy.filter { copyListFilter?.contains($0.path) != false }.map {
-                        DuplicateOutlineNode(copy: $0, groupID: group.id, groupOffset: offset)
+            roots = groups.enumerated().map { DuplicateOutlineNode(group: $0.element, groupOffset: $0.offset) }
+            filteredCopyRows = [:]
+            flatOffsets = nil
+            if !showsGroups, groups.count > 1 || (copyListFilter?.scope ?? .all) != .all {
+                var offsets: [(group: Int, copy: Int)] = []
+                for (groupOffset, group) in groups.enumerated() {
+                    for (index, copy) in group.copies.enumerated() where copyListFilter?.contains(copy.path) != false {
+                        if groupOffset == 0, filteredCopyRows[copy.path] == nil { filteredCopyRows[copy.path] = offsets.count }
+                        offsets.append((groupOffset, index))
                     }
                 }
-                filteredCopyRows = [:]
-                if let copyListFilter, copyListFilter.scope != .all, let group = groups.first {
-                    for (row, node) in roots.enumerated() {
-                        guard case let .copy(groupID, copy) = node.content, groupID == group.id else { continue }
-                        if filteredCopyRows[copy.path] == nil { filteredCopyRows[copy.path] = row }
-                    }
-                }
+                flatOffsets = offsets
             }
             table?.style = showsGroups ? .automatic : .plain
             table?.rowHeight = showsGroups ? 66 : DuplicateFilesOutline.comparisonRowHeight
@@ -208,8 +205,17 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
         }
     }
 
-    func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int { (item as? DuplicateOutlineNode)?.childCount ?? roots.count }
-    func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any { ((item as? DuplicateOutlineNode)?.children ?? roots)[index] }
+    func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
+        if let node = item as? DuplicateOutlineNode { return node.childCount }
+        if presentedGroups { return roots.count }
+        return flatOffsets?.count ?? roots.first?.childCount ?? 0
+    }
+    func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
+        if let node = item as? DuplicateOutlineNode { return node.child(at: index) }
+        if presentedGroups { return roots[index] }
+        if let offset = flatOffsets?[index] { return roots[offset.group].child(at: offset.copy) }
+        return roots[0].child(at: index)
+    }
     func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { ((item as? DuplicateOutlineNode)?.childCount ?? 0) > 0 }
     func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { NativeFileRowView() }
 
@@ -234,9 +240,13 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
 
     private func row(for id: DuplicateOutlineNode.RowIdentity) -> Int? {
         guard let table else { return nil }
-        if !presentedGroups, case let .copy(groupID, path) = id, let group = groups.first, group.id == groupID {
-            if let copyListFilter, copyListFilter.scope != .all { return filteredCopyRows[path] }
-            return choices.copyOffset(of: path, in: group)
+        if !presentedGroups {
+            guard case let .copy(groupID, path) = id, let first = groups.first else { return nil }
+            if groupID == first.id {
+                if flatOffsets != nil { return filteredCopyRows[path] }
+                return choices.copyOffset(of: path, in: first)
+            }
+            return flatOffsets?.firstIndex { groups[$0.group].id == groupID && groups[$0.group].copies[$0.copy].path == path }
         }
         let groupID: String
         switch id {
@@ -255,7 +265,8 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             if root.rowIdentity == id { return row }
             if table.isItemExpanded(root), case let .copy(_, path) = id, case let .group(group) = root.content,
                let offset = choices.copyOffset(of: path, in: group) {
-                let fileRow = table.row(forItem: root.children[offset])
+                let child = root.child(at: offset)
+                let fileRow = table.row(forItem: child)
                 if fileRow >= 0 { return fileRow }
             }
             if parentRow == nil { parentRow = row }

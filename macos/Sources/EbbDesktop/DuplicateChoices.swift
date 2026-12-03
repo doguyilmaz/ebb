@@ -46,6 +46,7 @@ final class DuplicateChoices: ObservableObject {
     private var groupHandoff: GroupHandoff?
     private var comparisonReveal: (groupID: String, copyPath: String)?
     private var activeComparison: DuplicateComparisonIndex?
+    private var recentWideComparison: DuplicateComparisonIndex?
     private var previewChangedGroupPaths: Set<String> = []
     private(set) var resultRevision = 0
     let previews = DuplicatePreviewCache()
@@ -80,6 +81,7 @@ final class DuplicateChoices: ObservableObject {
         groupHandoff = nil
         comparisonReveal = nil
         activeComparison = nil
+        recentWideComparison = nil
         let kept = kept.filter { carry.unchanged.contains($0.key) }
         if self.kept != kept { self.kept = kept }
         let skipped = skippedGroups.intersection(carry.unchanged).union(carry.changed)
@@ -288,8 +290,15 @@ final class DuplicateChoices: ObservableObject {
 
     func comparisonIndex(for group: DuplicateGroup) -> DuplicateComparisonIndex {
         if let activeComparison, activeComparison.group == group { return activeComparison }
+        if let recentWideComparison, recentWideComparison.group == group {
+            activeComparison = recentWideComparison
+            return recentWideComparison
+        }
         let index = DuplicateComparisonIndex(group)
         activeComparison = index
+        if group.copies.count > DuplicateComparisonIndex.linearLookupLimit {
+            recentWideComparison = group.copies.count <= 16_384 ? index : nil
+        }
         return index
     }
 
