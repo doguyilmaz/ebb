@@ -1207,6 +1207,8 @@ Build 927 indexes keeper and exclusion changes within a wide exact match, checks
 
 ## 6. Cloud and external storage — open
 
+Build 939 reads Dropbox personal and business registrations. In paired signed helpers, a newly registered custom root became selectable in the location picker and protected in existing Browse results, reviews and approval. A local sibling remains eligible. [Verification and limits](qa/native-dropbox-registration-939.md).
+
 Build 938 rechecks access to each actionable item before approving a saved scan review. A late loss of access stops the remaining batch with the earlier receipts available. [Verification](qa/native-cleanup-location-access-938.md).
 
 Build 925 verifies bounded Browse results after folder eviction, disk ejection and a read-only replacement at the same mount path. [Reproduction, packaged checks and allocation measurements](qa/native-online-only-browse-925.md).
@@ -1245,7 +1247,7 @@ Build 925 verifies bounded Browse results after folder eviction, disk ejection a
 
 - [x] Build 736 retains Exact copies matches when the selected independent folder's volume is removed. It retires the search, discards a review that returns late, and requires an explicit folder choice for fresh work. The helper checks the folder identity before approval. [Verification and limits](qa/native-folder-volume-disconnect-736.md).
 
-- [ ] Optional iCloud, Google Drive, Dropbox, Mega and other mounted provider/external locations.
+- [ ] Optional iCloud, Google Drive, Dropbox, Mega and other mounted provider/external locations. For Google Drive, exercise both a File Provider stream and a user-selected mirror. Include switching back to streaming, where the old mirror stops syncing. The conventional CloudStorage fixture covers only part of that journey. [Google Drive for macOS](https://support.google.com/drive/answer/12178485) and [mirroring behavior](https://support.google.com/drive/answer/13401938).
 - [x] Build 693 shows read gaps separately from online-only counts and preserves them across a reconnect or a partial change check. An ordinary folder review keeps unread contents and their ancestor. An owned APFS fixture verifies the refusal, restored access and updated native coverage. [Verification and provider limits](qa/native-scan-read-coverage-693.md).
 - [x] Build 694 carries scan coverage into the expanded Storage details and qualifies the recorded size differences when either scan had gaps. History ties the notice to the selected From and To pair and retains the table frame across loading and swapping the pair. [Verification and remaining limits](qa/native-scan-comparison-coverage-694.md).
 - [x] Build 682 keeps specific saved-source diagnoses in Scan details, Browse and review. A read-only ISO at the saved APFS path keeps live actions closed. The original image restores the live list and the retained review requires confirmation again. [Verification and provider limits](qa/native-saved-location-diagnosis-682.md).

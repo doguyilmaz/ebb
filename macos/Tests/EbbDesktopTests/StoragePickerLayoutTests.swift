@@ -6,6 +6,28 @@ import XCTest
 
 @MainActor
 final class StoragePickerLayoutTests: XCTestCase {
+    func testRegisteredDropboxFolderShowsItsSourceAndCleanupBoundary() throws {
+        let folder = ["name": "Deliveries", "path": "/Users/Fixture/Studio/Deliveries", "origin": "dropbox-account",
+                      "state": "observed", "observation": ["identity": "1:2", "nativeSyncRoot": false], "cleanupProtected": true] as [String: Any]
+        let data = try JSONSerialization.data(withJSONObject: ["checkedAt": "2026-12-04T00:00:00Z", "disks": [],
+                                                                "folders": [folder], "issues": [], "truncated": false])
+        let catalog = try JSONDecoder().decode(StorageLocationCatalog.self, from: data)
+        let selected = try XCTUnwrap(catalog.folders.first)
+        let labels = ["Deliveries", "Cleanup keeps files here", "Dropbox lists this folder"]
+        for (scheme, appearance) in [(ColorScheme.light, NSAppearance.Name.aqua), (.dark, .darkAqua)] {
+            let panel = StoragePickerPanel(phase: .ready(catalog, legacy: false), selectedID: .constant("folder:" + selected.path),
+                checking: false, actionMessage: nil, busy: false, refresh: {}, cancel: {}, chooseFolder: {}, scan: {})
+                .environment(\.colorScheme, scheme)
+            let (host, window) = AppLibraryFixture.mount(panel, size: CGSize(width: 740, height: 548),
+                appearance: NSAppearance(named: appearance))
+            defer { window.contentView = nil }
+            let frames = try RenderedViewText.frames(in: host, labels: labels, retryMissing: true)
+            for label in labels {
+                XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label)))
+            }
+        }
+    }
+
     func testPickerKeepsTheSavedSourceAndFooterWhileItsReadAccessReturns() async throws {
         let token = "ebb.saved-picker.\(UUID())"
         let transport = ReviewFixtureTransport.shared

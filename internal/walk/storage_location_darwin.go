@@ -19,6 +19,8 @@ import (
 	"syscall"
 	"unicode/utf8"
 	"unsafe"
+
+	"golang.org/x/sys/unix"
 )
 
 func observeStorageFolder(path string) (StorageFolder, error) {
@@ -88,4 +90,57 @@ func storageFolderNamesObserved(ctx context.Context, path string, limit int, obs
 		}
 	}
 	return names, truncated, nil
+}
+
+// ReadLocalMetadataFile reads one small local registration file. Both opens
+// refuse aliases anywhere in the path. A new file at the same name, a changed
+// version, or an offline/special entry cannot supply a registration.
+func ReadLocalMetadataFile(ctx context.Context, path string, limit int64) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if !validStoragePath(path) || limit <= 0 || limit > 1<<20 {
+		return nil, os.ErrInvalid
+	}
+	if err := preventMaterialization(); err != nil {
+		return nil, err
+	}
+	before, err := inspectionLocationStat(path)
+	if err != nil {
+		return nil, err
+	}
+	if before.mode&syscall.S_IFMT != syscall.S_IFREG || before.flags&sfDataless != 0 || before.size > limit {
+		return nil, os.ErrInvalid
+	}
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK|oNoFollowAny, 0)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, syscall.ESTALE
+		}
+		return nil, err
+	}
+	defer f.Close()
+	var st syscall.Stat_t
+	if err := syscall.Fstat(int(f.Fd()), &st); err != nil {
+		return nil, err
+	}
+	if uint64(st.Dev) != before.device || st.Ino != before.inode || st.Mode&syscall.S_IFMT != syscall.S_IFREG || st.Flags&sfDataless != 0 {
+		return nil, os.ErrInvalid
+	}
+	var fs unix.Statfs_t
+	if err := unix.Fstatfs(int(f.Fd()), &fs); err != nil {
+		return nil, err
+	}
+	if fs.Flags&unix.MNT_LOCAL == 0 {
+		return nil, ErrStorageMetadataUnavailable
+	}
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	after, err := inspectionLocationStat(path)
+	if err != nil || before != after || int64(len(data)) != before.size {
+		return nil, os.ErrInvalid
+	}
+	return data, ctx.Err()
 }

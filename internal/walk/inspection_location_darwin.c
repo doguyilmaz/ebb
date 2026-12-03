@@ -11,7 +11,7 @@
 /* Descriptor metadata only, including native File Provider sync-root flags.
    No file contents are opened for reading. A replaced parent link is refused. */
 int ebb_inspection_location_stat(const char *path, int bind_volume, ebb_inspection_location *out) {
-    int fd = open(path, O_EVTONLY | O_CLOEXEC | O_NOFOLLOW_ANY);
+    int fd = open(path, O_EVTONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW_ANY);
     if (fd < 0) return errno;
     struct stat before;
     if (fstat(fd, &before) != 0) {

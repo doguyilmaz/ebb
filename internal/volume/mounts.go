@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 )
 
 // Disk is a volume someone can scan: the startup disk (through its data
@@ -63,4 +64,30 @@ func bootName() string {
 		}
 	}
 	return "This Mac"
+}
+
+// OnLocalMount checks the kernel mount table without opening the supplied path.
+// An entry under /Volumes needs an actual mount there. Automount and network
+// entries must stay untouched during automatic provider discovery.
+func OnLocalMount(path string) bool { return onLocalMount(path, mounts()) }
+
+func onLocalMount(path string, table []mount) bool {
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
+		return false
+	}
+	path = strings.ToLower(path)
+	var longest string
+	var local bool
+	for _, m := range table {
+		name := strings.ToLower(m.on)
+		if len(name) <= len(longest) || (name != "/" && path != name && !strings.HasPrefix(path, name+"/")) {
+			continue
+		}
+		longest = name
+		local = m.local && m.fs != "autofs"
+	}
+	if strings.HasPrefix(path, "/volumes/") && !strings.HasPrefix(longest, "/volumes/") {
+		return false
+	}
+	return local
 }

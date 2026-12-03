@@ -25,6 +25,9 @@ func (a *App) browseProtection() browseProtection {
 }
 
 func (p browseProtection) ruleReason(path string) string {
+	if p.cloud.ContainsRegisteredFolder(path) {
+		return "contains-cloud"
+	}
 	if match := p.rules.Match(path); match.Pattern != "" {
 		if match.Contains {
 			return "contains-rule"

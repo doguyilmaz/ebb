@@ -17,6 +17,8 @@ var ErrReviewSyncScope = errors.New("macOS reports a synced location in this rev
 var ErrReviewDirectoryChanged = errors.New("A folder in this review could not be verified. Scan it again before reviewing the whole folder.")
 var ErrReviewOnlineOnly = errors.New("macOS reports an online-only item in this review. ebb kept it in place.")
 
+var ErrReviewCloudRegistration = errors.New("cloud location protection changed")
+
 var ErrReviewItemUnavailable = errors.New("Cannot verify the reviewed item")
 
 func onlyKeptOrManual(items []clean.Item) bool {
@@ -53,9 +55,10 @@ func (a *App) observeReviewSyncScope(ctx context.Context, path string) bool {
 }
 
 func (a *App) verifyCleanupTargets(ctx context.Context, source reviewScanSource, items []clean.Item) error {
+	cloud := clean.KnownCloudLocations(a.Env.Home())
 	checked := make(map[string]struct{})
 	for _, item := range items {
-		if err := a.verifyCleanupTarget(ctx, source, item, checked); err != nil {
+		if err := a.verifyTargetWithCloud(ctx, source, item, checked, cloud); err != nil {
 			return err
 		}
 	}
@@ -63,6 +66,10 @@ func (a *App) verifyCleanupTargets(ctx context.Context, source reviewScanSource,
 }
 
 func (a *App) verifyCleanupTarget(ctx context.Context, source reviewScanSource, item clean.Item, checked map[string]struct{}) error {
+	return a.verifyTargetWithCloud(ctx, source, item, checked, clean.KnownCloudLocations(a.Env.Home()))
+}
+
+func (a *App) verifyTargetWithCloud(ctx context.Context, source reviewScanSource, item clean.Item, checked map[string]struct{}, cloud clean.CloudLocations) error {
 	if err := ctx.Err(); err != nil || item.Blocked != "" || item.Action.Kind == "manual" {
 		return err
 	}
@@ -73,6 +80,13 @@ func (a *App) verifyCleanupTarget(ctx context.Context, source reviewScanSource, 
 	info, err := os.Lstat(real)
 	if err != nil {
 		return fmt.Errorf("%w: %s (%s)", ErrReviewItemUnavailable, clean.LocationReadReason(err), item.Path)
+	}
+	if err := cloud.CheckReviewPath(item.Path, real); err != nil {
+		var accessError *os.PathError
+		if errors.As(err, &accessError) {
+			return fmt.Errorf("%w: %s (%s)", ErrReviewItemUnavailable, clean.LocationReadReason(err), item.Path)
+		}
+		return fmt.Errorf("%w: %v (%s)", ErrReviewCloudRegistration, err, item.Path)
 	}
 	if walk.IsOnlineOnly(info) {
 		return fmt.Errorf("%w (%s)", ErrReviewOnlineOnly, item.Path)

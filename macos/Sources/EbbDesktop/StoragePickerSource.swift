@@ -92,6 +92,7 @@ enum StoragePickerSource: Equatable, Identifiable {
 
     var provenance: String? {
         guard case .folder(let value) = self else { return nil }
+        if value.origin == "dropbox-account" { return "Dropbox lists this folder in its account settings." }
         return value.origin == "file-provider-container" ? "Found in CloudStorage. Provider availability may change." : "Found at a common cloud-folder location. The name alone does not confirm syncing."
     }
 

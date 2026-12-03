@@ -54,7 +54,7 @@ type Disk struct {
 type Folder struct {
 	Name             string       `json:"name"`
 	Path             string       `json:"path"`
-	Origin           string       `json:"origin"` // file-provider-container or conventional-location
+	Origin           string       `json:"origin"` // file-provider-container, conventional-location or dropbox-account
 	State            string       `json:"state"`  // observed, placeholder, unverified
 	Reason           string       `json:"reason,omitempty"`
 	Observation      *Observation `json:"observation,omitempty"`
@@ -110,9 +110,9 @@ func mountedDisks(ctx context.Context, list func() []volume.Disk, capture func(c
 }
 
 // Discover inspects fixed conventional paths and at most 64 immediate names in
-// ~/Library/CloudStorage. It does not read provider databases, enumerate provider
+// ~/Library/CloudStorage. It also checks Dropbox’s documented account locations. It does not enumerate provider
 // contents or infer that a conventionally named folder belongs to an app.
-// Custom roots remain an explicit chooser task, not a recursive home search.
+// Other custom roots remain available through the explicit chooser.
 func Discover(ctx context.Context, home string) (Catalog, error) {
 	return discover(ctx, home, reader{observe: walk.ObserveStorageFolder, names: walk.StorageFolderNames,
 		disks: volume.Disks, now: time.Now, captureDisk: walk.ObserveMountedScanRoot})
@@ -191,6 +191,24 @@ func discover(ctx context.Context, home string, r reader) (Catalog, error) {
 		if err := add(filepath.Join(home, name), name, "conventional-location"); err != nil {
 			return Catalog{}, err
 		}
+	}
+	registered, err := DropboxFolders(ctx, home)
+	if err != nil {
+		out.Issues = append(out.Issues, Issue{Path: filepath.Join(home, ".dropbox", "info.json"), Reason: reason(err)})
+	}
+	for _, path := range registered {
+		if slices.ContainsFunc(out.Folders, func(item Folder) bool { return item.Path == path }) {
+			continue
+		}
+		// Offline and network roots stay protected by name without opening them.
+		if volume.OnLocalMount(path) {
+			if err := add(path, filepath.Base(path), "dropbox-account"); err != nil {
+				return Catalog{}, err
+			}
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return Catalog{}, err
 	}
 	slices.SortFunc(out.Folders, func(a, b Folder) int { return strings.Compare(a.Path, b.Path) })
 	return out, nil

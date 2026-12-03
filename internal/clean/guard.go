@@ -104,7 +104,10 @@ func (g Guard) check(ctx context.Context, path string, checkContents bool) error
 	}
 	resolved := filepath.Join(dir, filepath.Base(path))
 	rg := g.resolved()
-	resolvedNames := rg.nameRules()
+	resolvedNames := names
+	if rg.Home != g.Home || !slices.Equal(rg.Roots, g.Roots) {
+		resolvedNames = rg.nameRules()
+	}
 	if err := resolvedNames.check(resolved); err != nil {
 		return err
 	}
@@ -144,10 +147,13 @@ func (g Guard) resolved() Guard {
 
 var errProtectedCloud = errors.New("protected cloud location: removing synced files can also remove them from other devices")
 
-// CloudLocations matches known cloud folder names without touching the disk.
+// CloudLocations snapshots known cloud folders so matching rows needs no I/O.
 // Guard also checks resolved paths and filesystem identity before cleanup.
 type CloudLocations struct {
 	roots            []string
+	registered       []string
+	registrationErr  error
+	settingsPath     string
 	uniformPrefix    string
 	uniformProtected bool
 }
@@ -157,7 +163,27 @@ func KnownCloudLocations(home string) CloudLocations {
 	for i, root := range roots {
 		roots[i] = normalizedGuardPath(root)
 	}
-	return CloudLocations{roots: roots}
+	registered, err := storage.DropboxFolders(context.Background(), home)
+	if len(registered) > 0 {
+		if resolved, resolveErr := filepath.EvalSymlinks(home); resolveErr == nil && resolved != home {
+			for _, root := range registered {
+				if relative, ok := strings.CutPrefix(root, home+"/"); ok {
+					registered = append(registered, filepath.Join(resolved, relative))
+				}
+				if relative, ok := strings.CutPrefix(root, resolved+"/"); ok {
+					registered = append(registered, filepath.Join(home, relative))
+				}
+			}
+		}
+	}
+	for i, path := range registered {
+		registered[i] = normalizedGuardPath(path)
+	}
+	locations := CloudLocations{roots: append(roots, registered...), registered: registered, registrationErr: err}
+	if len(registered) > 0 {
+		locations.settingsPath = normalizedGuardPath(filepath.Join(home, ".dropbox", "info.json"))
+	}
+	return locations
 }
 
 // ForDirectory caches the result for descendants when no cloud boundary can
@@ -184,6 +210,48 @@ func (c CloudLocations) Contains(path string) bool {
 		return c.uniformProtected
 	}
 	return c.containsNormalized(normalizedGuardPath(path))
+}
+
+// ContainsRegisteredFolder identifies a whole folder that would take a
+// configured sync root with it. Its ordinary siblings remain selectable.
+func (c CloudLocations) ContainsRegisteredFolder(path string) bool {
+	if len(c.registered) == 0 || (c.uniformPrefix != "" && strings.HasPrefix(path, c.uniformPrefix)) {
+		return false
+	}
+	parent := normalizedGuardPath(path)
+	return slices.ContainsFunc(c.registered, func(root string) bool { return root != parent && within(root, parent) })
+}
+
+// CheckReviewPath checks the displayed entry and its physical parent without
+// following a leaf shortcut. Reuse the same account snapshot across a review.
+func (c CloudLocations) CheckReviewPath(display, real string) error {
+	if err := c.checkRegistered(display); err != nil || len(c.registered) == 0 {
+		return err
+	}
+	dir, err := filepath.EvalSymlinks(filepath.Dir(real))
+	if err != nil {
+		return err
+	}
+	return c.checkRegistered(filepath.Join(dir, filepath.Base(real)))
+}
+
+func (c CloudLocations) checkRegistered(path string) error {
+	if c.registrationErr != nil {
+		return errors.New("could not verify Dropbox folder locations. Check the folders and ~/.dropbox/info.json before cleaning")
+	}
+	if len(c.registered) == 0 {
+		return nil
+	}
+	p := normalizedGuardPath(path)
+	if within(c.settingsPath, p) {
+		return errors.New("contains Dropbox account settings used to protect synced folders")
+	}
+	for _, root := range c.registered {
+		if within(p, root) || within(root, p) {
+			return errProtectedCloud
+		}
+	}
+	return nil
 }
 
 func (c CloudLocations) containsNormalized(path string) bool {
@@ -244,6 +312,9 @@ func (r guardNameRules) check(path string) error {
 	p := normalizedGuardPath(path)
 	if !slices.ContainsFunc(r.roots, func(root string) bool { return within(p, root) }) {
 		return errors.New("outside the scanned folders")
+	}
+	if err := r.cloud.checkRegistered(path); err != nil {
+		return err
 	}
 	if r.cloud.containsNormalized(p) {
 		return errProtectedCloud
