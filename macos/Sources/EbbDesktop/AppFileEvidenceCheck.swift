@@ -11,8 +11,7 @@ struct AppFileEvidenceCheck {
     var showChanges: (() -> Void)? = nil
 
     var timestamp: String {
-        (isCurrent ? "Last check · " : "Earlier check · ") +
-            result.receivedAt.formatted(date: .abbreviated, time: .shortened)
+        result.timeLabel(current: isCurrent)
     }
 
     func location(at path: String) -> ApplicationInspectionLocation? {

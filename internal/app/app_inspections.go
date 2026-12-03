@@ -197,7 +197,8 @@ func (a *App) StartAppInspectionContext(requestCtx context.Context, req api.AppI
 				}
 			default:
 				entry.bytes = result.RetainedBytes()
-				if !a.Env.Now().Before(entry.state.Expires) {
+				checkedAt := a.Env.Now()
+				if !checkedAt.Before(entry.state.Expires) {
 					entry.state.State = "expired"
 					entry.state.Error = ErrNoAppInspection.Error()
 					entry.bytes = 0
@@ -207,6 +208,7 @@ func (a *App) StartAppInspectionContext(requestCtx context.Context, req api.AppI
 					entry.bytes = 0
 				} else {
 					entry.result = result
+					entry.state.CheckedAt = &checkedAt
 					entry.state.State = "ready"
 					a.limitAppInspectionCacheLocked(entry)
 					entry.expiry = time.AfterFunc(entry.state.Expires.Sub(a.Env.Now()), func() {

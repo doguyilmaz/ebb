@@ -20,7 +20,7 @@ struct InspectedAppsBrowser: View {
     private var captions: [String: String] {
         guard isLive, inspection.presenceSelection == nil, let path = inspection.phase.path else { return [:] }
         let status: String
-        switch inspection.phase {
+        switch inspection.phase.asOf(.now) {
         case .idle: return [:]
         case .checking, .refreshing: status = "Checking files…"
         case .cancelling: status = "Stopping check…"

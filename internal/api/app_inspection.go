@@ -29,6 +29,7 @@ type AppInspectionState struct {
 	Path      string                  `json:"path"`
 	State     string                  `json:"state"` // running | cancelling | ready | cancelled | failed | expired
 	Created   time.Time               `json:"created"`
+	CheckedAt *time.Time              `json:"checkedAt,omitempty"`
 	Expires   time.Time               `json:"expires"`
 	Progress  *Progress               `json:"progress,omitempty"`
 	Report    *apps.InspectionSummary `json:"report,omitempty"`

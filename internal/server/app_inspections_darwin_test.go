@@ -84,11 +84,18 @@ func TestAppInspectionHTTPResetNeedsNoScanAndRetainsLocalOwnership(t *testing.T)
 	var state api.AppInspectionState
 	events := c.s.hub.subscribe()
 	defer c.s.hub.unsubscribe(events)
-	if code := appInspectionHTTP(t, c, "POST", "/api/v1/apps/inspections", "secret", request, &state); code != 202 {
+	if code := appInspectionHTTP(t, c, "POST", "/api/v1/apps/inspections", "secret", request, &state); code != 202 || state.CheckedAt != nil {
 		t.Fatalf("start: %d %+v", code, state)
 	}
 	if code := appInspectionHTTP(t, c, "GET", "/api/v1/apps/inspections/"+id+"?wait=1", "secret", nil, &state); code != 200 || state.State != "ready" || state.Report == nil {
 		t.Fatalf("wait: %d %+v", code, state)
+	}
+	if state.CheckedAt == nil || state.CheckedAt.Before(state.Created) || !state.CheckedAt.Before(state.Expires) {
+		t.Fatalf("invalid completion time for ready result: %+v", state)
+	}
+	var reread api.AppInspectionState
+	if code := appInspectionHTTP(t, c, "GET", "/api/v1/apps/inspections/"+id, "secret", nil, &reread); code != 200 || reread.CheckedAt == nil || !reread.CheckedAt.Equal(*state.CheckedAt) {
+		t.Fatalf("reading the same check changed its completion time: %d %+v", code, reread)
 	}
 	select {
 	case event := <-events:

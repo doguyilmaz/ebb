@@ -111,7 +111,7 @@ final class AppFileEvidenceWorkspaceTests: XCTestCase {
         host.layoutSubtreeIfNeeded()
         XCTAssertTrue(scroll.isHidden)
         XCTAssertFalse(coordinator.selectionEnabled)
-        let labels = ["App files", "File details", "Copy location", "Last check", "Check again", "Container identity match", "Selected for review", "Remove from selection",
+        let labels = ["App files", "File details", "Copy location", "Result received", "Check again", "Container identity match", "Selected for review", "Remove from selection",
                       "If removed", "documents and settings", "Recorded identifier", "Identity metadata"]
         let painted = try RenderedViewText.frames(in: host, labels: labels)
         for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(painted[label], label))) }
@@ -139,8 +139,8 @@ final class AppFileEvidenceWorkspaceTests: XCTestCase {
         host.rootView = workspace(initial, isCurrent: false)
         host.layoutSubtreeIfNeeded()
         XCTAssertTrue(scroll.isHidden, "The same earlier evidence can still be read while it is refreshed")
-        let earlier = try RenderedViewText.frames(in: host, labels: ["Earlier check", "Read-only results", "Remove from selection", "Include in review"])
-        XCTAssertNotNil(earlier["Earlier check"])
+        let earlier = try RenderedViewText.frames(in: host, labels: ["Earlier result received", "Read-only results", "Remove from selection", "Include in review"])
+        XCTAssertNotNil(earlier["Earlier result received"])
         XCTAssertNotNil(earlier["Read-only results"])
         XCTAssertNil(earlier["Remove from selection"])
         XCTAssertNil(earlier["Include in review"])

@@ -7,7 +7,8 @@ struct AppInspectionReady {
     let inventory: AppFileInventory
     let expires: Date
     let observation: ApplicationInspection
-    let receivedAt: Date
+    let checkTime: Date
+    private let hasCompletionTime: Bool
     let storage: AppInspectionStorageSummary
     let reviewableBytes: UInt64?
     let keptCount: Int
@@ -31,6 +32,21 @@ struct AppInspectionReady {
         return "\(count.formatted()) earlier \(count == 1 ? "selection" : "selections") cleared"
     }
 
+    private static func parseTime(_ value: String) -> Date? {
+        (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(value)) ??
+            (try? Date.ISO8601FormatStyle().parse(value))
+    }
+
+    func timeLabel(current: Bool, compact: Bool = false) -> String {
+        let title = hasCompletionTime ? (current ? "Last check" : "Earlier check") :
+            (current ? "Result received" : "Earlier result received")
+        if compact {
+            let today = Calendar.current.isDateInToday(checkTime)
+            return title + " · " + checkTime.formatted(date: today ? .omitted : .numeric, time: today ? .shortened : .omitted)
+        }
+        return title + " · " + checkTime.formatted(date: .abbreviated, time: .shortened)
+    }
+
     // Build and sort the outline away from the main actor. Its UI owner receives
     // the finished inventory and is the only actor that mutates its filter cache.
     static func prepare(_ inspection: ApplicationInspection) async -> sending AppInspectionReady? {
@@ -41,9 +57,11 @@ struct AppInspectionReady {
     init?(_ inspection: ApplicationInspection, receivedAt: Date = Date()) {
         guard inspection.state == "ready", let report = inspection.report,
               report.application.path == inspection.path,
-              let expires = (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(inspection.expires)) ?? (try? Date.ISO8601FormatStyle().parse(inspection.expires)) else { return nil }
+              let expires = Self.parseTime(inspection.expires) else { return nil }
         id = inspection.id; self.report = report; inventory = AppFileInventory(report: report); self.expires = expires; observation = inspection
-        self.receivedAt = receivedAt
+        let completed = inspection.checkedAt.flatMap(Self.parseTime)
+        checkTime = completed ?? receivedAt
+        hasCompletionTime = completed != nil
         reviewableBytes = inventory.measuredBytes(in: inventory.removablePaths)
         storage = AppInspectionStorageSummary(report: report)
         keptCount = report.locations.reduce(0) { count, location in count + (location.canSelectForRemoval ? 0 : 1) }

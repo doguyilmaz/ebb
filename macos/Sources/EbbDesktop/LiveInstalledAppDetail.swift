@@ -17,7 +17,7 @@ struct LiveInstalledAppDetail: View {
     }
 
     private var phase: AppInspectionPhase {
-        inspection.presenceSelection == nil && inspection.phase.path == app.path ? inspection.phase : .idle
+        inspection.presenceSelection == nil && inspection.phase.path == app.path ? inspection.phase.asOf(.now) : .idle
     }
     private var running: Bool { activity.runningPaths.contains(app.path) }
     private var displayedApp: ApplicationMetadata {
@@ -32,6 +32,10 @@ struct LiveInstalledAppDetail: View {
         phase.ready != nil && !store.working && store.client != nil && store.reviewPlan == nil
     }
 
+    private var canRecheck: Bool {
+        store.canInspectApplication && store.ownsAppLibraryEntry(.live(app)) && !phase.isBusy
+    }
+
     var body: some View {
         AppInspectionDetailSurface(keptReport: evidencePage == nil ? nil : phase.displayed?.report,
                                    evidencePage: evidencePage, clearedSelections: phase.displayed?.clearedSelections ?? [],
@@ -40,8 +44,8 @@ struct LiveInstalledAppDetail: View {
             showEvidence(nil)
             evidenceFocus = page
         }) {
-            AppFileEvidenceWorkspace(inventory: phase.displayed?.inventory, isCurrent: phase.ready != nil && !store.working && store.client != nil,
-                draft: .init(selected: selection, change: changeEvidenceSelection),
+            AppFileEvidenceWorkspace(inventory: phase.displayed?.inventory, isCurrent: phase.ready != nil,
+                draft: canChooseFiles ? .init(selected: selection, change: changeEvidenceSelection) : nil,
                 helpers: .init(store: store, appPath: app.path, appName: displayedApp.name), check: evidenceCheck, files: fileWorkspace)
         }.onChange(of: app) { _ in
             showsIdentity = false
@@ -57,8 +61,8 @@ struct LiveInstalledAppDetail: View {
     private var evidenceCheck: AppFileEvidenceCheck? {
         guard let displayed = phase.displayed else { return nil }
         return AppFileEvidenceCheck(result: displayed, isCurrent: phase.ready != nil, isChecking: phase.isBusy,
-            refresh: store.canInspectApplication && !phase.isBusy ? {
-                guard store.ownsAppLibraryEntry(.live(app)), store.canInspectApplication, !phase.isBusy,
+            refresh: canRecheck ? {
+                guard canRecheck,
                       phase.displayed?.id == displayed.id else { return false }
                 store.inspectApplication(app, force: true)
                 return true
@@ -89,8 +93,10 @@ struct LiveInstalledAppDetail: View {
             }
             WorkspaceDivider()
             if let displayed = phase.displayed {
-                AppFilesFilteredView(inventory: displayed.inventory, selection: $inspection.selected, filter: fileNavigation.filter,
-                                     reveal: store.reveal, selectionEnabled: phase.ready != nil && !store.working, covered: covered, inspect: inspect)
+                AppFilesFilteredView(inventory: displayed.inventory, selection: inspection.selectionBinding(for: displayed.id) {
+                    canChooseFiles && store.ownsAppLibraryEntry(.live(app))
+                }, filter: fileNavigation.filter,
+                                     reveal: store.reveal, selectionEnabled: canChooseFiles, covered: covered, inspect: inspect)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 AppInspectionPlaceholder(title: placeholderTitle, message: placeholderMessage, showsDetails: { if case .failed = phase { true } else { false } }())
@@ -119,7 +125,7 @@ struct LiveInstalledAppDetail: View {
             if let ready = phase.ready, !ready.inventory.resetPaths.isEmpty {
                 Button("Reset app…") {
                     review(ready, paths: ready.inventory.resetPaths)
-                }.disabled(activity.isChecking || running || store.working)
+                }.disabled(activity.isChecking || running || !canChooseFiles)
                     .help("Review app settings and data. The app, helpers, browser connections and recent document history stay in place.")
             }
             if app.systemProtected == true { Label("macOS app · kept", systemImage: "lock").foregroundStyle(EbbTheme.muted) }
@@ -151,7 +157,11 @@ struct LiveInstalledAppDetail: View {
                     Button("Refresh library") { Task { await store.load(force: true) } }
                         .disabled(store.loading || store.working || store.client == nil)
                 }
-                else { Button("Check again") { store.inspectApplication(app, force: true) }.disabled(store.working || store.client == nil) }
+                else {
+                    Button("Check again") {
+                        if canRecheck { store.inspectApplication(app, force: true) }
+                    }.disabled(!canRecheck)
+                }
             }.frame(width: 112, alignment: .trailing)
         }
     }
@@ -167,7 +177,7 @@ struct LiveInstalledAppDetail: View {
             includesApp: selection.contains(app.path), selectedCount: selection.count, bytes: selectedBytes,
             selectionLink: fileNavigation.selectionLink(hiddenCount: hidden), toggleSelection: { fileNavigation.toggleSelectionView() },
             previous: phase.ready == nil && phase.displayed != nil,
-            reviewEnabled: !selection.isEmpty && !activity.isChecking && !running && !store.working && phase.ready != nil && store.client != nil,
+            reviewEnabled: !selection.isEmpty && !activity.isChecking && !running && canChooseFiles,
             review: { if let ready = phase.ready { review(ready, paths: selection) } }) {
             if running && !emptyReview { Button("Quit app") { activity.requestQuit(path: app.path) }.controlSize(.large).disabled(store.working) }
         } evidence: {
@@ -181,6 +191,8 @@ struct LiveInstalledAppDetail: View {
         if let empty = phase.ready?.emptyReviewMessage { return empty }
         if activity.isChecking { return "Checking which apps are running…" }
         if running { return "Quit this app before reviewing removal" }
+        if case .refreshing = phase { return selection.isEmpty ? "Checking which files can be reviewed" : "Rechecking your selection" }
+        if case .checking = phase { return "Checking which files can be reviewed" }
         if phase.ready == nil { return "Check files before reviewing removal" }
         if selection.isEmpty { return "Select files to review" }
         if !selection.contains(app.path) { return "App stays · selected data to Trash" }
@@ -211,10 +223,10 @@ struct LiveInstalledAppDetail: View {
     }
 
     private func review(_ ready: AppInspectionReady, paths: Set<String>) {
-        guard !paths.isEmpty, let owner = store.client, inspection.phase.ready?.id == ready.id, !activity.isChecking, !running else { return }
+        guard canChooseFiles, !paths.isEmpty, let owner = store.client, inspection.phase.ready?.id == ready.id, !activity.isChecking, !running else { return }
         let request = PlanRequest(app: app.path, appPaths: paths.sorted(), appInspection: ready.id, source: paths.contains(app.path) ? "native-apps" : "native-app-reset")
         Task {
-            guard store.client === owner, !activity.isChecking, !running else { return }
+            guard store.client === owner, canChooseFiles, !activity.isChecking, !running else { return }
             await store.plan(request, appEntry: .live(app))
         }
     }
@@ -235,9 +247,7 @@ struct LiveInstalledAppDetail: View {
     private var freshnessDetail: String {
         if case .catalogueChanged = phase { return "Refresh to check the app now at this location." }
         if let displayed = phase.displayed {
-            let date = displayed.receivedAt.formatted(date: .abbreviated, time: .shortened)
-            if phase.ready == nil { return "Previous check · " + date }
-            return "Last check · " + date
+            return displayed.timeLabel(current: phase.ready != nil)
         }
         return "Checks this app directly · no disk scan needed"
     }

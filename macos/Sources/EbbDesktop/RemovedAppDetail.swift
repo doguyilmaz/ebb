@@ -18,7 +18,7 @@ struct RemovedAppDetail: View {
         guard let checked = inspection.presenceSelection, checked.candidate == entry.id,
               checked.session == store.removedApps.session?.id,
               inspection.phase.path?.utf8.elementsEqual(app.path.utf8) == true else { return .idle }
-        return inspection.phase
+        return inspection.phase.asOf(.now)
     }
     private var selection: Set<String> { inspection.selected.intersection(phase.displayed?.inventory.removablePaths ?? []) }
     private var selectedBytes: UInt64 { phase.displayed?.inventory.bytes(in: selection) ?? 0 }
@@ -37,8 +37,8 @@ struct RemovedAppDetail: View {
             evidenceFocus = page
         }) {
             AppFileEvidenceWorkspace(inventory: phase.displayed?.inventory,
-                isCurrent: current && phase.ready != nil && !store.working && store.client != nil,
-                draft: .init(selected: selection, change: changeEvidenceSelection),
+                isCurrent: current && phase.ready != nil,
+                draft: canChooseFiles ? .init(selected: selection, change: changeEvidenceSelection) : nil,
                 helpers: .init(store: store, appPath: app.path, appName: app.name, context: .earlier(identifier: app.bundleId)),
                 check: evidenceCheck, files: fileWorkspace)
         }.onChange(of: entry.id) { _ in showsIdentity = false; evidencePage = nil }
@@ -49,6 +49,9 @@ struct RemovedAppDetail: View {
     }
 
     private var ownsWorkspace: Bool { current && store.section == .apps && store.appsState.page == .leftovers }
+    private var canChooseFiles: Bool {
+        ownsWorkspace && phase.ready != nil && !store.working && store.reviewPlan == nil && store.client != nil
+    }
     private var canRecheck: Bool { ownsWorkspace && !phase.isBusy && store.canInspectRemovedApplication(entry) }
 
     private var evidenceCheck: AppFileEvidenceCheck? {
@@ -82,8 +85,8 @@ struct RemovedAppDetail: View {
                 Divider().opacity(0.5)
             }
             if let displayed = phase.displayed {
-                AppFilesOutline(inventory: displayed.inventory, selection: $inspection.selected, reveal: store.reveal,
-                                selectionEnabled: current && phase.ready != nil && !store.working && store.client != nil,
+                AppFilesOutline(inventory: displayed.inventory, selection: inspection.selectionBinding(for: displayed.id) { canChooseFiles }, reveal: store.reveal,
+                                selectionEnabled: canChooseFiles,
                                 covered: covered, inspect: inspect)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -178,11 +181,7 @@ struct RemovedAppDetail: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(statusTitle).font(.system(size: 14, weight: .medium)).lineLimit(1).help(statusTitle)
                 if let check = evidenceCheck {
-                    let date = check.result.receivedAt
-                    let moment = Calendar.current.isDateInToday(date)
-                        ? date.formatted(date: .omitted, time: .shortened)
-                        : date.formatted(date: .numeric, time: .omitted)
-                    Text((check.isCurrent ? "Last check · " : "Earlier check · ") + moment)
+                    Text(check.result.timeLabel(current: check.isCurrent, compact: true))
                         .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                         .help(check.timestamp).accessibilityLabel(check.timestamp)
                 }
@@ -198,7 +197,7 @@ struct RemovedAppDetail: View {
             }.frame(width: 98, alignment: .trailing)
             if let ready = phase.displayed, !ready.inventory.removablePaths.isEmpty {
                 AppSelectionButton(inventory: ready.inventory, selection: selection,
-                                   canSelect: ownsWorkspace && phase.ready != nil && !store.working && store.client != nil) { preset in
+                                   canSelect: canChooseFiles) { preset in
                     guard ownsWorkspace, !store.working, store.reviewPlan == nil, store.client != nil,
                           let live = phase.ready, live.id == ready.id, live.expires > Date() else { return }
                     inspection.selected = preset?.paths(in: live.inventory) ?? []
@@ -211,6 +210,8 @@ struct RemovedAppDetail: View {
     }
 
     private var selectionHint: String {
+        if case .refreshing = phase, current { return selection.isEmpty ? "Checking which files can be reviewed" : "Rechecking your selection" }
+        if case .checking = phase, current { return "Checking which files can be reviewed" }
         guard current, let ready = phase.ready else { return "Check current files before choosing what to remove" }
         if let empty = ready.emptyReviewMessage { return empty }
         return selection.isEmpty ? "Choose the files you want to review" : "Selected files move to Trash · Undo is available"
@@ -229,14 +230,14 @@ struct RemovedAppDetail: View {
             }.frame(maxWidth: .infinity, alignment: .leading)
             Button("Review selected files…") { review() }
                 .buttonStyle(.borderedProminent).controlSize(.large).tint(EbbTheme.tideFill)
-                .disabled(!current || phase.ready == nil || selection.isEmpty || store.working || store.client == nil)
+                .disabled(selection.isEmpty || !canChooseFiles)
         }.padding(.horizontal, 20).frame(height: 88).background(EbbTheme.panel)
     }
     private func review() {
-        guard ownsWorkspace, let owner = store.client, let ready = phase.ready, !selection.isEmpty else { return }
+        guard canChooseFiles, let owner = store.client, let ready = phase.ready, !selection.isEmpty else { return }
         let request = PlanRequest(app: app.path, appPaths: selection.sorted(), appInspection: ready.id, source: "native-left-behind")
         Task {
-            guard !Task.isCancelled, store.client === owner, ownsWorkspace, ready.expires > Date() else { return }
+            guard !Task.isCancelled, store.client === owner, canChooseFiles, phase.ready?.id == ready.id else { return }
             await store.plan(request)
         }
     }

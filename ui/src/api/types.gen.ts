@@ -457,6 +457,7 @@ export interface AppInspectionState {
   path: string;
   state: string;
   created: string;
+  checkedAt?: string | null;
   expires: string;
   progress?: Progress | null;
   report?: InspectionSummary | null;

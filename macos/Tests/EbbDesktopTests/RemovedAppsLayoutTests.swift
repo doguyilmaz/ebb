@@ -68,7 +68,7 @@ final class RemovedAppsLayoutTests: XCTestCase {
             for width in [CGFloat(900), 1112] {
                 try render(InstalledAppsView(store: store, activity: AppActivity(runningPaths: [])), width: width, height: 704, dark: dark, name: "left-behind-workspace-\(Int(width))-\(dark ? "dark" : "light")") { host in
                     XCTAssertNotNil(self.outline(in: host))
-                    let date = try XCTUnwrap(store.appInspection.phase.ready?.receivedAt)
+                    let date = try XCTUnwrap(store.appInspection.phase.ready?.checkTime)
                     let time = date.formatted(date: .omitted, time: .shortened)
                     let stamp = try RenderedViewText.frames(in: host, labels: [time], retryMissing: true)
                     XCTAssertNotNil(stamp[time], "Check time clipped at width \(width)")

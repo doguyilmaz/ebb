@@ -32,10 +32,27 @@ final class AppInspectionPresentationTests: XCTestCase {
         let received = Date(timeIntervalSince1970: 1_800_000_000)
         let observation = ApplicationInspection(id: "receipt", path: app.path, state: "ready", created: "2026-01-01T00:00:00Z", expires: "2030-01-01T00:00:00Z", report: .init(application: app, locations: [], complete: true))
         let ready = try XCTUnwrap(AppInspectionReady(observation, receivedAt: received))
-        XCTAssertEqual(ready.receivedAt, received)
+        XCTAssertEqual(ready.checkTime, received)
+        XCTAssertTrue(ready.timeLabel(current: false).hasPrefix("Earlier result received"))
         XCTAssertEqual(ready.reviewableBytes, 0)
-        XCTAssertEqual(AppInspectionPhase.expired(ready).displayed?.receivedAt, received)
+        XCTAssertEqual(AppInspectionPhase.expired(ready).displayed?.checkTime, received)
         XCTAssertNil(AppInspectionPhase.expired(ready).ready)
+    }
+
+    func testCompletionTimeSurvivesDelayedDeliveryAndExpiry() throws {
+        let completed = Date(timeIntervalSince1970: 1_800_000_000)
+        let received = completed.addingTimeInterval(120)
+        for value in [completed.ISO8601Format(), "2027-01-15T11:00:00.000000000+03:00", "invalid"] {
+            let report = ApplicationInspection(id: "timed", path: app.path, state: "ready", created: "",
+                expires: "2099-01-01T00:00:00Z", checkedAt: value, report: .init(application: app, locations: [], complete: true))
+            let ready = try XCTUnwrap(AppInspectionReady(report, receivedAt: received))
+            XCTAssertEqual(ready.checkTime, value == "invalid" ? received : completed)
+            XCTAssertTrue(ready.timeLabel(current: true).hasPrefix(value == "invalid" ? "Result received" : "Last check"))
+            let phase = AppInspectionPhase.ready(ready)
+            XCTAssertEqual(phase.asOf(ready.expires.addingTimeInterval(-1)).ready?.id, ready.id)
+            XCTAssertNil(phase.asOf(ready.expires).ready)
+            XCTAssertEqual(phase.asOf(ready.expires).displayed?.checkTime, ready.checkTime)
+        }
     }
 
     func testLiveProtectionKeepsTheBundleOutOfPresetsWhileItsCacheCanBeReviewed() async throws {

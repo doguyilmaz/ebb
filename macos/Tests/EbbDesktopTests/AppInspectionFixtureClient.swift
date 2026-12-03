@@ -78,6 +78,6 @@ actor AppInspectionFixtureClient: AppInspectionClient {
             ApplicationInspectionLocation(path: "/Users/sample/Library/Group Containers/group.com.example.Studio", relation: "identifier", shared: true, keptBecause: "Shared with other apps and extensions.", role: "data", state: "kept")
         ], complete: true)
         let expires = Date().addingTimeInterval(300).ISO8601Format().replacingOccurrences(of: "Z", with: ".123456789Z")
-        return ApplicationInspection(id: id, path: path, state: state, created: Date().ISO8601Format(), expires: expires, report: state == "ready" ? report : nil)
+        return ApplicationInspection(id: id, path: path, state: state, created: Date().ISO8601Format(), expires: expires, checkedAt: state == "ready" ? Date().ISO8601Format() : nil, report: state == "ready" ? report : nil)
     }
 }

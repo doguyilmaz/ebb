@@ -974,6 +974,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 4. Apps, removal and reference parity — open
 
+- [x] Build 908 shows when the helper finished checking the app, keeps earlier results readable while rechecking and locks the file choice as soon as review opens. [Native interaction checks, signed replay and helper resource comparison](qa/native-app-check-freshness-908.md).
+
 - [x] Build 882 avoids a full preferences-directory match per installed app in saved disk inventories. The all-kept state explains the outcome and no longer suggests quitting a running app. [Packaged comparison and review checks](qa/native-saved-preferences-882.md).
 
 - [x] Build 881 explains current protection on saved app files and excludes those paths from removal choices and presets. A changed installation clears its draft. The paired 4,096-file inventory measurement fell from 76.6 to 27.7 ms. [Release checks and measurements](qa/native-app-inventory-protection-881.md).

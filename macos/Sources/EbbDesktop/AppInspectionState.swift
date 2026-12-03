@@ -221,6 +221,14 @@ final class AppInspectionState: ObservableObject {
         if phase.canStop || phase.displayed != nil { await cancel().value }
     }
 
+    func selectionBinding(for checkID: String, canEdit: @escaping () -> Bool) -> Binding<Set<String>> {
+        Binding(get: { self.selected }, set: { paths in
+            guard canEdit(), let current = self.phase.ready, current.id == checkID,
+                  paths.isSubset(of: current.inventory.removablePaths) else { return }
+            self.selected = paths
+        })
+    }
+
     func needsRecheck(id: String) {
         guard let ready = phase.ready, ready.id == id else { return }
         earlierChecks.removeAll { $0.result.id == id }
@@ -299,7 +307,7 @@ final class AppInspectionState: ObservableObject {
     }
 
     private func rememberChoice() {
-        guard let ready = phase.ready, let choiceKey else { return }
+        guard case .ready(let ready) = phase, let choiceKey else { return }
         choices[choiceKey] = Draft(checked: ready, selected: selected)
         choiceOrder.removeAll { $0 == choiceKey }; choiceOrder.append(choiceKey)
         while choiceOrder.count > 32 { choices.removeValue(forKey: choiceOrder.removeFirst()) }

@@ -1,4 +1,5 @@
 import EbbCore
+import Foundation
 
 enum AppInspectionPhase {
     enum StopConfirmation {
@@ -47,7 +48,12 @@ enum AppInspectionPhase {
         }
     }
     var path: String? { application?.path }
-    var ready: AppInspectionReady? { if case .ready(let value) = self { value } else { nil } }
+    // A menu or row action can run before the expiry task delivers its update.
+    func asOf(_ now: Date) -> Self {
+        if case .ready(let value) = self, value.expires <= now { return .expired(value) }
+        return self
+    }
+    var ready: AppInspectionReady? { if case .ready(let value) = asOf(.now) { value } else { nil } }
     var displayed: AppInspectionReady? {
         switch self {
         case .ready(let value), .refreshing(let value), .expired(let value), .refreshFailed(let value, _): value

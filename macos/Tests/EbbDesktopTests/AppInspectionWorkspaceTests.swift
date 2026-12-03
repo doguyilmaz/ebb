@@ -154,6 +154,43 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         await state.stop(); withExtendedLifetime(secondObservation) {}
     }
 
+    func testOpenReviewLocksAVisibleAppRowBeforeAndAfterTheNextLayout() async throws {
+        let store = try OverviewFixture.store()
+        store.section = .apps
+        store.appsState.replaceCatalogue(.init(apps: [app], complete: true))
+        store.appsState.selectApp(app.path)
+        let client = AppInspectionFixtureClient(report: .init(application: app, locations: [
+            .init(path: app.path, role: "application", state: "measured", bytes: 1024, alloc: 1024, observationRevision: "original")
+        ], complete: true))
+        addTeardownBlock { await store.stop() }
+        let ready = expectation(description: "App files checked")
+        let observer = store.appInspection.$phase.sink { if $0.ready != nil { ready.fulfill() } }
+        store.appInspection.inspect(app, client: client, paths: [])
+        await fulfillment(of: [ready], timeout: 3)
+        observer.cancel()
+        let node = try XCTUnwrap(store.appInspection.phase.ready?.inventory.file(at: app.path))
+        store.appInspection.selected = []
+        let (host, window) = AppLibraryFixture.mount(
+            LiveInstalledAppDetail(store: store, activity: AppActivity(runningPaths: []), app: app),
+            size: CGSize(width: 610, height: 540))
+        defer { window.contentView = nil }
+        let table = try XCTUnwrap(outline(in: host))
+        let coordinator = try XCTUnwrap(table.dataSource as? AppFilesOutlineCoordinator)
+        coordinator.toggle(node)
+        XCTAssertEqual(store.appInspection.selected, [app.path])
+        store.reviewPlan = Plan(id: "existing", created: "", expires: "2099-01-01T00:00:00Z", source: "ui", needsApproval: true)
+        coordinator.toggle(node)
+        XCTAssertEqual(store.appInspection.selected, [app.path], "A pending native input must respect the open review")
+        host.layoutSubtreeIfNeeded()
+        XCTAssertFalse(coordinator.selectionEnabled)
+        store.reviewPlan = nil
+        host.layoutSubtreeIfNeeded()
+        XCTAssertTrue(coordinator.selectionEnabled)
+        coordinator.toggle(node)
+        XCTAssertTrue(store.appInspection.selected.isEmpty)
+        XCTAssertTrue(outline(in: host) === table)
+    }
+
     func testReturningToAnAppShowsItsEarlierFilesUntilTheNewCheckFinishes() async throws {
         let client = AppInspectionFixtureClient()
         let store = EbbStore()
@@ -187,6 +224,12 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         await inspect(app)
         let original = try XCTUnwrap(state.phase.ready)
         state.selected = [cache]
+        var editable = true
+        let firstDraft = state.selectionBinding(for: original.id) { editable }
+        editable = false
+        firstDraft.wrappedValue = [app.path]
+        XCTAssertEqual(state.selected, [cache])
+        editable = true
         await inspect(next)
         await client.setReport(report(app))
         await client.holdNextWaits()
@@ -194,7 +237,7 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         XCTAssertTrue(state.isBusy)
         XCTAssertNil(state.phase.ready)
         XCTAssertEqual(state.phase.displayed?.id, original.id)
-        XCTAssertEqual(state.phase.displayed?.receivedAt, original.receivedAt)
+        XCTAssertEqual(state.phase.displayed?.checkTime, original.checkTime)
         XCTAssertEqual(state.selected, [cache])
         XCTAssertFalse(store.ownsAppReview(.init(app: app.path, appInspection: original.id, source: "native-apps"), entry: nil))
 
@@ -204,10 +247,10 @@ final class AppInspectionWorkspaceTests: XCTestCase {
             let (host, window) = AppLibraryFixture.mount(content, size: CGSize(width: 740, height: 540),
                 appearance: NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua))
             defer { window.contentView = nil }
-            let labels = ["Previous check", "Check files before reviewing removal"]
+            let labels = ["Earlier check", "Rechecking your selection"]
             let text = try RenderedViewText.frames(in: host, labels: labels)
-            XCTAssertNotNil(text["Previous check"])
-            XCTAssertNotNil(text["Check files before reviewing removal"])
+            XCTAssertNotNil(text["Earlier check"])
+            XCTAssertNotNil(text["Rechecking your selection"])
             let coordinator = outline(in: host)?.dataSource as? AppFilesOutlineCoordinator
             XCTAssertEqual(coordinator?.selectionEnabled, false)
             if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
@@ -226,8 +269,15 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         await client.releaseWaits()
         await fulfillment(of: [rechecked], timeout: 3)
         observer.cancel()
-        XCTAssertNotEqual(state.phase.ready?.id, original.id)
+        let fresh = try XCTUnwrap(state.phase.ready)
+        XCTAssertNotEqual(fresh.id, original.id)
+        firstDraft.wrappedValue = [app.path]
+        XCTAssertEqual(state.selected, [cache], "An old row must not change the new draft, even for the same path")
+        let newDraft = state.selectionBinding(for: fresh.id) { true }
+        newDraft.wrappedValue = ["/not-in-this-check"]
         XCTAssertEqual(state.selected, [cache])
+        newDraft.wrappedValue = [app.path]
+        XCTAssertEqual(state.selected, [app.path])
     }
 
     func testLibraryReloadRetiresTheOldCheckWhenAnAppChangesAtTheSamePath() async throws {
@@ -794,6 +844,7 @@ final class AppInspectionWorkspaceTests: XCTestCase {
 
     func testReadyAndEarlierChecksKeepTheOutlineFrameAtNativeWorkspaceWidths() async throws {
         let client = AppInspectionFixtureClient(), store = EbbStore()
+        store.connection = .ready(try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: "layout-fixture"))
         let ready = expectation(description: "Inspection ready for component rendering")
         let observation = store.appInspection.$phase.sink { if $0.ready != nil { ready.fulfill() } }
         store.appInspection.inspect(app, client: client, paths: [])
@@ -801,6 +852,7 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         let activity = AppActivity(runningPaths: [])
         let reviewed = try XCTUnwrap(store.appInspection.phase.ready).report.application
         store.appsState.replaceCatalogue(ApplicationCatalogue(apps: [reviewed], complete: true))
+        store.appsState.selectApp(reviewed.path)
         store.engineCapabilities = ["direct-app-inspection-v1"]
         var frames: [String: CGRect] = [:]
         var stopping: Task<Void, Never>?
@@ -816,7 +868,7 @@ final class AppInspectionWorkspaceTests: XCTestCase {
             if state == "stopped" { await client.releaseCancellation(); await stopping?.value }
             for width in [CGFloat(610), 781] {
                 for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
-                    let host = NSHostingView(rootView: LiveInstalledAppDetail(store: store, activity: activity, app: app).frame(width: width, height: 540).environment(\.colorScheme, scheme).background(EbbTheme.paper))
+                    let host = NSHostingView(rootView: LiveInstalledAppDetail(store: store, activity: activity, app: reviewed).frame(width: width, height: 540).environment(\.colorScheme, scheme).background(EbbTheme.paper))
                     host.frame = CGRect(x: 0, y: 0, width: width, height: 540)
                     let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
                     window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua); window.contentView = host
