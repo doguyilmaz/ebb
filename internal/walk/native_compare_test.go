@@ -35,6 +35,7 @@ func enumerateForComparison(root, kind string) (enumerationTotals, error) {
 	for len(pending) > 0 {
 		path := pending[len(pending)-1]
 		pending = pending[:len(pending)-1]
+		b.fullBlocks = nil
 		b.names = b.names[:0]
 		b.entries = b.entries[:0]
 		if kind == "generic" {
@@ -52,7 +53,7 @@ func enumerateForComparison(root, kind string) (enumerationTotals, error) {
 				return total, err
 			}
 		}
-		for _, e := range b.entries {
+		for e, name := range b.allEntries {
 			if e.err != 0 {
 				total.Problems++
 				continue
@@ -61,7 +62,7 @@ func enumerateForComparison(root, kind string) (enumerationTotals, error) {
 			case tree.KindDir:
 				total.Dirs++
 				if !e.mount {
-					pending = append(pending, childPath(path, b.name(&e)))
+					pending = append(pending, childPath(path, name))
 				}
 			case tree.KindFile:
 				total.Files++

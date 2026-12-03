@@ -10,6 +10,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -185,6 +186,16 @@ func (r *bulkReader) readContext(ctx context.Context, fd int, path string, b *ba
 		if err := b.budget.reserve(uint64(n), uint64(sc.used)); err != nil {
 			return false, err
 		}
+		// A wide directory spans kernel reads. Keep completed records in
+		// place instead of copying its entire listing on every slice growth.
+		// Keep ordinary directories in one reusable buffer. Once the listing
+		// outgrows that pool, coalesce short reads to avoid tiny blocks.
+		wide := len(b.entries)+int(n) > maxPooledEntries || len(b.fullBlocks) > 0
+		if wide && len(b.entries) >= 512 && (int(n) > cap(b.entries)-len(b.entries) || int(sc.used) > cap(b.names)-len(b.names)) {
+			b.fullBlocks = append(b.fullBlocks, entryBlock{entries: b.entries, names: b.names})
+			b.entries, b.names = nil, nil
+		}
+		b.entries = slices.Grow(b.entries, int(n))
 		base := uint32(len(b.names))
 		b.names = append(b.names, sc.names[:sc.used]...)
 		for i := range int(n) {

@@ -107,6 +107,54 @@ func TestBulkMatchesGeneric(t *testing.T) {
 	}
 }
 
+func TestWideInspectionPreservesEveryNameAndItsMetadata(t *testing.T) {
+	root := t.TempDir()
+	// Cross the pool limit, then read several more native batches. Hard
+	// links keep fixture setup small while varying the recorded file sizes.
+	prefix := "潮-" + strings.Repeat("frame-", 12)
+	const count = maxPooledEntries + 3500
+	names := make([]string, count)
+	for i := range names {
+		names[i] = prefix + strconv.Itoa(i)
+		path := filepath.Join(root, names[i])
+		if i < 43 {
+			if err := os.WriteFile(path, make([]byte, i), 0600); err != nil {
+				t.Fatal(err)
+			}
+		} else if err := os.Link(filepath.Join(root, names[i%43]), path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	policy := InspectionPolicy{RetainIndividualFiles: true, MaxEntries: count, MaxNameBytes: count * 255}
+	result, err := InspectWithPolicy(context.Background(), Options{Root: root}, []string{root}, policy, 0, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Files != count || len(result.Problems) != 0 {
+		t.Fatalf("files=%d problems=%v", result.Files, result.Problems)
+	}
+	// Lookup each row in one traversal. A path lookup for every file would
+	// scan the same wide sibling list repeatedly.
+	children := result.Tree.Children(result.Tree.Root())
+	if len(children) != count {
+		t.Fatalf("got %d children, want %d", len(children), count)
+	}
+	seen := make(map[string]uint64, count)
+	for _, id := range children {
+		n := result.Tree.Node(id)
+		seen[n.Name] = n.Logical
+	}
+	for i, name := range names {
+		if size, ok := seen[name]; !ok || size != uint64(i%43) {
+			t.Fatalf("file %q: found=%t logical=%d want=%d", name, ok, size, i%43)
+		}
+	}
+	policy.MaxEntries--
+	if partial, err := InspectWithPolicy(context.Background(), Options{Root: root}, []string{root}, policy, 0, nil); partial != nil || !errors.Is(err, ErrInspectionLimit) {
+		t.Fatalf("over-budget inspection returned a tree=%t, error=%v", partial != nil, err)
+	}
+}
+
 func TestBulkPermissionAndOddNames(t *testing.T) {
 	root := t.TempDir()
 	names := []string{"new\nline", strings.Repeat("y", 255), "日本語"}

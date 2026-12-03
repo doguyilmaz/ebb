@@ -83,12 +83,18 @@ type entry struct {
 	err       syscall.Errno
 }
 
+type entryBlock struct {
+	entries []entry
+	names   []byte
+}
+
 type batch struct {
 	budget         *inspectionBudget
 	dir            tree.ID
 	path           string
 	entries        []entry
 	names          []byte
+	fullBlocks     []entryBlock
 	err            error
 	directoryMtime int64 // refreshed directory itself; synthetic root stays zero
 	// fd stays open after reading so subfolders open relative to it; the
@@ -113,7 +119,26 @@ func (d *dirFD) release() {
 	}
 }
 
-func (b *batch) name(e *entry) []byte { return b.names[e.nameOff : e.nameOff+uint32(e.nameLen)] }
+func (e *entry) nameIn(names []byte) []byte { return names[e.nameOff : e.nameOff+uint32(e.nameLen)] }
+
+// Entries retain the order in which the directory reader observed them.
+func (b *batch) allEntries(yield func(*entry, []byte) bool) {
+	visit := func(entries []entry, names []byte) bool {
+		for i := range entries {
+			e := &entries[i]
+			if !yield(e, e.nameIn(names)) {
+				return false
+			}
+		}
+		return true
+	}
+	for _, block := range b.fullBlocks {
+		if !visit(block.entries, block.names) {
+			return
+		}
+	}
+	visit(b.entries, b.names)
+}
 
 func (b *batch) addName(name string) (uint32, uint16) {
 	off := uint32(len(b.names))
@@ -398,7 +423,7 @@ func (s *Session) build() {
 			s.apply(b)
 			b.fd.release()
 			b.fd = nil
-			if cap(b.entries) <= maxPooledEntries {
+			if len(b.fullBlocks) == 0 && cap(b.entries) <= maxPooledEntries {
 				s.pool.Put(b)
 			}
 			s.pending--
@@ -537,9 +562,7 @@ func (s *Session) apply(b *batch) {
 				w.Clone(key, n, alloc, at)
 			}
 		}
-		for i := range b.entries {
-			e := &b.entries[i]
-			name := b.name(e)
+		for e, name := range b.allEntries {
 			selectedPath := ""
 			if !complete {
 				selectedPath = childPath(b.path, name)

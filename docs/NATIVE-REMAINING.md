@@ -817,6 +817,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 907 reduces peak helper footprint on a 48,015-file wide-directory scan from 25.16 to 14.61 MiB. Paired medium and small folder controls, versioned helpers and normalized saved-tree equality are recorded. [Measurements and scope](qa/native-wide-directory-scan-907.md).
+
 - [x] Build 902 retains a grid tile’s tracking area on resize. The mounted 1,000-app grid kept six visible tiles during 200 status updates. [Library selection and rendering checks](qa/native-app-library-path-search-902.md).
 
 - [x] Build 901 bounds reusable native directory buffers for selected-file inspection. The historical-app fixture used 0.50 MB of Go allocations per inspection compared with 3.84 MB in 900. Signed-helper checks confirmed the same measured and kept services. [CPU, memory and ownership checks](qa/native-app-inspection-901.md).

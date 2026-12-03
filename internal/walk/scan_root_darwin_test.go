@@ -173,7 +173,7 @@ func TestBulkReaderOnlyKeepsDescriptorsNeededByChildren(t *testing.T) {
 				b.fd.release()
 				t.Fatal("leaf kept a descriptor it cannot pass to a child")
 			}
-			if len(b.entries) != 1 || string(b.name(&b.entries[0])) != "original.txt" || s.openFDs.Load() != 1 {
+			if len(b.entries) != 1 || string(b.entries[0].nameIn(b.names)) != "original.txt" || s.openFDs.Load() != 1 {
 				t.Fatalf("unexpected leaf batch or descriptor count: %d entries, %d open", len(b.entries), s.openFDs.Load())
 			}
 		})
@@ -285,7 +285,7 @@ func TestBoundReaderPathFallbackStaysOnPinnedRootAfterReplacement(t *testing.T) 
 	if _, err := r.readContext(context.Background(), fd, "owned child", &b, sc); err != nil {
 		t.Fatal(err)
 	}
-	if len(b.entries) != 1 || string(b.name(&b.entries[0])) != "original.txt" {
+	if len(b.entries) != 1 || string(b.entries[0].nameIn(b.names)) != "original.txt" {
 		t.Fatalf("fallback escaped pinned root: %+v", b.entries)
 	}
 	if err := bound.validate(context.Background(), root); !errors.Is(err, ErrScanRootChanged) {
