@@ -62,9 +62,12 @@ func kindName(k tree.Kind) string {
 }
 
 func (a *App) item(r *ScanResult, id tree.ID, notes map[string]string) api.Item {
+	return r.itemAtPath(id, a.Links.Display(r.Tree.Path(id)), notes)
+}
+
+func (r *ScanResult) itemAtPath(id tree.ID, path string, notes map[string]string) api.Item {
 	t := r.Tree
 	n := t.Node(id)
-	path := a.Links.Display(t.Path(id))
 	return api.Item{Path: path, Name: n.Name, Kind: kindName(n.Kind), Alloc: n.Alloc, Bytes: t.Reclaimable(id), Files: n.Files, Modified: n.MaxMtime,
 		Note: notes["path:"+path]}
 }
