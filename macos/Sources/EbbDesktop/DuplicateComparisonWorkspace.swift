@@ -21,7 +21,7 @@ struct DuplicateComparisonWorkspace: View {
     @ObservedObject var scanDetails = ScanDetailsPresentation()
     var supportsCopyReview = false
     var reviewMatch: (DuplicateGroup) -> Void = { _ in }
-    @State private var findingCopy = false
+    @State var finderGroupID: String? = nil
     @State private var fileDetails: DuplicateFileDetailsSheet.Selection?
     private var enlarged: Bool { choices.comparisonExpanded }
     private let railWidth: CGFloat = 300
@@ -32,6 +32,7 @@ struct DuplicateComparisonWorkspace: View {
         let selected = selectedIndex.map { matches[$0] }
         let filterHit = selected.flatMap { filterHits[$0.id] }
         let revision = choices.resultRevision
+        let showsFinder = finderGroupID != nil && finderGroupID == selected?.id && !updatingMatches
         GeometryReader { geometry in
         let detailWidth = max(0, geometry.size.width - (enlarged ? 0 : railWidth + 1))
         let contentWidth = max(0, detailWidth - 40)
@@ -203,10 +204,10 @@ struct DuplicateComparisonWorkspace: View {
             }
         }.frame(width: geometry.size.width, height: geometry.size.height, alignment: .leading)
             .modifier(StorageWorkspacePanel())
-            .disabled(findingCopy)
-            .accessibilityHidden(findingCopy)
+            .disabled(showsFinder)
+            .accessibilityHidden(showsFinder)
             .overlayPreferenceValue(CopyFinderAnchor.self) { anchor in
-                if findingCopy, let anchor, let group = selected,
+                if showsFinder, let anchor, let group = selected,
                    let pair = choices.comparisonPair(in: group, filterHit: filterHit),
                    let keeper = choices.copyOffset(of: pair.kept.path, in: group) {
                     GeometryReader { bounds in
@@ -216,14 +217,14 @@ struct DuplicateComparisonWorkspace: View {
                         let x = min(max(8, button.maxX - width), bounds.size.width - width - 8)
                         let below = button.maxY + 6
                         let y = below + height <= bounds.size.height - 8 ? below : max(8, button.minY - height - 6)
-                        Color.clear.contentShape(Rectangle()).onTapGesture { findingCopy = false }
+                        Color.clear.contentShape(Rectangle()).onTapGesture { finderGroupID = nil }
                             .accessibilityHidden(true)
                         DuplicateCopyFinder(group: group, keeper: keeper, position: pair.position, root: result.root, choose: { path in
-                            guard !updatingMatches, choices.resultRevision == revision,
+                            guard finderGroupID == group.id, !updatingMatches, choices.resultRevision == revision,
                                   choices.visibleMatchIndex(in: matches).map({ matches[$0].id == group.id }) == true else { return }
                             choices.chooseComparison(path, in: group, revision: revision)
-                            findingCopy = false
-                        }, close: { findingCopy = false })
+                            finderGroupID = nil
+                        }, close: { finderGroupID = nil })
                         .frame(width: width, height: height)
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(EbbTheme.secondary.opacity(0.3)))
@@ -237,8 +238,13 @@ struct DuplicateComparisonWorkspace: View {
                                       canEditDraft: canChangeReviewScope && !updatingMatches,
                                       supportsCopyReview: supportsCopyReview) { fileDetails = nil }
         }
-        .onChange(of: choices.resultRevision) { _ in fileDetails = nil }
-        .onDisappear { findingCopy = false }
+        .onChange(of: choices.resultRevision) { _ in
+            fileDetails = nil
+            finderGroupID = nil
+        }
+        .onChange(of: selected?.id) { _ in finderGroupID = nil }
+        .onChange(of: updatingMatches) { if $0 { finderGroupID = nil } }
+        .onDisappear { finderGroupID = nil }
         .onChange(of: choices.previewChangedMatches) { changed in
             if let fileDetails, changed.contains(fileDetails.id) { self.fileDetails = nil }
         }
@@ -295,14 +301,17 @@ struct DuplicateComparisonWorkspace: View {
         if pair.extraCount > 1 {
             DuplicateComparisonNavigation(subject: .extraCopy, position: pair.position, count: pair.extraCount,
                                           isAvailable: !updatingMatches, compactCounter: compact && pair.extraCount >= 1000,
-                                          find: { findingCopy = true }) { forward in
+                                          find: { finderGroupID = group.id }) { forward in
                 choices.stepComparison(in: group, forward: forward, revision: revision, filterHit: filterHit)
             }
-            .anchorPreference(key: CopyFinderAnchor.self, value: .bounds) { $0 }
-            .onChange(of: group.id) { _ in findingCopy = false }
-            .onChange(of: pair.kept.path) { _ in findingCopy = false }
-            .onChange(of: choices.resultRevision) { _ in findingCopy = false }
-            .onChange(of: choices.resultFilter) { _ in findingCopy = false }
+            .background {
+                if finderGroupID == group.id {
+                    Color.clear.anchorPreference(key: CopyFinderAnchor.self, value: .bounds) { $0 }
+                }
+            }
+            .onChange(of: pair.kept.path) { _ in finderGroupID = nil }
+            .onDisappear { finderGroupID = nil }
+            .onChange(of: choices.resultFilter) { _ in finderGroupID = nil }
         }
     }
 

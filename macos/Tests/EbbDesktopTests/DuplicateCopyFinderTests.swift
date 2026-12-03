@@ -6,6 +6,44 @@ import XCTest
 
 @MainActor
 final class DuplicateCopyFinderTests: XCTestCase {
+    func testFinderStaysDismissedAfterItsMatchDisappears() async throws {
+        let groups = [6, 2].map { count in
+            DuplicateGroup(size: UInt64(count), copies: (0..<count).map { offset in
+                DuplicateCopy(path: "/Owned/Folder \(offset)/File-\(count)", bytes: UInt64(count))
+            })
+        }
+        let result = DuplicateResult(root: "/Owned", time: "fixture", groups: groups, verification: "stable-files-v1")
+        let choices = DuplicateChoices()
+        choices.focus(groups[0])
+        choices.includeCopy(false, path: groups[0].copies[2].path, in: groups[0], revision: choices.resultRevision)
+        let draft = choices.reviewDraft
+        let (host, window) = AppLibraryFixture.mount(
+            DuplicateComparisonWorkspace(result: result, matches: groups, choices: choices, reveal: nil, finderGroupID: groups[0].id))
+        defer { window.contentView = nil }
+        func settle() async throws {
+            for _ in 0..<3 {
+                try await Task.sleep(nanoseconds: 10_000_000)
+                window.layoutIfNeeded()
+            }
+        }
+        func finderIsOpen() -> Bool {
+            AppLibraryFixture.views(host).contains { $0 is PaletteSearchField }
+        }
+        try await settle()
+        let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? PaletteTableView }.first)
+        let oldPicker = try XCTUnwrap((table.delegate as? DuplicateCopySearchList.Coordinator)?.input)
+        XCTAssertEqual(table.numberOfRows, 5)
+        choices.focus(groups[1])
+        try await settle()
+        XCTAssertFalse(finderIsOpen())
+        choices.focus(groups[0])
+        try await settle()
+        XCTAssertFalse(finderIsOpen(), "Returning to the earlier match must leave the workspace interactive")
+        oldPicker.choose(oldPicker.rows, 3)
+        XCTAssertNil(choices.takeComparisonReveal(for: groups[0].id))
+        XCTAssertEqual(choices.reviewDraft, draft)
+    }
+
     func testSearchOmitsTheKeeperAndJumpLeavesReviewChoicesAlone() async throws {
         let copies = (0..<24000).map { index in
             DuplicateCopy(path: "/Owned/Archive \(index)/photo.jpg", bytes: 4096)
