@@ -36,7 +36,7 @@ struct NativeSearchField: NSViewRepresentable {
             field.placeholderAttributedString = NSAttributedString(string: prompt,
                 attributes: [.foregroundColor: NSColor.secondaryLabelColor])
         }
-        if field.stringValue != text { field.stringValue = text }
+        if !field.stringValue.utf8.elementsEqual(text.utf8) { field.stringValue = text }
     }
     static func dismantleNSView(_: SearchFieldControl, coordinator: SearchFieldCoordinator) { coordinator.detach() }
 }

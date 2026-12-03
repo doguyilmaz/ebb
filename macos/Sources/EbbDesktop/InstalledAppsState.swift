@@ -21,7 +21,7 @@ final class InstalledAppsState: ObservableObject {
     @Published private(set) var reviewDestination: ReviewDestination?
     @Published var filter: String {
         didSet {
-            guard filter != oldValue else { return }
+            guard !FilePathKey.matches(filter, oldValue) else { return }
             preferences.set(filter, forKey: "apps.filter")
             publishMatches()
         }
@@ -54,9 +54,9 @@ final class InstalledAppsState: ObservableObject {
     private(set) var listContext = UUID()
     private var orderedListing = InstalledAppsListing(apps: [])
     private var inventory: [InstalledApp] = []
-    private var inventoryRows: [String: Int] = [:]
-    private var catalogueRows: [String: ApplicationMetadata] = [:]
-    private var removalChoices: [String: Set<String>] = [:]
+    private var inventoryRows: [FilePathKey: Int] = [:]
+    private var catalogueRows: [FilePathKey: ApplicationMetadata] = [:]
+    private var removalChoices: [FilePathKey: Set<String>] = [:]
     private let preferences: UserDefaults
     var usesLiveCatalogue: Bool { catalogue != nil && !showsDiskScan }
     var unavailableReviewDestination: ReviewDestination? { selectedPath == nil ? reviewDestination : nil }
@@ -69,11 +69,11 @@ final class InstalledAppsState: ObservableObject {
         sort = ["total", "name", "library"].contains(stored) ? stored : "total"
     }
 
-    func removalChoice(for path: String) -> Set<String>? { removalChoices[path] }
+    func removalChoice(for path: String) -> Set<String>? { removalChoices[FilePathKey(path: path)] }
     func entry(at path: String?) -> ApplicationLibraryEntry? {
-        guard let path else { return nil }
-        if usesLiveCatalogue { return catalogueRows[path].map(ApplicationLibraryEntry.live) }
-        return inventoryRows[path].map { .scanned(inventory[$0]) }
+        guard let key = path.map(FilePathKey.init) else { return nil }
+        if usesLiveCatalogue { return catalogueRows[key].map(ApplicationLibraryEntry.live) }
+        return inventoryRows[key].map { .scanned(inventory[$0]) }
     }
 
     func selectApp(_ path: String?, revealing: Bool = false) {
@@ -94,14 +94,15 @@ final class InstalledAppsState: ObservableObject {
             let match = entry(at: destination.path).flatMap { entry in
                 destination.matches(path: entry.path, bundleId: entry.bundleId) ? entry.path : nil
             }
-            if selectedPath != match { selectedPath = match }
-        } else if entry(at: selectedPath) == nil, selectedPath != listing.paths.first {
+            if !FilePathKey.matches(selectedPath, match) { selectedPath = match }
+        } else if entry(at: selectedPath) == nil, !FilePathKey.matches(selectedPath, listing.paths.first) {
             selectedPath = listing.paths.first
         }
     }
     func rememberRemovalChoice(_ paths: Set<String>, for app: String) {
-        guard inventoryRows[app] != nil else { return }
-        removalChoices[app] = paths
+        let key = FilePathKey(path: app)
+        guard inventoryRows[key] != nil else { return }
+        removalChoices[key] = paths
     }
     func replaceInventory(_ apps: [InstalledApp]) {
         guard inventory != apps else { return }
@@ -110,7 +111,10 @@ final class InstalledAppsState: ObservableObject {
         inventory = apps
         inventoryRows = [:]
         inventoryRows.reserveCapacity(apps.count)
-        for (index, app) in apps.enumerated() where inventoryRows[app.path] == nil { inventoryRows[app.path] = index }
+        for (index, app) in apps.enumerated() {
+            let key = FilePathKey(path: app.path)
+            if inventoryRows[key] == nil { inventoryRows[key] = index }
+        }
         removalChoices = removalChoices.reduce(into: [:]) { choices, draft in
             let (path, selected) = draft
             guard let oldIndex = previousRows[path], let newIndex = inventoryRows[path] else { return }
@@ -139,8 +143,8 @@ final class InstalledAppsState: ObservableObject {
     }
 
     func includeChosenPaths(_ paths: [String]) -> Bool {
-        var known = Set(chosenPaths)
-        let additions = paths.filter { known.insert($0).inserted }
+        var known = FilePathSet(chosenPaths).keys
+        let additions = paths.filter { known.insert(FilePathKey(path: $0)).inserted }
         guard chosenPaths.count + additions.count <= 31 else { return false }
         if !additions.isEmpty { chosenPaths.append(contentsOf: additions) }
         return true
@@ -153,7 +157,10 @@ final class InstalledAppsState: ObservableObject {
         if previous == nil && !showsDiskScan { listContext = UUID() }
         self.catalogue = catalogue
         guard previous?.apps != catalogue.apps else { return }
-        catalogueRows = catalogue.apps.reduce(into: [:]) { if $0[$1.path] == nil { $0[$1.path] = $1 } }
+        catalogueRows = catalogue.apps.reduce(into: [:]) { rows, app in
+            let key = FilePathKey(path: app.path)
+            if rows[key] == nil { rows[key] = app }
+        }
         guard !showsDiskScan else { return }
         rebuild()
         reconcileSelection()

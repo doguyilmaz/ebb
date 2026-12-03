@@ -7,12 +7,12 @@ struct InstalledAppsList: NSViewRepresentable {
     let running: Set<String>
     @Binding var selection: String?
     let context: UUID?
-    let captions: [String: String]
+    let captions: [FilePathKey: String]
     let accessibilityLabel: String
     let position: AppLibraryReadingPosition?
     let cachedIconsOnly: Bool
 
-    init(listing: InstalledAppsListing, running: Set<String>, selection: Binding<String?>, context: UUID? = nil, captions: [String: String] = [:], position: AppLibraryReadingPosition? = nil, accessibilityLabel: String = "Installed applications", cachedIconsOnly: Bool = false) {
+    init(listing: InstalledAppsListing, running: Set<String>, selection: Binding<String?>, context: UUID? = nil, captions: [FilePathKey: String] = [:], position: AppLibraryReadingPosition? = nil, accessibilityLabel: String = "Installed applications", cachedIconsOnly: Bool = false) {
         self.position = position
         self.cachedIconsOnly = cachedIconsOnly
         self.listing = listing; self.running = running; _selection = selection; self.context = context

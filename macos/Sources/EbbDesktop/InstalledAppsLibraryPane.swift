@@ -53,8 +53,8 @@ struct InstalledAppsLibraryPane: View {
             Group {
                 if let selected {
                     switch selected {
-                    case .scanned(let app): InstalledAppDetail(store: store, activity: activity, app: app).id(app.path)
-                    case .live(let app): LiveInstalledAppDetail(store: store, activity: activity, app: app).id(app.path)
+                    case .scanned(let app): InstalledAppDetail(store: store, activity: activity, app: app).id(FilePathKey(path: app.path))
+                    case .live(let app): LiveInstalledAppDetail(store: store, activity: activity, app: app).id(FilePathKey(path: app.path))
                     }
                 } else if let destination = state.unavailableReviewDestination {
                     reviewDestinationUnavailable(destination)

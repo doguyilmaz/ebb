@@ -10,14 +10,14 @@ extension EbbStore {
         }
         appsState.replaceCatalogue(catalogue)
         if let replacement = appInspection.reconcileCatalogue(catalogue, previous: previous),
-           appsState.pendingURL == nil, appsState.selectedPath == replacement.path {
+           appsState.pendingURL == nil, FilePathKey.matches(appsState.selectedPath, replacement.path) {
             inspectApplication(replacement, force: true)
         }
     }
 
     func refreshLiveAppLibrary(client: EbbClient, paths: [String]) async throws -> AppLibraryRefreshOutcome {
         guard !Task.isCancelled, self.client === client, section == .apps,
-              appsState.usesLiveCatalogue, appsState.chosenPaths == paths else { return .retired }
+              appsState.usesLiveCatalogue, appsState.chosenPaths.elementsEqual(paths, by: FilePathKey.matches) else { return .retired }
         guard appsState.page == .library, !working, !loading, reviewPlan == nil, !appsState.choosingApplication else { return .deferred }
         let request = pages.request
         let source = appsState.sourceRequest
@@ -27,7 +27,7 @@ extension EbbStore {
         try Task.checkCancellation()
         guard self.client === client, workspaceVisit == visit, appsState.sourceRequest == source, section == .apps,
               appsState.usesLiveCatalogue,
-              appsState.chosenPaths == paths else { return .retired }
+              appsState.chosenPaths.elementsEqual(paths, by: FilePathKey.matches) else { return .retired }
         guard appsState.page == .library, !working, !loading, reviewPlan == nil, !appsState.choosingApplication else { return .deferred }
         // A tab change can retire this request without replacing its catalogue.
         // Keep that invalidation pending until Library can read again.

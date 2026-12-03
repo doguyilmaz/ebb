@@ -10,7 +10,7 @@ public struct ApplicationInspectionLocation: Codable, Sendable, Equatable, Ident
     public let state: String
     public let bytes: UInt64?
     public let alloc: UInt64?
-    public let reason: String?
+    public internal(set) var reason: String?
     public let nativeHost: ApplicationNativeHostReference?
     public let containerMetadata: ApplicationContainerMetadata?
     public let launchAgent: ApplicationLaunchAgentReference?

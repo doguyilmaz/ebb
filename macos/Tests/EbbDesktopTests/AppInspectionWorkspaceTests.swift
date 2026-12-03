@@ -10,6 +10,68 @@ import XCTest
 final class AppInspectionWorkspaceTests: XCTestCase {
     private let app = ApplicationMetadata(name: "Archive Studio", bundleId: "com.example.Studio", path: "/Applications/Archive Studio.app", systemProtected: false)
 
+    func testCheckingAnotherSpellingDropsTheEarlierDraftAndRejectsItsReport() async throws {
+        let first = ApplicationMetadata(name: "Studio", bundleId: "example.studio", path: "/Caf\u{e9}/Studio.app")
+        let second = ApplicationMetadata(name: first.name, bundleId: first.bundleId, path: "/Cafe\u{301}/Studio.app")
+        let store = EbbStore()
+        store.section = .apps
+        store.appsState.replaceCatalogue(.init(apps: [first, second], complete: true))
+        store.appsState.selectApp(first.path)
+        let report = ApplicationInspectionReport(application: first, locations: [
+            .init(path: first.path, role: "application", state: "measured", bytes: 12, alloc: 12)
+        ], complete: true)
+        let client = AppInspectionFixtureClient(report: report)
+        let state = store.appInspection
+        let ready = expectation(description: "First installation checked")
+        let observer = state.$phase.sink { if $0.ready != nil { ready.fulfill() } }
+        state.inspect(first, client: client, paths: [])
+        await fulfillment(of: [ready], timeout: 3)
+        observer.cancel()
+        let review = PlanRequest(app: first.path, appPaths: [first.path], appInspection: try XCTUnwrap(state.phase.ready?.id), source: "native-apps")
+        XCTAssertTrue(store.ownsAppReview(review, entry: .live(first)))
+        store.appsState.selectApp(second.path)
+        XCTAssertFalse(store.ownsAppReview(review, entry: .live(second)))
+        let rejected = expectation(description: "Service returned the first installation for the second request")
+        let watch = state.$phase.sink { if case .catalogueChanged = $0 { rejected.fulfill() } }
+        state.inspect(second, client: client, paths: [])
+        XCTAssertNil(state.phase.displayed)
+        XCTAssertTrue(state.selected.isEmpty)
+        await fulfillment(of: [rejected], timeout: 3)
+        watch.cancel()
+        XCTAssertNil(state.phase.ready)
+        await store.stop()
+    }
+
+    func testAmbiguousFileRowsStayReadableAndUnaffectedFilesCanStillBeReviewed() throws {
+        let paths = ["/Caf\u{e9}", "/Cafe\u{301}", "/Separate"]
+        let locations = paths.map {
+            ApplicationInspectionLocation(path: $0, relation: "identifier", role: "data", state: "measured",
+                                          bytes: 4, alloc: 4, observationRevision: "test")
+        }
+        let report = ApplicationInspectionReport(application: app, locations: locations, complete: true)
+        let ready = try XCTUnwrap(AppInspectionReady(.init(id: "fixture", path: app.path, state: "ready",
+            created: "", expires: "2100-01-01T00:00:00Z", report: report)))
+        XCTAssertEqual(ready.keptCount, 2)
+        XCTAssertEqual(ready.inventory.removablePaths, [paths[2]])
+        let kept = AppKeptFilesPresentation(report: ready.report, query: "")
+        for path in paths.prefix(2) {
+            XCTAssertTrue(FilePathKey.matches(kept.selected(path)?.path, path))
+            let node = try XCTUnwrap(ready.inventory.file(at: path))
+            XCTAssertNotNil(node.keptReason)
+            XCTAssertNil(ready.inventory.changingSelection([], file: node, included: true))
+        }
+        let saved = InstalledApp(name: app.name, bundleId: app.bundleId, path: app.path, bytes: 12, alloc: 12,
+            apple: false, rootOwned: false, executable: "Studio", leftovers: paths.map { .init(path: $0, bytes: 4, alloc: 4) })
+        let inventory = AppFileInventory(app: saved)
+        XCTAssertEqual(inventory.removablePaths, [app.path, paths[2]])
+        for path in paths.prefix(2) { XCTAssertNotNil(inventory.file(at: path)?.keptReason) }
+        let other = ApplicationMetadata(name: app.name, bundleId: app.bundleId, path: "/Other/Studio.app")
+        let contradictory = ApplicationInspectionReport(application: other, locations: [
+            .init(path: app.path, role: "application", state: "measured", bytes: 10, alloc: 10)
+        ], complete: true)
+        XCTAssertFalse(contradictory.forRemovalReview().locations[0].canSelectForRemoval)
+    }
+
     func testRunningAppWithOnlyKeptFilesExplainsTheResultWithoutAskingToQuit() async throws {
         let kept = ApplicationInspectionLocation(path: app.path, role: "application", state: "kept",
                                                  reason: "Protected by your settings")

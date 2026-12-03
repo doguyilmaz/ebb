@@ -34,6 +34,23 @@ final class AppInventoryExportTests: XCTestCase {
         XCTAssertTrue(text.hasSuffix("\r\n"))
     }
 
+    func testLiveMeasurementsAreOnlyExportedForTheObservedInstallation() throws {
+        let selected = ApplicationMetadata(name: "Studio", bundleId: "org.example.studio", path: "/Caf\u{e9}/Studio.app")
+        let other = ApplicationMetadata(name: selected.name, bundleId: selected.bundleId, path: "/Cafe\u{301}/Studio.app")
+        let result = ApplicationInspection(id: "fixture", path: selected.path, state: "ready", created: "", expires: "",
+            report: .init(application: selected, locations: [
+                .init(path: selected.path, role: "application", state: "measured", bytes: 2048, alloc: 4096)
+            ], complete: true))
+        let csv = try LiveAppInventoryEncoding.data(catalogue: .init(apps: [other, selected], complete: true),
+                                                    inspection: result, format: .csv)
+        let rows = String(decoding: csv, as: UTF8.self).components(separatedBy: "\r\n")
+        XCTAssertFalse(rows[1].contains("\"2048\""))
+        XCTAssertTrue(rows[2].contains("\"2048\""))
+        let json = try LiveAppInventoryEncoding.data(catalogue: .init(apps: [other], complete: true), inspection: result, format: .json)
+        let document = try XCTUnwrap(JSONSerialization.jsonObject(with: json) as? [String: Any])
+        XCTAssertNil(document["inspectedApplication"])
+    }
+
     func testWriterCreatesOnlyTheChosenLocalFile() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ebb-export-test-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

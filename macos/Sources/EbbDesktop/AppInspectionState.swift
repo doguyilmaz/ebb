@@ -18,8 +18,7 @@ final class AppInspectionState: ObservableObject {
         }
 
         func restored(in checked: AppInspectionReady) -> Set<String> {
-            guard checked.report.application == application,
-                  checked.report.application.path.utf8.elementsEqual(application.path.utf8) else { return [] }
+            guard checked.report.application == application else { return [] }
             return Set(locations.values.lazy.compactMap { earlier in
                 guard earlier.observationRevision?.isEmpty == false,
                       checked.location(at: earlier.path) == earlier,
@@ -53,7 +52,7 @@ final class AppInspectionState: ObservableObject {
 
     private struct LiveCheckScope: Equatable {
         let app: ApplicationMetadata
-        let paths: [String]
+        let paths: [FilePathKey]
     }
 
     private struct EarlierCheck {
@@ -70,9 +69,9 @@ final class AppInspectionState: ObservableObject {
     private var worker: Task<Void, Never>?
     private var expiry: Task<Void, Never>?
     private var revision = UUID()
-    private var choices: [String: Draft] = [:]
-    private var choiceOrder: [String] = []
-    private var choiceKey: String?
+    private var choices: [FilePathKey: Draft] = [:]
+    private var choiceOrder: [FilePathKey] = []
+    private var choiceKey: FilePathKey?
     private weak var presentationOwner: (any AppInspectionClient)?
     private var liveScope: LiveCheckScope?
     // These reports are for reading while a fresh job runs. Only .ready can
@@ -96,8 +95,8 @@ final class AppInspectionState: ObservableObject {
         let previous = pendingRetirement ?? job
         let previousWork = worker
         previousWork?.cancel(); expiry?.cancel()
-        let nextKey = request.presence.map { "observed:" + $0.session + ":" + $0.candidate } ?? "installed:" + app.path
-        let scope = request.presence == nil ? LiveCheckScope(app: app, paths: request.paths) : nil
+        let nextKey = FilePathKey(path: request.presence.map { "observed:" + $0.session + ":" + $0.candidate } ?? "installed:" + app.path)
+        let scope = request.presence == nil ? LiveCheckScope(app: app, paths: request.paths.map(FilePathKey.init)) : nil
         let sameOwner = presentationOwner === client
         if !sameOwner { earlierChecks.removeAll(); presentationOwner = client }
         let continuing = sameOwner && choiceKey == nextKey && liveScope == scope ? phase.displayed : nil
@@ -107,7 +106,7 @@ final class AppInspectionState: ObservableObject {
         // server owner stays retained until its retirement has been confirmed.
         presenceSelection = request.request.presence
         liveScope = scope
-        if let continuing, continuing.report.application.path == app.path {
+        if let continuing, FilePathKey.matches(continuing.report.application.path, app.path) {
             phase = .refreshing(continuing)
         } else if let scope, let earlier = earlierCheck(for: scope) {
             let draft = choices[nextKey]
@@ -139,11 +138,11 @@ final class AppInspectionState: ObservableObject {
                 let result = started.isTerminal ? started : try await client.waitForApplicationInspection(id: request.request.id)
                 try Task.checkCancellation()
                 guard self?.revision == token else { _ = await request.release(); return }
-                guard result.id == request.request.id, result.path == app.path else { throw EbbClientError.invalidResponse }
+                guard result.id == request.request.id, FilePathKey.matches(result.path, app.path) else { throw EbbClientError.invalidResponse }
                 if scope != nil, result.errorCode == "app-inspection-catalogue-changed" ||
                     result.report.map({ !app.matchesInspection(of: $0.application) }) == true {
                     self?.selected.removeAll()
-                    self?.earlierChecks.removeAll { $0.scope.app.path == app.path }
+                    self?.earlierChecks.removeAll { FilePathKey.matches($0.scope.app.path, app.path) }
                     self?.phase = .catalogueChanged(app)
                     let released = await request.release()
                     if !released, self?.revision == token { self?.pendingRetirement = request }
@@ -241,8 +240,8 @@ final class AppInspectionState: ObservableObject {
     }
 
     func libraryChanged(path: String) {
-        earlierChecks.removeAll { $0.scope.app.path == path }
-        guard phase.path == path else { return }
+        earlierChecks.removeAll { FilePathKey.matches($0.scope.app.path, path) }
+        guard FilePathKey.matches(phase.path, path) else { return }
         if let ready = phase.ready { needsRecheck(id: ready.id) }
         else if phase.canStop { cancel() }
     }
@@ -250,17 +249,17 @@ final class AppInspectionState: ObservableObject {
     @discardableResult
     func reconcileCatalogue(_ catalogue: ApplicationCatalogue, previous: ApplicationMetadata?) -> ApplicationMetadata? {
         earlierChecks.removeAll { check in
-            guard let row = catalogue.apps.first(where: { $0.path == check.scope.app.path }) else { return catalogue.complete }
+            guard let row = catalogue.apps.first(where: { FilePathKey.matches($0.path, check.scope.app.path) }) else { return catalogue.complete }
             if catalogue.complete, let current = catalogue.revision, let captured = check.result.report.catalogueRevision, current != captured {
                 return true
             }
             return row != check.scope.app
         }
-        guard presenceSelection == nil, let scope = liveScope, phase.path == scope.app.path else { return nil }
-        let row = catalogue.apps.first { $0.path == scope.app.path }
+        guard presenceSelection == nil, let scope = liveScope, FilePathKey.matches(phase.path, scope.app.path) else { return nil }
+        let row = catalogue.apps.first { FilePathKey.matches($0.path, scope.app.path) }
         if let row {
             let checked = phase.displayed?.report.application ?? scope.app
-            let earlier = previous?.path == scope.app.path ? (previous ?? scope.app) : scope.app
+            let earlier = FilePathKey.matches(previous?.path, scope.app.path) ? (previous ?? scope.app) : scope.app
             let sameBundle = row.bundleId == checked.bundleId
             let matchesObservation: Bool
             if let observed = checked.metadataRevision, let current = row.metadataRevision {
@@ -292,7 +291,7 @@ final class AppInspectionState: ObservableObject {
         }
     }
 
-    private func accept(_ ready: AppInspectionReady, token: UUID, choiceKey: String, scope: LiveCheckScope?) {
+    private func accept(_ ready: AppInspectionReady, token: UUID, choiceKey: FilePathKey, scope: LiveCheckScope?) {
         var ready = ready
         if let draft = choices[choiceKey] {
             let retained = draft.restored(in: ready)
@@ -326,7 +325,7 @@ final class AppInspectionState: ObservableObject {
     }
 
     private func rememberEarlierCheck(_ result: AppInspectionReady, for scope: LiveCheckScope) {
-        earlierChecks.removeAll { $0.scope.app.path == scope.app.path }
+        earlierChecks.removeAll { FilePathKey.matches($0.scope.app.path, scope.app.path) }
         let report = result.report
         guard let revision = scope.app.metadataRevision, !revision.isEmpty,
               report.application.metadataRevision == revision, report.application.bundleId == scope.app.bundleId else { return }

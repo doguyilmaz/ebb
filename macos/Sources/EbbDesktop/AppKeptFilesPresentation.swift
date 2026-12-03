@@ -19,7 +19,7 @@ struct AppKeptFilesPresentation {
     }
 
     func selected(_ path: String?) -> ApplicationInspectionLocation? {
-        visible.first { $0.path == path } ?? visible.first
+        visible.first { FilePathKey.matches($0.path, path) } ?? visible.first
     }
 
     func node(for location: ApplicationInspectionLocation) -> AppFileNode {

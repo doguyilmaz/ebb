@@ -28,7 +28,7 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
     private var currentFilter = AppFileFilter()
     private var filteredSelection = Set<String>()
     private var rememberedExpansion: [String: Bool] = [:]
-    private var nodesByKey: [String: AppFileNode] = [:]
+    private var nodesByKey: [FilePathKey: AppFileNode] = [:]
     private var selectionRevision = 0
     private weak var returnFocusNode: AppFileNode?
     private(set) var isDetached = false
@@ -60,7 +60,7 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
             nodesByKey = [:]
             var pending = roots
             while let node = pending.popLast() {
-                nodesByKey[node.key] = node
+                nodesByKey[FilePathKey(path: node.key)] = node
                 pending.append(contentsOf: node.children)
             }
             table?.reloadData()
@@ -70,7 +70,7 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
             }
             if let table {
                 func visibleRow(for key: String) -> Int? {
-                    guard let node = nodesByKey[key] else { return nil }
+                    guard let node = nodesByKey[FilePathKey(path: key)] else { return nil }
                     let row = table.row(forItem: node)
                     return row >= 0 ? row : nil
                 }
@@ -281,7 +281,7 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
         window.makeFirstResponder(table)
     }
 
-    private func isCurrent(_ node: AppFileNode) -> Bool { !isDetached && nodesByKey[node.key] === node }
+    private func isCurrent(_ node: AppFileNode) -> Bool { !isDetached && nodesByKey[FilePathKey(path: node.key)] === node }
 
     func dismantle() {
         guard !isDetached else { return }

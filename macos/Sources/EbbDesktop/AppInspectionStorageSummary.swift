@@ -12,7 +12,7 @@ struct AppInspectionStorageSummary {
     }
 
     init(report: ApplicationInspectionReport) {
-        applicationBytes = report.locations.first { $0.role == "application" && $0.path == report.application.path }?.bytes
+        applicationBytes = report.locations.first { $0.role == "application" && FilePathKey.matches($0.path, report.application.path) }?.bytes
         var total: UInt64 = 0
         var missingSize = false
         var overflow = false

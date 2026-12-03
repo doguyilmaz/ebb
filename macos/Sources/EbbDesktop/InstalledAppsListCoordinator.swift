@@ -9,7 +9,7 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
     private var listing = InstalledAppsListing(apps: [])
     private var running: Set<String> = []
     private var cachedIconsOnly = false
-    private var captions: [String: String] = [:]
+    private var captions: [FilePathKey: String] = [:]
     private var updating = false
     private var lastSelection: String?
     private var context: UUID?
@@ -24,7 +24,7 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
         readingPosition = position
     }
 
-    func update(listing: InstalledAppsListing, running: Set<String>, context: UUID? = nil, captions: [String: String] = [:], cachedIconsOnly: Bool = false) {
+    func update(listing: InstalledAppsListing, running: Set<String>, context: UUID? = nil, captions: [FilePathKey: String] = [:], cachedIconsOnly: Bool = false) {
         guard !isDetached else { return }
         updating = true
         defer { updating = false }
@@ -39,7 +39,7 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
         let dataChanged = self.listing !== listing
         let previousRunning = self.running, previousCaptions = self.captions
         let requested = selection.wrappedValue
-        let selectionChanged = requested != lastSelection
+        let selectionChanged = !FilePathKey.matches(requested, lastSelection)
         let contextChanged = context != self.context
         let returning = self.listing.entries.isEmpty ? readingPosition?.row(in: listing, context: context, selection: requested) : nil
         self.context = context
@@ -49,7 +49,7 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
             table?.enumerateAvailableRowViews { rowView, row in
                 guard listing.entries.indices.contains(row), let cell = rowView.view(atColumn: 0) as? InstalledAppListCell else { return }
                 let entry = listing.entries[row]
-                if iconModeChanged || previousCaptions[entry.path] != captions[entry.path] { self.configure(cell, for: entry) }
+                if iconModeChanged || previousCaptions[FilePathKey(path: entry.path)] != captions[FilePathKey(path: entry.path)] { self.configure(cell, for: entry) }
                 else if previousRunning.contains(entry.path) != running.contains(entry.path) { cell.setRunning(running.contains(entry.path)) }
             }
         }
@@ -87,7 +87,7 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
     }
 
     private func configure(_ cell: InstalledAppListCell, for entry: ApplicationLibraryEntry) {
-        cell.configure(entry: entry, running: running.contains(entry.path), caption: captions[entry.path],
+        cell.configure(entry: entry, running: running.contains(entry.path), caption: captions[FilePathKey(path: entry.path)],
                        installationHint: listing.installationHint(for: entry.path), cachedIconOnly: cachedIconsOnly)
     }
 

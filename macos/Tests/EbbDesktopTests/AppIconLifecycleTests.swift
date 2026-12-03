@@ -141,6 +141,52 @@ struct AppIconLifecycleTests {
         await gate.waitUntilRequested("/A.app"); await gate.release("/A.app", image: nil); await task?.value
     }
 
+    @Test func evictionReplacementAndClosingReleaseIconImages() {
+        var cache: AppIconCache<NSObject>? = AppIconCache(capacity: 2)
+        let first = AppIconRequest(path: "/First.app")
+        let second = AppIconRequest(path: "/Second.app")
+        weak var retired: NSObject?
+        weak var replaced: NSObject?
+        weak var remaining: NSObject?
+        do {
+            let a = NSObject(), b = NSObject()
+            cache?.insert(a, for: first)
+            cache?.insert(b, for: second)
+            retired = b
+            replaced = a
+        }
+        #expect(cache?.image(for: first) === replaced)
+        do {
+            let c = NSObject()
+            cache?.insert(c, for: AppIconRequest(path: "/Third.app"))
+            remaining = c
+        }
+        #expect(retired == nil)
+        cache?.insert(NSObject(), for: first)
+        #expect(replaced == nil)
+        #expect(remaining != nil)
+        cache = nil
+        #expect(remaining == nil)
+    }
+
+    @Test func scrollingBackThroughAWarmIconLibrary() throws {
+        let cache = AppIconImageCache(capacity: 256)
+        let icons = (0..<256).map { AppIconRequest(path: "/Applications/Studio-\($0).app", revision: "v1") }
+        let image = NSImage(cgImage: try bitmap(.red), size: NSSize(width: 2, height: 2))
+        for icon in icons { cache.insert(image, for: icon) }
+        var hits = 0
+        var milliseconds: [Double] = []
+        for _ in 0..<5 {
+            let start = ProcessInfo.processInfo.systemUptime
+            for _ in 0..<4 {
+                for icon in icons where cache.image(for: icon) === image { hits += 1 }
+            }
+            milliseconds.append((ProcessInfo.processInfo.systemUptime - start) * 1000)
+        }
+        #expect(hits == 5120)
+        print("APP_ICON_PRESENTATION hitsPerSample=1024 milliseconds=\(milliseconds)")
+    }
+
     private func bitmap(_ color: NSColor) throws -> CGImage {
         let rgba: [UInt8] = color == .red ? [255, 0, 0, 255] : [0, 0, 255, 255]
         let pixels = Data((0..<4).flatMap { _ in rgba })

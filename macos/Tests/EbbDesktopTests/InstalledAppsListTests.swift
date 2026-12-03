@@ -45,7 +45,7 @@ final class InstalledAppsListTests: XCTestCase {
         let detailFrame = cell.detail.frame
         XCTAssertLessThanOrEqual(cell.detailStatus.frame.maxY, detailFrame.minY)
         XCTAssertLessThanOrEqual(detailFrame.maxY, cell.name.frame.minY)
-        coordinator.update(listing: listing, running: [], captions: [preview.path: "Ready to review"])
+        coordinator.update(listing: listing, running: [], captions: [FilePathKey(path: preview.path): "Ready to review"])
         cell.layoutSubtreeIfNeeded()
         XCTAssertEqual(cell.detailStatus.stringValue, "Ready to review")
         XCTAssertEqual(cell.detail.frame, detailFrame)

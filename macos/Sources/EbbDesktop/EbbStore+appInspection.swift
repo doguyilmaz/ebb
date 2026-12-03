@@ -30,17 +30,17 @@ extension EbbStore {
 
     func inspectApplication(_ app: ApplicationMetadata, force: Bool = false) {
         guard canInspectApplication, let client else { return }
-        if !force, appInspection.presenceSelection == nil, appInspection.phase.path == app.path,
+        if !force, appInspection.presenceSelection == nil, FilePathKey.matches(appInspection.phase.path, app.path),
            !appInspection.phase.allowsAutomaticCheck { return }
         appInspection.inspect(app, client: client, paths: appsState.chosenPaths)
     }
 
     func ownsAppReview(_ request: PlanRequest, entry: ApplicationLibraryEntry?) -> Bool {
         if let entry {
-            guard request.app == entry.path, ownsAppLibraryEntry(entry) else { return false }
+            guard FilePathKey.matches(request.app, entry.path), ownsAppLibraryEntry(entry) else { return false }
         }
         if let id = request.appInspection {
-            guard let ready = appInspection.phase.ready, ready.id == id, ready.report.application.path == request.app else { return false }
+            guard let ready = appInspection.phase.ready, ready.id == id, FilePathKey.matches(ready.report.application.path, request.app) else { return false }
             if case .live(let app) = entry, !app.matchesInspection(of: ready.report.application) { return false }
         }
         if request.source == "native-left-behind" {
@@ -51,7 +51,7 @@ extension EbbStore {
     }
 
     func ownsAppLibraryEntry(_ entry: ApplicationLibraryEntry) -> Bool {
-        section == .apps && appsState.page == .library && appsState.selectedPath == entry.path &&
+        section == .apps && appsState.page == .library && FilePathKey.matches(appsState.selectedPath, entry.path) &&
             appsState.entry(at: entry.path) == entry
     }
 

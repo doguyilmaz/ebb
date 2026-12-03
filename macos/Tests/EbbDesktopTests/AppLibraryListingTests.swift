@@ -6,6 +6,38 @@ import Testing
 
 @MainActor
 struct AppLibraryListingTests {
+    @Test func eachRecordedInstallationOwnsItsSelectionReviewAndIcon() throws {
+        let suite = "ebb.app-recorded-path." + UUID().uuidString
+        let preferences = try #require(UserDefaults(suiteName: suite))
+        defer { preferences.removePersistentDomain(forName: suite) }
+        let state = InstalledAppsState(preferences: preferences)
+        let store = EbbStore(appsState: state)
+        store.section = .apps
+        let copies = ["/Volumes/Caf\u{e9}/Studio.app", "/Volumes/Cafe\u{301}/Studio.app"].map {
+            ApplicationMetadata(name: "Studio", bundleId: "example.studio", path: $0)
+        }
+        state.replaceCatalogue(.init(apps: copies, complete: true))
+        for app in copies {
+            state.selectApp(app.path)
+            #expect(FilePathKey.matches(state.selectedPath, app.path))
+            let row = try #require(state.listing.row(for: app.path))
+            #expect(FilePathKey.matches(state.listing.paths[row], app.path))
+            #expect(store.ownsAppLibraryEntry(.live(app)))
+            let other = try #require(copies.first { !FilePathKey.matches($0.path, app.path) })
+            #expect(!store.ownsAppLibraryEntry(.live(other)))
+            #expect(!app.matchesInspection(of: other))
+            state.filter = app.path
+            #expect(state.listing.paths.count == 1)
+            #expect(FilePathKey.matches(state.listing.paths.first, app.path))
+            state.filter = ""
+        }
+        #expect(state.listing.installationHint(for: copies[0].path) != state.listing.installationHint(for: copies[1].path))
+        #expect(Set(copies.map { AppIconRequest(path: $0.path) }).count == 2)
+        state.returnToReviewedApp(.init(name: "Studio", path: copies[1].path, bundleId: copies[1].bundleId))
+        state.replaceCatalogue(.init(apps: [copies[0]], complete: true))
+        #expect(state.selectedPath == nil)
+    }
+
     @Test func folderSearchDistinguishesInstallationsAndKeepsTheReviewedApp() throws {
         let suite = "ebb.app-path-search." + UUID().uuidString
         let preferences = try #require(UserDefaults(suiteName: suite))

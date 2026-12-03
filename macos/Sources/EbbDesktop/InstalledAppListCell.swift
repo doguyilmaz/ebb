@@ -49,7 +49,7 @@ final class InstalledAppListCell: NSTableCellView {
         accessibilityName = [app.name, installationHint, caption ?? size ?? "Not checked", app.path].compactMap { $0 }.joined(separator: ", ") + (app.apple ? ", Apple app" : "")
         icon.configure(path: app.path, name: app.name, revision: app.iconRevision, bundleID: app.bundleId, cachedOnly: cachedIconOnly)
         setRunning(running)
-        toolTip = app.name + "\n" + app.path
+        toolTip = app.locationHelp(installationHint: installationHint)
         needsLayout = true
     }
     func setRunning(_ running: Bool) {

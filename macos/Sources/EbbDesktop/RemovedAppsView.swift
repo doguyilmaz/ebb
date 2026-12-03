@@ -45,7 +45,7 @@ struct RemovedAppsView: View {
                         InstalledAppsList(listing: state.appListing, running: [],
                                           selection: Binding(get: { state.selectionOutsideSearch ? nil : state.selected?.application.path },
                                                              set: { path in
-                                                                 if let match = state.listing.first(where: { $0.application.path == path }) {
+                                                                 if let match = state.listing.first(where: { FilePathKey.matches($0.application.path, path) }) {
                                                                      state.select(match)
                                                                  }
                                                              }),

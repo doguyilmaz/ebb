@@ -6,7 +6,7 @@ struct InstalledAppsGrid: NSViewRepresentable {
     let running: Set<String>
     @Binding var selection: String?
     let context: UUID?
-    let captions: [String: String]
+    let captions: [FilePathKey: String]
     var position: AppLibraryReadingPosition? = nil
 
     func makeCoordinator() -> InstalledAppsGridCoordinator { .init(selection: $selection, position: position) }

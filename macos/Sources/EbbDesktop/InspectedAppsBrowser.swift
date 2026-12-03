@@ -17,7 +17,7 @@ struct InspectedAppsBrowser: View {
         }
     }
 
-    private var captions: [String: String] {
+    private var captions: [FilePathKey: String] {
         guard isLive, inspection.presenceSelection == nil, let path = inspection.phase.path else { return [:] }
         let status: String
         switch inspection.phase.asOf(.now) {
@@ -30,8 +30,8 @@ struct InspectedAppsBrowser: View {
         case .failed, .refreshFailed: status = "Check unavailable"
         case .catalogueChanged: status = "Refresh library"
         }
-        if listing.installationHint(for: path) != nil { return [path: status] }
+        if listing.installationHint(for: path) != nil { return [FilePathKey(path: path): status] }
         let parent = URL(fileURLWithPath: path, isDirectory: true).deletingLastPathComponent().lastPathComponent
-        return [path: status + " · " + parent]
+        return [FilePathKey(path: path): status + " · " + parent]
     }
 }

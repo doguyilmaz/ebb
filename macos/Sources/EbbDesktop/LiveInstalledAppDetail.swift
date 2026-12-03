@@ -17,7 +17,7 @@ struct LiveInstalledAppDetail: View {
     }
 
     private var phase: AppInspectionPhase {
-        inspection.presenceSelection == nil && inspection.phase.path == app.path ? inspection.phase.asOf(.now) : .idle
+        inspection.presenceSelection == nil && FilePathKey.matches(inspection.phase.path, app.path) ? inspection.phase.asOf(.now) : .idle
     }
     private var running: Bool { activity.runningPaths.contains(app.path) }
     private var displayedApp: ApplicationMetadata {

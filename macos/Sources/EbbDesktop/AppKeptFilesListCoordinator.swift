@@ -14,16 +14,16 @@ final class AppKeptFilesListCoordinator: NSObject, NSTableViewDelegate, NSTableV
         guard !isDetached, let table else { return }
         updating = true; defer { updating = false }
         table.isEnabled = enabled
-        if self.locations != locations {
+        if self.locations != locations || !self.locations.elementsEqual(locations, by: { FilePathKey.matches($0.path, $1.path) }) {
             let top = table.row(at: NSPoint(x: 1, y: table.visibleRect.minY))
             let anchor = self.locations.indices.contains(top) ? self.locations[top].path : nil
             let offset = top >= 0 ? table.visibleRect.minY - table.rect(ofRow: top).minY : 0
             self.locations = locations; table.reloadData()
-            if let anchor, let row = locations.firstIndex(where: { $0.path == anchor }) {
+            if let anchor, let row = locations.firstIndex(where: { FilePathKey.matches($0.path, anchor) }) {
                 scroll?.restore(to: table.rect(ofRow: row).minY + offset)
             } else { scroll?.restore(to: 0) }
         }
-        let selected = locations.firstIndex { $0.path == selectedPath } ?? (locations.isEmpty ? nil : 0)
+        let selected = locations.firstIndex { FilePathKey.matches($0.path, selectedPath) } ?? (locations.isEmpty ? nil : 0)
         let indexes = selected.map { IndexSet(integer: $0) } ?? IndexSet()
         if table.selectedRowIndexes != indexes { table.selectRowIndexes(indexes, byExtendingSelection: false) }
     }

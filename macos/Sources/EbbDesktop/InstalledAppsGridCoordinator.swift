@@ -7,7 +7,7 @@ final class InstalledAppsGridCoordinator: NSObject, NSCollectionViewDataSource, 
     weak var grid: InstalledAppsGridView?
     private var listing = InstalledAppsListing(apps: [])
     private var running = Set<String>()
-    private var captions: [String: String] = [:]
+    private var captions: [FilePathKey: String] = [:]
     private var context: UUID?
     private var lastSelection: String?
     private var updating = false
@@ -22,7 +22,7 @@ final class InstalledAppsGridCoordinator: NSObject, NSCollectionViewDataSource, 
         readingPosition = position
     }
 
-    func update(listing: InstalledAppsListing, running: Set<String>, context: UUID?, captions: [String: String]) {
+    func update(listing: InstalledAppsListing, running: Set<String>, context: UUID?, captions: [FilePathKey: String]) {
         guard !isDetached, let grid else { return }
         updating = true; defer { updating = false }
         let scroll = grid.enclosingScrollView as? NativeFileScrollView
@@ -31,7 +31,7 @@ final class InstalledAppsGridCoordinator: NSObject, NSCollectionViewDataSource, 
         let contextChanged = self.context != context
         let requested = selection.wrappedValue
         let selected = listing.row(for: requested).map { IndexPath(item: $0, section: 0) }
-        let reveal = selected != nil && (requested != lastSelection || contextChanged)
+        let reveal = selected != nil && (!FilePathKey.matches(requested, lastSelection) || contextChanged)
         let position = dataChanged ? scroll?.retainedPosition ?? 0 : 0
         let anchor = dataChanged && !contextChanged && !reveal ? readingAnchor(in: grid, at: position) : nil
         let returning = self.listing.entries.isEmpty ? readingPosition?.row(in: listing, context: context, selection: requested) : nil
@@ -41,7 +41,7 @@ final class InstalledAppsGridCoordinator: NSObject, NSCollectionViewDataSource, 
             for index in grid.indexPathsForVisibleItems() {
                 guard listing.entries.indices.contains(index.item), let item = grid.item(at: index) as? AppGridItem else { continue }
                 let path = listing.entries[index.item].path
-                if previousCaptions[path] != captions[path] { configure(item, at: index) }
+                if previousCaptions[FilePathKey(path: path)] != captions[FilePathKey(path: path)] { configure(item, at: index) }
                 else if previousRunning.contains(path) != running.contains(path) { item.tile.setRunning(running.contains(path)) }
             }
         }
@@ -93,11 +93,11 @@ final class InstalledAppsGridCoordinator: NSObject, NSCollectionViewDataSource, 
     private func configure(_ item: AppGridItem, at index: IndexPath) {
         guard !isDetached, listing.entries.indices.contains(index.item) else { item.tile.clear(); return }
         let entry = listing.entries[index.item], tile = item.tile
-        tile.configure(entry, running: running.contains(entry.path), caption: captions[entry.path],
+        tile.configure(entry, running: running.contains(entry.path), caption: captions[FilePathKey(path: entry.path)],
                        installationHint: listing.installationHint(for: entry.path))
         tile.selected = item.isSelected; tile.setAccessibilityEnabled(interactive)
         tile.choose = { [weak self, weak tile] in
-            guard let self, let tile, !self.isDetached, self.interactive, tile.representedPath == entry.path,
+            guard let self, let tile, !self.isDetached, self.interactive, FilePathKey.matches(tile.representedPath, entry.path),
                   let index = self.listing.row(for: entry.path), let grid = self.grid else { return false }
             let path = IndexPath(item: index, section: 0)
             grid.selectionIndexPaths = [path]; grid.reveal(path)

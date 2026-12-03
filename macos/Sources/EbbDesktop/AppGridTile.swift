@@ -49,7 +49,7 @@ final class AppGridTile: NSView {
             detailStatus.stringValue = ""
         }
         icon.configure(path: app.path, name: app.name, revision: app.iconRevision, bundleID: app.bundleId)
-        toolTip = app.name + "\n" + app.path
+        toolTip = app.locationHelp(installationHint: installationHint)
         let labels = [app.name, detail.stringValue, detailStatus.stringValue, app.path].filter { !$0.isEmpty }
         accessibilityName = labels.joined(separator: ", ")
         setRunning(running)

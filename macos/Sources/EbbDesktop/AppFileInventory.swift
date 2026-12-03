@@ -18,17 +18,25 @@ final class AppFileInventory {
 
     init(app: InstalledApp) {
         let bundle = URL(fileURLWithPath: app.path, isDirectory: true)
-        let application = AppFileNode(key: app.path, title: bundle.lastPathComponent, detail: "Application · " + Self.location(parent: bundle.deletingLastPathComponent().path), symbol: "app.fill", bytes: app.bytes, path: app.path, keptReason: app.bundleKeptReason)
+        var seen: Set<String> = [app.path]
+        var ambiguous = Set<String>()
+        for target in app.leftovers {
+            let (inserted, first) = seen.insert(target.path)
+            if !inserted, !FilePathKey.matches(first, target.path) { ambiguous.insert(target.path) }
+        }
+        let ambiguousReason = "The scan recorded multiple spellings of this path. These files stay on your Mac."
+        let application = AppFileNode(key: app.path, title: bundle.lastPathComponent, detail: "Application · " + Self.location(parent: bundle.deletingLastPathComponent().path), symbol: "app.fill", bytes: app.bytes, path: app.path, keptReason: app.bundleKeptReason ?? (ambiguous.contains(app.path) ? ambiguousReason : nil))
         let shared = Set(app.sharedPaths)
         let bundleName = bundle.deletingPathExtension().lastPathComponent
         let names = Set([app.name.lowercased(), bundleName.lowercased()])
         let identifier = app.bundleId.lowercased()
         var groups: [AppFileGroup: [AppFileNode]] = [:]
         var sizes = [app.path: app.bytes]
-        for target in app.leftovers where sizes[target.path] == nil {
+        var listed = FilePathSet([app.path]).keys
+        for target in app.leftovers where listed.insert(FilePathKey(path: target.path)).inserted {
             let url = URL(fileURLWithPath: target.path, isDirectory: false)
             let group = AppFileGroup.containing(url)
-            let reason = app.keptReason(for: target, shared: shared)
+            let reason = app.keptReason(for: target, shared: shared) ?? (ambiguous.contains(target.path) ? ambiguousReason : nil)
             let leaf = url.lastPathComponent.lowercased()
             let parent = url.deletingLastPathComponent()
             // The saved scanner admits display-name matches in these three Library directories.

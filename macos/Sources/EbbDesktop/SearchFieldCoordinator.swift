@@ -13,7 +13,7 @@ final class SearchFieldCoordinator: NSObject, NSSearchFieldDelegate {
     }
     @objc func searchChanged(_ sender: NSSearchField) { publish(sender) }
     private func publish(_ sender: NSSearchField) {
-        guard !isDetached, sender === field, sender.isEnabled, text.wrappedValue != sender.stringValue else { return }
+        guard !isDetached, sender === field, sender.isEnabled, !text.wrappedValue.utf8.elementsEqual(sender.stringValue.utf8) else { return }
         text.wrappedValue = sender.stringValue
     }
     func detach() {

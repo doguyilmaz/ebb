@@ -20,6 +20,13 @@ public struct ApplicationMetadata: Codable, Sendable, Equatable, Identifiable {
         self.metadataRevision = metadataRevision
     }
 
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.path.utf8.elementsEqual(rhs.path.utf8) && lhs.name == rhs.name && lhs.bundleId == rhs.bundleId &&
+            lhs.version == rhs.version && lhs.executable == rhs.executable && lhs.apple == rhs.apple &&
+            lhs.systemProtected == rhs.systemProtected && lhs.rootOwned == rhs.rootOwned &&
+            lhs.requiresAuthorization == rhs.requiresAuthorization && lhs.metadataRevision == rhs.metadataRevision
+    }
+
     private enum CodingKeys: String, CodingKey { case name, bundleId, version, path, executable, apple, systemProtected, rootOwned, requiresAuthorization, metadataRevision }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)

@@ -4,8 +4,7 @@ actor AppIconLoader {
     static let shared = AppIconLoader()
     // The largest current icon frame is 54 points, or 108 pixels at 2×.
     static let maximumPixelSize = 128
-    private var cache: [AppIconRequest: CGImage] = [:]
-    private var order: [AppIconRequest] = []
+    private let cache = AppIconCache<CGImage>()
     private let read: @Sendable (String) -> CGImage?
 
     init(read: @escaping @Sendable (String) -> CGImage? = AppIconLoader.thumbnail) { self.read = read }
@@ -14,13 +13,11 @@ actor AppIconLoader {
 
     func image(for request: AppIconRequest) -> CGImage? {
         guard !Task.isCancelled else { return nil }
-        if let cached = cache[request] { touch(request); return cached }
+        if let cached = cache.image(for: request) { return cached }
         guard let image = read(request.path), !Task.isCancelled else { return nil }
-        if cache.count >= 256, let oldest = order.first { cache.removeValue(forKey: oldest); order.removeFirst() }
-        cache[request] = image; touch(request)
+        cache.insert(image, for: request)
         return image
     }
-    private func touch(_ request: AppIconRequest) { order.removeAll { $0 == request }; order.append(request) }
 
     nonisolated private static func thumbnail(_ path: String) -> CGImage? {
         autoreleasepool { thumbnail(of: NSWorkspace.shared.icon(forFile: path)) }

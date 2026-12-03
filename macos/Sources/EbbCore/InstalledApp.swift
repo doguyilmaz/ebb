@@ -36,6 +36,16 @@ public struct InstalledApp: Codable, Sendable, Equatable, Identifiable {
         self.sharedPaths = sharedPaths
     }
 
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.path.utf8.elementsEqual(rhs.path.utf8) && lhs.name == rhs.name && lhs.bundleId == rhs.bundleId &&
+            lhs.version == rhs.version && lhs.bytes == rhs.bytes && lhs.alloc == rhs.alloc &&
+            lhs.apple == rhs.apple && lhs.rootOwned == rhs.rootOwned &&
+            lhs.requiresAuthorization == rhs.requiresAuthorization && lhs.executable == rhs.executable &&
+            lhs.leftoverBytes == rhs.leftoverBytes && lhs.protection == rhs.protection &&
+            lhs.sharedPaths.elementsEqual(rhs.sharedPaths) { $0.utf8.elementsEqual($1.utf8) } &&
+            lhs.leftovers.elementsEqual(rhs.leftovers) { $0 == $1 && $0.path.utf8.elementsEqual($1.path.utf8) }
+    }
+
     private enum CodingKeys: String, CodingKey { case name, bundleId, version, path, bytes, alloc, apple, rootOwned, requiresAuthorization, executable, leftovers, leftoverBytes, sharedPaths, protection }
 
     public init(from decoder: Decoder) throws {

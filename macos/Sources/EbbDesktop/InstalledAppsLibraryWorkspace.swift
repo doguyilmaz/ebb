@@ -34,7 +34,7 @@ struct InstalledAppsLibraryWorkspace: View {
             }
         }
         .onChange(of: state.catalogueReadID) { _ in freshness.didReadCatalogue() }
-        .task(id: store.libraryInspectionPath) {
+        .task(id: store.libraryInspectionPath.map(FilePathKey.init)) {
             guard !Task.isCancelled, let app = store.selectedAppForInspection else { return }
             store.inspectApplication(app)
         }
@@ -48,7 +48,7 @@ struct InstalledAppsLibraryWorkspace: View {
         guard store.section == .apps, state.page == .library || hasCompleteWatch,
               state.usesLiveCatalogue, store.supportsDirectAppInspection,
               let client = store.client, let catalogue = state.catalogue else { return .off }
-        return AppLibraryWatchKey(client: ObjectIdentifier(client), paths: Array(Set(catalogue.locations + state.chosenPaths)).sorted())
+        return AppLibraryWatchKey(client: ObjectIdentifier(client), paths: FilePathSet(catalogue.locations + state.chosenPaths).sortedPaths())
     }
     private func observeLibrary() async {
         let key = libraryWatchKey

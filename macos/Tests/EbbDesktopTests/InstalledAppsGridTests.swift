@@ -107,7 +107,7 @@ final class InstalledAppsGridTests: XCTestCase {
         XCTAssertGreaterThan(secondFrame.minX, firstFrame.maxX)
         let position = fixture.scroll.retainedPosition
         for count in 0..<200 {
-            fixture.coordinator.update(listing: listing, running: count.isMultiple(of: 2) ? [apps[2].path] : [], context: nil, captions: [apps[2].path: "Checked just now"])
+            fixture.coordinator.update(listing: listing, running: count.isMultiple(of: 2) ? [apps[2].path] : [], context: nil, captions: [FilePathKey(path: apps[2].path): "Checked just now"])
         }
         fixture.layout()
         XCTAssertTrue(fixture.grid.item(at: index) === item)

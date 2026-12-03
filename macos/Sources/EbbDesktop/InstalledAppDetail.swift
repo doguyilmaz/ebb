@@ -61,7 +61,7 @@ struct InstalledAppDetail: View {
                 HStack {
                     Label("From your disk scan", systemImage: "internaldrive").font(.system(size: 14, weight: .medium))
                     Spacer()
-                    Text(app.apple ? "Apple app and data stay kept" : app.cleanupProtection?.title ?? "Shared data stays on your Mac")
+                    Text(scanSummary)
                         .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                 }
             }
@@ -74,16 +74,23 @@ struct InstalledAppDetail: View {
             AppFilesFilteredView(inventory: removal.inventory, selection: $removal.selected, filter: fileNavigation.filter,
                                  reveal: store.reveal, selectionEnabled: !store.working, covered: covered, inspect: inspect)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if app.leftovers.isEmpty {
-                Text("No related files were found in this scan.")
-                    .font(.system(size: 12)).foregroundStyle(EbbTheme.muted).padding(.horizontal, 22).padding(.bottom, 12)
-            }
             WorkspaceDivider()
             let hidden = fileNavigation.filter.hiddenSelectionCount(in: removal.inventory, selection: selected)
             InstalledAppRemovalFooter(app: app, selected: selected, hasReviewableFiles: !removal.inventory.removablePaths.isEmpty, bytes: removal.inventory.bytes(in: selected), running: running, working: store.working, supportsRemoval: store.supportsAppRemovalSelection, canReconnect: store.canReconnect, engineVersion: store.status?.version ?? "unknown",
                 selectionLink: fileNavigation.selectionLink(hiddenCount: hidden), toggleSelection: { fileNavigation.toggleSelectionView() }, checkingActivity: activity.isChecking, review: {
                 prepareReview(paths: selected, source: selected.contains(app.path) ? "native-apps" : "native-app-reset")
             }, quit: { activity.requestQuit(path: app.path) }, reconnect: { Task { await store.reconnect() } })
+        }
+    }
+
+    private var scanSummary: String {
+        if app.apple { return "Apple app and data stay kept" }
+        if let protection = app.cleanupProtection { return protection.title }
+        if !app.sharedPaths.isEmpty { return "Shared data stays on your Mac" }
+        switch app.leftovers.count {
+        case 0: return "No related files found"
+        case 1: return "1 related location"
+        default: return "\(app.leftovers.count.formatted()) related locations"
         }
     }
 

@@ -8,7 +8,7 @@ final class RemovedAppsState: ObservableObject {
     @Published private(set) var session: ApplicationPresenceSession?
     @Published private(set) var listing: [RemovedAppEntry] = []
     @Published private(set) var appListing = InstalledAppsListing(catalogue: [])
-    @Published private(set) var captions: [String: String] = [:]
+    @Published private(set) var captions: [FilePathKey: String] = [:]
     @Published private(set) var operation: AppPresenceOperation?
     @Published private(set) var unsupportedPaths: [String] = []
     @Published private(set) var waitingForTask = false
@@ -288,7 +288,7 @@ final class RemovedAppsState: ObservableObject {
         listing = entries.filter { text.isEmpty || [$0.application.name, $0.application.bundleId, $0.application.path].contains { $0.localizedCaseInsensitiveContains(text) } }
         let metadata = listing.map(\.application)
         if appListing.entries != metadata.map(ApplicationLibraryEntry.live) { appListing = InstalledAppsListing(catalogue: metadata) }
-        captions = Dictionary(listing.map { ($0.application.path, $0.candidate.state == "missing" ? "Files to check" : "Location unavailable") }, uniquingKeysWith: { first, _ in first })
+        captions = Dictionary(listing.map { (FilePathKey(path: $0.application.path), $0.candidate.state == "missing" ? "Files to check" : "Location unavailable") }, uniquingKeysWith: { first, _ in first })
         reconcileSelection()
     }
 

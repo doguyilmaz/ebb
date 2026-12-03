@@ -5,6 +5,17 @@ import XCTest
 
 @MainActor
 final class SearchFieldActionTests: XCTestCase {
+    func testPastingAnEquivalentLookingPathPublishesItsNewSpelling() {
+        var filter = "/Caf\u{e9}/Studio.app"
+        let coordinator = SearchFieldCoordinator(text: Binding(get: { filter }, set: { filter = $0 }))
+        let field = NativeSearchField.makeField(coordinator: coordinator)
+        defer { coordinator.detach() }
+        let pasted = "/Cafe\u{301}/Studio.app"
+        field.stringValue = pasted
+        coordinator.searchChanged(field)
+        XCTAssertTrue(FilePathKey.matches(filter, pasted))
+    }
+
     func testNativeCancelWithoutAFieldEditorPublishesTheClearedFilter() throws {
         var filter = "Studio", updates = 0
         let coordinator = SearchFieldCoordinator(text: Binding(get: { filter }, set: { filter = $0; updates += 1 }))

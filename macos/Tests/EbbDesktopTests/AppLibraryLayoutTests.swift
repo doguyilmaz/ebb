@@ -49,7 +49,7 @@ struct AppLibraryLayoutTests {
         let preferences = try #require(UserDefaults(suiteName: suite))
         defer { preferences.removePersistentDomain(forName: suite) }
         for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
-            for variant in ["normal", "search", "no-matches", "long", "copies", "running", "kept", "loading", "empty"] {
+            for variant in ["normal", "search", "no-matches", "long", "copies", "spellings", "running", "kept", "loading", "empty"] {
                 let state = InstalledAppsState(preferences: preferences)
                 state.filter = ""; state.sort = "name"
                 let store = EbbStore(appsState: state)
@@ -60,6 +60,12 @@ struct AppLibraryLayoutTests {
                     let app = AppLibraryFixture.app(0, name: "Archive Studio")
                     let copy = InstalledApp(name: app.name, bundleId: app.bundleId, version: "2.4.1", path: "/SampleDisk/Downloads/Archive Studio.app", bytes: app.bytes, alloc: app.alloc, apple: false, rootOwned: false, executable: app.executable)
                     store.apps = [app, copy]
+                }
+                if variant == "spellings" {
+                    store.apps = ["/Volumes/Caf\u{e9}/Studio.app", "/Volumes/Cafe\u{301}/Studio.app"].map {
+                        InstalledApp(name: "Studio", bundleId: "org.fixture.studio", version: "1.0.0", path: $0,
+                                     bytes: 65536, alloc: 65536, apple: false, rootOwned: false, executable: "Studio")
+                    }
                 }
                 state.selectedPath = store.apps.first?.path
                 if variant == "search" { state.filter = "Media" }
@@ -75,6 +81,15 @@ struct AppLibraryLayoutTests {
                 window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
                 if variant != "empty" {
                     let list = try #require(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first { !($0 is NSOutlineView) })
+                    if variant == "spellings" {
+                        let path = store.apps[1].path
+                        let row = try #require(state.listing.row(for: path))
+                        list.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+                        host.layoutSubtreeIfNeeded()
+                        #expect(FilePathKey.matches(state.selectedPath, path))
+                        let cell = try #require(list.view(atColumn: 0, row: row, makeIfNecessary: true) as? InstalledAppListCell)
+                        #expect(cell.toolTip?.contains(FilePathKey(path: path).encodedSpelling) == true)
+                    }
                     #expect(list.visibleRect.height >= 400)
                     #expect(list.isEnabled == (variant != "loading"))
                     let expected = variant == "search" ? 1 : variant == "no-matches" ? 0 : store.apps.count

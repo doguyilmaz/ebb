@@ -10,7 +10,7 @@ final class AppLibraryReadingPosition {
     }
 
     func row(in listing: InstalledAppsListing, context: UUID?, selection: String?) -> (index: Int, offset: CGFloat)? {
-        guard let saved, saved.context == context, saved.selection == selection,
+        guard let saved, saved.context == context, FilePathKey.matches(saved.selection, selection),
               let index = listing.row(for: saved.path) else { return nil }
         return (index, saved.offset)
     }

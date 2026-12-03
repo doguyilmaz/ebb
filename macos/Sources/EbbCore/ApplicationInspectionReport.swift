@@ -3,7 +3,7 @@ import Foundation
 public struct ApplicationInspectionReport: Codable, Sendable, Equatable {
     public let signature: ApplicationSignature?
     public let application: ApplicationMetadata
-    public let locations: [ApplicationInspectionLocation]
+    public private(set) var locations: [ApplicationInspectionLocation]
     public let complete: Bool
     public let issues: [ApplicationCatalogueIssue]
     public let catalogueRevision: String?
@@ -19,6 +19,25 @@ public struct ApplicationInspectionReport: Codable, Sendable, Equatable {
         self.components = components
         self.steamShortcut = steamShortcut
         self.otherInstallations = otherInstallations
+    }
+
+    /// File selections use Swift string sets. Preserve every observation for
+    /// reading, but keep locations that cannot be individually addressed out of a draft.
+    public func forRemovalReview() -> Self {
+        var seen = Set<String>()
+        var ambiguous = Set<String>()
+        for location in locations {
+            if !seen.insert(location.path).inserted { ambiguous.insert(location.path) }
+        }
+        var review = self
+        for (index, location) in locations.enumerated() where location.canSelectForRemoval {
+            if ambiguous.contains(location.path) {
+                review.locations[index].reason = "This check lists more than one file at this displayed path. These files stay on your Mac."
+            } else if location.role == "application" && !application.path.utf8.elementsEqual(location.path.utf8) {
+                review.locations[index].reason = "The bundle location differs from the app you selected."
+            }
+        }
+        return review
     }
 
     private enum CodingKeys: String, CodingKey {

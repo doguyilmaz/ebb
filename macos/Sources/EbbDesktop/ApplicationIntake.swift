@@ -13,12 +13,12 @@ enum ApplicationIntake: Equatable {
     static func match(_ url: URL, apps: [InstalledApp]) -> Self {
         guard accepts(url) else { return .invalid }
         let path = url.standardizedFileURL.path
-        if let app = apps.first(where: { URL(fileURLWithPath: $0.path).standardizedFileURL.path == path }) { return .found(app.path) }
+        if let app = apps.first(where: { FilePathKey.matches(URL(fileURLWithPath: $0.path).standardizedFileURL.path, path) }) { return .found(app.path) }
         return .notScanned
     }
 
     static func matchesInstallerIdentity(_ expected: ApplicationMetadata, _ current: ApplicationMetadata) -> Bool {
-        expected.path == current.path && expected.bundleId == current.bundleId && expected.version == current.version
+        FilePathKey.matches(expected.path, current.path) && expected.bundleId == current.bundleId && expected.version == current.version
             && expected.executable == current.executable
     }
 }
