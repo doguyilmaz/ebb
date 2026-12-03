@@ -88,7 +88,7 @@ final class PlanActionSummaryTests: XCTestCase {
             XCTAssertTrue(mixed.needsCaution)
             XCTAssertNil(mixed.recoveryNote)
             XCTAssertEqual(Set(mixed.mixedRecoveryEffects.map(\.message)),
-                           Set([consequence, "Newly trashed files are restorable and still use space."]))
+                           Set([consequence, "1 item moves to Trash and still uses space."]))
             XCTAssertEqual(mixed.actionTitle, "Run 2 actions")
         }
         let kept = summary([manual, blocked])
@@ -103,6 +103,18 @@ final class PlanActionSummaryTests: XCTestCase {
         let unknown = summary([PlanItem(path: "/dummy/other", safety: "caution", action: .init(kind: "unknown"))])
         XCTAssertEqual(unknown.recoveryNote, "Other actions have no Undo in ebb.")
         XCTAssertEqual(unknown.actionTitle, "Run 1 action")
+    }
+
+    func testMixedTrashEffectsCountReviewedContentsAndNewMovesSeparately() {
+        let move = PlanItem(path: "/Volumes/Studio/New", safety: "caution", action: .init(kind: "trash"))
+        let contents = PlanItem(path: "/Volumes/Studio/.Trashes/501", safety: "caution", action: .init(kind: "empty-trash"),
+                                trashContents: [.init(name: "Old"), .init(name: "Protected", keptReason: "Protected")])
+        let blocked = PlanItem(path: "/Volumes/Archive/.Trashes/501", safety: "caution", action: .init(kind: "empty-trash"),
+                               blocked: "Read-only", trashContents: [.init(name: "Original")])
+        let otherMove = PlanItem(path: "/Volumes/Studio/Other", safety: "caution", action: .init(kind: "trash"))
+        let plan = Plan(id: "mixed", created: "", expires: "", source: "ui", items: [move, contents, blocked, otherMove])
+        XCTAssertEqual(PlanActionSummary(plan: plan).mixedRecoveryEffects.map(\.message),
+                       ["First delete 1 from Trash permanently. Keep 2.", "2 items move to Trash and still use space."])
     }
 
     func testCompletionDescribesWhatActuallyHappenedAndChecksRestoreReceipts() {

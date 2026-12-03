@@ -42,7 +42,7 @@ struct PlanItemPresentation {
     var actionEffect: String {
         if item.blocked != nil { return "Left in place" }
         switch item.action.kind {
-        case "trash": return item.action.unload ? "Undo restores the file" : "Restore from Trash"
+        case "trash": return item.action.unload ? "Restores the file only" : "Uses space in Trash"
         case "delete", "command": return "No Undo in ebb"
         case "empty-trash":
             guard !item.trashContents.isEmpty else { return "Permanent · No Undo" }

@@ -109,6 +109,52 @@ final class PlanReviewSearchTests: XCTestCase {
         XCTAssertEqual(hidden("/Generated/")?.blocksConfirmation, false)
     }
 
+    func testSearchWithOnlyKeptOrUnmatchedRowsCannotRunHiddenTrashMoves() throws {
+        let items = [
+            PlanItem(path: "/Studio/Trash A", safety: "caution", action: .init(kind: "trash")),
+            PlanItem(path: "/Studio/Trash B", safety: "caution", action: .init(kind: "trash")),
+            PlanItem(path: "/Studio/Master", safety: "caution", action: .init(kind: "trash"), blocked: "Protected")
+        ]
+        let actions = PlanActionSummary(plan: Plan(id: "hidden-moves", created: "", expires: "", source: "ui", items: items))
+        for query in ["Master", "missing"] {
+            let hidden = try XCTUnwrap(actions.actionsOutsideSearch(.init(query: query, items: items)))
+            XCTAssertEqual(hidden.total, 2)
+            XCTAssertEqual(hidden.withoutUndo, 0)
+            XCTAssertTrue(hidden.blocksConfirmation)
+        }
+        let partial = try XCTUnwrap(actions.actionsOutsideSearch(.init(query: "Trash A", items: items)))
+        XCTAssertFalse(partial.blocksConfirmation)
+    }
+
+    func testHiddenTrashMovesOfferReturnToFullReviewForLocalAndClientConfirmation() throws {
+        let items = (1...12).map { index in
+            PlanItem(path: "/Studio/Take-\(index).mov", safety: "caution", action: .init(kind: "trash"))
+        } + [PlanItem(path: "/Studio/Master.mov", safety: "caution", action: .init(kind: "trash"), blocked: "Protected")]
+        let plan = Plan(id: "trash-and-kept", created: "", expires: "2100-01-01T00:00:00Z", source: "ui",
+                        items: items, needsApproval: true)
+        for approveOnly in [false, true] {
+            let (host, window) = AppLibraryFixture.mount(PlanReviewView(store: EbbStore(), plan: plan, approveOnly: approveOnly),
+                                                        size: CGSize(width: 820, height: 640))
+            defer { window.contentView = nil }
+            let field = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSSearchField }.first)
+            let search = try XCTUnwrap(field.action)
+            let confirm = approveOnly ? "Approve for client" : "Move 12 items to Trash"
+            for query in ["Master", "Missing", ""] {
+                field.stringValue = query
+                XCTAssertTrue(NSApp.sendAction(search, to: field.target, from: field))
+                host.layoutSubtreeIfNeeded()
+                let visible = try RenderedViewText.frames(in: host, labels: [confirm, "12 actions outside search",
+                    "Show all to continue", "No matching files or locations", "Master.mov", "Take-1.mov"])
+                XCTAssertNotNil(visible[confirm])
+                XCTAssertEqual(visible["Show all to continue"] != nil, !query.isEmpty)
+                XCTAssertEqual(visible["12 actions outside search"] != nil, !query.isEmpty)
+                if query == "Master" { XCTAssertNotNil(visible["Master.mov"]) }
+                if query == "Missing" { XCTAssertNotNil(visible["No matching files or locations"]) }
+                if query.isEmpty { XCTAssertNotNil(visible["Take-1.mov"]) }
+            }
+        }
+    }
+
     func testPendingSearchKeepsLastVerifiedRowsAndShowsARecoveryAction() async throws {
         let items = (0..<PlanReviewFilter.backgroundThreshold).map { index in
             let filename = index == 0 ? "Opening Shot.mov" : "Render-\(index).mov"

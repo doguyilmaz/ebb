@@ -586,6 +586,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 1. UI and UX — open
 
+Build 926 prevents confirmation when the search leaves only kept items or no rows. The mixed-action footer distinguishes files already in Trash from newly proposed moves. [Mounted comparisons and verification](qa/native-review-hidden-moves-926.md).
+
 - [x] Build 906 identifies matching filenames by project in the Cleanup preview, labels protected locations and sorts the Locations table by its displayed filename. [Native renders and 24,000-location measurement](qa/native-cleanup-location-identity-906.md).
 
 - [x] Build 869 distinguishes a pending path lookup from confirmed hidden cleanup selections. Two signed app walkthroughs cover unchecking just the hidden findings and reviewing all eligible locations of a finding that matched a single path. [Verification and list measurements](qa/native-cleanup-selection-869.md).

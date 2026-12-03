@@ -45,7 +45,9 @@ struct PlanActionSummary {
         let permanent: Int
         let withoutUndo: Int
 
-        var blocksConfirmation: Bool { withoutUndo > 0 }
+        var hidesAllActions = false
+
+        var blocksConfirmation: Bool { withoutUndo > 0 || hidesAllActions }
     }
 
     let runnableCount: Int
@@ -71,7 +73,8 @@ struct PlanActionSummary {
         let permanent = hidden(.permanent)
         let withoutUndo = permanent + hidden(.tool) + hidden(.other)
         let total = hidden(.trash) + withoutUndo
-        return total > 0 ? HiddenActions(total: total, permanent: permanent, withoutUndo: withoutUndo) : nil
+        return total > 0 ? HiddenActions(total: total, permanent: permanent, withoutUndo: withoutUndo,
+                                         hidesAllActions: total == runnableCount) : nil
     }
 
     init(plan: Plan) {
@@ -158,16 +161,24 @@ struct PlanActionSummary {
         guard kinds.count > 1 else { return [] }
         var effects: [RecoveryEffect] = []
         if kinds.contains("empty-trash") {
-            let message = kinds.contains("trash") ? "Reviewed Trash items are permanently deleted first." : "Reviewed Trash items are permanently deleted."
+            let message: String
+            if hasRecordedTrashScope {
+                let verb = kinds.contains("trash") ? "First delete" : "Delete"
+                let kept = trashToKeep > 0 ? " Keep \(trashToKeep.formatted())." : ""
+                message = "\(verb) \(trashToDelete.formatted()) from Trash permanently.\(kept)"
+            } else {
+                message = kinds.contains("trash") ? "Reviewed Trash items are permanently deleted first." : "Reviewed Trash items are permanently deleted."
+            }
             effects.append(.init(message: message, symbol: "trash"))
         }
         if deleteCount > 0 {
             let subject = deleteCount == 1 ? "1 item" : "\(deleteCount.formatted()) items"
             effects.append(.init(message: "\(subject) will be permanently deleted.", symbol: "exclamationmark.triangle"))
         }
-        if kinds.contains("trash") {
-            effects.append(.init(message: "Newly trashed files are restorable and still use space.",
-                                 symbol: "arrow.uturn.backward", caution: false))
+        if let count = itemIndices[.trash]?.count {
+            let subject = count == 1 ? "1 item moves" : "\(count.formatted()) items move"
+            effects.append(.init(message: "\(subject) to Trash and still \(count == 1 ? "uses" : "use") space.",
+                                 symbol: "tray.and.arrow.down", caution: false))
         }
         switch kinds.subtracting(["delete", "empty-trash", "trash"]) {
         case []: break

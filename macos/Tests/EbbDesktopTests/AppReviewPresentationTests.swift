@@ -62,7 +62,7 @@ final class AppReviewPresentationTests: XCTestCase {
             XCTAssertEqual(decoded, item)
             XCTAssertEqual(presentation.title, "worker.plist")
             XCTAssertEqual(presentation.relationship, "Background helper")
-            XCTAssertEqual(presentation.actionEffect, installed ? "Undo restores the file" : "Restore from Trash")
+            XCTAssertEqual(presentation.actionEffect, installed ? "Restores the file only" : "Uses space in Trash")
             XCTAssertEqual(presentation.detailFields.map(\.1), [path, "Harbor Studio", label, program, warning])
             let scope = AppReviewScope(name: "Harbor Studio", path: app, applicationMissing: !installed, complete: true)
             let plan = Plan(id: "fixture", created: "2026-11-28T00:00:00Z", expires: "2100-01-01T00:00:00Z",
@@ -174,7 +174,7 @@ final class AppReviewPresentationTests: XCTestCase {
                 let document = try XCTUnwrap(scroll.documentView)
                 XCTAssertLessThanOrEqual(document.bounds.height, scroll.contentView.bounds.height + 1)
                 viewportHeights.append(scroll.contentView.bounds.height)
-                let labels = ["Back to items", "Copy location", "Restore from Trash", item.path]
+                let labels = ["Back to items", "Copy location", "Uses space in Trash", item.path]
                 let visible = try RenderedViewText.frames(in: host, labels: labels)
                 for label in labels { XCTAssertNotNil(visible[label], label) }
                 if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
@@ -738,8 +738,8 @@ final class AppReviewPresentationTests: XCTestCase {
     func testTrashReviewDistinguishesExistingContentsFromNewMoves() throws {
         let items = [
             PlanItem(path: "/Volumes/Studio/.Trashes/501", title: "Trash on Studio", bytes: 32_000_000, safety: "caution",
-                     action: .init(kind: "empty-trash"), warnings: ["2 existing Trash items were checked."],
-                     trashContents: [.init(name: "Draft project", folder: true), .init(name: "old notes.txt")]),
+                     action: .init(kind: "empty-trash"), trashContents: [.init(name: "Draft project", folder: true), .init(name: "old notes.txt"),
+                                     .init(name: "Camera masters", keptReason: "Protected")], trashSizeScoped: true),
             PlanItem(path: "/Volumes/Studio/Library/Installer.dmg", bytes: 64_000_000, safety: "caution",
                      action: .init(kind: "trash"))
         ]
@@ -752,8 +752,8 @@ final class AppReviewPresentationTests: XCTestCase {
                 appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
             defer { window.contentView = nil }
 
-            let existing = "Reviewed Trash items are permanently deleted first"
-            let newlyTrashed = "Newly trashed files are restorable and still use space"
+            let existing = "First delete 2 from Trash permanently. Keep 1"
+            let newlyTrashed = "1 item moves to Trash and still uses space"
             let buttonText = "Run 2 actions"
             let labels = try RenderedViewText.frames(in: host,
                 labels: [existing, newlyTrashed, buttonText, "Trash on Studio", "Review contents"])
@@ -777,7 +777,7 @@ final class AppReviewPresentationTests: XCTestCase {
         ]
         let size = CGSize(width: 820, height: 640)
         let effects = ["Reviewed Trash items are permanently deleted first", "1 item will be permanently deleted",
-                       "Newly trashed files are restorable and still use space", "Cleanup tools and other actions have no Undo in ebb"]
+                       "1 item moves to Trash and still uses space", "Cleanup tools and other actions have no Undo in ebb"]
         let action = "Run 5 actions"
         for scheme in [ColorScheme.light, .dark] {
             var confirmationY: CGFloat?
@@ -931,7 +931,7 @@ final class AppReviewPresentationTests: XCTestCase {
             let ordered = try ["Permanent deletion", "Cleanup tools", "Other actions", "To Trash", "Kept"]
                 .map { try XCTUnwrap(tops[$0], $0).minX }
             XCTAssertEqual(ordered, ordered.sorted())
-            let consequences = ["1 item will be permanently deleted", "Newly trashed files are restorable and still use space",
+            let consequences = ["1 item will be permanently deleted", "1 item moves to Trash and still uses space",
                                 "ebb cannot undo permanent deletion", "Run 4 actions"]
             let rows = try RenderedViewText.frames(in: host, labels: ["Delete permanently"] + consequences)
             let action = try XCTUnwrap(rows["Delete permanently"])

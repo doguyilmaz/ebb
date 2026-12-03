@@ -393,7 +393,8 @@ struct PlanReviewView: View {
                     Toggle(actions.acknowledgement, isOn: $confirmed)
                         .toggleStyle(.checkbox).lineLimit(2)
                         .disabled(busy || readingKeptLocations || reviewExpired || invalidReview || appReviewRejection != nil ||
-                                  sourceChanged || locationIssue != nil || duplicatePreviewChanged || searchIsPending)
+                                  sourceChanged || locationIssue != nil || duplicatePreviewChanged || searchIsPending ||
+                                  actions.actionsOutsideSearch(filter)?.blocksConfirmation == true)
                     Spacer(minLength: 0)
                 }.frame(height: 36)
             }
@@ -473,11 +474,11 @@ struct PlanReviewView: View {
         Button(requiredForConfirmation ? "Show all to continue" : "Show all") { itemQuery = "" }
             .font(EbbTheme.caption).buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
             .accessibilityLabel("Show all items in the review")
-            .accessibilityHint(requiredForConfirmation ? "Reveal the actions that ebb cannot undo before confirming." : "")
+            .accessibilityHint(requiredForConfirmation ? "Show all proposed actions before confirming." : "")
     }
 
     private func hiddenActionsMessage(_ hidden: PlanActionSummary.HiddenActions) -> String {
-        guard hidden.blocksConfirmation else {
+        guard hidden.withoutUndo > 0 else {
             return "\(hidden.total.formatted()) \(hidden.total == 1 ? "action" : "actions") outside search"
         }
         let consequence = hidden.withoutUndo == hidden.permanent
