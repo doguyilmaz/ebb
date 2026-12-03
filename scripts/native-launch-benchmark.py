@@ -407,7 +407,7 @@ if __name__ == "__main__":
                         help="sample minimized and closed idle, then reopen the saved workspace in the same process")
     parser.add_argument("--navigation-cycles", type=int, default=0, help="verified round trips from Storage per launch")
     parser.add_argument("--navigation-route", choices=("browse", "browse-pointer", "review-pages", "apps-pages", *DUPLICATE_ROUTES), default="browse",
-                        help="visit Browse, Duplicates or the cleanup and app review pages with frame capture, or use duplicates-resources without capture or activation")
+                        help="capture workspace navigation; duplicates-pointer clicks the sidebar before and after opening photos; duplicates-resources skips capture and activation")
     timing = parser.add_mutually_exclusive_group()
     timing.add_argument("--app-timing", action="store_const", const=1, dest="timed_apps",
                         help="record in-process startup phases for the first app")

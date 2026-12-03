@@ -32,7 +32,8 @@ struct EbbWorkspaceView: View {
         let dismissNativeCover: @MainActor () -> Void = { closeDetail() }
         return ZStack {
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
-                .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: store.displayedSection)
+                .animation(store.displayedSection == .duplicates ? nil : EbbMotion.fade(reduceMotion: reduceMotion),
+                           value: store.displayedSection)
                 .disabled(store.expandedChart != nil)
                 .opacity(store.expandedChart == nil ? 1 : 0)
                 .animation(store.expandedChart == nil ? EbbMotion.fade(reduceMotion: reduceMotion) : nil, value: store.expandedChart == nil)
