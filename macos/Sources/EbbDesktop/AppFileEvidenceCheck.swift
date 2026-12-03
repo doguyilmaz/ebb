@@ -15,7 +15,7 @@ struct AppFileEvidenceCheck {
     }
 
     func location(at path: String) -> ApplicationInspectionLocation? {
-        result.report.locations.first { $0.path.utf8.elementsEqual(path.utf8) }
+        result.location(at: path)
     }
 
     func file(matching earlier: ApplicationInspectionLocation, application: ApplicationMetadata) -> AppFileNode? {

@@ -10,28 +10,29 @@ final class AppInspectionState: ObservableObject {
 
         init(checked: AppInspectionReady, selected: Set<String>) {
             application = checked.report.application
-            locations = checked.report.locations.reduce(into: [:]) { result, location in
-                if selected.contains(location.path), checked.inventory.removablePaths.contains(location.path) {
-                    result[location.path] = location
-                }
+            locations = selected.reduce(into: [:]) { result, path in
+                guard let location = checked.location(at: path), location.canSelectForRemoval,
+                      checked.inventory.removablePaths.containsExactPath(path) else { return }
+                result[path] = location
             }
         }
 
         func restored(in checked: AppInspectionReady) -> Set<String> {
-            guard checked.report.application == application else { return [] }
-            return Set(checked.report.locations.lazy.filter { location in
-                location.observationRevision?.isEmpty == false &&
-                    locations[location.path] == location &&
-                    checked.inventory.removablePaths.contains(location.path)
-            }.map(\.path))
+            guard checked.report.application == application,
+                  checked.report.application.path.utf8.elementsEqual(application.path.utf8) else { return [] }
+            return Set(locations.values.lazy.compactMap { earlier in
+                guard earlier.observationRevision?.isEmpty == false,
+                      checked.location(at: earlier.path) == earlier,
+                      checked.inventory.removablePaths.containsExactPath(earlier.path) else { return nil }
+                return earlier.path
+            })
         }
 
         func cleared(in checked: AppInspectionReady, keeping retained: Set<String>) -> [AppReviewLocation] {
             guard retained.count < locations.count else { return [] }
-            let current = Dictionary(checked.report.locations.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
             return locations.values.filter { !retained.contains($0.path) }.sorted { $0.path < $1.path }.map { earlier in
                 let reason: String
-                if let observed = current[earlier.path] {
+                if let observed = checked.location(at: earlier.path) {
                     if !checked.inventory.removablePaths.contains(earlier.path) {
                         reason = [observed.keptBecause, observed.reason].compactMap { $0 }.first { !$0.isEmpty }
                             ?? "This location is no longer available for removal."
@@ -63,6 +64,7 @@ final class AppInspectionState: ObservableObject {
 
     @Published private(set) var phase: AppInspectionPhase = .idle
     @Published var selected: Set<String> = []
+    private static let idleTask = Task<Void, Never> {}
     private var job: AppInspectionJob?
     private var pendingRetirement: AppInspectionJob?
     private var worker: Task<Void, Never>?
@@ -184,6 +186,9 @@ final class AppInspectionState: ObservableObject {
     }
 
     private func cancel(keepingEarlierCheck: Bool) -> Task<Void, Never> {
+        if case .idle = phase, pendingRetirement == nil, job == nil {
+            return worker ?? Self.idleTask
+        }
         rememberChoice()
         let app = phase.application
         let displayed = keepingEarlierCheck ? phase.displayed : nil
@@ -224,7 +229,7 @@ final class AppInspectionState: ObservableObject {
     func selectionBinding(for checkID: String, canEdit: @escaping () -> Bool) -> Binding<Set<String>> {
         Binding(get: { self.selected }, set: { paths in
             guard canEdit(), let current = self.phase.ready, current.id == checkID,
-                  paths.isSubset(of: current.inventory.removablePaths) else { return }
+                  paths.allSatisfy(current.inventory.removablePaths.containsExactPath) else { return }
             self.selected = paths
         })
     }

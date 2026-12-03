@@ -817,6 +817,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 909 removes full-report work from restoring and saving sparse Apps selections when switching tabs. On a 4,096-location report the median synchronous departure fell from 0.424 to 0.071 ms. Foreground Updates still took about 85 ms to show content. [Pointer, memory, CPU and selection measurements](qa/native-app-navigation-909.md).
+
 - [x] Build 907 reduces peak helper footprint on a 48,015-file wide-directory scan from 25.16 to 14.61 MiB. Paired medium and small folder controls, versioned helpers and normalized saved-tree equality are recorded. [Measurements and scope](qa/native-wide-directory-scan-907.md).
 
 - [x] Build 902 retains a grid tile’s tracking area on resize. The mounted 1,000-app grid kept six visible tiles during 200 status updates. [Library selection and rendering checks](qa/native-app-library-path-search-902.md).

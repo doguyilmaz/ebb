@@ -5,6 +5,7 @@ struct AppInspectionReady {
     let id: String
     let report: ApplicationInspectionReport
     let inventory: AppFileInventory
+    private let locationOffsets: [String: Int]
     let expires: Date
     let observation: ApplicationInspection
     let checkTime: Date
@@ -32,6 +33,16 @@ struct AppInspectionReady {
         return "\(count.formatted()) earlier \(count == 1 ? "selection" : "selections") cleared"
     }
 
+    func location(at path: String) -> ApplicationInspectionLocation? {
+        guard let index = locationOffsets[path] else { return nil }
+        if index >= 0 {
+            let location = report.locations[index]
+            return location.path.utf8.elementsEqual(path.utf8) ? location : nil
+        }
+        // Distinct filesystem spellings can share a Swift dictionary key.
+        return report.locations.first { $0.path.utf8.elementsEqual(path.utf8) }
+    }
+
     private static func parseTime(_ value: String) -> Date? {
         (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(value)) ??
             (try? Date.ISO8601FormatStyle().parse(value))
@@ -56,7 +67,7 @@ struct AppInspectionReady {
 
     init?(_ inspection: ApplicationInspection, receivedAt: Date = Date()) {
         guard inspection.state == "ready", let report = inspection.report,
-              report.application.path == inspection.path,
+              report.application.path.utf8.elementsEqual(inspection.path.utf8),
               let expires = Self.parseTime(inspection.expires) else { return nil }
         id = inspection.id; self.report = report; inventory = AppFileInventory(report: report); self.expires = expires; observation = inspection
         let completed = inspection.checkedAt.flatMap(Self.parseTime)
@@ -64,6 +75,14 @@ struct AppInspectionReady {
         hasCompletionTime = completed != nil
         reviewableBytes = inventory.measuredBytes(in: inventory.removablePaths)
         storage = AppInspectionStorageSummary(report: report)
-        keptCount = report.locations.reduce(0) { count, location in count + (location.canSelectForRemoval ? 0 : 1) }
+        var offsets: [String: Int] = [:]
+        offsets.reserveCapacity(report.locations.count)
+        var kept = 0
+        for (index, location) in report.locations.enumerated() {
+            if offsets.updateValue(index, forKey: location.path) != nil { offsets[location.path] = -1 }
+            if !location.canSelectForRemoval { kept += 1 }
+        }
+        locationOffsets = offsets
+        keptCount = kept
     }
 }
