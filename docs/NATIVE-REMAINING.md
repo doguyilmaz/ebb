@@ -814,6 +814,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 901 bounds reusable native directory buffers for selected-file inspection. The historical-app fixture used 0.50 MB of Go allocations per inspection compared with 3.84 MB in 900. Signed-helper checks confirmed the same measured and kept services. [CPU, memory and ownership checks](qa/native-app-inspection-901.md).
+
 - [x] Build 898 gives direct wheel input precedence over a queued table position and avoids forcing a second table layout when the viewport is already at the top. [Mounted reproduction and signed Browse comparison](qa/native-browse-scroll-898.md).
 - [x] Build 897 reuses the file summary on Browse list re-entry and the visible paths while editing a checked draft. [Large-list mount and signed navigation measurements](qa/native-browse-list-return-897.md).
 - [x] Build 896 retires a pending Browse review after file evidence changes and refreshes an open detail when the same path receives a new saved record. [Reproduction and verification](qa/native-file-review-896.md).

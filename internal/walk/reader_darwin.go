@@ -108,8 +108,16 @@ func (sc *scratch) open(s *Session, j job) (int, error) {
 
 func (r *bulkReader) readDir(s *Session, j job, b *batch) error {
 	path := j.path
-	sc := r.takeScratch()
-	defer r.putScratch(sc)
+	var sc *scratch
+	if s.selection != nil {
+		// A selected-file inspection creates a short-lived session. Reuse
+		// its working storage across inspections; each read owns one buffer.
+		sc = largeVisitBuffers.take()
+		defer largeVisitBuffers.put(sc)
+	} else {
+		sc = r.takeScratch()
+		defer r.putScratch(sc)
+	}
 	fd, err := sc.open(s, j)
 	if err != nil {
 		return &os.PathError{Op: "open", Path: path, Err: err}

@@ -120,3 +120,54 @@ func TestVisitDirectoryStreamsBatchesAndCancels(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestVisitDirectoryPreservesEntriesAcrossNestedReads(t *testing.T) {
+	root := t.TempDir()
+	read := func(dir string, visit func(DirectoryEntry) error) {
+		t.Helper()
+		if err := VisitDirectory(context.Background(), root, dir, visit); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, dir := range []string{"outer", "inner"} {
+		if err := os.Mkdir(filepath.Join(root, dir), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := make(map[string]bool)
+	for i := range 12 {
+		name := fmt.Sprintf("outer-%02d", i)
+		if err := os.WriteFile(filepath.Join(root, "outer", name), nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+		want[name] = true
+	}
+	if err := os.WriteFile(filepath.Join(root, "inner", "inner-00"), []byte("data"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var outer []DirectoryEntry
+	read("outer", func(entry DirectoryEntry) error {
+		outer = append(outer, entry)
+		children := 0
+		read("inner", func(child DirectoryEntry) error {
+			children++
+			if child.Name != "inner-00" || child.Logical != 4 {
+				t.Fatalf("nested entry: %+v", child)
+			}
+			return nil
+		})
+		if children != 1 {
+			t.Fatalf("nested visit returned %d entries", children)
+		}
+		return nil
+	})
+	for _, entry := range outer {
+		if !want[entry.Name] || entry.Logical != 0 || entry.Err != nil {
+			t.Fatalf("outer entry after nested reads: %+v", entry)
+		}
+		delete(want, entry.Name)
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing entries: %v", want)
+	}
+}

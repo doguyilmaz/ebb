@@ -20,6 +20,32 @@ var preventMaterialization = disableMaterialization
 
 const smallDirectoryBuffer = 64 << 10
 
+// Reads do not wait for other readers. Retain only a few idle buffers even
+// after an unusually wide or concurrent inspection.
+var smallVisitBuffers = directoryBuffers{smallDirectoryBuffer, make(chan *scratch, 1)}
+var largeVisitBuffers = directoryBuffers{attrBufSize, make(chan *scratch, 2)}
+
+type directoryBuffers struct {
+	size int
+	idle chan *scratch
+}
+
+func (p directoryBuffers) take() *scratch {
+	select {
+	case sc := <-p.idle:
+		return sc
+	default:
+		return newDirectoryScratch(p.size)
+	}
+}
+
+func (p directoryBuffers) put(sc *scratch) {
+	select {
+	case p.idle <- sc:
+	default:
+	}
+}
+
 func disableMaterialization() error {
 	if code := C.ebb_prevent_materialization(); code != 0 {
 		return fmt.Errorf("verify automatic cloud downloads are disabled: %w", syscall.Errno(code))
@@ -58,11 +84,13 @@ func visitDirectory(ctx context.Context, _ *os.Root, f *os.File, visit func(Dire
 func readDirectoryEntries(ctx context.Context, f *os.File, directorySize int64, visit func(DirectoryEntry) error) error {
 	// Directory size is only a hint. A filesystem that reports no size
 	// keeps the full buffer, and each read still continues through EOF.
-	size := attrBufSize
+	pool := &largeVisitBuffers
 	if directorySize > 0 && directorySize <= 4<<10 {
-		size = smallDirectoryBuffer
+		pool = &smallVisitBuffers
 	}
-	return visitDirectoryMetadata(ctx, f, newDirectoryScratch(size), true, func(name []byte, entry DirectoryEntry) error {
+	sc := pool.take()
+	defer pool.put(sc)
+	return visitDirectoryMetadata(ctx, f, sc, true, func(name []byte, entry DirectoryEntry) error {
 		entry.Name = string(name)
 		return visit(entry)
 	})
@@ -117,7 +145,8 @@ func visitDirectoryMetadata(ctx context.Context, f *os.File, sc *scratch, readCl
 		// Some filesystems underreport directory size. If a small batch
 		// already holds many entries or long names, widen subsequent reads.
 		if len(sc.attr) == smallDirectoryBuffer && (n >= 256 || sc.used >= smallDirectoryBuffer/2) {
-			sc = newDirectoryScratch(attrBufSize)
+			sc = largeVisitBuffers.take()
+			defer largeVisitBuffers.put(sc)
 		}
 	}
 }

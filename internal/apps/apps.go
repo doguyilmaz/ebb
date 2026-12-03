@@ -109,7 +109,8 @@ var places = []place{
 // byID: the bundle ID itself, or one of its own sub-identifiers (helpers,
 // extensions). Two-label IDs only match exactly, so a vendor's other apps stay out.
 func byID(e, id string, _ []string) bool {
-	return e == id || strings.Count(id, ".") >= 2 && strings.HasPrefix(e, id+".")
+	suffix, ok := strings.CutPrefix(e, id)
+	return ok && (suffix == "" || suffix[0] == '.' && strings.Count(id, ".") >= 2)
 }
 
 func byIDOrName(e, id string, names []string) bool {
