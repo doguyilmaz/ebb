@@ -6,6 +6,30 @@ import XCTest
 
 @MainActor
 final class LargeListInteractionTests: XCTestCase {
+    func testEquivalentDirectoryRefreshReusesRowsAcrossUpdatesAndReturn() throws {
+        let state = ExploreState()
+        let original = (0..<2000).map { index in
+            FileItem(path: "/scan/Archive/Recording \(index).mov", name: "Recording \(index).mov",
+                     kind: "file", alloc: UInt64(index), bytes: UInt64(index), files: 1, modified: 1)
+        }
+        let incoming = try JSONDecoder().decode([FileItem].self, from: JSONEncoder().encode(original))
+        XCTAssertFalse(original.sharesFileStorage(with: incoming))
+        let coordinator = NativeFileTableCoordinator(state: state, selection: .constant([]))
+        let container = NativeFileTable.makeContainer(coordinator: coordinator)
+        defer { coordinator.close(); container.scroll.documentView = nil }
+        coordinator.update(items: original, key: "/scan|list")
+        coordinator.update(items: incoming, key: "/scan|list")
+        let start = ProcessInfo.processInfo.systemUptime
+        for _ in 0..<120 { coordinator.update(items: incoming, key: "/scan|list") }
+        let elapsed = (ProcessInfo.processInfo.systemUptime - start) * 1000
+        print("BROWSE_REFRESH_MS rows=2000 updates=120 total=\(elapsed)")
+        let retained = try XCTUnwrap(state.cachedFileRows)
+        XCTAssertTrue(retained.source.sharesFileStorage(with: incoming))
+        let reopened = state.tableRows(for: incoming)
+        XCTAssertEqual(reopened.first?.alloc, 1999)
+        XCTAssertTrue(reopened.source.sharesFileStorage(with: incoming))
+    }
+
     func testReturningToNameSortedFilesPreservesNaturalOrderAndUsesCurrentProtection() throws {
         let state = ExploreState()
         state.tableSortColumn = "name"

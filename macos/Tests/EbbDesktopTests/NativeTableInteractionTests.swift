@@ -75,7 +75,7 @@ final class NativeTableInteractionTests: XCTestCase {
         coordinator.open = { _ in XCTFail("Online-only folder should show details first") }
         coordinator.reveal = { _ in XCTFail("Online-only folder should stay in place") }
         var inspected: String?
-        coordinator.inspect = { inspected = $0 }
+        coordinator.inspect = { inspected = $0.path }
         coordinator.update(items: [offline, item("Local")], key: "/scan")
         let name = try XCTUnwrap(table.tableColumn(withIdentifier: .init("name")))
         let size = try XCTUnwrap(table.tableColumn(withIdentifier: .init("size")))
@@ -104,7 +104,7 @@ final class NativeTableInteractionTests: XCTestCase {
         let container = NativeFileTable.makeContainer(coordinator: coordinator)
         let table = try XCTUnwrap(coordinator.table)
         coordinator.open = { opened.append($0) }
-        coordinator.inspect = { inspected.append($0) }
+        coordinator.inspect = { inspected.append($0.path) }
         coordinator.update(items: [item("A", kind: "dir"), item("B")], key: "/scan")
         table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
         XCTAssertTrue(coordinator.handleKey(try key(36)))
@@ -141,7 +141,7 @@ final class NativeTableInteractionTests: XCTestCase {
         let table = try XCTUnwrap(coordinator.table)
         let actionColumn = table.column(withIdentifier: NSUserInterfaceItemIdentifier("open"))
         coordinator.open = { opened.append($0) }
-        coordinator.inspect = { inspected.append($0) }
+        coordinator.inspect = { inspected.append($0.path) }
         coordinator.allowsLiveFileActions = { live }
         let items = [archive, first, second]
         coordinator.update(items: items, key: "/scan|list")
@@ -240,7 +240,7 @@ final class NativeTableInteractionTests: XCTestCase {
         XCTAssertTrue(cell.detail.stringValue.contains("Read-only disk"))
         XCTAssertEqual(coordinator.menu(row: 0)?.items.last?.title, "Kept · Read-only disk")
         var inspected: String?
-        coordinator.inspect = { inspected = $0 }
+        coordinator.inspect = { inspected = $0.path }
         XCTAssertTrue(coordinator.handleKey(try key(36)))
         XCTAssertEqual(inspected, "/scan/A")
         withExtendedLifetime(container) {}
@@ -286,7 +286,7 @@ final class NativeTableInteractionTests: XCTestCase {
         var revealed: [String] = []
         let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))
         let container = NativeFileTable.makeContainer(coordinator: coordinator)
-        coordinator.inspect = { inspected.append($0) }
+        coordinator.inspect = { inspected.append($0.path) }
         coordinator.reveal = { revealed.append($0) }
         coordinator.update(items: [item("A"), item("B")], key: "/scan|large")
         let old = try XCTUnwrap(coordinator.menu(row: 0))

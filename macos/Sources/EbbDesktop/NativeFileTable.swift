@@ -11,7 +11,7 @@ struct NativeFileTable: NSViewRepresentable {
     let showsFileCount: Bool
     @Binding var selection: Set<String>
     let open: (String) -> Void
-    let inspect: (String) -> Void
+    let inspect: (FileItem) -> Void
     let reveal: (String) -> Void
     var isUpdating = false
     var showsRows = true

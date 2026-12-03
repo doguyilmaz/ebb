@@ -73,7 +73,11 @@ final class ExploreState: ObservableObject {
     func tableRows(for items: [FileItem]) -> FileTableRows {
         let sort = fileTableSort
         if let cachedFileRows, cachedFileRows.sort == sort {
-            if cachedFileRows.hasSource(items) { return cachedFileRows }
+            if cachedFileRows.source.sharesFileStorage(with: items) { return cachedFileRows }
+            if let rebound = cachedFileRows.reusingOrder(for: items) {
+                self.cachedFileRows = rebound
+                return rebound
+            }
             if let matches = localMatches(for: items), let filtered = cachedFileRows.restricted(to: matches) {
                 return filtered
             }

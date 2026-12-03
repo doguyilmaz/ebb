@@ -40,7 +40,7 @@ struct FileTableRows: RandomAccessCollection, Sendable {
         }
     }
 
-    let source: [FileItem]
+    private(set) var source: [FileItem]
     let sort: Sort
     let protectedPaths: Set<String>
     let listedBytes: Double
@@ -79,6 +79,13 @@ struct FileTableRows: RandomAccessCollection, Sendable {
     }
 
     func matches(_ items: [FileItem], sort: Sort) -> Bool { self.sort == sort && hasSource(items) }
+
+    func reusingOrder(for items: [FileItem]) -> Self? {
+        guard hasSource(items) else { return nil }
+        var rebound = self
+        rebound.source = items
+        return rebound
+    }
 
     func restricted(to matches: NameMatches) -> Self? {
         guard hasSource(matches.inventory) else { return nil }

@@ -8,7 +8,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
 
     private struct MenuCommand {
         enum Action {
-            case details(String)
+            case details(FileItem)
             case reveal(String)
             case cleanup(Set<String>, CleanupAction)
         }
@@ -31,7 +31,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     let state: ExploreState
     var selection: Binding<Set<String>>
     var open: (String) -> Void = { _ in }
-    var inspect: (String) -> Void = { _ in }
+    var inspect: (FileItem) -> Void = { _ in }
     var reveal: (String) -> Void = { _ in }
     var allowsLiveFileActions: () -> Bool = { true }
     var basePath = "" {
@@ -78,7 +78,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         let filterChanged = displayedFilter != filter
         displayedFilter = filter
         if filterChanged { pendingReturnBranch = nil }
-        if !sameContext || displayedBasePath != basePath || columnsChanged || !rows.hasSource(items) {
+        if !sameContext || displayedBasePath != basePath || columnsChanged || !reuseRows(for: items) {
             pendingSort?.cancel()
             pendingSort = nil
             let position = self.key == key && !filterChanged ? (scroll?.retainedPosition ?? 0)
@@ -116,6 +116,17 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         guard !updating, !key.isEmpty else { return }
         pendingReturnBranch = nil
         state.rememberTablePosition(y, for: key, path: displayedBasePath, filter: displayedFilter)
+    }
+
+    private func reuseRows(for items: [FileItem]) -> Bool {
+        if rows.source.sharesFileStorage(with: items) { return true }
+        guard let rebound = rows.reusingOrder(for: items) else { return false }
+        if let cached = state.cachedFileRows, cached.sort == rows.sort,
+           cached.source.sharesFileStorage(with: rows.source) {
+            state.cachedFileRows = rebound
+        }
+        rows = rebound
+        return true
     }
     func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { NativeFileRowView() }
@@ -315,15 +326,15 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     @objc private func openItemFromRow(_ sender: NativeFileActionButton) {
         guard isInteractive, let table else { return }
         let row = table.row(for: sender)
-        guard rows.indices.contains(row), rows[row].path == sender.filePath else { return }
+        guard rows.indices.contains(row), rows[row].path.utf8.elementsEqual(sender.filePath.utf8) else { return }
         openItem(rows[row])
     }
     private func openItem(_ item: FileItem) {
-        item.kind == "dir" && !item.onlineOnly ? open(item.path) : inspect(item.path)
+        item.kind == "dir" && !item.onlineOnly ? open(item.path) : inspect(item)
     }
     @objc private func revealRow(_ sender: NativeFileActionButton) {
         guard isInteractive, allowsLiveFileActions(), let row = table?.row(for: sender),
-              rows.indices.contains(row), rows[row].path == sender.filePath, !rows[row].onlineOnly else { return }
+              rows.indices.contains(row), rows[row].path.utf8.elementsEqual(sender.filePath.utf8), !rows[row].onlineOnly else { return }
         reveal(sender.filePath)
     }
     @objc private func toggleCheck(_ sender: NativeFileActionButton) {
@@ -376,7 +387,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             item.representedObject = MenuCommand(revision: menuRevision, action: action)
             menu.addItem(item)
         }
-        addItem("Details", .details(path))
+        addItem("Details", .details(rows[row]))
         let canAdd = allowsLiveFileActions()
         if canAdd, !rows[row].onlineOnly { addItem("Show in Finder", .reveal(path)) }
         menu.addItem(.separator())
@@ -400,7 +411,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         guard isInteractive, let command = item.representedObject as? MenuCommand,
               command.revision == menuRevision else { return }
         switch command.action {
-        case .details(let path): inspect(path)
+        case .details(let file): inspect(file)
         case .reveal(let path): if allowsLiveFileActions() { reveal(path) }
         case .cleanup(let paths, let action): changeCleanup(paths, action: action)
         }

@@ -291,14 +291,11 @@ struct ExploreView: View {
     private var fileList: some View {
         let query = directoryQuery
         let recorded = viewingSavedList
-        return NativeFileTable(items: visible, state: state, contextKey: path + "|" + mode.rawValue, basePath: path,
-            filter: state.fileFilter(at: path), showsFileCount: mode != .files, selection: $store.selectedPaths, open: open, inspect: { path in
-            if recorded || viewingSavedList {
-                guard recorded, viewingSavedList, let item = visible.first(where: { $0.path == path }) else { return }
-                state.detailTarget = PathDetailTarget(item: item, recorded: true)
-            } else {
-                state.detailTarget = visible.first(where: { $0.path == path }).map { PathDetailTarget(item: $0) } ?? PathDetailTarget(path: path)
-            }
+        let items = visible
+        return NativeFileTable(items: items, state: state, contextKey: path + "|" + mode.rawValue, basePath: path,
+            filter: state.fileFilter(at: path), showsFileCount: mode != .files, selection: $store.selectedPaths, open: open, inspect: { item in
+            guard recorded == viewingSavedList, items.sharesFileStorage(with: visible) else { return }
+            state.detailTarget = PathDetailTarget(item: item, recorded: recorded)
         }, reveal: store.revealSavedPath, isUpdating: !fileResultsReady,
             showsRows: fileResultsReady || keepsEarlierFileFolder || state.directory.hasRetainedRows(for: query),
             allowsLiveFileActions: { !recorded && !viewingSavedList && store.canUseSavedLocation }, directoryQuery: query)

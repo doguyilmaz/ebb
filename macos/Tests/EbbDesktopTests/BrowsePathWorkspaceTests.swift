@@ -6,6 +6,42 @@ import XCTest
 
 @MainActor
 final class BrowsePathWorkspaceTests: XCTestCase {
+    func testOpeningEquivalentNamesUsesTheChosenRowsRecordedEvidence() async throws {
+        for saved in [false, true] {
+            await DesktopTransport.shared.reset()
+            let store = try makeStore(root: "/scan")
+            let local = FileItem(path: "/scan/caf\u{e9}.pdf", name: "caf\u{e9}.pdf", kind: "file",
+                                 alloc: 4096, bytes: 4096, files: 1, modified: 8)
+            let cloud = FileItem(path: "/scan/cafe\u{301}.pdf", name: "cafe\u{301}.pdf", kind: "file",
+                                 alloc: 0, bytes: 0, files: 1, modified: 9, onlineOnly: true)
+            await DesktopTransport.shared.listDirectory("/scan", items: [local, cloud])
+            if saved {
+                store.exploreState.recordedDirectory = .init(scanID: "owned", client: ObjectIdentifier(try XCTUnwrap(store.client)))
+            }
+            let (host, window) = try mount(store, mode: .list, size: .init(width: 1200, height: 740), dark: saved)
+            defer { window.contentView = nil }
+            await settle(host) { self.table(in: host)?.numberOfRows == 2 }
+            let table = try XCTUnwrap(table(in: host))
+            if saved {
+                let menu = try XCTUnwrap(table.contextMenuProvider?(1))
+                menu.performActionForItem(at: 0)
+            } else {
+                table.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
+                XCTAssertEqual(table.keyHandler?(try key(in: window, code: 36, text: "\r")), true)
+            }
+            let target = try XCTUnwrap(store.exploreState.detailTarget)
+            XCTAssertEqual(Array(target.path.utf8), Array(cloud.path.utf8))
+            XCTAssertEqual(target.recordedItem, cloud)
+            await settle(host) {
+                (try? RenderedViewText.frames(in: host, labels: ["Online only"]))?["Online only"] != nil
+            }
+            XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: ["Online only"])["Online only"])
+            let reads = await DesktopTransport.shared.count("explain")
+            XCTAssertEqual(reads, 0)
+            await store.stop()
+        }
+    }
+
     func testOnlineOnlyRowGoesToDetailsWithoutReadingContentsOrResizingBrowse() async throws {
         await DesktopTransport.shared.reset()
         let store = try makeStore(root: "/scan")

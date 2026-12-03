@@ -778,6 +778,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [x] Build 425 keeps the previous detailed map in place during same-root scan replacement and suspends its input through delay and failure. Fresh details restore input in the same frame. Old menus and accessibility actions are retired independently of geometry. [Evidence](qa/native-browse-scan-replacement.md).
 
 - [x] Builds 411–412 extend first entry to List. The independently loaded rows accept keyboard input before the chart is ready, while the old rows stay disabled during another folder’s load. All five Browse modes retain the outer panel and footer bounds. Native file rows keep their size and relative share with the same structural divider color. [Evidence and limits](qa/native-browse-file-modes.md).
+- [x] Build 914 reuses the verified directory rows after an equivalent refresh. Return and Details open the selected file’s own evidence when two names look identical. [Measurements and negative controls](qa/native-browse-list-refresh-914.md).
+- [ ] Trace byte-exact path identity from Browse multi-selection and sort restoration through the cleanup review payload. Include distinct UTF-8 spellings that Swift considers equal and confirm the selected targets in an isolated fixture.
 
 - [x] Build 414 extends independent first-entry input to Large Files and fixes a reproduced cleanup-selection error after a failed folder read. Retry stays inside the panel, and its recovery keeps the same native table and panel edges. [Evidence and limits](qa/native-large-files-scope.md).
 
