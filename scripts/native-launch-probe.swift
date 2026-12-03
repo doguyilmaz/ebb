@@ -140,7 +140,7 @@ struct NativeLaunchProbe {
     }
 
     private enum Failure: Error {
-        case usage, accessibilityUnavailable, displayUnavailable, helperAlreadyRunning
+        case usage, accessibilityUnavailable, displayUnavailable, screenLocked, helperAlreadyRunning
         case missingMilestone(String), unexpectedWorkspace, appDidNotExit, helperDidNotExit
         case cpuTimebaseUnavailable, processCountersUnavailable(Int32), processChangedDuringSampling
         case invalidAppTiming, missingAppTiming(String)
@@ -397,6 +397,8 @@ struct NativeLaunchProbe {
     }
 
     private static func checkForeground() throws {
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        if session?["CGSSessionScreenIsLocked"] as? Bool == true { throw Failure.screenLocked }
         try checkDisplay()
         guard AXIsProcessTrusted() else { throw Failure.accessibilityUnavailable }
     }
