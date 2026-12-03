@@ -814,6 +814,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 895 reuses Finder name order across local Browse filters. The signed Large files workflow exercised two thousand files and kept a checked item through narrowing and clearing the search. [Filtering, CPU and memory measurements](qa/native-filtered-file-order-895.md).
+
 - [x] Build 894 reduces transient allocations when Browse requests thousands of rows in a folder. Two release helpers returned the same ordered metadata in 72 bound-folder reads. [Allocation, CPU and footprint measurements](qa/native-directory-list-894.md).
 
 - [x] Build 880 switches Apps tabs without republishing the current workspace section. In 72 signed foreground transitions Updates and Left behind settled sooner. A Library return still took 164 ms to show its first content. The 2,050-app return test realized seven rows or six tiles and restored the reading position. [Measured scope](qa/native-apps-tab-navigation-880.md).

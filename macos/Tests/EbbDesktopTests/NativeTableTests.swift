@@ -274,6 +274,53 @@ final class NativeTableTests: XCTestCase {
         XCTAssertTrue(state.tableSortAscending)
     }
 
+    func testNameSortStartedInsideASearchKeepsHighlightsAndCurrentProtectionWhenBroadening() async throws {
+        let state = ExploreState()
+        let query = LargeFilesQuery(path: "/scan", scanID: "saved", revision: 0, client: ObjectIdentifier(self),
+                                    minimumBytes: 1 << 20, olderThanDays: 0)
+        var files = (0..<600).reversed().map { item(($0.isMultiple(of: 2) ? "Clip " : "Draft ") + String($0), size: UInt64($0)) }
+        let checked = "/scan/Draft 7"
+        var picked: Set<String> = [checked]
+        let (container, coordinator, table) = try scrollFixture(state: state, selection: Binding(get: { picked }, set: { picked = $0 }))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 1000, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = container
+        defer { coordinator.close(); window.contentView = nil }
+        let nameColumn = try XCTUnwrap(table.tableColumn(withIdentifier: .init("name")))
+        func show(_ queryText: String) throws {
+            state.setFileFilter(queryText, at: query.path)
+            let visible = try XCTUnwrap(state.visibleLargeFiles(for: query))
+            coordinator.update(items: visible, key: "/scan|files", filter: queryText)
+        }
+        func cell(_ row: Int) throws -> NativeFileCell {
+            try XCTUnwrap(coordinator.tableView(table, viewFor: nameColumn, row: row) as? NativeFileCell)
+        }
+        state.largeFiles = .ready(query, files)
+        try show("clip")
+        table.selectRowIndexes(IndexSet(integer: 299), byExtendingSelection: false)
+        coordinator.tableViewSelectionDidChange(Notification(name: NSTableView.selectionDidChangeNotification))
+        coordinator.tableView(table, didClick: nameColumn)
+        await coordinator.pendingSort?.value
+        XCTAssertEqual(table.numberOfRows, 300)
+        XCTAssertEqual(table.selectedRow, 0)
+        XCTAssertEqual(try cell(0).check.filePath, "/scan/Clip 0")
+        XCTAssertTrue(try XCTUnwrap(state.cachedFileRows).hasSource(files))
+        try show("")
+        XCTAssertEqual(table.numberOfRows, 600)
+        XCTAssertEqual(table.selectedRow, 0)
+        XCTAssertEqual(try cell(table.selectedRow).check.filePath, "/scan/Clip 0")
+        XCTAssertEqual(picked, [checked])
+
+        let replacement = FileItem(path: "/scan/Clip 0", name: "Clip 0", kind: "file", alloc: 0, bytes: 0,
+                                   files: 1, modified: 2, readOnlyVolume: true)
+        files[files.count - 1] = replacement
+        state.largeFiles = .ready(query, files)
+        try show("Clip 0")
+        XCTAssertEqual(table.numberOfRows, 1)
+        XCTAssertFalse(try cell(0).check.isEnabled)
+        XCTAssertFalse(try cell(0).protectedMark.isHidden)
+        XCTAssertEqual(picked, [checked])
+    }
+
     func testRetiredNameSortCannotReplaceANewFolderOrRepopulateAClosedTable() async throws {
         let state = ExploreState()
         let (container, coordinator, table) = try scrollFixture(state: state)

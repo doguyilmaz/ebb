@@ -45,11 +45,7 @@ extension ExploreState {
     }
 
     private func showDirectory(_ listing: DirectoryListing, for query: DirectoryQuery, request: UUID) async {
-        // A live response is already filtered by the engine. A saved listing can have a local filter.
-        switch listing {
-        case .scanned where !fileFilter(at: query.path).isEmpty: break
-        default: await prepareFileTable(for: listing.items) { directoryRequest == request }
-        }
+        await prepareFileTable(for: listing.items) { directoryRequest == request }
         guard directoryRequest == request else { return }
         guard !Task.isCancelled else { directory = .idle; return }
         if case .scanned(let response) = listing {

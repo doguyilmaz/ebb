@@ -29,7 +29,7 @@ final class ExploreState: ObservableObject {
         case largeFiles(LargeFilesQuery)
     }
 
-    private var localFileMatches: (source: LocalFileSource, locale: Locale, items: [FileItem])?
+    private var localFileMatches: (source: LocalFileSource, locale: Locale, matches: FileTableRows.NameMatches)?
     let mapHover = DiskMapHoverState()
     var mapFocusRequest: MapFocusRequest?
     @Published var contentsReveal: ContentsReveal?
@@ -72,10 +72,25 @@ final class ExploreState: ObservableObject {
 
     func tableRows(for items: [FileItem]) -> FileTableRows {
         let sort = fileTableSort
-        if let cachedFileRows, cachedFileRows.matches(items, sort: sort) { return cachedFileRows }
+        if let cachedFileRows, cachedFileRows.sort == sort {
+            if cachedFileRows.hasSource(items) { return cachedFileRows }
+            if let matches = localMatches(for: items), let filtered = cachedFileRows.restricted(to: matches) {
+                return filtered
+            }
+        }
         let rows = FileTableRows(items, sort: sort)
         cachedFileRows = rows
         return rows
+    }
+
+    private func localMatches(for items: [FileItem]) -> FileTableRows.NameMatches? {
+        guard let matches = localFileMatches?.matches, matches.items.sharesFileStorage(with: items) else { return nil }
+        return matches
+    }
+
+    func fileSortInventory(for items: [FileItem]) -> [FileItem] {
+        guard !items.isEmpty else { return items }
+        return localMatches(for: items)?.inventory ?? items
     }
 
     func pendingFileSort(for items: [FileItem]) -> FileTableRows.Sort? {
@@ -107,10 +122,10 @@ final class ExploreState: ObservableObject {
     private func localMatches(in items: [FileItem], source: LocalFileSource, filter: String) -> [FileItem] {
         guard !filter.isEmpty else { return items }
         let locale = Locale.current
-        if let matches = localFileMatches, matches.source == source, matches.locale == locale { return matches.items }
-        let matches = items.filter { $0.name.localizedCaseInsensitiveContains(filter) }
+        if let cached = localFileMatches, cached.source == source, cached.locale == locale { return cached.matches.items }
+        let matches = FileTableRows.NameMatches(inventory: items, filter: filter)
         localFileMatches = (source, locale, matches)
-        return matches
+        return matches.items
     }
 
     func fileFilter(at path: String) -> String { fileFilters[path] ?? "" }

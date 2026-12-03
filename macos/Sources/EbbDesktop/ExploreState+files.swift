@@ -28,9 +28,7 @@ extension ExploreState {
     }
 
     private func showLargeFiles(_ items: [FileItem], for query: LargeFilesQuery, request: UUID) async {
-        if fileFilter(at: query.path).isEmpty {
-            await prepareFileTable(for: items) { filesRequest == request }
-        }
+        await prepareFileTable(for: items) { filesRequest == request }
         guard filesRequest == request else { return }
         guard !Task.isCancelled else { largeFiles = .idle; return }
         cachedLargeFiles = (query, items)

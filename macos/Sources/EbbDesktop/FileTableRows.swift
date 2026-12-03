@@ -28,6 +28,18 @@ struct FileTableRows: RandomAccessCollection, Sendable {
         }
     }
 
+    struct NameMatches {
+        let inventory: [FileItem]
+        let items: [FileItem]
+        fileprivate let indices: [Int]
+
+        init(inventory: [FileItem], filter: String) {
+            self.inventory = inventory
+            indices = inventory.indices.filter { inventory[$0].name.localizedCaseInsensitiveContains(filter) }
+            items = indices.count == inventory.count ? inventory : indices.map { inventory[$0] }
+        }
+    }
+
     let source: [FileItem]
     let sort: Sort
     private let order: [Int]
@@ -46,10 +58,7 @@ struct FileTableRows: RandomAccessCollection, Sendable {
 
     func hasSource(_ items: [FileItem]) -> Bool {
         guard source.count == items.count else { return false }
-        let shared = source.withUnsafeBufferPointer { original in
-            items.withUnsafeBufferPointer { incoming in original.baseAddress == incoming.baseAddress }
-        }
-        if shared { return true }
+        if source.sharesFileStorage(with: items) { return true }
         // An equivalent fresh response can keep its cells, provided the filesystem spelling also matches.
         return zip(source, items).allSatisfy { original, incoming in
             original == incoming && original.path.utf8.elementsEqual(incoming.path.utf8)
@@ -58,6 +67,21 @@ struct FileTableRows: RandomAccessCollection, Sendable {
     }
 
     func matches(_ items: [FileItem], sort: Sort) -> Bool { self.sort == sort && hasSource(items) }
+
+    func restricted(to matches: NameMatches) -> Self? {
+        guard hasSource(matches.inventory) else { return nil }
+        if matches.items.count == source.count { return self }
+        if matches.items.isEmpty { return Self(source: [], sort: sort, order: []) }
+        // Translate the full display order into offsets in the filtered source.
+        // Use positions so equal-looking paths never exchange metadata.
+        var offsets = Array(repeating: -1, count: source.count)
+        for (offset, original) in matches.indices.enumerated() { offsets[original] = offset }
+        let filteredOrder = order.compactMap { original -> Int? in
+            let offset = offsets[original]
+            return offset >= 0 ? offset : nil
+        }
+        return Self(source: matches.items, sort: sort, order: filteredOrder)
+    }
 
     // A nonisolated async function runs the Finder comparisons off the UI actor.
     static func prepare(_ items: [FileItem], sort: Sort) async throws -> Self {
@@ -69,6 +93,14 @@ struct FileTableRows: RandomAccessCollection, Sendable {
             return sort.precedes(items[first], items[second])
         }
         return Self(source: items, sort: sort, order: order)
+    }
+}
+
+extension Array where Element == FileItem {
+    func sharesFileStorage(with other: Self) -> Bool {
+        count == other.count && withUnsafeBufferPointer { original in
+            other.withUnsafeBufferPointer { incoming in original.baseAddress == incoming.baseAddress }
+        }
     }
 }
 

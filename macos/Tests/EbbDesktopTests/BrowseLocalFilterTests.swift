@@ -89,6 +89,52 @@ final class BrowseLocalFilterTests: XCTestCase {
         }
     }
 
+    func testTypingInNameSortedRecordedAndLargeFileLists() async throws {
+        let state = ExploreState()
+        let directory = DirectoryQuery(path: "/scan", scanID: "saved", revision: 0, client: ObjectIdentifier(self), source: .scanned)
+        let files = LargeFilesQuery(path: "/scan", scanID: "saved", revision: 0, client: ObjectIdentifier(self),
+                                   minimumBytes: 1 << 20, olderThanDays: 0)
+        let inventory = (0..<2000).map { index in
+            let number = (index * 7919) % 2000
+            let name = (number.isMultiple(of: 3) ? "Harbor" : "Horizon") + " Édition \(number).mov"
+            return item("/scan/" + name, name: name, bytes: UInt64(number + 1) << 20, protected: number == 18)
+        }
+        state.directory = .loaded(directory, .scanned(.init(path: directory.path, items: inventory)))
+        state.largeFiles = .ready(files, inventory)
+        state.tableSortColumn = "name"
+        state.tableSortAscending = true
+        let oracle = FileTableRows(inventory, sort: state.fileTableSort)
+        var elapsed: [Double] = []
+        for recorded in [true, false] {
+            await state.prepareFileTable(for: inventory) { true }
+            for filter in ["h", "ha", "har", "édition 18", "aucun", ""] {
+                let start = ProcessInfo.processInfo.systemUptime
+                state.setFileFilter(filter, at: directory.path)
+                let visible = try XCTUnwrap(recorded ? state.visibleDirectoryItems(for: directory) : state.visibleLargeFiles(for: files))
+                let rows = state.tableRows(for: visible)
+                elapsed.append((ProcessInfo.processInfo.systemUptime - start) * 1000)
+                let expected = oracle.filter { filter.isEmpty || $0.name.localizedCaseInsensitiveContains(filter) }
+                XCTAssertEqual(Array(rows), expected)
+                XCTAssertEqual(visible, inventory.filter { filter.isEmpty || $0.name.localizedCaseInsensitiveContains(filter) })
+                XCTAssertTrue(try XCTUnwrap(state.cachedFileRows).hasSource(inventory),
+                              "Typing and clearing must keep the full name order available")
+            }
+        }
+        print("BROWSE_NAME_FILTER_MS", elapsed)
+    }
+
+    func testFilteredOrderAcceptsAnEquivalentResponseAndRejectsChangedEvidenceOrFilenameBytes() throws {
+        let original = item("/scan/Café.pdf", name: "Café.pdf")
+        let other = item("/scan/Other.pdf", name: "Other.pdf")
+        let rows = FileTableRows([other, original], sort: .init(column: "name", ascending: true))
+        func project(_ incoming: FileItem) -> FileTableRows? {
+            rows.restricted(to: .init(inventory: [other, incoming], filter: "caf"))
+        }
+        XCTAssertEqual(Array(try XCTUnwrap(project(original))), [original])
+        XCTAssertNil(project(item(original.path, name: original.name, protected: true)))
+        XCTAssertNil(project(item("/scan/Cafe\u{301}.pdf", name: "Cafe\u{301}.pdf")))
+    }
+
     func testFilteredScrollPositionsFollowEachFolderAndAreDiscardedWithTheirQuery() {
         let state = ExploreState()
         let parent = "/scan", child = parent + "/Archive"

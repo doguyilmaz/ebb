@@ -282,13 +282,14 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         pendingSort = nil
         header?.showSort(column, ascending: state.tableSortAscending)
         let items = rows.source
-        if let sort = state.pendingFileSort(for: items) {
+        let inventory = state.fileSortInventory(for: items)
+        if let sort = state.pendingFileSort(for: inventory) {
             pendingSort = Task { [weak self] in
-                guard let ordered = try? await FileTableRows.prepare(items, sort: sort), !Task.isCancelled,
+                guard let ordered = try? await FileTableRows.prepare(inventory, sort: sort), !Task.isCancelled,
                       let self, let table = self.table, self.state.fileTableSort == sort else { return }
                 self.pendingSort = nil
                 self.state.cachedFileRows = ordered
-                self.applySort(ordered, to: table)
+                self.applySort(self.state.tableRows(for: items), to: table)
             }
         } else {
             applySort(state.tableRows(for: items), to: tableView)
