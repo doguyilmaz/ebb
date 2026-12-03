@@ -5,7 +5,7 @@ import SwiftUI
 @MainActor
 final class DiskMapNSView: NSView {
     var open: (String) -> Void = { _ in }
-    var cleanupSelection: Binding<Set<String>> = .constant([])
+    var cleanupSelection: Binding<FilePathSet> = .constant([])
     var inspect: (String) -> Void = { _ in }
     var hover: (DiskChartPart?) -> Void = { _ in }
     var reveal: (String) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: $0)]) }
@@ -40,7 +40,7 @@ final class DiskMapNSView: NSView {
         var returnBranch: String? = nil
     }
     var keyboardNavigation: KeyboardNavigation?
-    private var layersByPath: [String: DiskMapLayer] = [:]
+    private var layersByPath: [FilePathKey: DiskMapLayer] = [:]
     private var fileLabels = DiskMapFileLabels()
     private var renderedLayout: DiskMapLayoutKey?
     private var renderedInteractionRevision: Int?
@@ -114,7 +114,7 @@ final class DiskMapNSView: NSView {
         }
         renderedInteractionRevision = configuration.interactionRevision
         applyLinkedHover()
-        if let returnBranch, let index = regions.firstIndex(where: { $0.part.path == returnBranch && $0.part.node.kind == 0 }) {
+        if let returnBranch, let index = regions.firstIndex(where: { $0.part.path.utf8.elementsEqual(returnBranch.utf8) && $0.part.node.kind == 0 }) {
             highlight(index, animated: false, controlsCursor: false)
         }
         updateCenterReadout()
@@ -265,7 +265,7 @@ final class DiskMapNSView: NSView {
     }
 
     func renderingLayer(for path: String) -> CALayer? {
-        guard let region = regions.first(where: { $0.part.path == path && $0.part.node.kind < 3 }) else { return nil }
+        guard let region = regions.first(where: { $0.part.path.utf8.elementsEqual(path.utf8) && $0.part.node.kind < 3 }) else { return nil }
         return layersByPath[region.part.layerKey]
     }
 

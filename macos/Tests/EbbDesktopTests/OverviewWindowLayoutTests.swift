@@ -159,7 +159,7 @@ final class OverviewWindowLayoutTests: XCTestCase {
 
                 store.acceptCleanupFindings(.init(findings: suggestions, scanId: scan.id), includesIgnored: false)
                 store.selectedFindings = [try XCTUnwrap(suggestions.first(where: \.canReview)).id]
-                store.selectedPaths = Set((0..<12_500).map { "/SampleDisk/Projects/Deliverable-\($0).mov" })
+                store.selectedPaths = FilePathSet((0..<12_500).map { "/SampleDisk/Projects/Deliverable-\($0).mov" })
                 host.layoutSubtreeIfNeeded()
                 let total = "\(12_501.formatted()) items selected"
                 let sources = ["\(12_500.formatted()) from Browse", "1 suggestion", "All suggestions"]

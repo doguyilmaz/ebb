@@ -260,7 +260,7 @@ struct BoundScanCommandTests {
         try await fixture { store, _, token in
             let previous = try #require(store.status?.last)
             let folder = "/Volumes/Travel"
-            let selection: Set<String> = ["/chosen/selected"]
+            let selection: FilePathSet = ["/chosen/selected"]
             store.selectedPaths = selection
             let revision = store.resultsRevision
             let failed = Status(version: "0.8.96", scan: ScanState(running: false, root: folder, error: "fixture unavailable", errorCode: "scan-location-changed"), last: previous, defaultRoot: "/chosen", fullDiskAccess: true, access: Access(kind: "app"), askAvailable: false, sandboxed: true)

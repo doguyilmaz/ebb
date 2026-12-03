@@ -29,7 +29,7 @@ final class NativeMapHoverTests: XCTestCase {
             XCTAssertNotEqual(first, last)
             XCTAssertNil(map.focusLabel)
             let builds = map.geometryBuilds
-            let selection: Set<String> = [slice.path + "/Keep this"]
+            let selection: FilePathSet = [slice.path + "/Keep this"]
             map.cleanupSelection = Binding(get: { selection }, set: { _ in XCTFail("Focus cannot change selection") })
 
             map.highlight(first, animated: false, controlsCursor: false)
@@ -203,7 +203,7 @@ final class NativeMapHoverTests: XCTestCase {
             let child = try XCTUnwrap(map.regions.firstIndex { $0.part.path == "/SampleDisk/Work/report.bin" })
             var actions: [String] = []
             map.open = { actions.append($0) }
-            map.cleanupSelection = Binding(get: { [] }, set: { actions.append(contentsOf: $0) })
+            map.cleanupSelection = Binding(get: { [] }, set: { actions.append(contentsOf: $0.sortedPaths()) })
             let builds = map.geometryBuilds, originalLayer = map.regionLayers[index]
             row.beginHover(); XCTAssertEqual(map.hovered, index); XCTAssertTrue(row.linkedHighlight)
             if mode == .sunburst { XCTAssertEqual(map.centerReadout.title.stringValue, "Work"); XCTAssertEqual(map.centerReadout.value.stringValue, DiskFormat.byteNumber(500)) }

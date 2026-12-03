@@ -13,7 +13,7 @@ final class BrowseHiddenSelectionLayoutTests: XCTestCase {
         let visibility = BrowseSelectionVisibility()
         let a = file("A"), b = file("B"), c = file("C")
         var items = [a, b]
-        let checked: Set<String> = [a.path, c.path]
+        let checked: FilePathSet = [a.path, c.path]
         XCTAssertEqual(visibility.hidden(checked, among: items), [c.path])
         XCTAssertEqual(visibility.hidden([b.path], among: items), [])
         items[0] = c
@@ -28,7 +28,7 @@ final class BrowseHiddenSelectionLayoutTests: XCTestCase {
         let longPath = "/scan/Archive/" + String(repeating: "International Paperwork ", count: 12) + "Report.pdf"
         for appearance in [NSAppearance.Name.aqua, .darkAqua] {
             let input = WindowKeyboardInput.State()
-            let view = BrowseHiddenSelectionPopover(paths: Set(paths + [longPath]), countAtOpen: 3,
+            let view = BrowseHiddenSelectionPopover(paths: FilePathSet(paths + [longPath]), countAtOpen: 3,
                                                    input: input, uncheck: { _ in }, close: {})
             let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 472, height: 245),
                                                         appearance: NSAppearance(named: appearance))

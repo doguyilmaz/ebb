@@ -3,7 +3,7 @@ import SwiftUI
 struct NativeDiskMap: NSViewRepresentable {
     let configuration: DiskMapConfiguration
     let open: (String) -> Void
-    @Binding var cleanupSelection: Set<String>
+    @Binding var cleanupSelection: FilePathSet
     let inspect: (String) -> Void
     var hover: (DiskChartPart?) -> Void = { _ in }
 

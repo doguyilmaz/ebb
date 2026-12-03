@@ -19,7 +19,7 @@ struct ExplorerChartSurface: View {
               request.path == base, request.revision == revision else { return nil }
         return request
     }
-    private var cleanupSelection: Binding<Set<String>> {
+    private var cleanupSelection: Binding<FilePathSet> {
         Binding(get: { store.selectedPaths }, set: { paths in
             if admitsInput { store.selectedPaths = paths }
         })

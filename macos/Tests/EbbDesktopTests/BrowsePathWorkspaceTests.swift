@@ -6,6 +6,53 @@ import XCTest
 
 @MainActor
 final class BrowsePathWorkspaceTests: XCTestCase {
+
+    func testCleanupReviewCarriesTheExactHighlightedFilesAcrossSortAndUncheck() async throws {
+        await DesktopTransport.shared.reset()
+        let store = try makeStore(root: "/scan")
+        let names = ["caf\u{e9}.pdf", "cafe\u{301}.pdf"]
+        let files = names.enumerated().map { index, name in
+            FileItem(path: "/scan/" + name, name: name, kind: "file", alloc: UInt64(2 - index),
+                     bytes: UInt64(2 - index), files: 1, modified: 1)
+        }
+        await DesktopTransport.shared.listDirectory("/scan", items: files)
+        let (host, window) = try mount(store, mode: .list, size: .init(width: 1200, height: 740), dark: false)
+        defer { window.contentView = nil }
+        await settle(host) { self.table(in: host)?.numberOfRows == 2 }
+        let table = try XCTUnwrap(table(in: host))
+        let space = try key(in: window, code: 49, text: " ")
+        table.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
+        XCTAssertEqual(table.keyHandler?(space), true)
+        let originalDraft = try XCTUnwrap(WorkspaceSelectionReview(store: store, section: .explore))
+        let size = try XCTUnwrap(table.tableColumns.first { $0.identifier.rawValue == "size" })
+        let coordinator = try XCTUnwrap(table.delegate as? NativeFileTableCoordinator)
+        coordinator.tableView(table, didClick: size)
+        XCTAssertEqual(table.selectedRowIndexes, IndexSet(integer: 0))
+        let hidden = BrowseSelectionVisibility().hidden(store.selectedPaths, among: [files[0]])
+        XCTAssertEqual(hidden.sortedPaths().map { Array($0.utf8) }, [Array(files[1].path.utf8)])
+        table.selectRowIndexes(IndexSet(integersIn: 0..<2), byExtendingSelection: false)
+        XCTAssertEqual(table.keyHandler?(space), true)
+        XCTAssertFalse(originalDraft.owns(in: store))
+        let both = try XCTUnwrap(WorkspaceSelectionReview(store: store, section: .explore))
+        await both.open(in: store)
+        let firstRequest = await DesktopTransport.shared.lastPlanRequest()
+        let pair = try XCTUnwrap(firstRequest)
+        XCTAssertEqual(pair.pathScanId, "owned")
+        XCTAssertEqual(pair.paths.map { Array($0.utf8) }, [files[1], files[0]].map { Array($0.path.utf8) })
+        try await store.discardReview(try XCTUnwrap(store.reviewPlan))
+        await settle(host) { table.isEnabled }
+        // Select just the second spelling and remove it from the draft.
+        table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        let single = try XCTUnwrap(table.contextMenuProvider?(0))
+        XCTAssertEqual(single.items.last?.title, "Remove from cleanup")
+        single.performActionForItem(at: single.items.count - 1)
+        let remaining = try XCTUnwrap(WorkspaceSelectionReview(store: store, section: .explore))
+        await remaining.open(in: store)
+        let secondRequest = await DesktopTransport.shared.lastPlanRequest()
+        XCTAssertEqual(secondRequest?.paths.map { Array($0.utf8) }, [Array(files[0].path.utf8)])
+        await store.stop()
+    }
+
     func testOpeningEquivalentNamesUsesTheChosenRowsRecordedEvidence() async throws {
         for saved in [false, true] {
             await DesktopTransport.shared.reset()

@@ -249,16 +249,17 @@ struct ReviewLifecycleTests {
     }
 
     @Test func partialExecutionKeepsPendingSelectionsAndRemovesTheConsumedReview() async throws {
-        let items = ["/scan/a.dmg", "/scan/b.dmg"].map { PlanItem(path: $0, safety: "caution", action: FindingAction(kind: "trash"), findingId: "both-files") }
-        let result = PlanResult(planId: "owned-review", freed: 64, done: 1, unprocessed: 1, ops: [EbbCore.Operation(id: "owned-review-0", planId: "owned-review", path: items[0].path, action: "trash", time: "", bytes: 64, result: "done", trashUrl: "/scan/.Trash/a.dmg", logError: "disk full")])
+        let items = ["/scan/caf\u{e9}.dmg", "/scan/cafe\u{301}.dmg"].map { PlanItem(path: $0, safety: "caution", action: FindingAction(kind: "trash"), findingId: "both-files") }
+        let result = PlanResult(planId: "owned-review", freed: 64, done: 1, unprocessed: 1, ops: [EbbCore.Operation(id: "owned-review-0", planId: "owned-review", path: items[0].path, action: "trash", time: "", bytes: 64, result: "done", trashUrl: "/scan/.Trash/caf\u{e9}.dmg", logError: "disk full")])
         try await fixture(items: items, execution: result, issue: "history could not be saved") { store, review, token in
-            store.selectedPaths = Set(items.map(\.path) + ["/scan/unrelated"])
+            store.selectedPaths = FilePathSet(items.map(\.path) + ["/scan/unrelated"])
             store.selectedFindings = ["both-files", "unrelated"]
             await store.refreshReviews()
             let outcome = try await store.execute(review.plan, approveOnly: false)
             #expect(outcome?.result == result)
             #expect(outcome?.attentionMessage == "history could not be saved")
-            #expect(store.selectedPaths == ["/scan/b.dmg", "/scan/unrelated"])
+            #expect(store.selectedPaths == [items[1].path, "/scan/unrelated"])
+            #expect(!store.selectedPaths.contains(items[0].path))
             #expect(store.selectedFindings == ["both-files", "unrelated"])
             #expect(store.reviews.isEmpty)
             #expect(!store.cleaning)

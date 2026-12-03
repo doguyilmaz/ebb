@@ -409,7 +409,7 @@ final class BrowseDetailReviewTests: XCTestCase {
     }
 
     func testWorkspaceReviewRetiresWhenSelectionIsClearedAndRecreated() async throws {
-        let restoredSelection: Set<String> = [file, other]
+        let restoredSelection: FilePathSet = [file, other]
         for section in [SidebarSection.overview, .explore, .findings] {
             try await fixture { store, token in
                 store.section = section

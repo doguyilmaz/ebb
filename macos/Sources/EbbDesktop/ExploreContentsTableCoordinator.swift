@@ -68,7 +68,7 @@ final class ExploreContentsTableCoordinator: NSObject, NSTableViewDataSource, NS
         guard previous.reading.revision == next.reading.revision, previous.reading.emptyMessage != nil,
               let branch = FolderBreadcrumb.branch(containing: previous.reading.path, under: next.reading.path)
         else { return nil }
-        return next.rows.firstIndex { $0.path == branch && $0.node.kind == 0 }
+        return next.rows.firstIndex { $0.path.utf8.elementsEqual(branch.utf8) && $0.node.kind == 0 }
     }
 
     private func savedPosition(for contents: ExploreContentsScroll) -> CGFloat {

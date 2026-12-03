@@ -10,7 +10,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         enum Action {
             case details(FileItem)
             case reveal(String)
-            case cleanup(Set<String>, CleanupAction)
+            case cleanup(FilePathSet, CleanupAction)
         }
         let revision: Int
         let action: Action
@@ -29,7 +29,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     }
 
     let state: ExploreState
-    var selection: Binding<Set<String>>
+    var selection: Binding<FilePathSet>
     var open: (String) -> Void = { _ in }
     var inspect: (FileItem) -> Void = { _ in }
     var reveal: (String) -> Void = { _ in }
@@ -53,14 +53,14 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     private var pendingReturnBranch: String?
     private var showsCountColumn = false
     private var updating = false
-    private var highlightedPaths: Set<String> = []
-    private var displayedCleanupSelection: Set<String>?
+    private var highlightedPaths: FilePathSet = []
+    private var displayedCleanupSelection: FilePathSet?
     private var displayedLiveActions = false
     private var isInteractive = true
     private var menuRevision = 0
     var displayedContext: String { key }
 
-    init(state: ExploreState, selection: Binding<Set<String>>) { self.state = state; self.selection = selection }
+    init(state: ExploreState, selection: Binding<FilePathSet>) { self.state = state; self.selection = selection }
 
     func update(items: [FileItem], key: String, directory: DirectoryQuery? = nil, filter: String = "") {
         let countsVisible = table?.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier("files"))?.isHidden == false
@@ -98,7 +98,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             self.key = key
             rows = state.tableRows(for: items)
             table?.reloadData()
-            let departedRow = pendingReturnBranch.flatMap { path in rows.firstIndex { $0.path == path && $0.kind == "dir" } }
+            let departedRow = pendingReturnBranch.flatMap { path in rows.firstIndex { $0.path.utf8.elementsEqual(path.utf8) && $0.kind == "dir" } }
             if let departedRow { highlightedPaths = [rows[departedRow].path] }
             scroll?.restore(to: position, revealingRow: departedRow)
             updating = false
@@ -227,7 +227,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
 
     func tableViewSelectionDidChange(_ notification: Notification) {
         guard !updating, let table else { return }
-        highlightedPaths = Set(table.selectedRowIndexes.compactMap { rows.indices.contains($0) ? rows[$0].path : nil })
+        highlightedPaths = FilePathSet(table.selectedRowIndexes.compactMap { rows.indices.contains($0) ? rows[$0].path : nil })
     }
 
     private func restoreHighlight() {
@@ -237,7 +237,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             for index in rows.indices where highlightedPaths.contains(rows[index].path) {
                 wanted.insert(index)
             }
-            highlightedPaths = Set(wanted.map { rows[$0].path })
+            highlightedPaths = FilePathSet(wanted.map { rows[$0].path })
         }
         if wanted != table.selectedRowIndexes {
             updating = true
@@ -357,7 +357,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         return false
     }
 
-    private func changeCleanup(_ paths: Set<String>, action: CleanupAction) {
+    private func changeCleanup(_ paths: FilePathSet, action: CleanupAction) {
         guard isInteractive, !paths.isEmpty else { return }
         let previous = selection.wrappedValue
         var picked = previous

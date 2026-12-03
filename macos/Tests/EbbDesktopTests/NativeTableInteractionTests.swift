@@ -16,7 +16,7 @@ final class NativeTableInteractionTests: XCTestCase {
     }
 
     func testSpaceExplicitlyIncludesHighlightedRangeAndPreservesOtherFolders() throws {
-        var selected: Set<String> = ["/elsewhere/keep", "/scan/A"]
+        var selected: FilePathSet = ["/elsewhere/keep", "/scan/A"]
         let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))
         let container = NativeFileTable.makeContainer(coordinator: coordinator)
         let table = try XCTUnwrap(coordinator.table)
@@ -34,11 +34,13 @@ final class NativeTableInteractionTests: XCTestCase {
     }
 
     func testMixedCloudSelectionOnlyAddsEligibleRowsAndCanRemoveAnOldSelection() throws {
-        var selected: Set<String> = ["/elsewhere/keep"]
+        var selected: FilePathSet = ["/elsewhere/keep"]
         let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))
         let container = NativeFileTable.makeContainer(coordinator: coordinator)
         let table = try XCTUnwrap(coordinator.table)
-        coordinator.update(items: [item("A", cloudProtected: true), item("B")], key: "/scan")
+        let protected = item("caf\u{e9}.pdf", cloudProtected: true)
+        let eligible = item("cafe\u{301}.pdf")
+        coordinator.update(items: [protected, eligible], key: "/scan")
         let column = try XCTUnwrap(table.tableColumns.first)
         let cell = try XCTUnwrap(coordinator.tableView(table, viewFor: column, row: 0) as? NativeFileCell)
         XCTAssertTrue(cell.check.isHidden)
@@ -50,13 +52,13 @@ final class NativeTableInteractionTests: XCTestCase {
 
         table.selectRowIndexes(IndexSet(integersIn: 0..<2), byExtendingSelection: false)
         XCTAssertTrue(coordinator.handleKey(try key(49)))
-        XCTAssertEqual(selected, ["/elsewhere/keep", "/scan/B"])
+        XCTAssertEqual(selected, ["/elsewhere/keep", eligible.path])
         XCTAssertTrue(coordinator.handleKey(try key(49)))
         let mixed = try XCTUnwrap(coordinator.menu(row: 1))
         XCTAssertEqual(mixed.items.last?.title, "Add to cleanup")
         mixed.performActionForItem(at: mixed.items.count - 1)
-        XCTAssertEqual(selected, ["/elsewhere/keep", "/scan/B"])
-        selected.insert("/scan/A")
+        XCTAssertEqual(selected, ["/elsewhere/keep", eligible.path])
+        selected.insert(protected.path)
         let remove = try XCTUnwrap(coordinator.menu(row: 0))
         XCTAssertEqual(remove.items.last?.title, "Remove 2 items from cleanup")
         remove.performActionForItem(at: remove.items.count - 1)
@@ -65,7 +67,7 @@ final class NativeTableInteractionTests: XCTestCase {
     }
 
     func testOnlineOnlyFolderKeepsItsDetailsAndStopsLiveActions() throws {
-        var selected: Set<String> = []
+        var selected: FilePathSet = []
         let offline = FileItem(path: "/scan/Archive", name: "Archive", kind: "dir", alloc: 8192, bytes: 0,
                                files: 9, modified: 1, cloudProtected: true, onlineOnly: true)
         let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))
@@ -97,7 +99,7 @@ final class NativeTableInteractionTests: XCTestCase {
     }
 
     func testReturnNavigatesWithoutAddingCleanupAndContextChangeDropsOnlyHighlight() throws {
-        var selected: Set<String> = ["/scan/A"]
+        var selected: FilePathSet = ["/scan/A"]
         var opened: [String] = []
         var inspected: [String] = []
         let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))
@@ -125,7 +127,7 @@ final class NativeTableInteractionTests: XCTestCase {
                              kind: "file", alloc: 2, bytes: 2, files: 1, modified: 1)
         let second = FileItem(path: "/scan/Delivery/Preview.mov", name: "Preview.mov",
                               kind: "file", alloc: 3, bytes: 3, files: 1, modified: 1)
-        var selected = Set([second.path])
+        var selected = FilePathSet([second.path])
         var opened: [String] = []
         var inspected: [String] = []
         var live = true
@@ -183,7 +185,7 @@ final class NativeTableInteractionTests: XCTestCase {
 
     func testOnlyTheCurrentRowsCheckboxCanToggleItsFile() throws {
         let a = item("A"), b = item("B")
-        var checked = Set<String>()
+        var checked = FilePathSet()
         let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { checked }, set: { checked = $0 }))
         let container = NativeFileTable.makeContainer(coordinator: coordinator)
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 850, height: 440),
@@ -203,7 +205,7 @@ final class NativeTableInteractionTests: XCTestCase {
     }
 
     func testRuleProtectionUpdateRetiresAnOpenAddMenuAndKeepsOtherRowsSelectable() throws {
-        var selected: Set<String> = []
+        var selected: FilePathSet = []
         let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))
         let container = NativeFileTable.makeContainer(coordinator: coordinator)
         let table = try XCTUnwrap(coordinator.table)
@@ -222,7 +224,7 @@ final class NativeTableInteractionTests: XCTestCase {
     }
 
     func testRefreshedReadOnlyLocationCanBeInspectedAndRemovedFromDraft() throws {
-        var selected: Set<String> = ["/scan/A"]
+        var selected: FilePathSet = ["/scan/A"]
         let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))
         let container = NativeFileTable.makeContainer(coordinator: coordinator)
         let table = try XCTUnwrap(coordinator.table)
@@ -247,7 +249,7 @@ final class NativeTableInteractionTests: XCTestCase {
     }
 
     func testContextActionUsesWholeHighlightedRangeAndAnOldMenuCannotSelectANewFolder() throws {
-        var selected: Set<String> = []
+        var selected: FilePathSet = []
         let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))
         let container = NativeFileTable.makeContainer(coordinator: coordinator)
         let table = try XCTUnwrap(coordinator.table)
@@ -281,7 +283,7 @@ final class NativeTableInteractionTests: XCTestCase {
     }
 
     func testRetiredContextMenuCannotActOnAnOverlappingFileInTheNextResult() throws {
-        var selected: Set<String> = ["/elsewhere/keep"]
+        var selected: FilePathSet = ["/elsewhere/keep"]
         var inspected: [String] = []
         var revealed: [String] = []
         let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))
@@ -310,7 +312,7 @@ final class NativeTableInteractionTests: XCTestCase {
     }
 
     func testContextMenuPerformsTheDisplayedOperationIfSelectionChanges() throws {
-        var selected: Set<String> = ["/scan/A", "/elsewhere/keep"]
+        var selected: FilePathSet = ["/scan/A", "/elsewhere/keep"]
         let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))
         let container = NativeFileTable.makeContainer(coordinator: coordinator)
         coordinator.update(items: [item("A")], key: "/scan")
@@ -331,7 +333,7 @@ final class NativeTableInteractionTests: XCTestCase {
     }
 
     func testUpdatingDisablesNativeKeyboardMenusAndExistingMenuActions() throws {
-        var selected: Set<String> = []
+        var selected: FilePathSet = []
         let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))
         let container = NativeFileTable.makeContainer(coordinator: coordinator)
         coordinator.update(items: [item("A")], key: "/scan")

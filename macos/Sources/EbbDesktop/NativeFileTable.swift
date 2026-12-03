@@ -9,7 +9,7 @@ struct NativeFileTable: NSViewRepresentable {
     let basePath: String
     let filter: String
     let showsFileCount: Bool
-    @Binding var selection: Set<String>
+    @Binding var selection: FilePathSet
     let open: (String) -> Void
     let inspect: (FileItem) -> Void
     let reveal: (String) -> Void

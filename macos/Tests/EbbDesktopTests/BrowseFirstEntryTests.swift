@@ -1558,7 +1558,7 @@ final class BrowseFirstEntryTests: XCTestCase {
             let scroll = try XCTUnwrap(table.enclosingScrollView)
             let viewport = scroll.convert(scroll.bounds, to: host)
             let draft = [descendant + (live ? "/small" : "/item")]
-            store.selectedPaths = Set(draft)
+            store.selectedPaths = FilePathSet(draft)
 
             await DesktopTransport.shared.holdOverviewRead(live ? "directory" : "children")
             await store.openFolder(root)
@@ -1574,7 +1574,7 @@ final class BrowseFirstEntryTests: XCTestCase {
             host.layoutSubtreeIfNeeded()
             XCTAssertTrue(table === self.table(in: host))
             XCTAssertEqual(scroll.convert(scroll.bounds, to: host), viewport)
-            XCTAssertEqual(store.selectedPaths, Set(draft))
+            XCTAssertEqual(store.selectedPaths, FilePathSet(draft))
             try render(host, stage: "browse-ancestor-return-\(live ? "live-dark" : "recorded-light")")
             let row = table.selectedRow
             if row < 0 {
@@ -1587,7 +1587,7 @@ final class BrowseFirstEntryTests: XCTestCase {
                 XCTAssertEqual(table.keyHandler?(enter), true)
                 await waitForLayout(in: host) { store.browsePath == branch && table.numberOfRows == 1 }
                 XCTAssertEqual(store.browsePath, branch)
-                XCTAssertEqual(store.selectedPaths, Set(draft))
+                XCTAssertEqual(store.selectedPaths, FilePathSet(draft))
             }
             await store.stop()
         }

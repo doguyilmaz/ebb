@@ -6,12 +6,40 @@ import Testing
 
 @MainActor
 struct DiskMapInteractionTests {
+
+    @Test func equivalentHardLinkNamesHaveIndependentMapActionsAndLayers() throws {
+        let json = #"{"id":0,"name":"scan","kind":0,"alloc":100,"unique":100,"files":2,"children":[{"id":7,"name":"caf\u00e9.pdf","kind":1,"alloc":60,"unique":60,"files":1},{"id":7,"name":"cafe\u0301.pdf","kind":1,"alloc":40,"unique":40,"files":1}]}"#
+        let root = try JSONDecoder().decode(DiskNode.self, from: Data(json.utf8))
+        let paths = try #require(root.children).map { "/scan/" + $0.name }
+        for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
+            let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+            var selected: FilePathSet = []
+            view.cleanupSelection = Binding(get: { selected }, set: { selected = $0 })
+            view.configure(.init(root: root, base: "/scan", mode: mode, unique: false, age: false, now: 1, canGoUp: false, reduceMotion: true))
+            view.layoutSubtreeIfNeeded()
+            let firstLayer = try #require(view.renderingLayer(for: paths[0]))
+            let secondLayer = try #require(view.renderingLayer(for: paths[1]))
+            #expect(firstLayer !== secondLayer)
+            for path in paths {
+                let menu = try menu(for: path, in: view)
+                let add = try #require(menu.items.firstIndex { $0.title == "Add to cleanup" })
+                menu.performActionForItem(at: add)
+                #expect(selected.contains(path))
+            }
+            #expect(selected.count == 2)
+            let remove = try menu(for: paths[1], in: view)
+            remove.performActionForItem(at: try #require(remove.items.firstIndex { $0.title == "Remove from cleanup" }))
+            #expect(selected.sortedPaths().map { Array($0.utf8) } == [Array(paths[0].utf8)])
+            view.detach()
+        }
+    }
+
     @Test func everySummaryUsesItsOwningFolderAndNeverEntersCleanup() async throws {
         for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
             let view = try makeView(mode: mode)
             var browsed: [String] = []
             var realActions: [String] = []
-            var selected: Set<String> = []
+            var selected: FilePathSet = []
             view.showContents = { browsed.append($0) }
             view.open = { realActions.append($0) }; view.inspect = view.open
             view.cleanupSelection = Binding(get: { selected }, set: { selected = $0 })
@@ -59,7 +87,7 @@ struct DiskMapInteractionTests {
         for transition in ["navigate", "disable", "detach"] {
             let view = try makeView(mode: .treemap)
             var actions: [String] = []
-            var selected: Set<String> = []
+            var selected: FilePathSet = []
             view.open = { actions.append($0) }; view.inspect = view.open; view.reveal = view.open
             view.cleanupSelection = Binding(get: { selected }, set: { selected = $0 })
             let work = try #require(view.regions.first { $0.part.path == "/SampleDisk/Work" })
@@ -81,7 +109,7 @@ struct DiskMapInteractionTests {
             let view = try makeView(mode: mode)
             let path = "/SampleDisk/Shared.dat"
             var live = true
-            var selected: Set<String> = []
+            var selected: FilePathSet = []
             var inspected: [String] = []
             var revealed: [String] = []
             view.allowsLiveFileActions = { live }
@@ -102,7 +130,7 @@ struct DiskMapInteractionTests {
             saved.performActionForItem(at: 0)
             #expect(inspected == [path])
 
-            view.highlight(try #require(view.regions.firstIndex { $0.part.path == path }))
+            view.highlight(try #require(view.regions.firstIndex { $0.part.path.utf8.elementsEqual(path.utf8) }))
             _ = view.handleKey(try key(49))
             #expect(selected.isEmpty)
             selected.insert(path)
@@ -118,7 +146,7 @@ struct DiskMapInteractionTests {
             let view = try makeView(mode: mode)
             let path = "/SampleDisk/Shared.dat"
             let unrelated = "/Another folder/keep"
-            var selection: Set<String> = [unrelated]
+            var selection: FilePathSet = [unrelated]
             view.cleanupSelection = Binding(get: { selection }, set: { selection = $0 })
             let add = try menu(for: path, in: view)
             #expect(add.items[1].title == "Add to cleanup")
@@ -138,7 +166,7 @@ struct DiskMapInteractionTests {
     @Test func aNewInteractionRevisionRetiresCommandsWithoutChangingGeometry() throws {
         for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
             let view = try makeView(mode: mode)
-            var selected: Set<String> = []
+            var selected: FilePathSet = []
             view.cleanupSelection = Binding(get: { selected }, set: { selected = $0 })
             let path = "/SampleDisk/Shared.dat"
             let earlier = try menu(for: path, in: view)
@@ -162,10 +190,10 @@ struct DiskMapInteractionTests {
     @Test func spaceTogglesOnlyTheHighlightedFileAndIgnoresKeyRepeatAndSummaries() throws {
         for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
             let view = try makeView(mode: mode)
-            var selected: Set<String> = ["/Another folder/keep"]
+            var selected: FilePathSet = ["/Another folder/keep"]
             view.cleanupSelection = Binding(get: { selected }, set: { selected = $0 })
             let path = "/SampleDisk/Shared.dat"
-            view.highlight(try #require(view.regions.firstIndex { $0.part.path == path }))
+            view.highlight(try #require(view.regions.firstIndex { $0.part.path.utf8.elementsEqual(path.utf8) }))
             #expect(view.handleKey(try key(49)))
             #expect(selected == [path, "/Another folder/keep"])
             #expect(view.handleKey(try key(49, repeating: true)))
@@ -240,7 +268,7 @@ struct DiskMapInteractionTests {
     }
 
     private func menu(for path: String, in view: DiskMapNSView) throws -> NSMenu {
-        let index = try #require(view.regions.firstIndex { $0.part.path == path })
+        let index = try #require(view.regions.firstIndex { $0.part.path.utf8.elementsEqual(path.utf8) })
         let bounds = view.regions[index].shape.boundingBoxOfPath
         var grid: [CGPoint] = []
         for column in 1..<10 {
@@ -316,7 +344,7 @@ struct DiskMapInteractionTests {
             let earlierBounds = view.bounds
             var opened: [String] = []
             var inspected: [String] = []
-            var checked: Set<String> = ["/SampleDisk/Shared.dat"]
+            var checked: FilePathSet = ["/SampleDisk/Shared.dat"]
             view.open = { opened.append($0) }
             view.inspect = { inspected.append($0) }
             view.cleanupSelection = Binding(get: { checked }, set: { checked = $0 })
@@ -405,7 +433,7 @@ struct DiskMapInteractionTests {
             var parent = try DiskMapRefinementFixture.configuration(mode: mode, reduceMotion: false)
             state.configure(root: child.root, base: child.base)
             view.configure(child); view.connectHover(state); view.layoutSubtreeIfNeeded()
-            var selection: Set<String> = ["/Another folder/keep"]
+            var selection: FilePathSet = ["/Another folder/keep"]
             view.cleanupSelection = Binding(get: { selection }, set: { selection = $0 })
             let previousBounds = view.bounds
 
@@ -451,7 +479,7 @@ struct DiskMapInteractionTests {
             defer { row.detach(); caption.detach(); view.detach() }
             state.configure(root: initial.root, base: initial.base)
             view.configure(initial); view.connectHover(state); view.layoutSubtreeIfNeeded()
-            var selected = [branchPath + "/2026/report.bin"] as Set<String>
+            var selected = [branchPath + "/2026/report.bin"] as FilePathSet
             view.cleanupSelection = Binding(get: { selected }, set: { selected = $0 })
 
             state.configure(root: returned.root, base: returned.base)

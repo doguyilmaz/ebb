@@ -151,7 +151,7 @@ final class EbbStore: ObservableObject {
             }
         }
     }
-    @Published var selectedPaths: Set<String> = [] {
+    @Published var selectedPaths: FilePathSet = [] {
         didSet {
             if selectedPaths != oldValue {
                 cleanupSelectionRevision &+= 1
@@ -781,7 +781,7 @@ final class EbbStore: ObservableObject {
         guard self.client === client else { return outcome }
         folderDuplicateSearch.invalidate()
         reviews.removeAll { $0.id == plan.id }
-        let completedPaths = Set(outcome.result.ops.filter { $0.result == "done" }.map(\.path))
+        let completedPaths = FilePathSet(outcome.result.ops.filter { $0.result == "done" }.map(\.path))
         if !completedPaths.isEmpty {
             await appInspection.invalidateFileReports()
             guard self.client === client else { return outcome }
@@ -970,7 +970,7 @@ final class EbbStore: ObservableObject {
 
     var cleanupSelection: PlanRequest {
         .init(findingIds: selectedFindings.sorted(), findingScanId: selectedFindings.isEmpty ? nil : findingsState.read.scanID,
-              paths: selectedPaths.sorted(), pathScanId: selectedPaths.isEmpty ? nil : status?.last?.id, source: "ui")
+              paths: selectedPaths.sortedPaths(), pathScanId: selectedPaths.isEmpty ? nil : status?.last?.id, source: "ui")
     }
 
 

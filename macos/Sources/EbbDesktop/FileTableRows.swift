@@ -42,7 +42,7 @@ struct FileTableRows: RandomAccessCollection, Sendable {
 
     private(set) var source: [FileItem]
     let sort: Sort
-    let protectedPaths: Set<String>
+    let protectedPaths: FilePathSet
     let listedBytes: Double
     private let order: [Int]
 
@@ -54,7 +54,7 @@ struct FileTableRows: RandomAccessCollection, Sendable {
         self.source = source
         self.sort = sort
         self.order = order
-        var protectedPaths = Set<String>()
+        var protectedPaths = FilePathSet()
         var listedBytes = 0.0
         for item in source {
             if item.cleanupProtection != nil { protectedPaths.insert(item.path) }

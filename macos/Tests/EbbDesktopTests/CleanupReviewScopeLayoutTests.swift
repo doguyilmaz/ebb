@@ -21,7 +21,7 @@ final class CleanupReviewScopeLayoutTests: XCTestCase {
             store.revealDisplayedSectionIfReady()
             store.selectedFindings = ["cache-previews", "installers"]
             store.findingsState.safety = "regenerable"
-            let selectedPaths: Set<String> = [
+            let selectedPaths: FilePathSet = [
                 root + "/Client Deliveries/Arşiv 東京/Archive Studio.dmg",
                 root + "/Earlier Deliveries/Archive Studio.dmg"
             ]

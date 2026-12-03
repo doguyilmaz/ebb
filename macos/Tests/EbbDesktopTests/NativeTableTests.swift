@@ -47,7 +47,7 @@ final class NativeTableTests: XCTestCase {
 
     private func item(_ name: String, size: UInt64) -> FileItem { FileItem(path: "/scan/" + name, name: name, kind: "file", alloc: size, bytes: size, files: 1, modified: 1) }
 
-    private func scrollFixture(state: ExploreState, selection: Binding<Set<String>> = .constant([])) throws -> (NativeFileTableContainer, NativeFileTableCoordinator, NativeFileTableView) {
+    private func scrollFixture(state: ExploreState, selection: Binding<FilePathSet> = .constant([])) throws -> (NativeFileTableContainer, NativeFileTableCoordinator, NativeFileTableView) {
         let coordinator = NativeFileTableCoordinator(state: state, selection: selection)
         let container = NativeFileTable.makeContainer(coordinator: coordinator)
         return (container, coordinator, try XCTUnwrap(coordinator.table))
@@ -152,7 +152,7 @@ final class NativeTableTests: XCTestCase {
 
     func testParentReturnRevealsTheDepartedFolderAndPreservesCleanupSelection() throws {
         let state = ExploreState()
-        var selected: Set<String> = ["/other/keep"]
+        var selected: FilePathSet = ["/other/keep"]
         let (container, coordinator, table) = try scrollFixture(state: state, selection: Binding(get: { selected }, set: { selected = $0 }))
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 900, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = container
@@ -202,7 +202,7 @@ final class NativeTableTests: XCTestCase {
 
     func testShortenedDataClampsThePositionWithoutDroppingCleanupSelections() throws {
         let state = ExploreState()
-        var selected: Set<String> = ["/scan/item-199", "/another-folder/keep"]
+        var selected: FilePathSet = ["/scan/item-199", "/another-folder/keep"]
         let (container, coordinator, table) = try scrollFixture(state: state, selection: Binding(get: { selected }, set: { selected = $0 }))
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 900, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = container
@@ -237,7 +237,7 @@ final class NativeTableTests: XCTestCase {
     }
 
     func testRowHighlightDoesNotChangeCleanupSelections() {
-        var selected: Set<String> = ["/another-folder/keep"]
+        var selected: FilePathSet = ["/another-folder/keep"]
         let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))
         let table = NativeFileTableView()
         table.allowsMultipleSelection = true
@@ -251,7 +251,7 @@ final class NativeTableTests: XCTestCase {
     }
 
     func testSortingKeepsSelectedPathsAndVirtualDataSourceHandlesLargeLists() async {
-        var selected: Set<String> = ["/scan/item-9"]
+        var selected: FilePathSet = ["/scan/item-9"]
         let state = ExploreState()
         let coordinator = NativeFileTableCoordinator(state: state, selection: Binding(get: { selected }, set: { selected = $0 }))
         let table = NativeFileTableView()
@@ -280,7 +280,7 @@ final class NativeTableTests: XCTestCase {
                                     minimumBytes: 1 << 20, olderThanDays: 0)
         var files = (0..<600).reversed().map { item(($0.isMultiple(of: 2) ? "Clip " : "Draft ") + String($0), size: UInt64($0)) }
         let checked = "/scan/Draft 7"
-        var picked: Set<String> = [checked]
+        var picked: FilePathSet = [checked]
         let (container, coordinator, table) = try scrollFixture(state: state, selection: Binding(get: { picked }, set: { picked = $0 }))
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 1000, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = container
@@ -365,7 +365,7 @@ final class NativeTableTests: XCTestCase {
     func testHidingTheFileCountColumnFallsBackToSizeWithoutChangingSelectedPaths() {
         let state = ExploreState()
         state.tableSortColumn = "files"
-        let selected: Set<String> = ["/scan/A large"]
+        let selected: FilePathSet = ["/scan/A large"]
         let coordinator = NativeFileTableCoordinator(state: state, selection: .constant(selected))
         let table = NativeFileTableView()
         let files = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("files"))
@@ -437,7 +437,7 @@ final class NativeTableTests: XCTestCase {
 
     func testReusedRowsUpdateCleanupAndFinderWhenOnlyTheActionPolicyChanges() throws {
         let state = ExploreState()
-        var picked: Set<String> = []
+        var picked: FilePathSet = []
         var live = true
         let (container, coordinator, table) = try scrollFixture(state: state,
             selection: Binding(get: { picked }, set: { picked = $0 }))

@@ -9,7 +9,7 @@ struct SunburstChart: View {
     let now: Double
     let canGoUp: Bool
     let open: (String) -> Void
-    @Binding var cleanupSelection: Set<String>
+    @Binding var cleanupSelection: FilePathSet
     let inspect: (String) -> Void
     var escape: (() -> Void)? = nil
     var showContents: ((String) -> Void)? = nil

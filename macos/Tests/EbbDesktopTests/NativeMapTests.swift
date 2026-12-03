@@ -97,7 +97,7 @@ final class NativeMapTests: XCTestCase {
             timestamp: 0, windowNumber: 0, context: nil, characters: " ", charactersIgnoringModifiers: " ",
             isARepeat: false, keyCode: 49))
         for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
-            var selection: Set<String> = ["/elsewhere/keep"]
+            var selection: FilePathSet = ["/elsewhere/keep"]
             let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
             view.cleanupSelection = Binding(get: { selection }, set: { selection = $0 })
             view.configure(DiskMapConfiguration(root: root, base: "/scan", mode: mode, unique: false, age: false, now: 0, canGoUp: false, reduceMotion: true))

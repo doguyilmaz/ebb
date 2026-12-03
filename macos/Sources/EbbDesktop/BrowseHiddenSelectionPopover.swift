@@ -2,18 +2,18 @@ import AppKit
 import SwiftUI
 
 struct BrowseHiddenSelectionPopover: View {
-    let paths: Set<String>
+    let paths: FilePathSet
     let countAtOpen: Int
     @ObservedObject var input: WindowKeyboardInput.State
     let uncheck: (String) -> Void
     let close: () -> Void
     @State private var query = ""
-    @FocusState private var focusedPath: String?
+    @FocusState private var focusedPath: FilePathKey?
     @FocusState private var doneFocused: Bool
 
     var body: some View {
         let filter = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let matches = (filter.isEmpty ? paths : paths.filter { $0.localizedStandardContains(filter) }).sorted()
+        let matches = paths.keys.filter { filter.isEmpty || $0.path.localizedStandardContains(filter) }.sorted()
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 5) {
@@ -51,7 +51,8 @@ struct BrowseHiddenSelectionPopover: View {
         .background(WindowKeyboardInput(state: input).frame(width: 0, height: 0).accessibilityHidden(true))
     }
 
-    private func row(_ path: String) -> some View {
+    private func row(_ key: FilePathKey) -> some View {
+        let path = key.path
         let name = DiskFormat.locationName(path)
         return VStack(spacing: 0) {
             HStack(spacing: 14) {
@@ -72,8 +73,8 @@ struct BrowseHiddenSelectionPopover: View {
                 Button("Uncheck") { uncheck(path) }
                     .font(EbbTheme.caption.weight(.medium))
                     .padding(.horizontal, 7).frame(height: 25)
-                    .buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 6, focused: input.usesKeyboard && focusedPath == path))
-                    .focused($focusedPath, equals: path).modifier(QuietFocusStyle())
+                    .buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 6, focused: input.usesKeyboard && focusedPath == key))
+                    .focused($focusedPath, equals: key).modifier(QuietFocusStyle())
                     .foregroundStyle(EbbTheme.tide)
                     .accessibilityLabel("Uncheck " + name)
                     .accessibilityHint(path)

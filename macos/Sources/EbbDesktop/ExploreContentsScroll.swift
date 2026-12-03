@@ -17,7 +17,7 @@ struct ExploreContentsScroll: NSViewRepresentable {
         let now: Double
         let total: UInt64
         let hoverContext: UUID?
-        let selectedPaths: Set<String>
+        let selectedPaths: FilePathSet
         let allowsLiveFileActions: Bool
     }
 

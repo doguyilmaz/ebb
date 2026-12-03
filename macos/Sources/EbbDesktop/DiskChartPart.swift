@@ -11,7 +11,7 @@ struct DiskChartPart: Identifiable, Sendable {
     let siblingIndex: Int
     var nestedFolderSlot: Int? = nil
     var id: String { path + ":" + String(node.id) + ":" + String(depth) }
-    var layerKey: String { "\(node.kind):" + path }
+    var layerKey: FilePathKey { FilePathKey(path: "\(node.kind):" + path) }
     var owningFolder: String { (path as NSString).deletingLastPathComponent }
 
     static func folderSlot(for node: DiskNode, depth: Int, sibling: Int, parent: Int?) -> Int? {

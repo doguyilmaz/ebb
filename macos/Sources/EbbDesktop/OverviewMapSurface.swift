@@ -4,7 +4,7 @@ import SwiftUI
 struct OverviewMapSurface: NSViewRepresentable {
     let configuration: DiskMapConfiguration
     let open: (String) -> Void
-    @Binding var cleanupSelection: Set<String>
+    @Binding var cleanupSelection: FilePathSet
     let inspect: (String) -> Void
     let showContents: (String) -> Void
     var allowsLiveFileActions: () -> Bool = { true }
