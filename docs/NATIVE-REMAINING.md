@@ -814,6 +814,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 902 retains a grid tile’s tracking area on resize. The mounted 1,000-app grid kept six visible tiles during 200 status updates. [Library selection and rendering checks](qa/native-app-library-path-search-902.md).
+
 - [x] Build 901 bounds reusable native directory buffers for selected-file inspection. The historical-app fixture used 0.50 MB of Go allocations per inspection compared with 3.84 MB in 900. Signed-helper checks confirmed the same measured and kept services. [CPU, memory and ownership checks](qa/native-app-inspection-901.md).
 
 - [x] Build 898 gives direct wheel input precedence over a queued table position and avoids forcing a second table layout when the viewport is already at the top. [Mounted reproduction and signed Browse comparison](qa/native-browse-scroll-898.md).

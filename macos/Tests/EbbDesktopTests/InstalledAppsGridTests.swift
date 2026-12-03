@@ -5,6 +5,17 @@ import XCTest
 
 @MainActor
 final class InstalledAppsGridTests: XCTestCase {
+    func testTileKeepsItsVisibleRectTrackingAreaAcrossLayout() throws {
+        let tile = AppGridTile()
+        tile.updateTrackingAreas()
+        let area = try XCTUnwrap(tile.trackingAreas.first { $0.options.contains(.inVisibleRect) })
+        tile.setFrameSize(NSSize(width: 160, height: 180))
+        tile.updateTrackingAreas()
+        let areas = tile.trackingAreas.filter { $0.options.contains(.inVisibleRect) }
+        XCTAssertEqual(areas.count, 1)
+        XCTAssertTrue(areas.first === area)
+    }
+
     func testSameNamedTilesShowInstallationBeforeChangingSelection() throws {
         let apps = (0..<4).map { AppLibraryFixture.app($0, name: "Harbor Studio") }
         let fixture = AppGridFixture(selection: .constant(apps[0].path))

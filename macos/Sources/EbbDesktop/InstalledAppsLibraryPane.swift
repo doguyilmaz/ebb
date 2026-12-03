@@ -21,6 +21,7 @@ struct InstalledAppsLibraryPane: View {
                 VStack(spacing: 12) {
                     HStack(spacing: 8) {
                         EbbSearchField(prompt: "Find an app", text: $state.filter)
+                            .help("Search by app name or bundle identifier, or paste a folder or app path.")
                         Picker("App library layout", selection: $state.layout) {
                             ForEach(AppLibraryLayout.allCases) { Text($0.title).tag($0) }
                         }.labelsHidden().pickerStyle(.segmented).frame(width: 102)
@@ -61,8 +62,10 @@ struct InstalledAppsLibraryPane: View {
                     Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     EmptyState(title: state.filter.isEmpty ? (store.loading ? "Reading applications…" : "Choose an app to get started") : "No matching apps",
-                        message: state.filter.isEmpty ? "Choose an app or drop it into this window to review its files. Apps in the last disk scan are also available from the library menu." : "Try a different name or bundle identifier.", symbol: "square.grid.2x2") {
-                        if !store.supportsDirectAppInspection || state.showsDiskScan {
+                        message: state.filter.isEmpty ? "Choose an app or drop it into this window to review its files. Apps in the last disk scan are also available from the library menu." : "Try another app name, bundle identifier or folder path.", symbol: "square.grid.2x2") {
+                        if !state.filter.isEmpty {
+                            Button("Clear search") { state.filter = "" }
+                        } else if !store.supportsDirectAppInspection || state.showsDiskScan {
                             Button("Scan this Mac") { Task { await store.scan(full: true) } }.disabled(store.working)
                         }
                     }
@@ -144,21 +147,22 @@ struct InstalledAppsLibraryPane: View {
     }
 
     private func libraryControls(listed: [ApplicationLibraryEntry], outsideResults: Bool) -> some View {
-        HStack(spacing: 12) {
+        let canExportLastScan = state.usesLiveCatalogue && store.status?.last != nil
+        return HStack(spacing: 12) {
             Button("Choose app…") { Task { await store.chooseApplication() } }
                 .buttonStyle(.bordered).controlSize(.large)
                 .disabled(state.choosingApplication)
             Menu(exporting ? "Exporting…" : "Export…") {
                 ForEach(AppExportFormat.allCases, id: \.self) { format in
-                    Button(format.title) { export(format, listed, false) }
+                    Button(format.title) { export(format, listed, false) }.disabled(listed.isEmpty)
                 }
-                if state.usesLiveCatalogue, store.status?.last != nil {
+                if canExportLastScan {
                     Divider()
                     ForEach(AppExportFormat.allCases, id: \.self) { format in
                         Button("Last disk scan · " + format.title) { export(format, listed, true) }
                     }
                 }
-            }.frame(width: 102).disabled(exporting || listed.isEmpty)
+            }.frame(width: 102).disabled(exporting || (listed.isEmpty && !canExportLastScan))
             Spacer(minLength: 0)
             if state.usesLiveCatalogue {
                 Button {

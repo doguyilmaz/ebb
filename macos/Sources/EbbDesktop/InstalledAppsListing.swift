@@ -30,8 +30,14 @@ final class InstalledAppsListing: Sendable {
 
     func matching(_ query: String) -> InstalledAppsListing {
         guard !query.isEmpty else { return self }
+        let absolutePath = query.hasPrefix("/")
+        let searchesPath = query.contains("/")
         let matches = entries.filter {
-            $0.name.localizedCaseInsensitiveContains(query) || $0.bundleId.localizedCaseInsensitiveContains(query) ||
+            if absolutePath {
+                return $0.path.range(of: query, options: [.anchored, .caseInsensitive]) != nil
+            }
+            return (searchesPath && $0.path.localizedCaseInsensitiveContains(query)) ||
+                $0.name.localizedCaseInsensitiveContains(query) || $0.bundleId.localizedCaseInsensitiveContains(query) ||
                 installationHints[$0.path]?.localizedCaseInsensitiveContains(query) == true
         }
         guard matches.count != entries.count else { return self }

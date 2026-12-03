@@ -6,6 +6,23 @@ import Testing
 
 @MainActor
 struct AppLibraryLayoutTests {
+    @Test func savedSearchWithNoMatchOffersToClearTheSearch() throws {
+        let suite = "ebb.app-library-empty-search." + UUID().uuidString
+        let preferences = try #require(UserDefaults(suiteName: suite))
+        defer { preferences.removePersistentDomain(forName: suite) }
+        preferences.set("/Volumes/Absent/", forKey: "apps.filter")
+        let state = InstalledAppsState(preferences: preferences)
+        let store = EbbStore(appsState: state)
+        store.apps = [AppLibraryFixture.app(0)]
+        let (host, window) = AppLibraryFixture.mount(InstalledAppsView(store: store, activity: AppActivity(runningPaths: [])))
+        defer { window.contentView = nil }
+        let labels = try RenderedViewText.frames(in: host, labels: ["No matching apps", "Clear search", "Scan this Mac"])
+        #expect(labels["No matching apps"] != nil && labels["Clear search"] != nil)
+        #expect(labels["Scan this Mac"] == nil)
+        state.filter = ""
+        #expect(state.selectedPath == store.apps.first?.path)
+    }
+
     @Test func recoveryForAMissingReviewDoesNotOpenTheFirstSameNamedApp() throws {
         let suite = "ebb.app-review-destination.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))

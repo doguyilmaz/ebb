@@ -6,6 +6,24 @@ import Testing
 
 @MainActor
 struct AppLibraryListingTests {
+    @Test func folderSearchDistinguishesInstallationsAndKeepsTheReviewedApp() throws {
+        let suite = "ebb.app-path-search." + UUID().uuidString
+        let preferences = try #require(UserDefaults(suiteName: suite))
+        defer { preferences.removePersistentDomain(forName: suite) }
+        let state = InstalledAppsState(preferences: preferences)
+        let internalCopy = ApplicationMetadata(name: "Studio", bundleId: "com.example.studio", path: "/Applications/Studio.app")
+        let externalCopy = ApplicationMetadata(name: "Studio", bundleId: internalCopy.bundleId, path: "/Volumes/Work/Applications/Studio.app")
+        state.replaceCatalogue(.init(apps: [internalCopy, externalCopy], complete: true))
+        state.selectApp(internalCopy.path)
+        for query in [externalCopy.path, "/volumes/work/", "Work/Applications"] {
+            state.filter = query
+            #expect(state.listing.paths == [externalCopy.path])
+            #expect(state.selectedPath == internalCopy.path)
+        }
+        state.filter = internalCopy.path
+        #expect(state.listing.paths == [internalCopy.path])
+    }
+
     @Test func selectionModesAndRemovalChoicesReuseTheExistingOrderedResult() throws {
         let suite = "ebb.app-listing-test.\(UUID().uuidString)", preferences = try #require(UserDefaults(suiteName: suite))
         defer { preferences.removePersistentDomain(forName: suite) }
