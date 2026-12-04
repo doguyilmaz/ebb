@@ -208,7 +208,7 @@ final class ImageSearchLayoutTests: XCTestCase {
         let (host, window) = mount(store, width: 900, dark: false)
         defer { window.contentView = nil }
         let label = "Candidate \((index + 1).formatted()) of \(result.comparison.ranked.count.formatted())"
-        let labels = try RenderedViewText.frames(in: host, labels: [label])
+        let labels = try RenderedViewText.frames(in: host, labels: [label], retryMissing: true)
         XCTAssertNotNil(labels[label], "The enlarged comparison needs a way to choose another candidate.")
         let projection = choices.projection(for: result)
         choices.stepCandidate(forward: true, in: projection, result: result)

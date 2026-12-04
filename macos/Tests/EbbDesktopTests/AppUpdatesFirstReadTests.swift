@@ -43,7 +43,7 @@ struct AppUpdatesFirstReadTests {
         #expect(reads == 0 && table() == nil)
         let reading = Task { await catalog.read() }
         await gate.waitUntilHeld()
-        let waiting = try? RenderedViewText.frames(in: host, labels: ["Reading Homebrew", "Installed on this Mac", anchor])
+        let waiting = try? RenderedViewText.frames(in: host, labels: ["Reading Homebrew", "Installed on this Mac", anchor], retryMissing: true)
         let hadTableDuringRead = table() != nil
         await gate.release()
         await reading.value
