@@ -16,6 +16,10 @@ final class AppPersonalHistoryLayoutTests: XCTestCase {
 
     func testHistoryRowsAndExplicitSelectionPreserveNativeWorkspaceGeometry() async throws {
         let store = EbbStore(), client = AppInspectionFixtureClient(report: report)
+        store.connection = .ready(try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: "history-layout"))
+        store.section = .apps
+        store.appsState.replaceCatalogue(.init(apps: [app], complete: true))
+        store.appsState.selectApp(app.path)
         let settled = expectation(description: "History inspection ready")
         let observation = store.appInspection.$phase.sink { if $0.ready != nil { settled.fulfill() } }
         store.appInspection.inspect(app, client: client, paths: [])
