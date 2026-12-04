@@ -73,7 +73,6 @@ struct DuplicateComparisonWorkspace: View {
                 let copyList = DuplicateCopyListFilter(scope: choices.comparisonCopyScope, keeper: keeper.path,
                                                        leftInPlace: left, matchSkipped: matchSkipped)
                 let reviewCount = copyList.reviewCount(total: group.copies.count)
-                let copies = [keeper, other]
                 let keptPreview = DuplicateComparisonPreview(keeper, bytes: group.size, resultTime: result.time)
                 let comparedPreview = DuplicateComparisonPreview(other, bytes: group.size, resultTime: result.time)
                 let restrictions = [keptPreview.restriction, comparedPreview.restriction]
@@ -130,10 +129,11 @@ struct DuplicateComparisonWorkspace: View {
                         comparisonSizeButton(closesCopiesFirst: showsExpandedCopies)
                     }.frame(width: contentWidth, height: headingHeight)
                     HStack(alignment: .top, spacing: 41) {
-                        ForEach(copies) { copy in
-                            let kept = copy.path == keeper.path
+                        ForEach(0..<2, id: \.self) { column in
+                            let kept = column == 0
+                            let copy = kept ? keeper : other
                             DuplicateComparisonCopy(copy: copy, root: result.root, disposition: kept ? .keeper : comparedDisposition,
-                                comparedWith: copy.path == keeper.path ? other.path : keeper.path,
+                                comparedWith: kept ? other.path : keeper.path,
                                 showsFullLocation: showLocations, compactActions: previewWidth < 260,
                                 review: supportsCopyReview && !kept && !matchSkipped ? reviewBinding(copy.path, in: group, revision: revision) : nil,
                                 canChangeReview: canChangeReviewScope && !needsSearch, reveal: reveal, showDetails: {

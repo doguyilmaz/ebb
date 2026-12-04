@@ -77,7 +77,8 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             transfer.groupID == choices.selectedGroupID && groups.contains { $0.id == transfer.groupID } ? transfer : nil
         } : nil
         let requestedCopy = showsGroups ? nil : choices.takeComparisonReveal(for: groups.first?.id)
-        let reload = self.groups != groups || presentedGroups != showsGroups || presentedCollapsedDefault != startsCollapsed ||
+        let presentationChanged = presentedRevision == nil || presentedGroups != showsGroups
+        let reload = self.groups != groups || presentationChanged || presentedCollapsedDefault != startsCollapsed ||
             presentedRevision != choices.resultRevision || handoff != nil || copyFilterChanged
         if reload {
             let mountedGroups = presentedGroups && showsGroups && !self.groups.isEmpty
@@ -109,10 +110,12 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
                 }
                 flatOffsets = offsets
             }
-            table?.style = showsGroups ? .automatic : .plain
-            table?.rowHeight = showsGroups ? 66 : DuplicateFilesOutline.comparisonRowHeight
-            scroll?.contentInsets.top = showsGroups ? 6 : 0
-            scroll?.contentInsets.bottom = showsGroups ? 12 : DuplicateFilesOutline.comparisonBottomInset
+            if presentationChanged {
+                table?.style = showsGroups ? .automatic : .plain
+                table?.rowHeight = showsGroups ? 66 : DuplicateFilesOutline.comparisonRowHeight
+                scroll?.contentInsets.top = showsGroups ? 6 : 0
+                scroll?.contentInsets.bottom = showsGroups ? 12 : DuplicateFilesOutline.comparisonBottomInset
+            }
             scroll?.restorePosition = 0
             scroll?.revealRow = nil
             table?.reloadData()

@@ -125,6 +125,8 @@ final class LargeListInteractionTests: XCTestCase {
         let rail = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first { $0.delegate is DuplicateMatchListCoordinator })
         XCTAssertEqual(rail.numberOfRows, 2)
         let initialFrame = rail.convert(rail.visibleRect, to: host)
+        let captions = AppLibraryFixture.views(host).compactMap { $0 as? DuplicateCaptionView }
+        XCTAssertEqual(captions.count, 2)
         var cpuMS: [Double] = []
         for row in [1, 0, 1, 0, 1, 0] {
             let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
@@ -136,6 +138,10 @@ final class LargeListInteractionTests: XCTestCase {
             XCTAssertEqual(outline.numberOfRows, row == 0 ? count : 2)
             XCTAssertEqual(choices.leftCopies[large.id], [copies[1].path])
             XCTAssertEqual(rail.convert(rail.visibleRect, to: host), initialFrame)
+            let displayed = AppLibraryFixture.views(host).compactMap { $0 as? DuplicateCaptionView }
+            XCTAssertEqual(displayed.map(ObjectIdentifier.init), captions.map(ObjectIdentifier.init))
+            let match = row == 0 ? large : small
+            XCTAssertEqual(Set(displayed.map(\.path)), Set(match.copies.prefix(2).map(\.path)))
         }
         print("DUPLICATE_RAIL_CPU_MS copies=\(count) selectAndLayout=\(cpuMS)")
     }
