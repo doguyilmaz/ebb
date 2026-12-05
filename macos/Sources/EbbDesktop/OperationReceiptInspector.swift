@@ -82,7 +82,7 @@ struct OperationReceiptInspector: View {
             } else {
                 EmptyState(title: "Select an item", message: "Its original location and recovery options will appear here.", symbol: "doc.text.magnifyingglass", background: .clear) { EmptyView() }
             }
-            WorkspaceDivider()
+            WorkspaceDivider().opacity(receipt == nil ? 0 : 1)
             actions.frame(height: 56)
         }.frame(maxHeight: .infinity)
             .onChange(of: receipt?.id) { _ in showDetails = false }
