@@ -27,19 +27,6 @@ struct ReviewQueuePopover: View {
             }
             Text("Return to a prepared cleanup, or discard its review without changing files.")
                 .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 8) {
-                if let error = store.reviewQueueError {
-                    Text(store.reviewQueueActionError == nil ? "Couldn’t refresh saved reviews" : "Couldn’t open this review")
-                        .foregroundStyle(EbbTheme.orange).lineLimit(1)
-                    Spacer(minLength: 4)
-                    Button("Details") { showsDetails = true }.buttonStyle(.borderless)
-                        .popover(isPresented: $showsDetails) { ReviewQueueDetailsView(message: error) }
-                } else if store.reviewQueuePhase.isLoading {
-                    ProgressView().controlSize(.mini)
-                    Text("Checking saved reviews…").foregroundStyle(EbbTheme.muted)
-                }
-                if store.reviewQueueError == nil { Spacer(minLength: 0) }
-            }.font(.system(size: 12)).frame(height: 24)
             WorkspaceScrollView {
                 if store.reviews.isEmpty {
                     VStack(spacing: 6) {
@@ -60,7 +47,23 @@ struct ReviewQueuePopover: View {
                     }
                 }
             }.frame(height: store.reviews.isEmpty ? 76 : min(340, CGFloat(store.reviews.count) * 92))
-            Text("Reviews expire 10 minutes after preparation.").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
+            HStack(spacing: 8) {
+                if let error = store.reviewQueueError {
+                    Text(store.reviewQueueActionError == nil ? "Couldn’t refresh saved reviews" : "Couldn’t open this review")
+                        .foregroundStyle(EbbTheme.orange).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Button("Details") { showsDetails = true }.buttonStyle(.borderless)
+                        .popover(isPresented: $showsDetails) { ReviewQueueDetailsView(message: error) }
+                } else {
+                    if store.reviewQueuePhase.isLoading {
+                        ProgressView().controlSize(.mini)
+                        Text("Checking saved reviews…")
+                    } else {
+                        Text("Reviews expire 10 minutes after preparation.")
+                    }
+                    Spacer(minLength: 0)
+                }
+            }.font(.system(size: 12)).foregroundStyle(EbbTheme.muted).frame(height: 24)
         }.padding(20).frame(width: 420).foregroundStyle(EbbTheme.ink).background(EbbTheme.panel)
             .task { if refreshOnAppear { await store.refreshReviews() } }
     }
