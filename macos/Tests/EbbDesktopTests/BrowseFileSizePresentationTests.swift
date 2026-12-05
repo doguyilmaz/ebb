@@ -51,9 +51,18 @@ final class BrowseFileSizePresentationTests: XCTestCase {
             func baseline(_ field: NSTextField) throws -> CGFloat {
                 field.frame.maxY - round(try XCTUnwrap(field.font).ascender)
             }
-            for value in [size.value, count.value, modified.value] {
+            for value in [count.value, modified.value] {
                 XCTAssertEqual(try baseline(value), try baseline(name.name), accuracy: 1)
             }
+            XCTAssertEqual(name.name.frame.midY, name.check.frame.midY, accuracy: 2)
+            let share = try XCTUnwrap(size.share)
+            XCTAssertEqual((size.value.frame.maxY + share.frame.minY) / 2, name.check.frame.midY, accuracy: 4)
+            let captioned = try [1, 2, 3].map { try XCTUnwrap(table.view(atColumn: $0, row: 1, makeIfNecessary: true) as? NativeFileValueCell) }
+            for cell in captioned {
+                cell.layoutSubtreeIfNeeded()
+                XCTAssertEqual(try baseline(cell.value), try baseline(sibling.name), accuracy: 1)
+            }
+            XCTAssertGreaterThan(try baseline(sibling.name), try baseline(name.name))
             let labels = ["Size", "Files", size.value.stringValue, count.value.stringValue]
             let rec = try RenderedViewText.frames(in: host, labels: labels)
             let frames = try labels.map { try XCTUnwrap(rec[$0], $0) }

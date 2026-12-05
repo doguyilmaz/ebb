@@ -32,7 +32,8 @@ final class NativeFileCell: NSTableCellView {
         detail.isHidden = detail.stringValue.isEmpty
         let leading = NativeFileColumnLayout.nameLeading
         let width = max(0, bounds.width - leading - 10)
-        name.place(x: leading, baseline: center + NativeFileColumnLayout.primaryBaselineOffset, width: width, height: 20)
+        let offset = detail.isHidden ? NativeFileColumnLayout.singleLineBaselineOffset : NativeFileColumnLayout.primaryBaselineOffset
+        name.place(x: leading, baseline: center + offset, width: width, height: 20)
         detail.place(x: leading, baseline: center - 14, width: width, height: 18)
     }
 }

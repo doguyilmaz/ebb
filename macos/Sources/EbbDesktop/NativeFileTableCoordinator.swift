@@ -128,6 +128,18 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         rows = rebound
         return true
     }
+    private func nameDetail(for item: FileItem) -> String {
+        let location: String
+        if item.kind == "dir" {
+            location = showsCountColumn || item.usesRecordedDetails ? "" : "\(item.files.formatted()) \(item.files == 1 ? "file" : "files")"
+        } else {
+            let parent = parentPath(of: item.path)
+            location = FilePathKey.matches(parent, basePath) ? ""
+                : !basePrefix.isEmpty && parent.utf8.starts(with: basePrefix.utf8) ? String(decoding: parent.utf8.dropFirst(basePrefix.utf8.count), as: UTF8.self)
+                : (parent as NSString).abbreviatingWithTildeInPath
+        }
+        return item.cleanupProtection.map { location.isEmpty ? $0.title : $0.title + " · " + location } ?? location
+    }
     func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { NativeFileRowView() }
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
@@ -149,18 +161,9 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             }
             let isDir = item.kind == "dir"
             let hadDetail = !cell.detail.stringValue.isEmpty
-            let newDetail: String
-            if isDir {
-                newDetail = showsCountColumn || item.usesRecordedDetails ? "" : "\(item.files.formatted()) \(item.files == 1 ? "file" : "files")"
-            } else {
-                let parent = parentPath(of: item.path)
-                newDetail = FilePathKey.matches(parent, basePath) ? ""
-                    : !basePrefix.isEmpty && parent.utf8.starts(with: basePrefix.utf8) ? String(decoding: parent.utf8.dropFirst(basePrefix.utf8.count), as: UTF8.self)
-                    : (parent as NSString).abbreviatingWithTildeInPath
-            }
             cell.name.stringValue = item.name
             let protection = item.cleanupProtection
-            cell.detail.stringValue = protection.map { newDetail.isEmpty ? $0.title : $0.title + " · " + newDetail } ?? newDetail
+            cell.detail.stringValue = nameDetail(for: item)
             let image = Self.symbolImage(named: isDir ? "folder.fill" : fileSymbol(item.name), accessibilityDescription: isDir ? "Folder" : "File")
             if cell.symbol.image !== image { cell.symbol.image = image }
             let tint: NSColor = isDir ? EbbTheme.nativeTide : .secondaryLabelColor
@@ -210,7 +213,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         let cell = tableView.makeView(withIdentifier: id, owner: self) as? NativeFileValueCell ?? NativeFileValueCell()
         cell.identifier = id
         cell.leadingInset = id.rawValue == "modified" ? NativeFileColumnLayout.modifiedLeading : 4
-        cell.reservesSecondaryLine = true
+        cell.reservesSecondaryLine = !nameDetail(for: item).isEmpty
         cell.setSizeShare(id.rawValue == "size" && !item.usesRecordedDetails && rows.listedBytes > 0 ? Double(item.alloc) / rows.listedBytes : nil)
         let field = cell.value
         field.font = ["size", "files"].contains(id.rawValue) ? .monospacedDigitSystemFont(ofSize: 14, weight: id.rawValue == "size" ? .medium : .regular) : .systemFont(ofSize: 14)

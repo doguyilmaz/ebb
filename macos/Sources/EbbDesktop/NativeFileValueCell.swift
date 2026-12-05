@@ -54,7 +54,8 @@ final class NativeFileValueCell: NSTableCellView {
         super.layout()
         let width = max(0, bounds.width - leadingInset - trailingInset)
         let center = floor(bounds.midY)
-        let offset = reservesSecondaryLine || share?.isHidden == false ? NativeFileColumnLayout.primaryBaselineOffset : -4
+        let offset = reservesSecondaryLine || share?.isHidden == false ? NativeFileColumnLayout.primaryBaselineOffset
+            : NativeFileColumnLayout.singleLineBaselineOffset
         value.place(x: leadingInset, baseline: center + offset, width: width, height: 20)
         share?.place(x: leadingInset, baseline: center - 14, width: width, height: 18)
     }
