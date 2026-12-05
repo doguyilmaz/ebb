@@ -2,7 +2,7 @@
   "version": "0.8.86",
   "build": 332,
   "packagedFrom": "b7a69be9af67f378d2bf9e8cd1c6ff29892a5ee7",
-  "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.86-332/ebb Refined.app",
+  "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.86-332/ebb Refined.app",
   "candidateDesktopSHA256": "1cce8c977f8b3556d01d2a2215005a927854975dff79c1d2871a3071dca38131",
   "candidateHelperSHA256": "be8ac91820cdb5965136a5d55671de5ae137eed4c61ffc3cb51a70f99d85b28c",
   "candidateStrictDeepSignature": "passed",

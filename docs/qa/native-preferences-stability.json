@@ -29,7 +29,7 @@
   "package": {
     "version": "0.8.90",
     "build": 336,
-    "source": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.90-336/ebb Refined.app",
+    "source": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.90-336/ebb Refined.app",
     "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
     "priorAppsPreserved": 62,
     "qaEnvironmentPreserved": true,

@@ -104,7 +104,7 @@
       "freeBytesAfter": 29253681152
     },
     {
-      "artifact": "/Users/doguyilmaz/Developer/FORK/discain/macos/.build",
+      "artifact": "~/Developer/FORK/discain/macos/.build",
       "identityChecked": true,
       "allocatedBytesRemoved": 917622784,
       "freeBytesBefore": 28860940288,
@@ -124,8 +124,8 @@
   "package": {
     "version": "0.8.35",
     "build": 281,
-    "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.35-281/ebb Refined.app",
-    "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.35-281/ebb Refined.app",
+    "normalTarget": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
     "normalTargetVersion": "0.8.31",
     "normalTargetUnchanged": true,
     "normalObservedRunningBeforePackaging": true,
@@ -173,7 +173,7 @@
     }
   ],
   "directAppProbe": {
-    "helper": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.35-281/ebb Refined.app/Contents/Helpers/ebb",
+    "helper": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.35-281/ebb Refined.app/Contents/Helpers/ebb",
     "helperSHA256": "f2da7aaa624090b81434092e2779dbf75bf3a6e0d14c32f09b1765fdba48902d",
     "checks": [
       "live catalogue without a disk scan",

@@ -82,7 +82,7 @@
   "priorComparisonBundlesPreserved": 82,
   "priorComparisonFilesPreserved": 410,
   "packagedHelperSmoke": {
-    "helper": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.110-356/ebb Refined.app/Contents/Helpers/ebb",
+    "helper": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.110-356/ebb Refined.app/Contents/Helpers/ebb",
     "helperSHA256": "8b7d09212b148b2fdeee66faa43591fd1e0a6fad9a0c37b3af66096c43eaf977",
     "checks": [
       "live catalogue without a disk scan",

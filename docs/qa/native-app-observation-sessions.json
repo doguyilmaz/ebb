@@ -163,7 +163,7 @@
     "version": "0.8.40",
     "build": 286,
     "sourceCommit": "3daa6af",
-    "path": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.40-286/ebb Refined.app",
+    "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.40-286/ebb Refined.app",
     "helperSHA256": "1e79c98984016028b1910353ce10bfff2fa27315c6b1a6ecd86cf47a51f3f924",
     "qaHelperHashUnchanged": true,
     "qaStrictDeepSignature": "passed",
@@ -171,8 +171,8 @@
     "normalFingerprintUnchanged": true,
     "preservedObservedProcesses": [
       "4392 /Applications/ebb.app/Contents/MacOS/ebb",
-      "25368 /Users/doguyilmaz/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop",
-      "94172 /Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app/Contents/MacOS/EbbDesktop"
+      "25368 ~/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop",
+      "94172 ~/Developer/FORK/discain/dist/native-refined/ebb Refined.app/Contents/MacOS/EbbDesktop"
     ]
   },
   "cleanup": {
@@ -200,7 +200,7 @@
     ],
     "freeBefore": 26352246784,
     "foreignCompilerWorkingDirectoriesPreserved": [
-      "/Users/doguyilmaz"
+      "~"
     ],
     "allocatedBytesRemoved": 219754496,
     "freeAfter": 26574086144

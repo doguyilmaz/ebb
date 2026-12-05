@@ -3,7 +3,7 @@
   "build": 347,
   "sourceCommit": "8dd5052",
   "duplicateContinuityCommit": "811ed79",
-  "preparedApp": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.101-347/ebb Refined.app",
+  "preparedApp": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.101-347/ebb Refined.app",
   "signatureVerified": true,
   "helperSignatureVerified": true,
   "releaseSwiftBuildSeconds": 56.9,

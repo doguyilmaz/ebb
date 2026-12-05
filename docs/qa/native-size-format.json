@@ -3,7 +3,7 @@
   "version": "0.8.120",
   "build": 366,
   "package": {
-    "path": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.120-366/ebb Refined.app",
+    "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.120-366/ebb Refined.app",
     "sha256": {
       "Contents/Info.plist": "11f5290bcbde7cf3ffce8ee75640cd022923f7c9981db1c6f7caf07a39a60a9f",
       "Contents/_CodeSignature/CodeResources": "454fd51dad5fd3fe7bdc0ea3381153618a296bbbbe2ddbd78d498215c67cfddf",

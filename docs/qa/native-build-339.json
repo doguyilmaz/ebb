@@ -1,7 +1,7 @@
 {
   "version": "0.8.93",
   "build": 339,
-  "source": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.93-339/ebb Refined.app",
+  "source": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.93-339/ebb Refined.app",
   "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
   "priorAppsPreserved": 65,
   "qaEnvironmentPreserved": true,

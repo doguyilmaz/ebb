@@ -127,8 +127,8 @@
   "package": {
     "version": "0.8.33",
     "build": 279,
-    "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.33-279/ebb Refined.app",
-    "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.33-279/ebb Refined.app",
+    "normalTarget": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
     "normalTargetVersion": "0.8.31",
     "normalTargetUnchanged": true,
     "normalObservedRunningBeforePackaging": true,
@@ -158,7 +158,7 @@
   },
   "cleanup": {
     "paths": [
-      "/Users/doguyilmaz/Developer/FORK/discain/macos/.build",
+      "~/Developer/FORK/discain/macos/.build",
       "/tmp/ebb-native-279-focused",
       "/tmp/ebb-native-279-final"
     ],

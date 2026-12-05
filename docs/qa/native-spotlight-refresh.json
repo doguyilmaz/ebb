@@ -143,7 +143,7 @@
   "package": {
     "version": "0.8.29",
     "build": 275,
-    "candidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "candidate": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
     "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
     "candidateHelperSHA256": "a26f87555f3059b066c0324a81c480142f4dfa3a812759ceeb5d8bf78b9f8d93",
     "candidateDesktopSHA256": "2ef0d902d08b3ea957224a4d1fab9475dba2c7ab625427a728a90cbf5be9fe3f",
@@ -162,7 +162,7 @@
   },
   "cleanup": {
     "paths": [
-      "/Users/doguyilmaz/Developer/FORK/discain/macos/.build",
+      "~/Developer/FORK/discain/macos/.build",
       "/tmp/ebb-native-275-layout",
       "/tmp/ebb-native-275-final"
     ],

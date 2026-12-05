@@ -9,35 +9,35 @@
       "allocatedBytes": 6045696
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/ui/node_modules",
+      "path": "~/Developer/FORK/discain/ui/node_modules",
       "allocatedBytes": 137678848
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/index.html",
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/index.html",
       "allocatedBytes": 4096
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/apple-touch-icon.png",
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/apple-touch-icon.png",
       "allocatedBytes": 32768
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/theme.js",
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/theme.js",
       "allocatedBytes": 4096
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/_headers",
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/_headers",
       "allocatedBytes": 4096
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/fonts",
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/fonts",
       "allocatedBytes": 106496
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/assets",
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/assets",
       "allocatedBytes": 647168
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/favicon.svg",
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/favicon.svg",
       "allocatedBytes": 12288
     }
   ],

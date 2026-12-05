@@ -52,7 +52,7 @@
   "packagePreservation": {
     "candidateVersion": "0.8.45",
     "candidateBuild": 291,
-    "candidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.45-291/ebb Refined.app",
+    "candidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.45-291/ebb Refined.app",
     "candidateFingerprintUnchanged": true,
     "candidateHelperSHA256": "4ee9bc74333bd1fa2c1f95c84bd2228c1be9820ecc7049eadb178b3f0a08ba20",
     "candidateDesktopSHA256": "6bc2ba7ebdc4b665f97a98584eae139d598ce178125bdcf247180fc3fc40ab38",

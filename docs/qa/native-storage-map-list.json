@@ -2,7 +2,7 @@
   "source": "92fd778111b191e386ce544d29ec54016e56faf9",
   "version": "0.8.70",
   "build": 316,
-  "app": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.70-316/ebb Refined.app",
+  "app": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.70-316/ebb Refined.app",
   "signature": "strict-deep-passed",
   "hashes": {
     "Contents/MacOS/EbbDesktop": "0080950305bfeb00a0bcb1c206c939790fcdf1870d70bb192829277ca67bb8cf",
@@ -11,21 +11,21 @@
   },
   "preserved": [
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+      "path": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
       "version": "0.8.31",
       "build": "277",
       "fingerprintsUnchanged": true,
       "signature": "passed"
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.68-314/ebb Refined.app",
+      "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.68-314/ebb Refined.app",
       "version": "0.8.68",
       "build": "314",
       "fingerprintsUnchanged": true,
       "signature": "passed"
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.69-315/ebb Refined.app",
+      "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.69-315/ebb Refined.app",
       "version": "0.8.69",
       "build": "315",
       "fingerprintsUnchanged": true,

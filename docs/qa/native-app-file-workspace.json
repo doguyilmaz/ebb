@@ -3,7 +3,7 @@
   "build": 313,
   "sourceCommit": "36c87ee87472407371f310f79734ddc866b2097d",
   "mainImplementationSource": "42c65c6",
-  "preparedApp": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.67-313/ebb Refined.app",
+  "preparedApp": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.67-313/ebb Refined.app",
   "desktopSHA256": "eb35b86f0ac76a8d0f5239a5684d10546e33a6b6e7bff8b6f62589f51ad015fc",
   "helperSHA256": "78b404655839cdc71b574a0962f8e29428c704ee49b2a99a3f447d53fe33373d",
   "signature": "strict deep verification passed",

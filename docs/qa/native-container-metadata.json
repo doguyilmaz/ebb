@@ -73,7 +73,7 @@
     "Contents/_CodeSignature/CodeResources": "a6f7e85d5f2cc6704b87fec5f986b55eb8133fd84b673b34268f09eae219fec8"
   },
   "packagedHelperSmoke": {
-    "helper": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.112-358/ebb Refined.app/Contents/Helpers/ebb",
+    "helper": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.112-358/ebb Refined.app/Contents/Helpers/ebb",
     "helperSHA256": "f0f8900faaa6f76e4b484d0a3d14149ed4ac39767d19fe33881674eb7c8250b8",
     "checks": [
       "live catalogue without a disk scan",

@@ -1,8 +1,8 @@
 {
   "version": "0.8.80",
   "build": 326,
-  "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.80-326/ebb Refined.app",
-  "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+  "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.80-326/ebb Refined.app",
+  "normalTarget": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
   "normalTargetVersion": "0.8.31",
   "normalTargetUnchanged": true,
   "normalBaselinePreviouslyObservedRunning": true,
@@ -55,7 +55,7 @@
   },
   "trashExecuted": false,
   "preservedApps": {
-    "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app": {
+    "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app": {
       "version": "0.8.31",
       "build": "277",
       "files": {
@@ -79,7 +79,7 @@
         }
       }
     },
-    "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.69-315/ebb Refined.app": {
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.69-315/ebb Refined.app": {
       "version": "0.8.69",
       "build": "315",
       "files": {
@@ -103,7 +103,7 @@
         }
       }
     },
-    "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.70-316/ebb Refined.app": {
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.70-316/ebb Refined.app": {
       "version": "0.8.70",
       "build": "316",
       "files": {
@@ -127,7 +127,7 @@
         }
       }
     },
-    "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.71-317/ebb Refined.app": {
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.71-317/ebb Refined.app": {
       "version": "0.8.71",
       "build": "317",
       "files": {
@@ -151,7 +151,7 @@
         }
       }
     },
-    "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.72-318/ebb Refined.app": {
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.72-318/ebb Refined.app": {
       "version": "0.8.72",
       "build": "318",
       "files": {
@@ -175,7 +175,7 @@
         }
       }
     },
-    "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.73-319/ebb Refined.app": {
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.73-319/ebb Refined.app": {
       "version": "0.8.73",
       "build": "319",
       "files": {
@@ -199,7 +199,7 @@
         }
       }
     },
-    "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.74-320/ebb Refined.app": {
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.74-320/ebb Refined.app": {
       "version": "0.8.74",
       "build": "320",
       "files": {
@@ -223,7 +223,7 @@
         }
       }
     },
-    "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.75-321/ebb Refined.app": {
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.75-321/ebb Refined.app": {
       "version": "0.8.75",
       "build": "321",
       "files": {
@@ -247,7 +247,7 @@
         }
       }
     },
-    "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.76-322/ebb Refined.app": {
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.76-322/ebb Refined.app": {
       "version": "0.8.76",
       "build": "322",
       "files": {
@@ -271,7 +271,7 @@
         }
       }
     },
-    "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.77-323/ebb Refined.app": {
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.77-323/ebb Refined.app": {
       "version": "0.8.77",
       "build": "323",
       "files": {
@@ -295,7 +295,7 @@
         }
       }
     },
-    "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.78-324/ebb Refined.app": {
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.78-324/ebb Refined.app": {
       "version": "0.8.78",
       "build": "324",
       "files": {

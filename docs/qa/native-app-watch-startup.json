@@ -247,8 +247,8 @@
   "package": {
     "version": "0.8.44",
     "build": 290,
-    "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.44-290/ebb Refined.app",
-    "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.44-290/ebb Refined.app",
+    "normalTarget": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
     "normalTargetVersion": "0.8.31",
     "normalTargetUnchanged": true,
     "normalObservedRunningBeforePackaging": true,
@@ -313,7 +313,7 @@
       },
       {
         "kind": "superseded",
-        "path": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.43-289",
+        "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.43-289",
         "dev": 16777234,
         "ino": 436017672,
         "uid": 501,
@@ -354,11 +354,11 @@
       },
       {
         "pid": 25368,
-        "command": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop"
+        "command": "~/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop"
       },
       {
         "pid": 94172,
-        "command": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app/Contents/MacOS/EbbDesktop"
+        "command": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app/Contents/MacOS/EbbDesktop"
       }
     ],
     "comparisonCandidates": [

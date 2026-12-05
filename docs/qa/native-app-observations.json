@@ -119,8 +119,8 @@
   "package": {
     "version": "0.8.40",
     "build": 286,
-    "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.40-286/ebb Refined.app",
-    "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.40-286/ebb Refined.app",
+    "normalTarget": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
     "normalTargetVersion": "0.8.31",
     "normalTargetUnchanged": true,
     "normalObservedRunningBeforePackaging": true,
@@ -164,7 +164,7 @@
     }
   },
   "directProbe": {
-    "helper": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.40-286/ebb Refined.app/Contents/Helpers/ebb",
+    "helper": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.40-286/ebb Refined.app/Contents/Helpers/ebb",
     "helperSHA256": "1e79c98984016028b1910353ce10bfff2fa27315c6b1a6ecd86cf47a51f3f924",
     "checks": [
       "live catalogue without a disk scan",
@@ -186,15 +186,15 @@
     "isolatedQAObservedClosedAfterAttempt": true,
     "preservedObservedProcesses": [
       "4392 /Applications/ebb.app/Contents/MacOS/ebb",
-      "25368 /Users/doguyilmaz/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop",
-      "94172 /Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app/Contents/MacOS/EbbDesktop"
+      "25368 ~/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop",
+      "94172 ~/Developer/FORK/discain/dist/native-refined/ebb Refined.app/Contents/MacOS/EbbDesktop"
     ]
   },
   "cleanup": {
     "items": [
       {
         "kind": "build",
-        "path": "/Users/doguyilmaz/Developer/FORK/discain/macos/.build",
+        "path": "~/Developer/FORK/discain/macos/.build",
         "dev": 16777234,
         "ino": 434919259,
         "uid": 501,
@@ -235,7 +235,7 @@
     ],
     "freeBefore": 26241130496,
     "foreignCompilerWorkingDirectoriesPreserved": [
-      "/Users/doguyilmaz"
+      "~"
     ],
     "allocatedBytesRemoved": 1189191680,
     "freeAfter": 27436810240

@@ -51,8 +51,8 @@
   "package": {
     "version": "0.8.36",
     "build": 282,
-    "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.36-282/ebb Refined.app",
-    "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.36-282/ebb Refined.app",
+    "normalTarget": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
     "normalTargetVersion": "0.8.31",
     "normalTargetUnchanged": true,
     "normalObservedRunningBeforePackaging": true,
@@ -101,7 +101,7 @@
   },
   "cleanup": {
     "build": {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/macos/.build",
+      "path": "~/Developer/FORK/discain/macos/.build",
       "dev": 16777234,
       "ino": 434625450,
       "removed": true,
@@ -118,15 +118,15 @@
     },
     "normalPreparedAndQABundlesPreserved": true,
     "foreignCompilerWorkingDirectoriesPreserved": [
-      "/Users/doguyilmaz/Developer/FORK/notesandtasks/Packages/CreataskKit",
-      "/Users/doguyilmaz"
+      "~/Developer/FORK/notesandtasks/Packages/CreataskKit",
+      "~"
     ],
     "freeAfter": 29250232320
   },
   "preservedObservedProcesses": [
     "4392 /Applications/ebb.app/Contents/MacOS/ebb",
-    "25368 /Users/doguyilmaz/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop",
-    "94172 /Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app/Contents/MacOS/EbbDesktop"
+    "25368 ~/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop",
+    "94172 ~/Developer/FORK/discain/dist/native-refined/ebb Refined.app/Contents/MacOS/EbbDesktop"
   ],
   "liveCUA": {
     "result": "unavailable",

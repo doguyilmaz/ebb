@@ -10,7 +10,7 @@
   "packagedHelperIntegrationFunctions": 1,
   "skippedFunctions": 0,
   "preparedPackage": {
-    "destination": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.134-380/ebb Refined.app",
+    "destination": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.134-380/ebb Refined.app",
     "previousBundleAt": null,
     "atomicExchange": false,
     "signature": "passed",

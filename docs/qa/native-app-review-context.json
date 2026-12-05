@@ -5,7 +5,7 @@
     "98f7d27",
     "b878804"
   ],
-  "preparedApp": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.123-369/ebb Refined.app",
+  "preparedApp": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.123-369/ebb Refined.app",
   "version": "0.8.123",
   "build": 369,
   "signature": "strict deep verification passed",
@@ -30,7 +30,7 @@
     "webManifestAndLockfileUnchanged": true
   },
   "helper": {
-    "helper": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.123-369/ebb Refined.app/Contents/Helpers/ebb",
+    "helper": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.123-369/ebb Refined.app/Contents/Helpers/ebb",
     "helperSHA256": "4fb59288da5c5f57d86ff790afab0e45aa040609c5f30633264235d65667eadc",
     "checks": [
       "live catalogue without a disk scan",
@@ -100,7 +100,7 @@
       "/private/tmp/ebb-app-review-367-go-cache",
       "/private/tmp/ebb-app-review-367-bun-cache",
       "/private/tmp/ebb-app-review-367-renders",
-      "/Users/doguyilmaz/Developer/FORK/discain/ui/node_modules"
+      "~/Developer/FORK/discain/ui/node_modules"
     ],
     "priorAppsUnchanged": 95,
     "liveFixtureFilesUnchanged": 10,

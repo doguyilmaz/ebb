@@ -57,8 +57,8 @@
   "package": {
     "version": "0.8.56",
     "build": 302,
-    "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.56-302/ebb Refined.app",
-    "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.56-302/ebb Refined.app",
+    "normalTarget": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
     "normalTargetVersion": "0.8.31",
     "normalTargetUnchanged": true,
     "normalBaselinePreviouslyObservedRunning": true,
@@ -124,8 +124,8 @@
     ],
     "freeBefore": 15110946816,
     "foreignCompilerWorkingDirectoriesPreserved": [
-      "/Users/doguyilmaz",
-      "/Users/doguyilmaz/Developer/FORK/notesandtasks"
+      "~",
+      "~/Developer/FORK/notesandtasks"
     ],
     "allocatedBytesRemoved": 1101615104,
     "freeAfter": 16218669056

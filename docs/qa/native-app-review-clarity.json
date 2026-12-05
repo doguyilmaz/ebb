@@ -8,8 +8,8 @@
   "package": {
     "version": "0.8.55",
     "build": 301,
-    "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.55-301/ebb Refined.app",
-    "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.55-301/ebb Refined.app",
+    "normalTarget": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
     "normalTargetVersion": "0.8.31",
     "normalTargetUnchanged": true,
     "normalObservedRunningAfterQA": false,
@@ -46,22 +46,22 @@
   },
   "preservedCandidates": [
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.51-297/ebb Refined.app",
+      "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.51-297/ebb Refined.app",
       "unchanged": true,
       "signature": "passed"
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.52-298/ebb Refined.app",
+      "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.52-298/ebb Refined.app",
       "unchanged": true,
       "signature": "passed"
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.53-299/ebb Refined.app",
+      "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.53-299/ebb Refined.app",
       "unchanged": true,
       "signature": "passed"
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.54-300/ebb Refined.app",
+      "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.54-300/ebb Refined.app",
       "unchanged": true,
       "signature": "passed"
     }
@@ -194,9 +194,9 @@
     ],
     "freeBefore": 14652493824,
     "foreignCompilerWorkingDirectoriesPreserved": [
-      "/Users/doguyilmaz",
-      "/Users/doguyilmaz/Developer/FORK/notesandtasks/Packages/CreataskKit",
-      "/Users/doguyilmaz/Developer/FORK/notesandtasks/Packages/CreataskKit/.swiftpm/xcode"
+      "~",
+      "~/Developer/FORK/notesandtasks/Packages/CreataskKit",
+      "~/Developer/FORK/notesandtasks/Packages/CreataskKit/.swiftpm/xcode"
     ],
     "allocatedBytesRemoved": 1095999488,
     "freeAfter": 15754723328
@@ -208,7 +208,7 @@
     },
     {
       "pid": 25368,
-      "executable": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop"
+      "executable": "~/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop"
     }
   ],
   "otherAppsRestartedByAgent": false,

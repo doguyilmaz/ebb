@@ -6,7 +6,7 @@
   "focusedFunctionsPassed": 24,
   "skipped": 0,
   "package": {
-    "destination": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.135-381/ebb Refined.app",
+    "destination": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.135-381/ebb Refined.app",
     "previousBundleAt": null,
     "atomicExchange": false,
     "signature": "passed",

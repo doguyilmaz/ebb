@@ -3,7 +3,7 @@
   "build": 310,
   "sourceCommit": "3d673f4",
   "previousSourceCommit": "efbeb70",
-  "preparedApp": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.64-310/ebb Refined.app",
+  "preparedApp": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.64-310/ebb Refined.app",
   "desktopSHA256": "3d322d6c7b64497200525a2a0c0701489d0198baccd2f747f26a1b4bdf8097a7",
   "helperSHA256": "b9308f2f96f6d30c3e89dd86f37e9cdf3a37319188f5ac57c88f3d291c14a5a3",
   "signature": "strict deep verification passed",
@@ -48,21 +48,21 @@
       {
         "version": "0.8.62",
         "build": 308,
-        "path": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.62-308/ebb Refined.app",
+        "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.62-308/ebb Refined.app",
         "signature": "passed",
         "fingerprintUnchanged": true
       },
       {
         "version": "0.8.63",
         "build": 309,
-        "path": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.63-309/ebb Refined.app",
+        "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.63-309/ebb Refined.app",
         "signature": "passed",
         "fingerprintUnchanged": true
       },
       {
         "version": "0.8.64",
         "build": 310,
-        "path": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.64-310/ebb Refined.app",
+        "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.64-310/ebb Refined.app",
         "signature": "passed",
         "fingerprintUnchanged": true
       }

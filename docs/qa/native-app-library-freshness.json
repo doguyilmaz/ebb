@@ -89,8 +89,8 @@
   "package": {
     "version": "0.8.39",
     "build": 285,
-    "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.39-285/ebb Refined.app",
-    "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.39-285/ebb Refined.app",
+    "normalTarget": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
     "normalTargetVersion": "0.8.31",
     "normalTargetUnchanged": true,
     "normalObservedRunningBeforePackaging": true,
@@ -134,7 +134,7 @@
     }
   },
   "directProbe": {
-    "helper": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.39-285/ebb Refined.app/Contents/Helpers/ebb",
+    "helper": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.39-285/ebb Refined.app/Contents/Helpers/ebb",
     "helperSHA256": "0a9092194b176a495455807fcf126a776507d7709d50b9c2312b444510557f82",
     "checks": [
       "live catalogue without a disk scan",
@@ -155,15 +155,15 @@
     "isolatedQAObservedClosedAfterAttempt": true,
     "preservedObservedProcesses": [
       "4392 /Applications/ebb.app/Contents/MacOS/ebb",
-      "25368 /Users/doguyilmaz/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop",
-      "94172 /Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app/Contents/MacOS/EbbDesktop"
+      "25368 ~/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop",
+      "94172 ~/Developer/FORK/discain/dist/native-refined/ebb Refined.app/Contents/MacOS/EbbDesktop"
     ]
   },
   "cleanup": {
     "items": [
       {
         "kind": "build",
-        "path": "/Users/doguyilmaz/Developer/FORK/discain/macos/.build",
+        "path": "~/Developer/FORK/discain/macos/.build",
         "dev": 16777234,
         "ino": 434820507,
         "uid": 501,
@@ -184,7 +184,7 @@
     ],
     "freeBefore": 28135948288,
     "foreignCompilerWorkingDirectoriesPreserved": [
-      "/Users/doguyilmaz"
+      "~"
     ],
     "allocatedBytesRemoved": 959647744,
     "freeAfter": 29101871104

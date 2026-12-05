@@ -20,21 +20,21 @@
   "earlierRedundantQACleanup": [
     {
       "path": "/private/tmp/ebb-quick-actions-382-jm3y3te5/ebb Quick Actions QA.app",
-      "comparison": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.136-382/ebb Refined.app",
+      "comparison": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.136-382/ebb Refined.app",
       "bytes": 42987520,
       "device": 16777234,
       "inode": 443909343
     },
     {
       "path": "/private/tmp/ebb-quick-focus-383-f0azu4yh/ebb Quick Focus QA.app",
-      "comparison": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.137-383/ebb Refined.app",
+      "comparison": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.137-383/ebb Refined.app",
       "bytes": 43016192,
       "device": 16777234,
       "inode": 443937312
     },
     {
       "path": "/private/tmp/ebb-maintenance-384-6ejzq9m4/ebb Maintenance QA.app",
-      "comparison": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.138-384/ebb Refined.app",
+      "comparison": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.138-384/ebb Refined.app",
       "bytes": 43036672,
       "device": 16777234,
       "inode": 443950169

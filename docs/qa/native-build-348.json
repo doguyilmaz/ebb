@@ -2,7 +2,7 @@
   "version": "0.8.102",
   "build": 348,
   "sourceCommit": "604e175",
-  "preparedApp": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.102-348/ebb Refined.app",
+  "preparedApp": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.102-348/ebb Refined.app",
   "desktopBinaryReusedFromBuild": 347,
   "swiftSourcesUnchanged": true,
   "helperRebuilt": true,

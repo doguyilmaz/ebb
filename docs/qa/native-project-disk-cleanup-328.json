@@ -20,7 +20,7 @@
       "allocatedBytes": 9904128
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/ui/node_modules",
+      "path": "~/Developer/FORK/discain/ui/node_modules",
       "dev": 16777234,
       "ino": 418813152,
       "uid": 501,
@@ -29,7 +29,7 @@
       "allocatedBytes": 138010624
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/bin/ebb",
+      "path": "~/Developer/FORK/discain/bin/ebb",
       "dev": 16777234,
       "ino": 423134234,
       "uid": 501,
@@ -38,7 +38,7 @@
       "allocatedBytes": 18104320
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/web/.cloudflare",
+      "path": "~/Developer/FORK/discain/web/.cloudflare",
       "dev": 16777234,
       "ino": 384042503,
       "uid": 501,
@@ -47,7 +47,7 @@
       "allocatedBytes": 1449984
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/site/.cloudflare",
+      "path": "~/Developer/FORK/discain/site/.cloudflare",
       "dev": 16777234,
       "ino": 384238330,
       "uid": 501,
@@ -74,7 +74,7 @@
       "allocatedBytes": 18169856
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/index.html",
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/index.html",
       "dev": 16777234,
       "ino": 435071334,
       "uid": 501,
@@ -83,7 +83,7 @@
       "allocatedBytes": 4096
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/apple-touch-icon.png",
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/apple-touch-icon.png",
       "dev": 16777234,
       "ino": 435071302,
       "uid": 501,
@@ -92,7 +92,7 @@
       "allocatedBytes": 32768
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/theme.js",
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/theme.js",
       "dev": 16777234,
       "ino": 435071310,
       "uid": 501,
@@ -101,7 +101,7 @@
       "allocatedBytes": 4096
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/_headers",
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/_headers",
       "dev": 16777234,
       "ino": 435071301,
       "uid": 501,
@@ -110,7 +110,7 @@
       "allocatedBytes": 4096
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/fonts",
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/fonts",
       "dev": 16777234,
       "ino": 435071304,
       "uid": 501,
@@ -119,7 +119,7 @@
       "allocatedBytes": 106496
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/assets",
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/assets",
       "dev": 16777234,
       "ino": 435071311,
       "uid": 501,
@@ -128,7 +128,7 @@
       "allocatedBytes": 647168
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/favicon.svg",
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/favicon.svg",
       "dev": 16777234,
       "ino": 435071303,
       "uid": 501,
@@ -137,7 +137,7 @@
       "allocatedBytes": 12288
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/.superpowers/sdd/2026-10-17-ebb/heap.prof",
+      "path": "~/Developer/FORK/discain/.superpowers/sdd/2026-10-17-ebb/heap.prof",
       "dev": 16777234,
       "ino": 381584579,
       "uid": 501,
@@ -146,7 +146,7 @@
       "allocatedBytes": 8192
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/.superpowers/sdd/2026-10-17-ebb/full.prof",
+      "path": "~/Developer/FORK/discain/.superpowers/sdd/2026-10-17-ebb/full.prof",
       "dev": 16777234,
       "ino": 381582235,
       "uid": 501,
@@ -155,7 +155,7 @@
       "allocatedBytes": 20480
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/.superpowers/sdd/2026-10-17-ebb/walk.test",
+      "path": "~/Developer/FORK/discain/.superpowers/sdd/2026-10-17-ebb/walk.test",
       "dev": 16777234,
       "ino": 381532241,
       "uid": 501,
@@ -164,7 +164,7 @@
       "allocatedBytes": 4599808
     },
     {
-      "path": "/Users/doguyilmaz/Developer/FORK/discain/.superpowers/sdd/2026-10-17-ebb/cpu.prof",
+      "path": "~/Developer/FORK/discain/.superpowers/sdd/2026-10-17-ebb/cpu.prof",
       "dev": 16777234,
       "ino": 381532249,
       "uid": 501,

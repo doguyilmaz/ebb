@@ -5,7 +5,7 @@
     "version": "0.8.40",
     "build": 286,
     "sourceCommit": "3daa6af",
-    "path": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.40-286/ebb Refined.app",
+    "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.40-286/ebb Refined.app",
     "helperSHA256": "1e79c98984016028b1910353ce10bfff2fa27315c6b1a6ecd86cf47a51f3f924",
     "normalFingerprintUnchanged": true,
     "qaObservedClosed": true
@@ -155,7 +155,7 @@
     ],
     "freeBefore": 26893238272,
     "foreignCompilerWorkingDirectoriesPreserved": [
-      "/Users/doguyilmaz"
+      "~"
     ],
     "allocatedBytesRemoved": 226054144,
     "freeAfter": 27121262592

@@ -44,7 +44,7 @@
   "package": {
     "version": "0.8.87",
     "build": 333,
-    "source": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.87-333/ebb Refined.app",
+    "source": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.87-333/ebb Refined.app",
     "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
     "priorAppsPreserved": 59,
     "qaEnvironmentPreserved": true,
@@ -97,7 +97,7 @@
   "finalPackage": {
     "version": "0.8.88",
     "build": 334,
-    "source": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.88-334/ebb Refined.app",
+    "source": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.88-334/ebb Refined.app",
     "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
     "priorAppsPreserved": 60,
     "qaEnvironmentPreserved": true,

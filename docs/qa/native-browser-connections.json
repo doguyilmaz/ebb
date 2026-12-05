@@ -48,7 +48,7 @@
     "liveUI": "not verified: CUA cgWindowNotFound for existing QA app by both bundle ID and exact path; optional launch_app unavailable; QA354 unchanged"
   },
   "packagedHelperSmoke": {
-    "helper": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.109-355/ebb Refined.app/Contents/Helpers/ebb",
+    "helper": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.109-355/ebb Refined.app/Contents/Helpers/ebb",
     "helperSHA256": "f9615f2ea1aaf8e13770db9b2927708c3e207a0fe38c3d8532880d43fdeefa92",
     "checks": [
       "live catalogue without a disk scan",
@@ -128,7 +128,7 @@
         "allocatedBytes": 18948096
       },
       {
-        "path": "/Users/doguyilmaz/Developer/FORK/discain/ui/node_modules",
+        "path": "~/Developer/FORK/discain/ui/node_modules",
         "device": 16777234,
         "inode": 442152722,
         "files": 58,

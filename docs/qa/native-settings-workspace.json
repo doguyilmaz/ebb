@@ -1,8 +1,8 @@
 {
   "version": "0.8.58",
   "build": 304,
-  "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.58-304/ebb Refined.app",
-  "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+  "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.58-304/ebb Refined.app",
+  "normalTarget": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
   "normalTargetVersion": "0.8.31",
   "normalTargetUnchanged": true,
   "normalBaselinePreviouslyObservedRunning": true,

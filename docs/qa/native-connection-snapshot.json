@@ -172,7 +172,7 @@
   "package": {
     "version": "0.8.26",
     "build": 272,
-    "candidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "candidate": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
     "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
     "candidateHelperSHA256": "1e2eafca6516d33436e96bbf7519726eab2aa225af951f437d6288ffcf33d1a4",
     "candidateDesktopSHA256": "553e327f669e88c56de96a63b0f7f84a10c52870ec3515584da04ff2ca7f230b",
@@ -188,7 +188,7 @@
   },
   "cleanup": {
     "paths": [
-      "/Users/doguyilmaz/Developer/FORK/discain/macos/.build",
+      "~/Developer/FORK/discain/macos/.build",
       "/tmp/ebb-native-272-plot-cache",
       "/tmp/ebb-native-272-mpl"
     ],

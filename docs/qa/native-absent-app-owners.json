@@ -150,8 +150,8 @@
     "helperSHA256": "1e79c98984016028b1910353ce10bfff2fa27315c6b1a6ecd86cf47a51f3f924",
     "preservedObservedProcesses": [
       "4392 /Applications/ebb.app/Contents/MacOS/ebb",
-      "25368 /Users/doguyilmaz/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop",
-      "94172 /Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app/Contents/MacOS/EbbDesktop"
+      "25368 ~/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop",
+      "94172 ~/Developer/FORK/discain/dist/native-refined/ebb Refined.app/Contents/MacOS/EbbDesktop"
     ]
   },
   "cleanup": {
@@ -179,7 +179,7 @@
     ],
     "freeBefore": 24986750976,
     "foreignCompilerWorkingDirectoriesPreserved": [
-      "/Users/doguyilmaz"
+      "~"
     ],
     "allocatedBytesRemoved": 230248448,
     "freeAfter": 25218912256

@@ -3,7 +3,7 @@
   "source": "44f823a",
   "version": "0.8.129",
   "build": 375,
-  "preparedApp": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.129-375/ebb Refined.app",
+  "preparedApp": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.129-375/ebb Refined.app",
   "signature": "strict deep verification passed",
   "files": {
     "Contents/Info.plist": "9360fce8736dbe54c62e824d45235e259676030c3976dabf8113f5cfc809e74a",
@@ -29,7 +29,7 @@
     "nativeHistoryStates": 34
   },
   "helper": {
-    "helper": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.129-375/ebb Refined.app/Contents/Helpers/ebb",
+    "helper": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.129-375/ebb Refined.app/Contents/Helpers/ebb",
     "helperSHA256": "da2cb200e1e5d7c96d19c8016c8fb9faa7b69c001f48a4f879594e4de1b839ea",
     "checks": [
       "live catalogue without a disk scan",
@@ -138,7 +138,7 @@
         "files": 6613
       },
       {
-        "path": "/Users/doguyilmaz/Developer/FORK/discain/ui/node_modules",
+        "path": "~/Developer/FORK/discain/ui/node_modules",
         "device": 16777234,
         "inode": 443338452,
         "files": 6619

@@ -122,7 +122,7 @@
     "priorApps": 119
   },
   "helperIntegration": {
-    "helper": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.147-393/ebb Refined.app/Contents/Helpers/ebb",
+    "helper": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.147-393/ebb Refined.app/Contents/Helpers/ebb",
     "helperSHA256": "04263bf1af891d12432fda7676fb0bc429ed4b9b36b729e24a36dba41fc21a69",
     "checks": [
       "live catalogue without a disk scan",

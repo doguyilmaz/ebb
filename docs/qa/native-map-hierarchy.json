@@ -299,7 +299,7 @@
       "samples": 30
     }
   ],
-  "preparedApp": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.125-371/ebb Refined.app",
+  "preparedApp": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.125-371/ebb Refined.app",
   "signature": "strict deep verification passed",
   "files": {
     "Contents/Info.plist": "3247ba97e426ca9b2fc7a7bc2a364851e64112269b0d1b5d3ffe491acb81bfb8",

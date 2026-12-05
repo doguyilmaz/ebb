@@ -2,7 +2,7 @@
   "version": "0.8.65",
   "build": 311,
   "sourceCommit": "0f9410701253cf91b13f02fc99b417b63fc8b2f1",
-  "preparedApp": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.65-311/ebb Refined.app",
+  "preparedApp": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.65-311/ebb Refined.app",
   "desktopSHA256": "e32967b0e146749094163993249adaa27fce522a6cc43a92b2ae481824fea690",
   "helperSHA256": "f50040f4ef68debad29a62ec67feb2e83d2290d4ee850820106a82f4f4050e79",
   "isolatedQADesktopSHA256": "64496f341cc4e815bf538e32b7924cf8e4e3395af9e7e40c553b41803b7faa60",

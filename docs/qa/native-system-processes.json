@@ -103,8 +103,8 @@
   "package": {
     "version": "0.8.48",
     "build": 294,
-    "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.48-294/ebb Refined.app",
-    "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.48-294/ebb Refined.app",
+    "normalTarget": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
     "normalTargetVersion": "0.8.31",
     "normalTargetUnchanged": true,
     "normalObservedRunningBeforePackaging": true,
@@ -166,7 +166,7 @@
       },
       {
         "kind": "superseded",
-        "path": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.47-293",
+        "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.47-293",
         "dev": 16777234,
         "ino": 436283823,
         "uid": 501,

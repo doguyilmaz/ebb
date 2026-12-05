@@ -592,10 +592,10 @@
     "/private/tmp/ebb-brew-inspector-live-386/ebb Homebrew Inspector Final QA.app/Contents/MacOS/HomebrewInteraction.dSYM/Contents/Info.plist": "a3bde1aa6fb93ad7ff8293326b42393d9d850f839b4c3fa9415dcdbe46b07ed7",
     "/private/tmp/ebb-brew-inspector-live-386/ebb Homebrew Inspector Final QA.app/Contents/MacOS/HomebrewInteraction.dSYM/Contents/Resources/DWARF/HomebrewInteraction": "4ca61c280eb22a289abdde4eea8b76eff801a22d19783f7426ff08323e79ee85",
     "/private/tmp/ebb-brew-inspector-live-386/ebb Homebrew Inspector Final QA.app/Contents/MacOS/HomebrewInteraction.dSYM/Contents/Resources/Relocations/aarch64/HomebrewInteraction.yml": "5319e1930cb6c95ec7700be4318ed77505d8c862c06734ba6c0809ab9ad7ec5c",
-    "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.140-386/ebb Refined.app/Contents/Info.plist": "784487f0ea8ae2d24432b864e8c52808baabec462ee2aba5d41e4a5e92c65591",
-    "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.140-386/ebb Refined.app/Contents/_CodeSignature/CodeResources": "221a6a8ed2b43e89779ef7b9d70542957d1e4ccad4bbf6e10e29d1e83ab68fcc",
-    "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.140-386/ebb Refined.app/Contents/MacOS/EbbDesktop": "5ce2d7294fc7d082bc717f52f8e6339a579ab064f1942dd96c4aa507b001d69c",
-    "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.140-386/ebb Refined.app/Contents/Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
-    "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.140-386/ebb Refined.app/Contents/Helpers/ebb": "81cd2d7bb1514e6e70ef04e9541297f26dc2184cfb85979f1ea427b5644a2fe7"
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.140-386/ebb Refined.app/Contents/Info.plist": "784487f0ea8ae2d24432b864e8c52808baabec462ee2aba5d41e4a5e92c65591",
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.140-386/ebb Refined.app/Contents/_CodeSignature/CodeResources": "221a6a8ed2b43e89779ef7b9d70542957d1e4ccad4bbf6e10e29d1e83ab68fcc",
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.140-386/ebb Refined.app/Contents/MacOS/EbbDesktop": "5ce2d7294fc7d082bc717f52f8e6339a579ab064f1942dd96c4aa507b001d69c",
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.140-386/ebb Refined.app/Contents/Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.140-386/ebb Refined.app/Contents/Helpers/ebb": "81cd2d7bb1514e6e70ef04e9541297f26dc2184cfb85979f1ea427b5644a2fe7"
   }
 }

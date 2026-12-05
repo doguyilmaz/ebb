@@ -65,8 +65,8 @@
   "package": {
     "version": "0.8.37",
     "build": 283,
-    "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.37-283/ebb Refined.app",
-    "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.37-283/ebb Refined.app",
+    "normalTarget": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
     "normalTargetVersion": "0.8.31",
     "normalTargetUnchanged": true,
     "normalObservedRunningBeforePackaging": true,
@@ -110,7 +110,7 @@
     }
   },
   "directProbe": {
-    "helper": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.37-283/ebb Refined.app/Contents/Helpers/ebb",
+    "helper": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.37-283/ebb Refined.app/Contents/Helpers/ebb",
     "helperSHA256": "eb62919d299565d7e0c305e3c0305baba8028de1bc689bb7378b44dd463029b4",
     "checks": [
       "live catalogue without a disk scan",
@@ -129,7 +129,7 @@
     "items": [
       {
         "kind": "build",
-        "path": "/Users/doguyilmaz/Developer/FORK/discain/macos/.build",
+        "path": "~/Developer/FORK/discain/macos/.build",
         "dev": 16777234,
         "ino": 434666398,
         "uid": 501,
@@ -160,15 +160,15 @@
     ],
     "freeBefore": 27472760832,
     "foreignCompilerWorkingDirectoriesPreserved": [
-      "/Users/doguyilmaz"
+      "~"
     ],
     "allocatedBytesRemoved": 1133314048,
     "freeAfter": 28613021696
   },
   "preservedObservedProcesses": [
     "4392 /Applications/ebb.app/Contents/MacOS/ebb",
-    "25368 /Users/doguyilmaz/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop",
-    "94172 /Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app/Contents/MacOS/EbbDesktop"
+    "25368 ~/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop",
+    "94172 ~/Developer/FORK/discain/dist/native-refined/ebb Refined.app/Contents/MacOS/EbbDesktop"
   ],
   "liveCUA": {
     "result": "unavailable",
