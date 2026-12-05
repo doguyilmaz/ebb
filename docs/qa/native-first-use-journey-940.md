@@ -22,7 +22,7 @@ Sizes and appearances covered: dark at 1380 × 900 for the whole journey, dark a
 | --- | --- |
 | History | At the minimum width the last time label on the chart axis is cut to one character. |
 | Dates | Two formatting paths are in use. With the region set to Türkiye and the language to English, Apps shows `Dec 5, 2026 at 18:54` while Storage shows `5 Dec 2026 at 18:49:50`. |
-| Saved reviews | The review title is shortened in the middle on one line while the row has room for a second line. The full title is available only as a tooltip. |
+| Saved reviews | The review title is shortened in the middle on one line. The full title is available only as a tooltip. |
 | Review in dark | The sheet body and the dimmed window behind it have nearly the same tone in the capture. Check the edge by eye in the foreground. |
 | Duplicates | The minimum-size choices read `1 MiB`, `10 MB` and `100 MB`. |
 | Background helpers | The sample workspace has no helpers. The empty state suggests trying another name or filter. |
