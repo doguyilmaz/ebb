@@ -38,4 +38,44 @@ final class HistorySelectionTests: XCTestCase {
         state.reconcile(in: all, preferred: nil)
         XCTAssertEqual(state.snapshots(in: all).map(\.id), ["legacy"])
     }
+
+    func testSecondScanArrivingAfterTheFirstKeepsOlderAsFromAndNewerAsTo() {
+        let first = Meta(id: "s1", time: "2026-11-12T10:00:00Z", root: "/A", scanned: 100)
+        let second = Meta(id: "s2", time: "2026-11-12T11:00:00Z", root: "/A", scanned: 110)
+        let store = EbbStore()
+        let state = store.historyState
+        store.history = [first]
+        state.reconcile(in: store.history, preferred: first)
+        XCTAssertEqual(state.to, "s1")
+        XCTAssertEqual(state.from, "")
+        store.history = [second, first]
+        state.reconcile(in: store.history, preferred: second)
+        XCTAssertEqual(state.from, "s1")
+        XCTAssertEqual(state.to, "s2")
+        XCTAssertEqual(store.historyComparisonKey.from, "s1")
+        XCTAssertEqual(store.historyComparisonKey.to, "s2")
+    }
+
+    func testReconcileKeepsAValidIntentionalPairWhenANewerScanArrives() {
+        let oldest = Meta(id: "s1", time: "2026-11-12T10:00:00Z", root: "/A")
+        let middle = Meta(id: "s2", time: "2026-11-12T11:00:00Z", root: "/A")
+        let newest = Meta(id: "s3", time: "2026-11-12T12:00:00Z", root: "/A")
+        let state = HistoryState()
+        state.reconcile(in: [middle, oldest], preferred: middle)
+        (state.from, state.to) = (state.to, state.from)
+        XCTAssertEqual([state.from, state.to], ["s2", "s1"])
+        state.reconcile(in: [newest, middle, oldest], preferred: newest)
+        XCTAssertEqual([state.from, state.to], ["s2", "s1"])
+    }
+
+    func testDroppedFromScanChoosesNearestOlderScanBeforeAnyNewerOne() {
+        let all = [Meta(id: "s3", time: "2026-11-12T12:00:00Z", root: "/A"), Meta(id: "s2", time: "2026-11-12T11:00:00Z", root: "/A"), Meta(id: "s1", time: "2026-11-12T10:00:00Z", root: "/A")]
+        let state = HistoryState()
+        state.source = .init(all[0]); state.to = "s2"; state.from = "gone"
+        state.reconcile(in: all, preferred: nil)
+        XCTAssertEqual([state.from, state.to], ["s1", "s2"])
+        state.to = "s1"; state.from = "gone"
+        state.reconcile(in: all, preferred: nil)
+        XCTAssertEqual([state.from, state.to], ["s1", "s3"])
+    }
 }

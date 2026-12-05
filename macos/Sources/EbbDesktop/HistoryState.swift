@@ -32,7 +32,16 @@ final class HistoryState: ObservableObject {
         }
         let matching = snapshots(in: all)
         if !matching.contains(where: { $0.id == to }) { to = matching.first?.id ?? "" }
-        if !matching.contains(where: { $0.id == from && $0.id != to }) { from = matching.first(where: { $0.id != to })?.id ?? "" }
+        if !matching.contains(where: { $0.id == from && $0.id != to }) { restoreFrom(in: matching) }
+    }
+
+    /// Keeps the pair chronological when From has to be chosen again (for example a
+    /// second scan arriving after the first). `matching` is newest first.
+    private func restoreFrom(in matching: [Meta]) {
+        guard let index = matching.firstIndex(where: { $0.id == to }) else { from = ""; return }
+        if let older = matching[(index + 1)...].first { from = older.id }
+        else if index > 0 { from = to; to = matching[0].id }
+        else { from = "" }
     }
     func pick(_ snapshot: Meta, in snapshots: [Meta]) {
         guard source?.contains(snapshot) == true, snapshot.id != from && snapshot.id != to else { return }
