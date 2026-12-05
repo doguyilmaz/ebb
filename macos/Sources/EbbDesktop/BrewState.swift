@@ -460,7 +460,7 @@ final class BrewState: ObservableObject {
 
     private func presentCompletion(_ work: BrewWork, inventory: BrewInventory) {
         notice = work.completion
-        noticeDetail = "Inventory checked " + inventory.readAt.formatted(date: .abbreviated, time: .shortened)
+        noticeDetail = "Inventory checked " + DiskFormat.date(inventory.readAt)
         packageResultHeading = work.packageCompletionHeading
     }
 

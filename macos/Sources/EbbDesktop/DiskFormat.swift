@@ -53,21 +53,28 @@ enum DiskFormat {
         return formatter
     }()
     private static let standard = ISO8601DateFormatter()
-    private static let display: DateFormatter = {
+    // A configured DateFormatter may be read from any thread.
+    private nonisolated(unsafe) static let display: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
         return formatter
     }()
-    private static let displayWithSeconds: DateFormatter = {
+    private nonisolated(unsafe) static let displayWithSeconds: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         formatter.timeStyle = .medium
         return formatter
     }()
-    private static let dayDisplay: DateFormatter = {
+    private nonisolated(unsafe) static let dayDisplay: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
+        formatter.timeStyle = .none
+        return formatter
+    }()
+    private nonisolated(unsafe) static let shortDayDisplay: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .short
         formatter.timeStyle = .none
         return formatter
     }()
@@ -94,20 +101,15 @@ enum DiskFormat {
         return date.timeIntervalSince1970
     }
 
-    static func date(_ value: String) -> String {
-        guard let date = parsedDate(value) else { return value }
-        return display.string(from: date)
-    }
+    static func date(_ value: String) -> String { parsedDate(value).map(date) ?? value }
+    nonisolated static func date(_ value: Date) -> String { display.string(from: value) }
 
-    static func dateWithSeconds(_ value: String) -> String {
-        guard let date = parsedDate(value) else { return value }
-        return displayWithSeconds.string(from: date)
-    }
+    static func dateWithSeconds(_ value: String) -> String { parsedDate(value).map(dateWithSeconds) ?? value }
+    nonisolated static func dateWithSeconds(_ value: Date) -> String { displayWithSeconds.string(from: value) }
 
-    static func day(_ value: String) -> String {
-        guard let date = parsedDate(value) else { return value }
-        return dayDisplay.string(from: date)
-    }
+    static func day(_ value: String) -> String { parsedDate(value).map(day) ?? value }
+    nonisolated static func day(_ value: Date) -> String { dayDisplay.string(from: value) }
+    nonisolated static func shortDay(_ value: Date) -> String { shortDayDisplay.string(from: value) }
 
     static func shortTime(_ value: String) -> String {
         guard let date = parsedDate(value) else { return "" }

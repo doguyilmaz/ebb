@@ -110,7 +110,7 @@ struct AppInstallerDiscoveryPanel: View {
     private var footer: String? {
         guard let report = session.report else { return nil }
         return "\(report.checkedReceipts) of \(report.totalReceipts) records read · "
-            + report.checkedAt.formatted(date: .abbreviated, time: .shortened)
+            + DiskFormat.date(report.checkedAt)
     }
 
     private var refreshMessage: String? {

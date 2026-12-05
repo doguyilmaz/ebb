@@ -39,7 +39,7 @@ struct HistoryChartPlot: View {
             }
         }
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 4)) {
+            AxisMarks(preset: .aligned, values: .automatic(desiredCount: 4)) {
                 if timeSpan > 31_536_000 { AxisValueLabel(format: .dateTime.month(.abbreviated).year(.twoDigits)).font(.system(size: 12)) }
                 else if timeSpan > 86_400 { AxisValueLabel(format: .dateTime.month(.abbreviated).day()).font(.system(size: 12)) }
                 else if showSeconds { AxisValueLabel(format: .dateTime.hour().minute().second()).font(.system(size: 12)) }

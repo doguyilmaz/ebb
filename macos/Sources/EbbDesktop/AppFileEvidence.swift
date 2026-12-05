@@ -44,7 +44,7 @@ struct AppFileEvidence {
                 let date = agent.observedAt.flatMap {
                     (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse($0)) ?? (try? Date.ISO8601FormatStyle().parse($0))
                 }
-                source = date.map { "App watch · " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "App watch"
+                source = date.map { "App watch · " + DiskFormat.date($0) } ?? "App watch"
                 return
             }
             effect = location.canSelectForRemoval

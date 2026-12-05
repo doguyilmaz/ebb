@@ -27,7 +27,7 @@ final class DuplicateCopyMetadataCell: NSTableCellView {
     func configure(_ copy: DuplicateCopy, disposition: DuplicateCopyDisposition) {
         modified.stringValue = DiskFormat.fileDate(copy.mtime)
         let timestamp = copy.mtime > 0
-            ? Date(timeIntervalSince1970: Double(copy.mtime)).formatted(date: .abbreviated, time: .standard)
+            ? DiskFormat.dateWithSeconds(Date(timeIntervalSince1970: Double(copy.mtime)))
             : "Not recorded"
         size.setAccessibilityLabel("Recoverable space")
         modified.setAccessibilityLabel("Modified")

@@ -22,7 +22,7 @@ struct BrewLastPackageChangeButton: View {
                     .lineLimit(3).truncationMode(.middle).help(change.title)
                 Text(change.detail).font(EbbTheme.body).foregroundStyle(EbbTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("\(change.installation.rawValue) · \(change.recordedAt.formatted(date: .abbreviated, time: .shortened))")
+                Text("\(change.installation.rawValue) · \(DiskFormat.date(change.recordedAt))")
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
                 if let message = change.errorMessage {
                     DisclosureGroup("Reported error") {

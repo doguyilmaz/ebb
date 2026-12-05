@@ -161,7 +161,7 @@ struct BrewView: View {
     private var inventoryFooter: some View {
         HStack(spacing: 12) {
             if let inventory = state.inventory {
-                Text(inventory.catalogRefreshedAt.map { "Catalog refreshed " + $0.formatted(date: .abbreviated, time: .shortened) }
+                Text(inventory.catalogRefreshedAt.map { "Catalog refreshed " + DiskFormat.date($0) }
                      ?? "Catalog freshness unknown").lineLimit(1)
             }
             Spacer(minLength: 8)
@@ -193,7 +193,7 @@ struct BrewView: View {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("Homebrew installation").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
                             Text(inventory.executable).font(EbbTheme.mono).textSelection(.enabled)
-                            Text("Inventory read " + inventory.readAt.formatted(date: .abbreviated, time: .shortened))
+                            Text("Inventory read " + DiskFormat.date(inventory.readAt))
                                 .font(EbbTheme.body).foregroundStyle(EbbTheme.secondary)
                         }.padding(20).frame(width: 350, alignment: .leading)
                     }

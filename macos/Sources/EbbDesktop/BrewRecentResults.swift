@@ -43,7 +43,7 @@ struct BrewRecentResults: View {
                                 }
                             }.frame(maxWidth: .infinity, alignment: .leading)
                             VStack(alignment: .trailing, spacing: 8) {
-                                Text(change.recordedAt.formatted(date: .abbreviated, time: .shortened))
+                                Text(DiskFormat.date(change.recordedAt))
                                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                                 Button("View package") {
                                     state.showLastPackageChange(change)

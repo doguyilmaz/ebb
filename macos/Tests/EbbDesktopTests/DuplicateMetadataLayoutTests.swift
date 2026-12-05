@@ -56,8 +56,7 @@ final class DuplicateMetadataLayoutTests: XCTestCase {
         let compared = DuplicateCopy(path: "/SampleDisk/Backup archives/2026/Camera library/Approved files/\(file)",
                                      mtime: kept.mtime + 86)
         func displayedTime(_ copy: DuplicateCopy) -> String {
-            Date(timeIntervalSince1970: Double(copy.mtime)).formatted(
-                .dateTime.year().month(.abbreviated).day().hour().minute().second())
+            DiskFormat.dateWithSeconds(Date(timeIntervalSince1970: Double(copy.mtime)))
         }
         let keptTime = displayedTime(kept), comparedTime = displayedTime(compared)
         XCTAssertEqual(DiskFormat.fileDate(kept.mtime), DiskFormat.fileDate(compared.mtime))

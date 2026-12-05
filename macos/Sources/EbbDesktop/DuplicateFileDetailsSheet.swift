@@ -163,7 +163,7 @@ struct DuplicateFileDetailsSheet: View {
 
     private func modified(_ copy: DuplicateCopy) -> some View {
         let time = copy.mtime > 0
-            ? Date(timeIntervalSince1970: Double(copy.mtime)).formatted(.dateTime.year().month(.abbreviated).day().hour().minute().second())
+            ? DiskFormat.dateWithSeconds(Date(timeIntervalSince1970: Double(copy.mtime)))
             : "Unknown"
         return Text(time).font(EbbTheme.body).monospacedDigit().textSelection(.enabled)
             .accessibilityLabel("Modified: \(time)")

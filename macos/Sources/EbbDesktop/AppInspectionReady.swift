@@ -47,9 +47,9 @@ struct AppInspectionReady {
             (current ? "Result received" : "Earlier result received")
         if compact {
             let today = Calendar.current.isDateInToday(checkTime)
-            return title + " · " + checkTime.formatted(date: today ? .omitted : .numeric, time: today ? .shortened : .omitted)
+            return title + " · " + (today ? checkTime.formatted(date: .omitted, time: .shortened) : DiskFormat.shortDay(checkTime))
         }
-        return title + " · " + checkTime.formatted(date: .abbreviated, time: .shortened)
+        return title + " · " + DiskFormat.date(checkTime)
     }
 
     // Build and sort the outline away from the main actor. Its UI owner receives

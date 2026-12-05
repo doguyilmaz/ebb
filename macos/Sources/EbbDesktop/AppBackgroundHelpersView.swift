@@ -88,7 +88,7 @@ struct AppBackgroundHelpersView: View {
         if navigationUnavailable { return "Configuration changed · refresh to check again" }
         if state.error != nil { return state.snapshot == nil ? "Couldn’t read configurations · try Refresh" : "Refresh failed · showing the previous result" }
         guard let snapshot = state.snapshot else { return "Configurations haven’t been read yet" }
-        return (incomplete ? "Partial result · " : "Read ") + snapshot.checkedAt.formatted(date: .abbreviated, time: .shortened)
+        return (incomplete ? "Partial result · " : "Read ") + DiskFormat.date(snapshot.checkedAt)
     }
     private var statusDetails: String {
         [status, state.error, state.snapshot?.limited == true ? "Read budget reached" : nil,

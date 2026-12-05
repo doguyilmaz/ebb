@@ -55,15 +55,12 @@ struct ReviewQueuePopover: View {
                     Button("Details") { showsDetails = true }.buttonStyle(.borderless)
                         .popover(isPresented: $showsDetails) { ReviewQueueDetailsView(message: error) }
                 } else {
-                    if store.reviewQueuePhase.isLoading {
-                        ProgressView().controlSize(.mini)
-                        Text("Checking saved reviews…")
-                    } else {
-                        Text("Reviews expire 10 minutes after preparation.")
-                    }
+                    if store.reviewQueuePhase.isLoading { ProgressView().controlSize(.mini) }
+                    Text(store.reviewQueuePhase.isLoading ? "Checking saved reviews…" : "Reviews expire 10 minutes after preparation.")
+                        .foregroundStyle(EbbTheme.muted)
                     Spacer(minLength: 0)
                 }
-            }.font(.system(size: 12)).foregroundStyle(EbbTheme.muted).frame(height: 24)
+            }.font(.system(size: 12)).frame(height: 24)
         }.padding(20).frame(width: 420).foregroundStyle(EbbTheme.ink).background(EbbTheme.panel)
             .task { if refreshOnAppear { await store.refreshReviews() } }
     }

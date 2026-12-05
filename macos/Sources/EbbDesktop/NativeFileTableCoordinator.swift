@@ -128,6 +128,11 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         rows = rebound
         return true
     }
+    private func hasNameDetail(_ item: FileItem) -> Bool {
+        if item.cleanupProtection != nil { return true }
+        if item.kind == "dir" { return !(showsCountColumn || item.usesRecordedDetails) }
+        return !FilePathKey.matches(parentPath(of: item.path), basePath)
+    }
     private func nameDetail(for item: FileItem) -> String {
         let location: String
         if item.kind == "dir" {
@@ -213,7 +218,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         let cell = tableView.makeView(withIdentifier: id, owner: self) as? NativeFileValueCell ?? NativeFileValueCell()
         cell.identifier = id
         cell.leadingInset = id.rawValue == "modified" ? NativeFileColumnLayout.modifiedLeading : 4
-        cell.reservesSecondaryLine = !nameDetail(for: item).isEmpty
+        cell.reservesSecondaryLine = hasNameDetail(item)
         cell.setSizeShare(id.rawValue == "size" && !item.usesRecordedDetails && rows.listedBytes > 0 ? Double(item.alloc) / rows.listedBytes : nil)
         let field = cell.value
         field.font = ["size", "files"].contains(id.rawValue) ? .monospacedDigitSystemFont(ofSize: 14, weight: id.rawValue == "size" ? .medium : .regular) : .systemFont(ofSize: 14)

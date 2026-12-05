@@ -24,7 +24,7 @@ struct ImageSearchStatus {
             title = "\(result.comparison.ranked.count.formatted()) \(items) compared · closest first"
             let explanation = isPDF ? "Ranked by the most changed page, then by the remaining pages. Only page appearance is compared." :
                 "Resemblance does not establish identical content."
-            detail = "Compared " + result.completedAt.formatted(date: .abbreviated, time: .shortened) + ". " + explanation
+            detail = "Compared " + DiskFormat.date(result.completedAt) + ". " + explanation
         case .expired: title = "Earlier comparison · search again to refresh"; detail = "This inventory expired. Existing results remain visible; new previews need a fresh search."
         case .stopped(let result): title = result == nil ? "Search stopped" : "Search stopped · earlier comparison kept"; detail = "No files were moved or removed."
         case .disconnected(let result, let folder):

@@ -37,7 +37,7 @@ struct MaintenanceTaskStatus: View {
             }
             HStack {
                 if case .completed(let time) = phase {
-                    Text(time.formatted(date: .abbreviated, time: .shortened))
+                    Text(DiskFormat.date(time))
                         .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                 }
                 Spacer(minLength: 0)

@@ -32,7 +32,7 @@ final class DuplicateCopyMetadataTests: XCTestCase {
                     XCTAssertEqual(metadata.size.isHidden, row == 0)
                     XCTAssertEqual(metadata.modified.stringValue, DiskFormat.fileDate(copies[row].mtime))
                     XCTAssertEqual(metadata.modified.accessibilityValue() as? String,
-                        Date(timeIntervalSince1970: Double(copies[row].mtime)).formatted(date: .abbreviated, time: .standard))
+                        DiskFormat.dateWithSeconds(Date(timeIntervalSince1970: Double(copies[row].mtime))))
                     XCTAssertEqual(metadata.size.accessibilityLabel(), "Recoverable space")
                     XCTAssertTrue(metadata.modified.toolTip?.contains(":") == true, "The tooltip includes the recorded time as well as the displayed day")
                     XCTAssertTrue(metadata.toolTip?.contains(copies[row].path) == true)

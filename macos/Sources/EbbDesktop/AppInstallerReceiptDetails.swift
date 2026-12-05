@@ -69,14 +69,14 @@ struct AppInstallerReceiptDetails: View {
                         Text(receipt.packageID).font(EbbTheme.mono).textSelection(.enabled)
                         if let version = receipt.version { Text("Package version " + version).foregroundStyle(EbbTheme.muted) }
                         if let date = receipt.installedAt {
-                            Text("Recorded installation " + date.formatted(date: .abbreviated, time: .omitted))
+                            Text("Recorded installation " + DiskFormat.day(date))
                                 .foregroundStyle(EbbTheme.muted)
                         }
                         Text(receipt.locations.map(\.rawValue).joined(separator: " · ")).foregroundStyle(EbbTheme.muted)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            Text("Checked " + report.checkedLocations.map(\.rawValue).joined(separator: " and ") + " · " + report.checkedAt.formatted(date: .abbreviated, time: .shortened))
+            Text("Checked " + report.checkedLocations.map(\.rawValue).joined(separator: " and ") + " · " + DiskFormat.date(report.checkedAt))
                 .foregroundStyle(EbbTheme.muted)
             Text("These records describe installation history. Cleanup reviews verify the current files separately.")
                 .foregroundStyle(EbbTheme.muted)
