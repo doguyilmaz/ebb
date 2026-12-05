@@ -12,7 +12,7 @@ struct BrowseSelectionReview: View {
             paths > 0 ? "\(paths.formatted()) from Browse" : nil,
             findings > 0 ? "\(findings.formatted()) \(findings == 1 ? "suggestion" : "suggestions")" : nil
         ].compactMap { $0 }
-        let scope = parts.joined(separator: " · ")
+        let scope = parts.isEmpty ? "Nothing selected" : parts.joined(separator: " · ")
         let findingsReady = findings == 0 || store.canReviewCleanupFindings
         VStack(alignment: .trailing, spacing: 1) {
             Text(scope).font(EbbTheme.caption).monospacedDigit()
