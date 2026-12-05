@@ -29,4 +29,21 @@ Sizes and appearances covered: dark at 1380 × 900 for the whole journey, dark a
 
 None of these is fixed in 940.
 
+## 0.8.695 (941)
+
+Package 941 was checked the same way on a fresh sample home after the full suite passed: 1,408 XCTest cases with 9 skipped and 404 Swift Testing cases.
+
+| Surface | Change |
+| --- | --- |
+| Browse list | A row with no second line centres its name, file count and date on the icon. Size keeps its share below it. |
+| Browse footer | The line above the review button reads Nothing selected in place of a blank. |
+| Saved reviews | Checking and failure messages use the footer line. The blank row above the list is gone. |
+| History | Axis labels stay inside the chart at the minimum width. |
+| Dates | Date text uses one formatter. Chart axis labels still use the month-first form. |
+| Removed files | The divider above the action area is hidden while nothing is selected. |
+
+Still open: the saved review title, the review edge in dark, the Duplicates size units and the Background helpers empty state. In History, after a second scan arrived while the page was open, From showed the newer scan and To the older one. This was seen once and is not traced.
+
+[Captures](../../dist/native/Comparisons/941-journey)
+
 [Captures](../../dist/native/Comparisons/940-journey)
