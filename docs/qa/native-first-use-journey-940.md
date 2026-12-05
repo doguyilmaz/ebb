@@ -1,0 +1,32 @@
+# First-use journey in the native window · 0.8.694 (940)
+
+Package 940 ran as its own process against a sample home with its own helper and port. `lsof` showed connections to that port only. Controls were driven through Accessibility while the app stayed in the background, so pointer travel, keyboard input, focus rings and spoken output are outside this pass. Window captures omit the sheet shadow.
+
+## Journey
+
+| Step | Result |
+| --- | --- |
+| Open | The start page names the scan location and states that scanning never removes files. |
+| Find why the disk is full | The 133 MB sample scan completes within a few seconds. Storage lists the largest folders with their share, the estimated cleanup total and the number of suggestions. |
+| Inspect a folder | A largest-item row opens Browse at that folder with the breadcrumb, size and file count. |
+| Review an item | Checking a folder enables Review selection. The review names the action, states that permanent deletion cannot be restored and offers Discard review, Review later and the confirming action. Details shows the full location and a Back to items control. |
+| Return | Review later returns to the same folder with the checkbox still set and a Resume review control. Storage shows the selected item in place of the estimate. |
+| Relaunch | The saved review remains in the status bar and reopens the same plan. The Browse checkbox is cleared. |
+| Rescan | During the update the page states that it shows the saved scan, the scan control becomes Stop and the review actions are unavailable. The layout is the same in the captures taken during and after the scan. |
+
+Sizes and appearances covered: dark at 1380 × 900 for the whole journey, dark at the 1200 × 792 minimum for Storage and Settings, light at 1380 × 900 for Storage, Browse and saved reviews, light at the minimum for the review, Clean up, Apps and Duplicates. Insights, Homebrew, History, Removed files, System activity, Maintenance and Background helpers were captured once each at the minimum size in light.
+
+## Findings
+
+| Surface | Observation |
+| --- | --- |
+| History | At the minimum width the last time label on the chart axis is cut to one character. |
+| Dates | Two formatting paths are in use. With the region set to Türkiye and the language to English, Apps shows `Dec 5, 2026 at 18:54` while Storage shows `5 Dec 2026 at 18:49:50`. |
+| Saved reviews | The review title is shortened in the middle on one line while the row has room for a second line. The full title is available only as a tooltip. |
+| Review in dark | The sheet body and the dimmed window behind it have nearly the same tone in the capture. Check the edge by eye in the foreground. |
+| Duplicates | The minimum-size choices read `1 MiB`, `10 MB` and `100 MB`. |
+| Background helpers | The sample workspace has no helpers. The empty state suggests trying another name or filter. |
+
+None of these is fixed in 940.
+
+[Captures](../../dist/native/Comparisons/940-journey)
