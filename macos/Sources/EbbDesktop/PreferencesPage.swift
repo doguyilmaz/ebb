@@ -8,7 +8,7 @@ enum PreferencesPage: String, CaseIterable, Identifiable {
     }
     var subtitle: String {
         switch self {
-        case .general: "Your workspace and the reminders that matter."
+        case .general: "Set appearance, menu bar access and low-space reminders."
         case .scanning: "Choose where to look and what to highlight."
         case .protection: "Keep important folders out of cleanup plans."
         case .connections: "Background activity, connected disks and web access."

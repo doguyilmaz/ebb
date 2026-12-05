@@ -6,6 +6,21 @@ import Testing
 
 @MainActor
 struct ReviewQueueLayoutTests {
+    @Test func aSavedReviewTitleWrapsInsideTheSingleReviewViewport() {
+        func rowHeight(_ title: String) -> CGFloat {
+            let item = PlanItem(path: "/SampleDisk/Archives/" + title, title: title, safety: "caution",
+                                action: FindingAction(kind: "trash"))
+            let plan = Plan(id: "review", created: "", expires: "2100-01-01T00:00:00Z", source: "ui",
+                            items: [item], bytes: 1_048_576, needsApproval: true)
+            let row = ReviewQueueRow(review: PendingReview(plan: plan), open: {})
+            return NSHostingView(rootView: row.frame(width: 376)).fittingSize.height
+        }
+        let short = rowHeight("Archive")
+        let wrapped = rowHeight("Archive of working documents for the November photography project")
+        #expect(wrapped > short)
+        #expect(wrapped <= 92)
+    }
+
     @Test func pendingAndFailedReadsKeepTheCachedReviewListInPlace() throws {
         for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
             for populated in [false, true] {

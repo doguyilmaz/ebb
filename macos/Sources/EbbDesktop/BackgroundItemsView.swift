@@ -64,6 +64,7 @@ struct BackgroundItemsView: View {
     private var emptyMessage: String {
         if state.snapshot == nil { return "Read third-party LaunchAgents and LaunchDaemons. Other login items are available in System Settings." }
         if inventoryIncomplete && state.snapshot?.items.isEmpty == true { return "Refresh to try again, or open Login Items settings. This result doesn’t cover every configuration folder." }
+        if state.snapshot?.items.isEmpty == true { return "No third-party LaunchAgents or LaunchDaemons were found in the checked folders." }
         return "Try another name or filter. Configuration presence alone doesn’t report a running process."
     }
     private var emptyTitle: String { state.loading ? "Reading helpers…" : state.error != nil && state.snapshot == nil ? "Couldn’t read helper configurations" : state.snapshot == nil ? "Background helpers" : inventoryIncomplete && state.snapshot?.items.isEmpty == true ? "Some locations couldn’t be checked" : state.listing.isEmpty && !state.query.isEmpty ? "No matching helpers" : "No configurations in this group" }

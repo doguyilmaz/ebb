@@ -163,6 +163,8 @@ struct BrewView: View {
             if let inventory = state.inventory {
                 Text(inventory.catalogRefreshedAt.map { "Catalog refreshed " + DiskFormat.date($0) }
                      ?? "Catalog freshness unknown").lineLimit(1)
+            } else {
+                Text("Inventory not read").lineLimit(1)
             }
             Spacer(minLength: 8)
             if state.recentResults.count > 1 {
