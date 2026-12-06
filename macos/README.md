@@ -22,9 +22,18 @@ The first SwiftUI release targets Apple Silicon. The release build compiles both
 EBB_NATIVE_RELEASE=1 scripts/native-app.sh 0.8.698 944
 ```
 
-The bundle is written to `dist/native-release/0.8.698-944-arm64/ebb.app`. Set `EBB_NATIVE_SIGN_IDENTITY` to a Developer ID Application signing identity to apply hardened runtime and secure timestamps to both executables. Notarization and stapling follow signing.
+The bundle is written to `dist/native-release/0.8.698-944-arm64/ebb.app`. Set `EBB_NATIVE_SIGN_IDENTITY` to a Developer ID Application signing identity to apply hardened runtime and secure timestamps to both executables.
 
-The tag workflow currently ships the legacy shell. Switching that workflow to the SwiftUI bundle also requires updating the distribution service for the nested helper and validating the Homebrew CLI link, LaunchAgent path and Full Disk Access setup.
+```sh
+scripts/packaging/make-dmg.sh dist/native-release/0.8.698-944-arm64/ebb.app
+asc notarization submit --file dist/native-release/0.8.698-944-arm64/ebb-0.8.698-944-macos-arm64.dmg --wait
+xcrun stapler staple dist/native-release/0.8.698-944-arm64/ebb-0.8.698-944-macos-arm64.dmg
+xcrun stapler validate dist/native-release/0.8.698-944-arm64/ebb-0.8.698-944-macos-arm64.dmg
+```
+
+Build 944's DMG was accepted by Apple's notary service and the ticket was stapled. Gatekeeper accepted the DMG and the app copied out of it. The final DMG SHA-256 is `91e814967d87f21f9b6768642b7abf50d0b434d5234eb1f0b0a9b875e8c9b894`.
+
+The first public SwiftUI release uses a Developer ID signed, notarized DMG. Validate a fresh install, including the first scan and Full Disk Access prompt, before making the DMG public. The existing tag workflow builds the CLI and its earlier shell. Homebrew support for the SwiftUI app is a separate distribution task.
 
 ### Earlier universal candidate
 

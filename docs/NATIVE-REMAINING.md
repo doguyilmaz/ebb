@@ -1290,6 +1290,8 @@ Build 925 verifies bounded Browse results after folder eviction, disk ejection a
 
 ## 7. Distribution and final verification — open
 
+First public release scope is Apple Silicon via a notarized DMG. Acceptance starts with a fresh install on an Apple Silicon Mac. The earlier shell had no public release, so migration from it is outside this first release. Homebrew and the Mac App Store can be evaluated as additional channels. [Packaging](../macos/README.md#apple-silicon-distribution-candidate)
+
 - [x] Build 827 checks the original containing folder when restoring new Trash receipts. The signed helper preserves the file and history through missing, replaced and occupied destinations. Live light and dark recovery and an existing 826 receipt both pass. [Verification and limits](qa/native-restore-original-folder-827.md).
 
 - [x] Build 826 repeats the signed local first-scan, Browse selection, exact Trash, occupied-destination refusal, byte-for-byte Put back, and restart receipt journey in both appearances. A changed file is kept and the exact result is recorded. The Details button’s keyboard focus is verified with pointer and keyboard inputs. [Release fixture evidence and limits](qa/native-release-file-journey-826.md).
