@@ -58,4 +58,6 @@ Still open: the saved review title, the review edge in dark, the Duplicates size
 
 The packaged helper passed all seven bound-scan checks against a disposable sample home, including duplicate search, a rescan and preserving the selected files byte for byte after discarding their review. The web UI passed 92 tests, and the Go walk, app and history packages passed 544 tests.
 
+The 942 helper also scanned a disposable local directory containing 48,012 files, of which 48,000 were empty and 12 were 1 MiB. The first run took 92.9 ms including launch and save. Five warm runs took 82.4–86.0 ms, with a median of 84.3 ms. All six runs counted the same files. Timing covers this directory on local APFS and leaves intermittent delays on other workloads unmeasured.
+
 The full native run passed after fixing the scan-event fixture’s wait for the main actor under parallel rendering load. XCTest ran 1,411 cases with 9 skipped and zero failures. All 405 Swift Testing cases passed, including the three scan-event tests.
