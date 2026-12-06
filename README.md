@@ -3,17 +3,23 @@
 <p align="center">See where space goes. Decide what stays.</p>
 <p align="center"><a href="https://ebb.doguyilmaz.com">ebb.doguyilmaz.com</a></p>
 
-ebb is a native Mac app for finding what takes up space and reviewing what you could remove. Scan your Mac or a folder you choose, explore its largest files and see what would happen before you confirm a cleanup. Scan data stays on your Mac. Requires macOS 12 or later. The local web window, CLI and MCP server use the same background service.
+ebb is a native Mac app for finding what takes up space and reviewing what you could remove. Scan your Mac or a folder you choose, explore its largest files and see what would happen before you confirm a cleanup. Scan data stays on your Mac. Requires macOS 12 or later on a Mac with Apple silicon. The command line, MCP server and local web window use the same engine and background service.
 
 ## Install
 
-```sh
-brew install doguyilmaz/tap/ebb
-```
+1. Download the Apple silicon DMG from [Releases](https://github.com/doguyilmaz/ebb/releases/latest).
+2. Open the DMG and drag ebb to Applications.
+3. Open ebb from Applications. Choose a location and click **Start scan**.
 
-This puts `ebb.app` in Applications and the `ebb` command on your PATH. Or download the archive from [Releases](https://github.com/doguyilmaz/ebb/releases/latest) (one build for Apple silicon and Intel), move `ebb.app` to Applications and link `ebb.app/Contents/MacOS/ebb` onto your PATH.
+To update, quit ebb, download the newest DMG from [Releases](https://github.com/doguyilmaz/ebb/releases) and replace ebb in Applications.
+
+### Command line
+
+For the `ebb` command, MCP server and local web window, see the CLI instructions below. The command is available through Homebrew with `brew install doguyilmaz/tap/ebb`.
 
 ## Start
+
+The desktop app opens like any other Mac app. The commands below are for the command line and the local web window.
 
 ```sh
 ebb open    # starts ebb when it is not running and opens the window
@@ -26,10 +32,9 @@ The first scan reads the location you choose. A check for changes can reuse the 
 
 ### Full Disk Access
 
-Without Full Disk Access, macOS hides app containers and Mail, Messages and Safari data, and asks about each protected folder separately while ebb scans. ebb asks for it before a scan and goes on as soon as it is on. In System Settings → Privacy & Security → Full Disk Access, turn on:
+Full Disk Access lets ebb include protected data that macOS would otherwise skip. To grant it to the desktop app, open System Settings → Privacy & Security → Full Disk Access. Add ebb from Applications and turn it on. Quit and reopen ebb, then scan again.
 
-- **With the background service:** ebb. It stays on across upgrades.
-- **Without it:** your terminal, since macOS asks about the app ebb runs in.
+For the CLI, grant access to the app or terminal that started the engine. The Full Disk Access guide shows which one to select.
 
 ## What it finds
 
@@ -104,7 +109,7 @@ Every command takes `--json`.
 make build    # bin/ebb, with the web UI (Go 1.26.11+, Xcode command line tools, Bun)
 make check    # vet, tests, gofmt, UI typecheck and tests
 make e2e      # the window in Chrome against a sandboxed demo home
-make native   # the Swift 6 desktop preview in dist/native/ebb.app
+make native   # builds the SwiftUI desktop app in dist/native/ebb.app
 ```
 
 The [native macOS preview](macos/README.md) has its own SwiftUI window and uses the same Go engine and cleanup protections.
