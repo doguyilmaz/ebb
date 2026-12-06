@@ -48,10 +48,12 @@ Still open: the saved review title, the review edge in dark, the Duplicates size
 
 [Captures](../../dist/native/Comparisons/940-journey)
 
-## Follow-up to 941
+## 0.8.696 (942)
 
 - History reproduced the reversed dates when a second scan arrived. The new tests check the comparison request uses the first scan as From and the second as To, and that a manually reversed pair survives refresh.
 - Saved review titles wrap to two lines. A macOS layout test checks that the second line fits within the 92-point viewport for one review.
 - Homebrew reports when inventory has yet to be read. Background helpers distinguishes an empty inventory from a filtered list. The General settings subtitle names the controls on that page.
 - The Duplicates thresholds are 1,048,576, 10,000,000 and 100,000,000 bytes. The existing labels accurately express those thresholds.
-- The dark review sheet edge still needs a foreground visual check.
+- In a dark macOS window the review sheet's thin light border and shadow were visible against the dimmed workspace. The capture shows the production review view with sample data in a SwiftUI test host. The sheet was visible on screen while its window was inactive. Active-window appearance in the packaged app remains unverified. [Dark review sheet](images/review-sheet-edge-942-dark.png)
+
+The packaged helper passed all seven bound-scan checks against a disposable sample home, including duplicate search, a rescan and preserving the selected files byte for byte after discarding their review. The web UI passed 92 tests, and the Go walk, app and history packages passed 544 tests.
