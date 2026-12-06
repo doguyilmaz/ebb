@@ -31,9 +31,7 @@ private actor EventStormTransport {
         entries[token]?.write = write
     }
 
-    func waitForStream(_ token: String) async throws {
-        try await wait(for: "event stream") { entries[token]?.write != nil }
-    }
+    func hasStream(_ token: String) -> Bool { entries[token]?.write != nil }
 
     func emit(_ token: String, _ names: [String]) async throws {
         for name in names {
@@ -42,23 +40,11 @@ private actor EventStormTransport {
         }
     }
 
-    func waitForSentinel(_ token: String, count: Int) async throws {
-        try await wait(for: "sentinel \(count)") { (entries[token]?.sentinels ?? 0) >= count }
-    }
+    func reachedSentinel(_ token: String, count: Int) -> Bool { (entries[token]?.sentinels ?? 0) >= count }
 
     func hold(_ token: String, path: String) { entries[token]?.holdPath = path }
 
-    func waitUntilHeld(_ token: String) async throws {
-        try await wait(for: "held refresh") { entries[token]?.release != nil }
-    }
-
-    private func wait(for label: String, until ready: () -> Bool) async throws {
-        let deadline = ContinuousClock.now + .seconds(30)
-        while !ready() {
-            if ContinuousClock.now >= deadline { throw StormTimeout(description: "\(label) timed out") }
-            try await Task.sleep(nanoseconds: 10_000_000)
-        }
-    }
+    func isHeld(_ token: String) -> Bool { entries[token]?.release != nil }
 
     func release(_ token: String) {
         entries[token]?.release?.resume()
@@ -137,20 +123,40 @@ private actor StormFlag {
 struct ScanCompletionEventStormTests {
     private let transport = EventStormTransport.shared
 
+    // Parallel rendering tests can occupy the main actor before the store gets to run.
+    // Count polling attempts so a single scheduling delay cannot exhaust the wait.
+    private func eventually(_ label: String, _ ready: () async -> Bool) async throws {
+        for _ in 0..<3_000 {
+            if await ready() { return }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        guard await ready() else { throw StormTimeout(description: "\(label) timed out") }
+    }
+
     private func bounded(_ label: String, _ operation: @escaping @MainActor () async -> Void) async throws {
         let flag = StormFlag()
         let running = Task { @MainActor in
             await operation()
             await flag.signal()
         }
-        let deadline = ContinuousClock.now + .seconds(30)
-        while !(await flag.isOpen) {
-            if ContinuousClock.now >= deadline {
-                running.cancel()
-                throw StormTimeout(description: "\(label) timed out")
-            }
-            try await Task.sleep(nanoseconds: 10_000_000)
+        do {
+            try await eventually(label) { await flag.isOpen }
+        } catch {
+            running.cancel()
+            throw error
         }
+    }
+
+    private func waitForStream(_ token: String) async throws {
+        try await eventually("event stream") { await transport.hasStream(token) }
+    }
+
+    private func waitForSentinel(_ token: String, count: Int) async throws {
+        try await eventually("sentinel \(count)") { await transport.reachedSentinel(token, count: count) }
+    }
+
+    private func waitUntilHeld(_ token: String) async throws {
+        try await eventually("held refresh") { await transport.isHeld(token) }
     }
 
     private func status(_ id: String, running: Bool = false, connection: Bool = false) -> Status {
@@ -182,7 +188,7 @@ struct ScanCompletionEventStormTests {
         do {
             try await bounded("connection") { await store.connect() }
             try await bounded("review refresh") { await store.reviewRefreshTask?.value }
-            try await transport.waitForStream(token)
+            try await waitForStream(token)
             await transport.resetRequests(token)
             try await body(store, token)
         } catch { failure = error }
@@ -203,7 +209,7 @@ struct ScanCompletionEventStormTests {
         try await fixture { store, token in
             store.progress = Progress(files: 42)
             try await transport.setStatus(token, status("scan-2"))
-            async let done: Void = try transport.waitForSentinel(token, count: 1)
+            async let done: Void = try waitForSentinel(token, count: 1)
             try await transport.emit(token, ["scan.done", "findings.changed", "history.changed", "duplicates.done"])
             try await done
             try await bounded("review refresh") { await store.reviewRefreshTask?.value }
@@ -218,7 +224,7 @@ struct ScanCompletionEventStormTests {
         try await fixture { store, token in
             store.progress = Progress(files: 42)
             try await transport.setStatus(token, status("scan-2", running: true))
-            async let scanDone: Void = try transport.waitForSentinel(token, count: 1)
+            async let scanDone: Void = try waitForSentinel(token, count: 1)
             try await transport.emit(token, ["findings.changed", "scan.done", "history.changed", "duplicates.done"])
             try await scanDone
             try await bounded("review refresh") { await store.reviewRefreshTask?.value }
@@ -228,7 +234,7 @@ struct ScanCompletionEventStormTests {
             store.progress = Progress(files: 7)
             store.liveOperations.duplicates = DuplicateProgress(phase: "hashing", done: 3, total: 10)
             await transport.resetRequests(token)
-            async let resynced: Void = try transport.waitForSentinel(token, count: 3)
+            async let resynced: Void = try waitForSentinel(token, count: 3)
             try await transport.emit(token, ["findings.changed", "sync.required", "history.changed", "duplicates.done"])
             try await resynced
             try await bounded("review refresh") { await store.reviewRefreshTask?.value }
@@ -243,10 +249,10 @@ struct ScanCompletionEventStormTests {
             try await transport.setStatus(token, status("scan-2"))
             await transport.hold(token, path: "/api/v1/findings")
             try await transport.emit(token, ["scan.done"])
-            try await transport.waitUntilHeld(token)
+            try await waitUntilHeld(token)
 
             try await transport.setStatus(token, status("scan-3"))
-            async let done: Void = try transport.waitForSentinel(token, count: 1)
+            async let done: Void = try waitForSentinel(token, count: 1)
             try await transport.emit(token, ["findings.changed", "history.changed", "duplicates.done"])
             await transport.release(token)
             try await done

@@ -57,3 +57,5 @@ Still open: the saved review title, the review edge in dark, the Duplicates size
 - In a dark macOS window the review sheet's thin light border and shadow were visible against the dimmed workspace. The capture shows the production review view with sample data in a SwiftUI test host. The sheet was visible on screen while its window was inactive. Active-window appearance in the packaged app remains unverified. [Dark review sheet](images/review-sheet-edge-942-dark.png)
 
 The packaged helper passed all seven bound-scan checks against a disposable sample home, including duplicate search, a rescan and preserving the selected files byte for byte after discarding their review. The web UI passed 92 tests, and the Go walk, app and history packages passed 544 tests.
+
+The full native run passed after fixing the scan-event fixture’s wait for the main actor under parallel rendering load. XCTest ran 1,411 cases with 9 skipped and zero failures. All 405 Swift Testing cases passed, including the three scan-event tests.
