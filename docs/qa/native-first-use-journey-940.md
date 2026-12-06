@@ -54,7 +54,7 @@ Still open: the saved review title, the review edge in dark, the Duplicates size
 - Saved review titles wrap to two lines. A macOS layout test checks that the second line fits within the 92-point viewport for one review.
 - Homebrew reports when inventory has yet to be read. Background helpers distinguishes an empty inventory from a filtered list. The General settings subtitle names the controls on that page.
 - The Duplicates thresholds are 1,048,576, 10,000,000 and 100,000,000 bytes. The existing labels accurately express those thresholds.
-- In a dark macOS window the review sheet's thin light border and shadow were visible against the dimmed workspace. The capture shows the production review view with sample data in a SwiftUI test host. The sheet was visible on screen while its window was inactive. Active-window appearance in the packaged app remains unverified. [Dark review sheet](images/review-sheet-edge-942-dark.png)
+- A screen capture of the inactive SwiftUI test window shows a thin border and shadow around the dark review sheet. A second pass opened the review in the active 942 app after scanning an isolated sample home. The heading, contents and footer were visible. The thin outline was indistinct in the 1× window capture, which excludes the shadow. [Test window](images/review-sheet-edge-942-dark.png) · [Active 942 window](images/review-sheet-edge-942-active-dark.png)
 
 The packaged helper passed all seven bound-scan checks against a disposable sample home, including duplicate search, a rescan and preserving the selected files byte for byte after discarding their review. The web UI passed 92 tests, and the Go walk, app and history packages passed 544 tests.
 
