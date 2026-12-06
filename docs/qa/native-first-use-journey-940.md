@@ -60,4 +60,6 @@ The packaged helper passed all seven bound-scan checks against a disposable samp
 
 The 942 helper also scanned a disposable local directory containing 48,012 files, of which 48,000 were empty and 12 were 1 MiB. The first run took 92.9 ms including launch and save. Five warm runs took 82.4–86.0 ms, with a median of 84.3 ms. All six runs counted the same files. Timing covers this directory on local APFS and leaves intermittent delays on other workloads unmeasured.
 
+The 942 helper also passed the ownership handoff checks, including refusal while a review is pending and a successful scan after replacement. On a disposable APFS image, the helper rejected stale approval after a different volume returned at the same mount path. The incremental scan age check matched a full scan across all three fixture directories.
+
 The full native run passed after fixing the scan-event fixture’s wait for the main actor under parallel rendering load. XCTest ran 1,411 cases with 9 skipped and zero failures. All 405 Swift Testing cases passed, including the three scan-event tests.
