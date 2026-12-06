@@ -10,9 +10,23 @@ Build with a Swift 6 toolchain, Xcode command line tools and the project’s Go 
 EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.8.15 261
 ```
 
-This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.8.15`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
+This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The version and build number are separate arguments. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
 
-The `studio` variant writes `dist/native-studio/ebb Studio.app`; the `craft` variant writes `dist/native-craft/ebb Native.app`; the `desktop` variant writes `dist/native-web/ebb Desktop.app`; the default writes `dist/native/ebb.app`. Keep those comparison apps closed before rebuilding the corresponding variant. Distribution signing, notarization and universal packaging remain separate release work.
+The `studio` variant writes `dist/native-studio/ebb Studio.app`, the `craft` variant writes `dist/native-craft/ebb Native.app`, and the `desktop` variant writes `dist/native-web/ebb Desktop.app`. The default writes `dist/native/ebb.app`. Keep those comparison apps closed before rebuilding the corresponding variant.
+
+## Universal distribution candidate
+
+Use the universal Go executable from a fresh GoReleaser build of the same version as the SwiftUI bundle. Pass its absolute path and the explicit version and build number.
+
+```sh
+EBB_NATIVE_UNIVERSAL_HELPER="/absolute/path/to/ebb" scripts/native-app.sh 0.8.697 943
+```
+
+The resulting `dist/native-release/0.8.697-943/ebb.app` contains arm64 and x86_64 slices in both `Contents/MacOS/EbbDesktop` and `Contents/Helpers/ebb`. The script checks both architectures and verifies the nested signatures before publishing the bundle locally. It signs ad hoc by default. Set `EBB_NATIVE_SIGN_IDENTITY` to a Developer ID Application signing identity to apply hardened runtime and secure timestamps to the helper and app. Notarization and stapling follow signing.
+
+Build 943 verified the macOS 12 deployment target in all four slices and completed the packaged native integration suite with the Developer ID signed helper. A temporary scan succeeded with the arm64 helper and with the x86_64 helper under Rosetta. The app and helper signatures passed strict verification again after a ZIP round trip.
+
+The tag workflow currently ships the legacy shell. Switching that workflow to the SwiftUI bundle also requires updating the distribution service for the nested helper and validating the Homebrew CLI link, LaunchAgent path and Full Disk Access setup.
 
 ## Native behavior and custom presentation
 

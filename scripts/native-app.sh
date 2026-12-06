@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds a local native SwiftUI app variant. Does not install it.
+# Builds a native SwiftUI app. Does not install it.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -43,6 +43,25 @@ case "${EBB_NATIVE_PREPARE_ONLY:-0}" in
   1) app="${app%/*}/Prepared/$version-$build/${app##*/}" ;;
   *) echo "EBB_NATIVE_PREPARE_ONLY must be 0 or 1" >&2; exit 2 ;;
 esac
+universal_helper="${EBB_NATIVE_UNIVERSAL_HELPER:-}"
+signing_identity="${EBB_NATIVE_SIGN_IDENTITY:--}"
+sign_args=(--force --sign "$signing_identity")
+if [[ "$signing_identity" != "-" ]]; then
+  sign_args+=(--options runtime --timestamp)
+fi
+if [[ -n "$universal_helper" ]]; then
+  if [[ $# -ne 2 || "$variant" != default || "${EBB_NATIVE_PREPARE_ONLY:-0}" != 0 ]]; then
+    echo "Universal packaging requires a version, build number and the default app variant." >&2
+    exit 2
+  fi
+  if [[ "$universal_helper" != /* || ! -x "$universal_helper" ]]; then
+    echo "EBB_NATIVE_UNIVERSAL_HELPER must be the absolute path to a universal ebb executable." >&2
+    exit 2
+  fi
+  lipo "$universal_helper" -verify_arch arm64 x86_64
+  swift_args+=(--arch arm64 --arch x86_64)
+  app="$root/dist/native-release/$version-$build/ebb.app"
+fi
 require_closed_target() {
   local running running_processes
   if ! running_processes="$(ps -axo comm=)"; then
@@ -71,10 +90,15 @@ swift build "${swift_args[@]}" --product EbbDesktop
 swift_bin="$(swift build "${swift_args[@]}" --show-bin-path)"
 mkdir -p "$staged_app/Contents/MacOS" "$staged_app/Contents/Helpers" "$staged_app/Contents/Resources"
 cp "$swift_bin/EbbDesktop" "$staged_app/Contents/MacOS/EbbDesktop"
-MACOSX_DEPLOYMENT_TARGET=12.0 \
-  CGO_CFLAGS="${CGO_CFLAGS:--O2 -g} -mmacosx-version-min=12.0" \
-  CGO_LDFLAGS="${CGO_LDFLAGS:--O2 -g} -mmacosx-version-min=12.0" \
-  go build -ldflags "-X github.com/doguyilmaz/ebb/internal/cli.Version=$version" -o "$staged_app/Contents/Helpers/ebb" ./cmd/ebb
+if [[ -n "$universal_helper" ]]; then
+  lipo "$staged_app/Contents/MacOS/EbbDesktop" -verify_arch arm64 x86_64
+  cp "$universal_helper" "$staged_app/Contents/Helpers/ebb"
+else
+  MACOSX_DEPLOYMENT_TARGET=12.0 \
+    CGO_CFLAGS="${CGO_CFLAGS:--O2 -g} -mmacosx-version-min=12.0" \
+    CGO_LDFLAGS="${CGO_LDFLAGS:--O2 -g} -mmacosx-version-min=12.0" \
+    go build -ldflags "-X github.com/doguyilmaz/ebb/internal/cli.Version=$version" -o "$staged_app/Contents/Helpers/ebb" ./cmd/ebb
+fi
 cp assets/brand/ebb-spectrum.icns "$staged_app/Contents/Resources/AppIcon.icns"
 
 sed -e "s/__VERSION__/$version/g" -e "s/__BUILD__/$build/g" packaging/NativeInfo.plist > "$staged_app/Contents/Info.plist"
@@ -104,8 +128,8 @@ if [[ "$variant" == refined ]]; then
   plutil -replace CFBundleDisplayName -string 'ebb Refined' "$staged_app/Contents/Info.plist"
 fi
 plutil -lint -s "$staged_app/Contents/Info.plist"
-codesign --force --sign - "$staged_app/Contents/Helpers/ebb"
-codesign --force --sign - "$staged_app"
+codesign "${sign_args[@]}" "$staged_app/Contents/Helpers/ebb"
+codesign "${sign_args[@]}" "$staged_app"
 codesign --verify --strict --deep "$staged_app"
 if ! python3 scripts/native-publish-app.py publish --source "$staged_app" --destination "$app" --manifest "$stage_dir/destination.json"; then
   keep_stage=1
