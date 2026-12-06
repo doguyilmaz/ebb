@@ -30,7 +30,21 @@ test("the splash uses the theme's colours, so it matches light, dark and a chose
   const rule = style.match(/\.splash \{([^}]*)\}/)?.[1] ?? "";
   expect(rule).toContain("background: var(--bg)");
   expect(rule).toContain("color: var(--text)");
-  expect(style).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+  expect(rule).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+  const canvas = readFileSync(new URL("../styles/canvas.css", import.meta.url), "utf8");
+  const compact = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, "");
+  expect(compact(style)).toStartWith(compact(canvas));
+  expect(style).toContain("html, body { background: var(--bg)");
+});
+
+test("the saved theme and canvas colours load before the app starts", () => {
+  const themeAt = html.indexOf('<script src="/theme.js"></script>');
+  const styleAt = html.indexOf("<style>");
+  expect(themeAt).toBeGreaterThanOrEqual(0);
+  expect(styleAt).toBeGreaterThan(themeAt);
+  expect(styleAt).toBeLessThan(html.indexOf("<body>"));
+  const tokens = readFileSync(new URL("../styles/tokens.css", import.meta.url), "utf8");
+  expect(tokens).toStartWith('@import "./canvas.css";');
 });
 
 let savedDocument: PropertyDescriptor | undefined;
