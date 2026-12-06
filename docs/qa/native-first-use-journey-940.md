@@ -65,3 +65,19 @@ The 942 helper also passed the ownership handoff checks, including refusal while
 The packaged helper preserved the previous scan metadata and tree across Stop and forced helper exit during a full walk of 30,000 sample folders. After reopening, a retry reflected the fixture edits and matched the saved tree from an uninterrupted reference scan. The existing Stop benchmark settled in a median of 13.8 ms after the request on this warm local fixture. The packaged native client integration suite passed, including Trash and exact-byte undo, pending reviews, helper ownership, and the live event stream. The mounted workspace and store checks passed 13 XCTest and 23 Swift Testing cases. A separate live macOS check used a desktop build from the 942 source with a temporary launch configuration for the sample home, a separate preferences identifier and the packaged 942 helper. The Stop button showed “Scan stopped · previous results kept.” The original metadata and tree kept the same file identities, timestamps and SHA-256 hashes through Quit and reopening. The next full scan found 160,010 files, including 160,000 added fixture files, with no read problems. After quitting and reopening again, the UI showed the new count and the two saved files matched byte for byte.
 
 The full native run passed after fixing the scan-event fixture’s wait for the main actor under parallel rendering load. XCTest ran 1,411 cases with 9 skipped and zero failures. All 405 Swift Testing cases passed, including the three scan-event tests.
+
+## 0.8.698 (944)
+
+The startup and navigation probes used an isolated copy of the Apple Silicon candidate with a temporary bundle identifier and an ad hoc signature. Each launch started a new app and helper with a synthetic saved scan of 28 files. The Apple Silicon Mac ran macOS 26.7.1 with warm filesystem caches. One warmup preceded two measured launches.
+
+| Milestone | Result |
+| --- | ---: |
+| Window visible from process start | 216–240 ms |
+| Workspace ready in process | 310–317 ms |
+| Folder map published in process | 448–467 ms |
+| Browse Rings after an Accessibility press began | 146–147 ms |
+| Duplicates broad and reference search to final changed frame | 151–174 ms |
+
+The Browse press itself took 79–84 ms and is included in its timings. The Duplicates timings include the helper and result event. In four foreground switches using four sample photos, the settled comparison included Keep and Load preview. The earlier missing-controls observation did not recur. One occluded Browse attempt and one Duplicates attempt that lost foreground were excluded.
+
+These runs cover process startup with a saved scan and small foreground fixtures. Cold filesystem caches, a fresh user’s first scan and permissions, larger Browse and PDF comparisons, and repeated-use resource checks remain open.
