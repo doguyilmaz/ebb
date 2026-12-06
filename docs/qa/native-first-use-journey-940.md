@@ -80,4 +80,12 @@ The startup and navigation probes used an isolated copy of the Apple Silicon can
 
 The Browse press itself took 79–84 ms and is included in its timings. The Duplicates timings include the helper and result event. In four foreground switches using four sample photos, the settled comparison included Keep and Load preview. The earlier missing-controls observation did not recur. One occluded Browse attempt and one Duplicates attempt that lost foreground were excluded.
 
-These runs cover process startup with a saved scan and small foreground fixtures. Cold filesystem caches, a fresh user’s first scan and permissions, larger Browse and PDF comparisons, and repeated-use resource checks remain open.
+### First use, keyboard and restore
+
+Two more runs started from empty app state and empty scan history. Each staged the 944 app with a temporary bundle identifier and an ad hoc app signature, kept the packaged helper unchanged, and used a separate sandbox home and port. The probe requested a nonactivating launch on macOS 26.7.1.
+
+- **First scan and Browse.** The welcome page showed Start scan before any result existed. Pressing it saved a full scan rooted at the sandbox home and opened the workspace. Browse showed the generated files. The total in scan metadata also included the helper’s sandbox state files.
+- **Review and discard.** Checking one fixture file opened a review for its exact path. Synthetic Space and Escape events posted to the desktop process opened and closed Details, and Accessibility reported focus back on that file’s Details button. Discard returned to Browse. All three fixtures kept their SHA-256 and modification times.
+- **Trash and restore.** A separate run confirmed the same single-file review and moved the file to the sandbox’s `.Trash`. After Open Removed files and Put back, the file returned to its original path with the same bytes and no remaining Trash copy. All three fixtures again kept their SHA-256 and modification times.
+
+The isolated first-use run exercised the local app and helper. Clean-account installation from the DMG, real Full Disk Access prompts, physical keyboard and spoken VoiceOver remain open. Performance coverage still needs cold filesystem caches, larger Browse and PDF comparisons, and repeated-use resource checks.
