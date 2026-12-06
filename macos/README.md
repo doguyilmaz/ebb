@@ -33,6 +33,8 @@ xcrun stapler validate dist/native-release/0.8.698-944-arm64/ebb-0.8.698-944-mac
 
 Build 944's DMG was accepted by Apple's notary service and the ticket was stapled. Gatekeeper accepted the DMG and the app copied out of it. The final DMG SHA-256 is `91e814967d87f21f9b6768642b7abf50d0b434d5234eb1f0b0a9b875e8c9b894`.
 
+The copied helper passed eight packaged checks covering fresh scan and rescan, exact duplicate search, mixed review and discard, and removable APFS volume replacement. The source test run passed 1,470 Go tests, 1,411 XCTest cases with 9 skipped, and 405 Swift Testing cases. Gatekeeper and copy verification used a temporary Applications directory on the build Mac. The fresh-user permission and foreground accessibility checks are tracked separately.
+
 The first public SwiftUI release uses a Developer ID signed, notarized DMG. Validate a fresh install, including the first scan and Full Disk Access prompt, before making the DMG public. The existing tag workflow builds the CLI and its earlier shell. Homebrew support for the SwiftUI app is a separate distribution task.
 
 ### Earlier universal candidate
