@@ -44,21 +44,37 @@ case "${EBB_NATIVE_PREPARE_ONLY:-0}" in
   *) echo "EBB_NATIVE_PREPARE_ONLY must be 0 or 1" >&2; exit 2 ;;
 esac
 universal_helper="${EBB_NATIVE_UNIVERSAL_HELPER:-}"
+arm_release="${EBB_NATIVE_RELEASE:-0}"
+case "$arm_release" in
+  0|1) ;;
+  *) echo "EBB_NATIVE_RELEASE must be 0 or 1." >&2; exit 2 ;;
+esac
 signing_identity="${EBB_NATIVE_SIGN_IDENTITY:--}"
 sign_args=(--force --sign "$signing_identity")
 if [[ "$signing_identity" != "-" ]]; then
   sign_args+=(--options runtime --timestamp)
 fi
 if [[ -n "$universal_helper" ]]; then
-  if [[ $# -ne 2 || "$variant" != default || "${EBB_NATIVE_PREPARE_ONLY:-0}" != 0 ]]; then
-    echo "Universal packaging requires a version, build number and the default app variant." >&2
-    exit 2
-  fi
   if [[ "$universal_helper" != /* || ! -x "$universal_helper" ]]; then
     echo "EBB_NATIVE_UNIVERSAL_HELPER must be the absolute path to a universal ebb executable." >&2
     exit 2
   fi
   lipo "$universal_helper" -verify_arch arm64 x86_64
+fi
+if [[ "$arm_release" == 1 || -n "$universal_helper" ]]; then
+  if [[ $# -ne 2 || "$variant" != default || "${EBB_NATIVE_PREPARE_ONLY:-0}" != 0 ]]; then
+    echo "Distribution packaging requires a version, build number and the default app variant." >&2
+    exit 2
+  fi
+fi
+if [[ "$arm_release" == 1 ]]; then
+  if [[ -n "$universal_helper" ]]; then
+    echo "EBB_NATIVE_RELEASE builds an arm64 helper and cannot use EBB_NATIVE_UNIVERSAL_HELPER." >&2
+    exit 2
+  fi
+  swift_args+=(--arch arm64)
+  app="$root/dist/native-release/$version-$build-arm64/ebb.app"
+elif [[ -n "$universal_helper" ]]; then
   swift_args+=(--arch arm64 --arch x86_64)
   app="$root/dist/native-release/$version-$build/ebb.app"
 fi
@@ -94,10 +110,24 @@ if [[ -n "$universal_helper" ]]; then
   lipo "$staged_app/Contents/MacOS/EbbDesktop" -verify_arch arm64 x86_64
   cp "$universal_helper" "$staged_app/Contents/Helpers/ebb"
 else
+  helper_ldflags="-X github.com/doguyilmaz/ebb/internal/cli.Version=$version"
+  helper_flags=(-ldflags "$helper_ldflags")
+  if [[ "$arm_release" == 1 ]]; then
+    export GOOS=darwin GOARCH=arm64 CGO_ENABLED=1
+    helper_flags=(-trimpath -ldflags "-s -w $helper_ldflags")
+  fi
   MACOSX_DEPLOYMENT_TARGET=12.0 \
     CGO_CFLAGS="${CGO_CFLAGS:--O2 -g} -mmacosx-version-min=12.0" \
     CGO_LDFLAGS="${CGO_LDFLAGS:--O2 -g} -mmacosx-version-min=12.0" \
-    go build -ldflags "-X github.com/doguyilmaz/ebb/internal/cli.Version=$version" -o "$staged_app/Contents/Helpers/ebb" ./cmd/ebb
+    go build "${helper_flags[@]}" -o "$staged_app/Contents/Helpers/ebb" ./cmd/ebb
+fi
+if [[ "$arm_release" == 1 ]]; then
+  for binary in "$staged_app/Contents/MacOS/EbbDesktop" "$staged_app/Contents/Helpers/ebb"; do
+    if [[ "$(lipo -archs "$binary")" != arm64 ]]; then
+      echo "Expected an arm64-only binary at $binary." >&2
+      exit 1
+    fi
+  done
 fi
 cp assets/brand/ebb-spectrum.icns "$staged_app/Contents/Resources/AppIcon.icns"
 

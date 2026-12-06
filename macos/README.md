@@ -14,7 +14,19 @@ This creates `dist/native-refined/ebb Refined.app` with the separate identifier 
 
 The `studio` variant writes `dist/native-studio/ebb Studio.app`, the `craft` variant writes `dist/native-craft/ebb Native.app`, and the `desktop` variant writes `dist/native-web/ebb Desktop.app`. The default writes `dist/native/ebb.app`. Keep those comparison apps closed before rebuilding the corresponding variant.
 
-## Universal distribution candidate
+## Apple Silicon distribution candidate
+
+The first SwiftUI release targets Apple Silicon. The release build compiles both the desktop and its bundled helper for arm64 and checks both before signing. Pass the version and build number explicitly.
+
+```sh
+EBB_NATIVE_RELEASE=1 scripts/native-app.sh 0.8.698 944
+```
+
+The bundle is written to `dist/native-release/0.8.698-944-arm64/ebb.app`. Set `EBB_NATIVE_SIGN_IDENTITY` to a Developer ID Application signing identity to apply hardened runtime and secure timestamps to both executables. Notarization and stapling follow signing.
+
+The tag workflow currently ships the legacy shell. Switching that workflow to the SwiftUI bundle also requires updating the distribution service for the nested helper and validating the Homebrew CLI link, LaunchAgent path and Full Disk Access setup.
+
+### Earlier universal candidate
 
 Use the universal Go executable from a fresh GoReleaser build of the same version as the SwiftUI bundle. Pass its absolute path and the explicit version and build number.
 
@@ -25,8 +37,6 @@ EBB_NATIVE_UNIVERSAL_HELPER="/absolute/path/to/ebb" scripts/native-app.sh 0.8.69
 The resulting `dist/native-release/0.8.697-943/ebb.app` contains arm64 and x86_64 slices in both `Contents/MacOS/EbbDesktop` and `Contents/Helpers/ebb`. The script checks both architectures and verifies the nested signatures before publishing the bundle locally. It signs ad hoc by default. Set `EBB_NATIVE_SIGN_IDENTITY` to a Developer ID Application signing identity to apply hardened runtime and secure timestamps to the helper and app. Notarization and stapling follow signing.
 
 Build 943 verified the macOS 12 deployment target in all four slices and completed the packaged native integration suite with the Developer ID signed helper. A temporary scan succeeded with the arm64 helper and with the x86_64 helper under Rosetta. The app and helper signatures passed strict verification again after a ZIP round trip.
-
-The tag workflow currently ships the legacy shell. Switching that workflow to the SwiftUI bundle also requires updating the distribution service for the nested helper and validating the Homebrew CLI link, LaunchAgent path and Full Disk Access setup.
 
 ## Native behavior and custom presentation
 
