@@ -1,0 +1,323 @@
+{
+  "version": "0.8.125",
+  "build": 371,
+  "nativeTests": {
+    "XCTest": 40,
+    "SwiftTesting": 16,
+    "skipped": 0,
+    "result": "passed"
+  },
+  "contrast": {
+    "observations": 60,
+    "minimumRatio": 6.776739742978973,
+    "appearances": [
+      "light",
+      "dark"
+    ],
+    "modes": [
+      "Rings",
+      "Blocks",
+      "Columns"
+    ],
+    "colorModes": [
+      "folders",
+      "age"
+    ],
+    "scope": "fixture labels against composited region fills"
+  },
+  "componentStates": 30,
+  "measurements": [
+    {
+      "kind": "DISK_MAP_HIT_MEASUREMENT",
+      "checksum": 109156,
+      "geometryBuilds": 0,
+      "livePointerOrFrameBenchmark": false,
+      "maxMicroseconds": 15134.417,
+      "medianMicroseconds": 64.5,
+      "mode": "Sunburst",
+      "p95Microseconds": 220.959,
+      "queries": 2000,
+      "regions": 240
+    },
+    {
+      "kind": "DISK_MAP_HIT_MEASUREMENT",
+      "checksum": 213130,
+      "geometryBuilds": 0,
+      "livePointerOrFrameBenchmark": false,
+      "maxMicroseconds": 6070.959,
+      "medianMicroseconds": 31.708,
+      "mode": "Treemap",
+      "p95Microseconds": 90.75,
+      "queries": 2000,
+      "regions": 220
+    },
+    {
+      "kind": "DISK_MAP_HIT_MEASUREMENT",
+      "checksum": 33004,
+      "geometryBuilds": 0,
+      "livePointerOrFrameBenchmark": false,
+      "maxMicroseconds": 44.875,
+      "medianMicroseconds": 18.709,
+      "mode": "Icicle",
+      "p95Microseconds": 19.958,
+      "queries": 2000,
+      "regions": 68
+    },
+    {
+      "kind": "DISK_MAP_RESPONSE",
+      "livePointerOrFrameBenchmark": false,
+      "medianMicroseconds": 241,
+      "mode": "Sunburst",
+      "operation": "highlight",
+      "p95Microseconds": 280.709,
+      "samples": 600
+    },
+    {
+      "kind": "DISK_MAP_RESPONSE",
+      "livePointerOrFrameBenchmark": false,
+      "medianMicroseconds": 2.334,
+      "mode": "Sunburst",
+      "operation": "byteLabel",
+      "p95Microseconds": 2.709,
+      "samples": 600
+    },
+    {
+      "kind": "DISK_MAP_RESPONSE",
+      "livePointerOrFrameBenchmark": false,
+      "medianMicroseconds": 7572.166,
+      "mode": "Sunburst",
+      "operation": "folderRoundTrip",
+      "p95Microseconds": 8064.875,
+      "samples": 30
+    },
+    {
+      "kind": "DISK_MAP_RESPONSE",
+      "livePointerOrFrameBenchmark": false,
+      "medianMicroseconds": 182.083,
+      "mode": "Treemap",
+      "operation": "highlight",
+      "p95Microseconds": 206.625,
+      "samples": 600
+    },
+    {
+      "kind": "DISK_MAP_RESPONSE",
+      "livePointerOrFrameBenchmark": false,
+      "medianMicroseconds": 2.292,
+      "mode": "Treemap",
+      "operation": "byteLabel",
+      "p95Microseconds": 2.709,
+      "samples": 600
+    },
+    {
+      "kind": "DISK_MAP_RESPONSE",
+      "livePointerOrFrameBenchmark": false,
+      "medianMicroseconds": 6730.208,
+      "mode": "Treemap",
+      "operation": "folderRoundTrip",
+      "p95Microseconds": 7484.208,
+      "samples": 30
+    },
+    {
+      "kind": "DISK_MAP_RESPONSE",
+      "livePointerOrFrameBenchmark": false,
+      "medianMicroseconds": 59.209,
+      "mode": "Icicle",
+      "operation": "highlight",
+      "p95Microseconds": 66.917,
+      "samples": 600
+    },
+    {
+      "kind": "DISK_MAP_RESPONSE",
+      "livePointerOrFrameBenchmark": false,
+      "medianMicroseconds": 2.291,
+      "mode": "Icicle",
+      "operation": "byteLabel",
+      "p95Microseconds": 2.542,
+      "samples": 600
+    },
+    {
+      "kind": "DISK_MAP_RESPONSE",
+      "livePointerOrFrameBenchmark": false,
+      "medianMicroseconds": 2547.041,
+      "mode": "Icicle",
+      "operation": "folderRoundTrip",
+      "p95Microseconds": 2669.667,
+      "samples": 30
+    }
+  ],
+  "live": {
+    "baselineBuild": 369,
+    "baselineFixtureFiles": 17,
+    "baselineBytesLabel": "221 KB",
+    "acceptance": "passed in the stated fixture scope",
+    "candidate370": [
+      "Columns entry into exact app path",
+      "Command-Up to Applications",
+      "root breadcrumb return",
+      "Blocks rendering",
+      "expanded Blocks",
+      "Escape restoration"
+    ],
+    "candidate370Finding": "narrow Preferences tile breaks into two fragments; corrected in source943a005",
+    "finalBuild": 371,
+    "finalChecks": [
+      "same 17-file 221 KB saved scan",
+      "expanded Blocks narrow name stays on one line",
+      "size remains separate and full name is accessible",
+      "expanded Columns renders after mode change",
+      "Escape restores normal chart and three contents entries"
+    ],
+    "noLiveFrameTimeClaim": true,
+    "originalFixtureFilesUnchanged": 10
+  },
+  "limitations": [
+    "not a whole-app redesign completion",
+    "no live frame-time or whole-app leak conclusion",
+    "branch palette and size ratios preserved; no category inference",
+    "real large-library and cloud-provider acceptance remain open"
+  ],
+  "sources": [
+    "f2ce09b",
+    "943a005"
+  ],
+  "finalMeasurements": [
+    {
+      "kind": "DISK_MAP_HIT_MEASUREMENT",
+      "checksum": 109156,
+      "geometryBuilds": 0,
+      "livePointerOrFrameBenchmark": false,
+      "maxMicroseconds": 166.209,
+      "medianMicroseconds": 64.25,
+      "mode": "Sunburst",
+      "p95Microseconds": 74.083,
+      "queries": 2000,
+      "regions": 240
+    },
+    {
+      "kind": "DISK_MAP_HIT_MEASUREMENT",
+      "checksum": 213130,
+      "geometryBuilds": 0,
+      "livePointerOrFrameBenchmark": false,
+      "maxMicroseconds": 108.25,
+      "medianMicroseconds": 28.667,
+      "mode": "Treemap",
+      "p95Microseconds": 60.459,
+      "queries": 2000,
+      "regions": 220
+    },
+    {
+      "kind": "DISK_MAP_HIT_MEASUREMENT",
+      "checksum": 33004,
+      "geometryBuilds": 0,
+      "livePointerOrFrameBenchmark": false,
+      "maxMicroseconds": 100.458,
+      "medianMicroseconds": 18.417,
+      "mode": "Icicle",
+      "p95Microseconds": 19.5,
+      "queries": 2000,
+      "regions": 68
+    },
+    {
+      "kind": "DISK_MAP_RESPONSE",
+      "livePointerOrFrameBenchmark": false,
+      "medianMicroseconds": 241.375,
+      "mode": "Sunburst",
+      "operation": "highlight",
+      "p95Microseconds": 319.959,
+      "samples": 600
+    },
+    {
+      "kind": "DISK_MAP_RESPONSE",
+      "livePointerOrFrameBenchmark": false,
+      "medianMicroseconds": 2.292,
+      "mode": "Sunburst",
+      "operation": "byteLabel",
+      "p95Microseconds": 2.708,
+      "samples": 600
+    },
+    {
+      "kind": "DISK_MAP_RESPONSE",
+      "livePointerOrFrameBenchmark": false,
+      "medianMicroseconds": 7331.625,
+      "mode": "Sunburst",
+      "operation": "folderRoundTrip",
+      "p95Microseconds": 7734.083,
+      "samples": 30
+    },
+    {
+      "kind": "DISK_MAP_RESPONSE",
+      "livePointerOrFrameBenchmark": false,
+      "medianMicroseconds": 183.417,
+      "mode": "Treemap",
+      "operation": "highlight",
+      "p95Microseconds": 209.75,
+      "samples": 600
+    },
+    {
+      "kind": "DISK_MAP_RESPONSE",
+      "livePointerOrFrameBenchmark": false,
+      "medianMicroseconds": 2.292,
+      "mode": "Treemap",
+      "operation": "byteLabel",
+      "p95Microseconds": 2.666,
+      "samples": 600
+    },
+    {
+      "kind": "DISK_MAP_RESPONSE",
+      "livePointerOrFrameBenchmark": false,
+      "medianMicroseconds": 7054.75,
+      "mode": "Treemap",
+      "operation": "folderRoundTrip",
+      "p95Microseconds": 7789.083,
+      "samples": 30
+    },
+    {
+      "kind": "DISK_MAP_RESPONSE",
+      "livePointerOrFrameBenchmark": false,
+      "medianMicroseconds": 60.709,
+      "mode": "Icicle",
+      "operation": "highlight",
+      "p95Microseconds": 69.167,
+      "samples": 600
+    },
+    {
+      "kind": "DISK_MAP_RESPONSE",
+      "livePointerOrFrameBenchmark": false,
+      "medianMicroseconds": 2.375,
+      "mode": "Icicle",
+      "operation": "byteLabel",
+      "p95Microseconds": 3.292,
+      "samples": 600
+    },
+    {
+      "kind": "DISK_MAP_RESPONSE",
+      "livePointerOrFrameBenchmark": false,
+      "medianMicroseconds": 2677.125,
+      "mode": "Icicle",
+      "operation": "folderRoundTrip",
+      "p95Microseconds": 2993.083,
+      "samples": 30
+    }
+  ],
+  "preparedApp": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.125-371/ebb Refined.app",
+  "signature": "strict deep verification passed",
+  "files": {
+    "Contents/Info.plist": "3247ba97e426ca9b2fc7a7bc2a364851e64112269b0d1b5d3ffe491acb81bfb8",
+    "Contents/_CodeSignature/CodeResources": "59baffd0eac2fbf85de135a63b59b7574642655c9e79d9ed6068edd357a777f7",
+    "Contents/MacOS/EbbDesktop": "81adfc183e1382345e9dda092529421ed2754d64777c5b13f4c58db5826458bd",
+    "Contents/Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+    "Contents/Helpers/ebb": "5e9b7d24462af7449f5b4a7a163930fd732df5b37f6cf88a2226696fffc9eb5d"
+  },
+  "cleanup": {
+    "allocatedBytesRemoved": 1377599488,
+    "filesRemoved": 12889,
+    "paths": [
+      "/private/tmp/ebb-map-hierarchy-370-build",
+      "/private/tmp/ebb-map-hierarchy-370-go-cache",
+      "/private/tmp/ebb-map-hierarchy-370-renders"
+    ],
+    "priorAppsUnchanged": 97,
+    "liveFixtureFilesUnchanged": 10,
+    "previousFixturesAndManifestsUnchanged": true
+  }
+}

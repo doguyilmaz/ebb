@@ -1,0 +1,116 @@
+{
+  "helperSHA256": "a95d67a5b3c1a885dd27d0b3044c1692109573d1c296edf7a09c1132fac1f5ae",
+  "liveGUIExercised": false,
+  "nativeCatalogChecks": [
+    "ok    native image catalog paging, guarded Vision, changed-file rejection and retirement",
+    "ok    native catalog comparison: 600 images, 599 ranked, multiple bounded Vision batches"
+  ],
+  "nativeComparisonMetrics": {
+    "catalogImages": 600,
+    "comparisons": 599,
+    "elapsedNanoseconds": 5555642500,
+    "encodedBytesPerImage": 20481,
+    "ownerReleased": true,
+    "processPeakResidentAfter": 107151360,
+    "processPeakResidentBefore": 65880064,
+    "visionRevision": 2,
+    "warmVision": true
+  },
+  "globalScanCreated": false,
+  "nativeAppLaunchedOrRegistered": false,
+  "fixtureRemovedAfterOwnersExit": true,
+  "date": "2026-11-17",
+  "sourceBase": "4bdfee3",
+  "preparedVersionUnchanged": "0.8.142",
+  "preparedBuildUnchanged": 388,
+  "focusedNativeFunctionsPassed": 45,
+  "focusedNativeFunctions": [
+    "-[EbbCoreTests.ImageCatalogClientTests testMalformedOwnersAndUnboundedRequestsNeverReachTransport]",
+    "-[EbbCoreTests.ImageCatalogClientTests testPrivateEndpointsPreserveIdentityPagingAndExplicitErrors]",
+    "-[EbbDesktopTests.ConnectionStartupTests testCompleteSnapshotSuppliesCapabilitiesAndActivityWithoutOtherProbes]",
+    "-[EbbDesktopTests.ConnectionStartupTests testEmptySnapshotCapabilitiesAreAuthoritative]",
+    "-[EbbDesktopTests.ConnectionStartupTests testLegacyStatusRetainsItsCapabilityAndActivityFallback]",
+    "-[EbbDesktopTests.ConnectionStartupTests testMalformedSnapshotDoesNotSilentlyBecomeALegacyConnection]",
+    "-[EbbDesktopTests.ConnectionStartupTests testSnapshotDoesNotWaitForAnUnusedHealthResponse]",
+    "-[EbbDesktopTests.ConnectionStartupTests testStatusFailureStillRefusesStartup]",
+    "-[EbbDesktopTests.EngineReconnectTests testCancellingOneWindowDoesNotCancelTheSharedConnection]",
+    "-[EbbDesktopTests.EngineReconnectTests testConnectingDiscoversARunningDuplicateSearchOutsideItsPage]",
+    "-[EbbDesktopTests.EngineReconnectTests testReconnectDoesNotInterruptAnActionBeingReviewedOrExecuted]",
+    "-[EbbDesktopTests.EngineReconnectTests testReconnectRechecksCapabilitiesEvenWhenTheSavedScanIsUnchanged]",
+    "-[EbbDesktopTests.FolderDuplicateSearchTests testLateStartCannotPublishAfterCancellationAndReplacementWaitsForIt]",
+    "-[EbbDesktopTests.FolderDuplicateSearchTests testNewClientDoesNotInheritOldFailureOrLateReadyResult]",
+    "-[EbbDesktopTests.FolderDuplicateSearchTests testOwnedTaskDoesNotRetainControllerAndLateResponseReleasesJob]",
+    "-[EbbDesktopTests.FolderDuplicateSearchTests testReadyValidationAndPrivateProofCannotFallBackToLegacyRemoval]",
+    "-[EbbDesktopTests.FolderDuplicateSearchTests testRecheckRetainsComparisonButImmediatelyRevokesRemovalAuthority]",
+    "-[EbbDesktopTests.FolderDuplicateSearchTests testRepeatedReplacementCannotLoseAnUnacknowledgedCancellation]",
+    "-[EbbDesktopTests.FolderDuplicateSearchTests testRetiringOldReviewDoesNotReplaceNewSearchProgress]",
+    "-[EbbDesktopTests.FolderDuplicateSearchTests testUnstartedCancellationDoesNotCreateAServerJob]",
+    "-[EbbDesktopTests.FolderDuplicateStoreTests testChangedFileResponseRevokesOnlyTheReviewedSearch]",
+    "-[EbbDesktopTests.FolderDuplicateStoreTests testExpiredOrChangedOwnerCannotSendAFallbackPlan]",
+    "-[EbbDesktopTests.FolderDuplicateStoreTests testIndependentSearchWorksWithoutAScanAndSharedEventsCannotReplaceIt]",
+    "-[EbbDesktopTests.FolderDuplicateStoreTests testLatePlanIsDiscardedWhenItsConnectionChanges]",
+    "-[EbbDesktopTests.FolderDuplicateStoreTests testReviewRoutesTheShownOwnerAndKeeperWithoutGenericTargets]",
+    "-[EbbDesktopTests.ImageSearchProgressGateTests testHighFrequencyWorkProducesBoundedUpdatesButKeepsPhaseAndCompletion]",
+    "-[EbbDesktopTests.ImageSearchStoreTests testCapabilityAndReferenceAdmissionNeverFallBackToExactSearch]",
+    "-[EbbDesktopTests.ImageSearchStoreTests testConnectionLossClearsDisplayAndCancelsOriginalClient]",
+    "-[EbbDesktopTests.ImageSearchStoreTests testIndependentSearchPreservesScanAndNormalizesOnlyKnownPathAlias]",
+    "-[EbbDesktopTests.ImageSearchStoreTests testStopDrainsNativeComparisonWithoutStoppingExactOwner]",
+    "-[EbbDesktopTests.ImageSearchTests testCancellationDrainsNativeWorkAndPreservesPreviousComparison]",
+    "-[EbbDesktopTests.ImageSearchTests testCancelledBeforeStartMakesNoServerRequest]",
+    "-[EbbDesktopTests.ImageSearchTests testControllerReleaseDoesNotLeakWhileStartIsHeld]",
+    "-[EbbDesktopTests.ImageSearchTests testLateNativeAnalysisCannotPublishProgressOrResultIntoNewSource]",
+    "-[EbbDesktopTests.ImageSearchTests testRecheckFailureRetainsPreviousResultButNewReferenceDoesNot]",
+    "-[EbbDesktopTests.ImageSearchTests testRepeatedReplacementCannotLoseFailedRetirement]",
+    "-[EbbDesktopTests.ImageSearchTests testReplacementWaitsForLateStartAndRetiresOnlyItsOriginalOwner]",
+    "-[EbbRuntimeTests.ImageCatalogComparisonTests testByteBudgetIncludesReferenceInEveryBatch]",
+    "-[EbbRuntimeTests.ImageCatalogComparisonTests testCancellationAtPostCheckCannotPublishAndOwnerCanBeReused]",
+    "-[EbbRuntimeTests.ImageCatalogComparisonTests testChangedPostAnalysisCheckDiscardsResult]",
+    "-[EbbRuntimeTests.ImageCatalogComparisonTests testEarlierBatchMutationDuringLaterAnalysisPreventsFinalPublication]",
+    "-[EbbRuntimeTests.ImageCatalogComparisonTests testEscapedLongPathsFitTheHelpersJSONBodyLimit]",
+    "-[EbbRuntimeTests.ImageCatalogComparisonTests testExpiredCatalogAndAbsentReferenceNeverReadContent]",
+    "-[EbbRuntimeTests.ImageCatalogComparisonTests testIncompleteForeignRepeatedAndChangedObservationsNeverEnterAnalysis]",
+    "-[EbbRuntimeTests.ImageCatalogComparisonTests testLargeCatalogUsesCountBatchesAndChecksEveryBatchWithoutTruncation]"
+  ],
+  "ownedIntegrationFunctionsPassed": 1,
+  "reproducedRegression": {
+    "test": "testEarlierBatchMutationDuringLaterAnalysisPreventsFinalPublication",
+    "before": "Failed: earlier batch changed during later work but result was published",
+    "after": "Passed in final 45-function run; multi-batch completion rechecks admitted metadata"
+  },
+  "controlledCases": {
+    "countBatchCatalog": 1100,
+    "countBatches": [
+      512,
+      512,
+      75
+    ],
+    "byteBatchCatalog": 34,
+    "bytesPerCandidate": 33554432,
+    "byteBatches": [
+      15,
+      15,
+      3
+    ],
+    "jsonBodyLimit": 1048576,
+    "escapedPathCatalog": 330,
+    "progressCallbacks": 1000,
+    "withinPhaseUpdatesInOneSecond": 10
+  },
+  "remaining": [
+    "User-facing visual-search choice and source/reference picker",
+    "Ranked comparison presentation, preview state and live foreground acceptance",
+    "Varied real-image accuracy corpus and thresholds",
+    "Real providers/external disconnection",
+    "Full memory profiling, physical frame pacing, macOS 12/Vision revision 1 runtime"
+  ],
+  "cleanup": {
+    "allocatedBytesRemoved": 184541184,
+    "filesRemoved": 1790,
+    "paths": [
+      "/private/tmp/ebb-image-search-go-cache",
+      "/private/tmp/ebb-image-search-helper"
+    ],
+    "swiftScratchReused": true,
+    "comparisonAppsTouched": false
+  }
+}

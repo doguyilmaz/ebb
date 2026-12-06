@@ -9,7 +9,7 @@ import { useSheet } from "#/lib/sheet.ts";
 import { Check } from "#/ui/Check.tsx";
 import { PageHead } from "#/ui/PageHead.tsx";
 import { Loading, Problem } from "#/ui/states.tsx";
-import { extras, groupKey } from "./extras.ts";
+import { duplicateSelection, extras, groupKey, keptPath } from "./extras.ts";
 
 const sizes = [
   { label: "1 MB", value: 1 << 20 },
@@ -37,6 +37,7 @@ export default function Duplicates() {
   const root = status.data?.last?.root ?? "";
   const otherRoot = root && root !== "/" && root !== status.data?.defaultRoot ? root : "";
   const groups = st.result?.groups ?? [];
+  const verified = st.result?.verification === "stable-files-v1";
   const chosen = extras(groups, picked, keep);
   const allPicked = groups.length > 0 && groups.every((g) => picked.has(groupKey(g)));
   const browse = async () => {
@@ -96,7 +97,7 @@ export default function Duplicates() {
         <>
           <p className="muted dupes-sum">
             {groups.length === 0 ? (
-              <>No duplicates of {bytes(minSize)} or more in {st.result.root}.</>
+              <>No duplicates{st.result.minSize ? <> of {bytes(st.result.minSize)} or more</> : null} in {st.result.root}.</>
             ) : (
               <>
                 <strong className="num">{bytes(st.result.wasted)}</strong> in extra copies, {count(groups.length)} {groups.length === 1 ? "file" : "files"} with copies in{" "}
@@ -105,6 +106,7 @@ export default function Duplicates() {
             )}{" "}
             <span className="faint">· searched {ago(st.result.time)}</span>
           </p>
+          {groups.length > 0 && !verified && <p className="muted">Update ebb and search again before reviewing these older results.</p>}
           {groups.length > 0 && (
             <section className="card dupes">
               <div className="dupes-head">
@@ -117,7 +119,7 @@ export default function Duplicates() {
               </div>
               <ul>
                 {groups.map((g) => (
-                  <Row key={groupKey(g)} g={g} root={st.result!.root} picked={picked.has(groupKey(g))} onPick={() => toggle(g)} kept={keep.get(groupKey(g)) ?? groupKey(g)} onKeep={(p) => setKeep(new Map(keep).set(groupKey(g), p))} />
+                  <Row key={groupKey(g)} g={g} root={st.result!.root} picked={picked.has(groupKey(g))} onPick={() => toggle(g)} kept={keptPath(g, keep.get(groupKey(g))) ?? ""} onKeep={(p) => setKeep(new Map(keep).set(groupKey(g), p))} />
                 ))}
               </ul>
             </section>
@@ -131,7 +133,7 @@ export default function Duplicates() {
             {chosen.paths.length} extra {chosen.paths.length === 1 ? "copy" : "copies"} · <strong className="num">{bytes(chosen.bytes)}</strong>
           </span>
           <button className="btn ghost small" onClick={() => setPicked(new Set())}>Clear</button>
-          <button className="btn primary small" onClick={() => openSheet({ paths: chosen.paths, source: "ui" })}>
+          <button className="btn primary small" disabled={!verified || st.running} onClick={() => st.result && openSheet({ duplicates: duplicateSelection(groups, picked, keep, st.result.time), source: "ui" })}>
             <Trash2 size={13} aria-hidden /> Review
           </button>
         </div>
@@ -164,7 +166,7 @@ function Row({ g, root, picked, onPick, kept, onKeep }: { g: Group; root: string
             <li key={c.path}>
               <label className="row">
                 <input type="radio" name={`keep-${copies[0].path}`} checked={kept === c.path} onChange={() => onKeep(c.path)} />
-                <span className="tag">{kept === c.path ? "Keep" : "Extra"}</span>
+                <span className="tag" data-term={kept === c.path ? "duplicates.keep" : "duplicates.extra"}>{kept === c.path ? "Keep" : "Extra"}</span>
               </label>
               <span className="mono ellipsis" title={c.path}>{within(root, c.path)}</span>
               <span className="faint small-text">{ago(c.mtime)}</span>

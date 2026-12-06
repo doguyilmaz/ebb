@@ -4,7 +4,9 @@
 #include <fcntl.h>
 #include <string.h>
 #include <sys/attr.h>
+#include <sys/mount.h>
 #include <sys/resource.h>
+#include <sys/stat.h>
 #include <sys/vnode.h>
 #include <unistd.h>
 
@@ -16,6 +18,24 @@
 		memcpy(&(dst), (p), sizeof(dst));                     \
 		(p) += sizeof(dst);                                   \
 	} while (0)
+
+/* The FAT driver can report valid but zero bulk allocation for a nonempty
+   file. Recheck metadata relative to the same directory without following
+   links, and discard it if the observed entry has changed. */
+static int ebb_fat_allocation(int fd, const char *name, size_t len, ebb_entry *e) {
+	if (len == 0 || name[len] != '\0' || memchr(name, '\0', len) || memchr(name, '/', len)) return EIO;
+	struct stat st;
+	if (fstatat(fd, name, &st, AT_SYMLINK_NOFOLLOW) != 0) return errno;
+	if (!S_ISREG(st.st_mode) || st.st_ino != e->ino || st.st_size < 0 ||
+	    (uint64_t)st.st_size != e->logical || st.st_mtimespec.tv_sec != e->mtime) return ESTALE;
+	if (st.st_blocks < 0) return EIO;
+	if (st.st_flags & SF_DATALESS) {
+		e->flags |= SF_DATALESS;
+	} else {
+		e->alloc = (uint64_t)st.st_blocks * 512;
+	}
+	return 0;
+}
 
 /* Reads one batch of directory entries. Attributes come packed in a fixed
    order: length, returned set, error, then common attributes in bit order,
@@ -41,6 +61,7 @@ int ebb_bulk(int fd, char *buf, size_t cap, ebb_entry *out, int outcap,
 
 	char *entry = buf;
 	char *bufend = buf + cap;
+	int fat = -1;
 	for (int i = 0; i < n; i++) {
 		ebb_entry *e = &out[i];
 		memset(e, 0, sizeof *e);
@@ -61,10 +82,12 @@ int ebb_bulk(int fd, char *buf, size_t cap, ebb_entry *out, int outcap,
 		attrreference_t nref;
 		char *nbase = p;
 		TAKE(nref, p);
+		if (nref.attr_dataoffset < 0 || nref.attr_dataoffset > end - nbase ||
+		    nref.attr_length > (size_t)(end - nbase - nref.attr_dataoffset)) return -EIO;
+		const char *name = nbase + nref.attr_dataoffset;
 		uint32_t nlen = nref.attr_length > 0 ? nref.attr_length - 1 : 0;
-		if (nref.attr_dataoffset < 0 || nbase + nref.attr_dataoffset + nlen > end) return -EIO;
 		if (*nameused + nlen > namecap) return -ENOBUFS;
-		memcpy(names + *nameused, nbase + nref.attr_dataoffset, nlen);
+		memcpy(names + *nameused, name, nlen);
 		e->name_off = (uint32_t)*nameused;
 		e->name_len = (uint16_t)nlen;
 		*nameused += nlen;
@@ -106,6 +129,14 @@ int ebb_bulk(int fd, char *buf, size_t cap, ebb_entry *out, int outcap,
 			if (ret.fileattr & ATTR_FILE_LINKCOUNT) e->nlink = nlink;
 			if (ret.fileattr & ATTR_FILE_TOTALSIZE) e->logical = (uint64_t)total;
 			if (ret.fileattr & ATTR_FILE_ALLOCSIZE) e->alloc = (uint64_t)alloc;
+			if (type == VREG && e->alloc == 0 && e->logical > 0 && !(e->flags & SF_DATALESS)) {
+				if (fat < 0) {
+					struct statfs fs;
+					if (fstatfs(fd, &fs) != 0) return -errno;
+					fat = strcmp(fs.f_fstypename, "msdos") == 0;
+				}
+				if (fat) e->err = ebb_fat_allocation(fd, name, nlen, e);
+			}
 		}
 
 		uint64_t cid = 0, ext;
@@ -124,10 +155,16 @@ int ebb_bulk(int fd, char *buf, size_t cap, ebb_entry *out, int outcap,
 	return n;
 }
 
-int ebb_set_iopolicy(int throttle) {
-	/* Never download iCloud files or folders just because a scan looked. */
-	setiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS, IOPOL_MATERIALIZE_DATALESS_FILES_OFF);
-	return setiopolicy_np(IOPOL_TYPE_DISK, IOPOL_SCOPE_PROCESS, throttle ? IOPOL_THROTTLE : IOPOL_UTILITY);
+int ebb_prevent_materialization(void) {
+	if (setiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES,
+			IOPOL_SCOPE_PROCESS, IOPOL_MATERIALIZE_DATALESS_FILES_OFF) != 0) {
+		return errno ? errno : EIO;
+	}
+	if (getiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS)
+			!= IOPOL_MATERIALIZE_DATALESS_FILES_OFF) {
+		return EIO;
+	}
+	return 0;
 }
 
 int ebb_openat(int dirfd, const char *name, int flags) {

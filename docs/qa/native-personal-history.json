@@ -1,0 +1,207 @@
+{
+  "focusedLinuxFunctions": 5,
+  "focusedLinuxRacePassed": true,
+  "fullLinuxRacePassed": false,
+  "baselineComparison": {
+    "commit": "b7b1ebe",
+    "sameTopLevelFailures": true,
+    "failureNames": [
+      "TestAppOnlyScanDoesNotOfferUnscannedLibraryFiles",
+      "TestContainerMetadataFindsOnlyExactIdentifierAndKeepsMetadataPrivate",
+      "TestContainerMetadataKeepsSharedAndIncompleteCatalogues",
+      "TestContainerMetadataProofRejectsChangedContentPublicReferenceAndReplacements",
+      "TestGuardProtectListIgnoresUnicodeNormalization",
+      "TestInstalledAppsAndTheirLeftovers",
+      "TestInstalledAppsMarkAmbiguousAndGroupDataAsShared",
+      "TestKnownEditorDataPlansExactTrashAndKeepsSharedData",
+      "TestSandboxAcceptsAnAliasOfItsHome",
+      "TestSandboxAcceptsResolvedPathWhenHomeIsAnAlias",
+      "TestSandboxRejectsAParentLinkOutsideItsHome",
+      "TestSandboxRejectsHomePrefixSibling",
+      "TestSandboxRemovesLeafLinkWithoutFollowingIt"
+    ],
+    "appsSuiteStoppedAtExistingContainerMetadataPanic": true
+  },
+  "isolation": {
+    "image": "sha256:dc40a13b61304647ed7e5d581d246b86413dfc29d63c6d018310feb93cd98fc0",
+    "platform": "linux/arm64",
+    "network": "none",
+    "user": "1000:1000",
+    "readOnlySourceAndModules": true,
+    "rootFilesystem": "read-only",
+    "capabilities": "all dropped",
+    "noNewPrivileges": true,
+    "cpuLimit": 2,
+    "memoryAndSwapBytes": 1073741824,
+    "scratchTmpfsBytes": 1073741824,
+    "pidsLimit": 64,
+    "openFiles": 256,
+    "perFileBytes": 268435456,
+    "cpuSeconds": 180,
+    "wallSeconds": 240,
+    "emptyEnvironment": true,
+    "fixtureHome": "/scratch/home",
+    "environment": {
+      "PATH": "/usr/local/go/bin:/usr/bin:/bin",
+      "HOME": "/scratch/home",
+      "TMPDIR": "/scratch/tmp",
+      "GOCACHE": "/scratch/cache",
+      "GOPATH": "/scratch/go",
+      "GOMODCACHE": "/modules",
+      "GOPROXY": "off",
+      "GOSUMDB": "off",
+      "GOTOOLCHAIN": "local",
+      "GOMAXPROCS": "2",
+      "GOMEMLIMIT": "512MiB"
+    }
+  },
+  "nativeIsolationAttempt": {
+    "executedTargetCode": false,
+    "blockedBy": "macOS RLIMIT_AS/RLIMIT_RSS setrlimit rejected; no enforced memory bound",
+    "unusedImageAllocatedBytesRemoved": 10489856
+  },
+  "commands": {
+    "focused": "go test ./internal/apps ./internal/clean -run TestRecentDocuments|TestAppContext -count=1 -parallel=1 -timeout=120s",
+    "focusedRace": "go test -race ./internal/apps ./internal/clean -run TestRecentDocuments|TestAppContext -count=1 -parallel=1 -timeout=120s",
+    "fullRace": "go test -race ./internal/apps ./internal/clean -count=1 -parallel=1 -timeout=120s",
+    "baseline": "git -c safe.directory=/repo archive b7b1ebe; same fullRace command in disposable extracted snapshot"
+  },
+  "ownedContainersRemaining": 0,
+  "previousSourceCheckpoint": {
+    "sourceBase": "b7b1ebe",
+    "shippingComparisonUnchanged": "0.8.146 /392",
+    "nativeBuildPerformed": false,
+    "limits": [
+      "Native Swift compilation and UI/layout/live acceptance pending",
+      "Darwin measured inspection/revalidation test pending",
+      "No packaged native helper intake or exact recent-history Trash/Undo integration yet",
+      "No full reference parity or whole-app security claim"
+    ]
+  },
+  "sourceBase": "89b0b25",
+  "nativeBuildPerformed": true,
+  "nativeTests": {
+    "functions": 41,
+    "failures": 0,
+    "renderStates": 8,
+    "widths": [
+      610,
+      781
+    ],
+    "appearances": [
+      "light",
+      "dark"
+    ],
+    "keptCellRegressionFailedBeforeFix": true,
+    "selectionPreservesNativeOutlineAndViewport": true
+  },
+  "darwinTests": {
+    "allGoPackages": 30,
+    "allGoPassed": true,
+    "raceSuitesPassed": [
+      "internal/apps",
+      "internal/clean",
+      "internal/app",
+      "internal/server"
+    ],
+    "stopRouteRaceRepetitionsPassed": 50,
+    "initialFullRunFailure": "TestStopScanRoute fixture removed home before asynchronous scan completion",
+    "testHarnessFix": "Close HTTP listener and await App.BeginShutdown before TempDir cleanup"
+  },
+  "limits": [
+    "Kept pointer interaction not established by AX clicks; keyboard acceptance passed",
+    "No instrumented frame-time or whole-app memory/leak claim",
+    "No full reference-parity or whole-app security claim"
+  ],
+  "package": {
+    "version": "0.8.147",
+    "build": 393,
+    "path": "dist/native-refined/Prepared/0.8.147-393/ebb Refined.app",
+    "signaturePassed": true,
+    "priorArtifactsUnchanged": 595,
+    "priorApps": 119
+  },
+  "helperIntegration": {
+    "helper": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.147-393/ebb Refined.app/Contents/Helpers/ebb",
+    "helperSHA256": "04263bf1af891d12432fda7676fb0bc429ed4b9b36b729e24a36dba41fc21a69",
+    "checks": [
+      "live catalogue without a disk scan",
+      "catalogue and bundle observation tags match the owned inspection",
+      "native declared signature and kept group locations; group plan refused",
+      "prepared and saved reviews retain exact selected-app relationship context",
+      "exact native-host reference, stale rejection, connection-only Trash and byte-for-byte Undo",
+      "native binary container identity, exact selection, stale rejection, container-only Trash and byte-for-byte Undo",
+      "exact sfl2/sfl3/sfl4 history, changed-list rejection, history-only Trash and byte-for-byte Undo; documents and other lists unchanged",
+      "changed reviewed data refused without removal",
+      "changed signing metadata refused and missing containers not created",
+      "data-only reset and exact undo",
+      "app and related files removed to owned Trash and restored",
+      "execution, saved paged history and restore preserve exact recorded app relationships",
+      "global disk scan remains absent"
+    ],
+    "globalScanCreated": false,
+    "inspectionMilliseconds": [
+      28.558,
+      24.895,
+      28.14,
+      25.83,
+      28.95,
+      28.005,
+      26.241,
+      31.414,
+      25.822,
+      25.848
+    ],
+    "version": "0.8.147",
+    "fixtureRemovedAfterOwnerExit": true
+  },
+  "liveGUI": {
+    "isolatedHome": true,
+    "shippingBinaries": true,
+    "defaultHistoryUnchecked": true,
+    "historyOnlyShortcut": true,
+    "ordinaryShortcutKeepsHistory": true,
+    "oneListReviewEffectAndEscape": true,
+    "trashAndRestore": true,
+    "fixtureHashesRestored": true,
+    "duplicateIdentityKeptAllHistory": true,
+    "keptReadableLabels": true,
+    "keptKeyboardSelection": true,
+    "nativeAXRowClickChangedSelection": false,
+    "appQuit": true
+  },
+  "renderFiles": [
+    "docs/qa/images/personal-history/history-files-dark-610.png",
+    "docs/qa/images/personal-history/history-files-dark-781.png",
+    "docs/qa/images/personal-history/history-files-light-610.png",
+    "docs/qa/images/personal-history/history-files-light-781.png",
+    "docs/qa/images/personal-history/history-kept-dark.png",
+    "docs/qa/images/personal-history/history-kept-light.png",
+    "docs/qa/images/personal-history/history-review-dark.png",
+    "docs/qa/images/personal-history/history-review-light.png"
+  ],
+  "cleanup": {
+    "removed": [
+      {
+        "path": "/private/tmp/ebb-preferences-387-build",
+        "allocatedBytes": 1361879040
+      },
+      {
+        "path": "/private/tmp/ebb-history-native-go-cache",
+        "allocatedBytes": 523390976
+      },
+      {
+        "path": "/private/tmp/ebb-history-renders",
+        "allocatedBytes": 1363968
+      },
+      {
+        "path": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-history-ui-qa-9rwlb_o3",
+        "allocatedBytes": 44683264
+      }
+    ],
+    "allocatedBytesRemoved": 1931317248,
+    "comparisonAppsPreserved": true,
+    "liveFixtureFilesUnchanged": 11,
+    "ownedQAProcessesAfterQuit": 0
+  }
+}

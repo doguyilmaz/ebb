@@ -1,0 +1,10 @@
+{
+  "helperSHA256": "d9df36636c36d01955d321762065ac7b1e6699a59880028fadf39e2ccb3c01bb",
+  "liveGUIExercised": false,
+  "nativeStoreChecks": [
+    "ok    native folder search, guarded PNG/PDF previews, exact-keeper review, Trash/Undo and no global scan"
+  ],
+  "globalScanCreated": false,
+  "nativeAppLaunchedOrRegistered": false,
+  "fixtureRemovedAfterOwnersExit": true
+}

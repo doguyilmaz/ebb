@@ -36,3 +36,26 @@ func TestGrowthWithoutHistory(t *testing.T) {
 		t.Fatalf("%v %v", fs, err)
 	}
 }
+
+func TestGrowthIgnoresHistoryFromAnotherSource(t *testing.T) {
+	c := ctxFor(t, home(t, "a/b/x=3500"))
+	c.History = history.Open(t.TempDir())
+	prior := &history.Snapshot{
+		Meta: history.Meta{Time: c.Now.Add(-time.Hour), Root: "/h", RootIdentity: "previous volume"},
+		Dirs: []history.Dir{{Path: "/h/a/b", Alloc: 500 << 20}},
+	}
+	if err := c.History.Save(prior); err != nil {
+		t.Fatal(err)
+	}
+	for _, identity := range []string{"", "replacement volume", prior.Meta.RootIdentity} {
+		c.RootIdentity = identity
+		findings, err := (growth{}).Detect(context.Background(), c)
+		want := 0
+		if identity == prior.Meta.RootIdentity {
+			want = 1
+		}
+		if err != nil || len(findings) != want {
+			t.Fatalf("growth for identity %q: got %+v %v, want %d findings", identity, findings, err, want)
+		}
+	}
+}

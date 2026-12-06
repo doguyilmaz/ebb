@@ -12,7 +12,9 @@ export function Kpis({ volume, reclaimable, last, diff }: { volume: Breakdown; r
   return (
     <section className="kpis" aria-label="Key numbers">
       <div className="kpi">
-        <span className="kpi-label">Used</span>
+        <span className="kpi-label">
+          Used <Info term="used" />
+        </span>
         <span className="kpi-value num">{bytes(used)}</span>
         {usedDelta !== null && <span className="kpi-delta num" data-dir={Math.sign(usedDelta)}>{signed(usedDelta, bytes)} since the scan before</span>}
       </div>
@@ -25,16 +27,20 @@ export function Kpis({ volume, reclaimable, last, diff }: { volume: Breakdown; r
         </span>
         <span className="kpi-delta">Rebuilds itself or you check first</span>
       </div>
-      <div className="kpi">
-        <span className="kpi-label">
-          Not visible <Info term="segment.hidden" />
-        </span>
-        <span className="kpi-value num">{bytes(volume.notVisible)}</span>
-        <span className="kpi-delta">{volume.fullDiskAccess ? "Full Disk Access is on" : "Full Disk Access shows more"}</span>
-      </div>
+      {volume.notVisible > 0 && (
+        <div className="kpi">
+          <span className="kpi-label">
+            Not visible <Info term="segment.hidden" />
+          </span>
+          <span className="kpi-value num">{bytes(volume.notVisible)}</span>
+          <span className="kpi-delta">{volume.fullDiskAccess ? "Full Disk Access is on" : "Full Disk Access shows more"}</span>
+        </div>
+      )}
       {last && (
         <div className="kpi">
-          <span className="kpi-label">Files read</span>
+          <span className="kpi-label">
+            Files read <Info term="filesRead" />
+          </span>
           <span className="kpi-value num">{count(last.files)}</span>
           <span className="kpi-delta num" data-dir={filesDelta === null ? undefined : Math.sign(filesDelta)}>
             {filesDelta !== null ? `${signed(filesDelta, count)} · ` : ""}

@@ -1,0 +1,156 @@
+{
+  "sourceFullSuite": "75dd59f",
+  "sourceFinal": "979d723",
+  "fullSuite": {
+    "successfulXCTest": 537,
+    "skippedXCTest": 2,
+    "swiftTesting": 235,
+    "totalSuccessful": 772,
+    "log": "/tmp/ebb-helpers-320-full.log",
+    "exit": 0
+  },
+  "finalFocused": {
+    "xctest": 42,
+    "swiftTesting": 8,
+    "totalSuccessful": 50,
+    "log": "/tmp/ebb-helpers-320-indexed.log",
+    "exit": 0
+  },
+  "measurement": {
+    "configurations": 6000,
+    "referencesPerConfiguration": 33,
+    "runs": 7,
+    "beforeMs": [
+      50.82358332583681,
+      50.16979167703539,
+      49.94887503562495,
+      50.00808334443718,
+      50.67058332497254,
+      49.867958354298025,
+      50.0038749887608
+    ],
+    "indexedMs": [
+      1.9014999852515757,
+      1.4766666572540998,
+      1.4300000038929284,
+      1.4320833142846823,
+      1.431083306670189,
+      1.4277917216531932,
+      1.4289583778008819
+    ],
+    "beforeMedianMs": 50.00808334443718,
+    "indexedMedianMs": 1.431083306670189,
+    "scope": "Debug pure lookup/join only; excludes filesystem reads, index construction, UI rendering and physical frame timing"
+  },
+  "safety": {
+    "realFilesRemoved": false,
+    "fixturesExecuted": false,
+    "serviceControlAttempted": false,
+    "removalAuthorityChanged": false
+  },
+  "liveQA": {
+    "status": "incomplete",
+    "error": "Computer Use server error -10005: cgWindowNotFound",
+    "alsoObservedFor": "Finder",
+    "qaAppAndHelperWereRunning": true,
+    "restartedAfterFailure": false,
+    "cleanup": "Only identity-verified owned QA app/helper terminated; port confirmed closed",
+    "requiredFollowup": [
+      "Open Helpers from live and saved Apps views",
+      "Confirm Studio has 3 references and Helper has 2",
+      "Expand each provenance kind and verify no arbitrary argument text",
+      "Search and refresh; return without changing removal selection",
+      "View helper navigates to exact configuration; no control or removal execution"
+    ]
+  },
+  "package": {
+    "version": "0.8.68",
+    "build": 314,
+    "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.68-314/ebb Refined.app",
+    "normalTarget": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "normalTargetVersion": "0.8.31",
+    "normalTargetUnchanged": true,
+    "normalBaselinePreviouslyObservedRunning": true,
+    "normalObservedRunningAfterQA": false,
+    "normalObservedPIDs": [],
+    "normalRestartedByAgent": false,
+    "normalInMemoryBuildVerified": false,
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "826a6a562c792ff7d47c0e890e0aa017db474c48189a704cbb86d8eecc9efcd0",
+    "candidateDesktopSHA256": "3ee2616b245322154ceb8d6d3aefe6c5d19159385f047403231e1fef10a346c6",
+    "isolatedQAHelperSHA256": "826a6a562c792ff7d47c0e890e0aa017db474c48189a704cbb86d8eecc9efcd0",
+    "isolatedQADesktopSHA256": "2713471a455fd0dc6d996af141aca6045b4170996163e459cf4409195a0a5a74",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "normalTargetStrictDeepSignature": "passed",
+    "isolatedQA": "updated while closed; not launched",
+    "qaIdentityAndEnvironmentPreserved": true,
+    "candidateSourceBytesUnchanged": true,
+    "installedServiceChanged": false,
+    "packagedFrom": "979d723fdeab64c9aace110652b1d50c3349fec3",
+    "previousCandidateUnchanged": true,
+    "postPackagingFingerprint": {
+      "device": 16777234,
+      "inode": 437969815,
+      "files": {
+        "Info.plist": "4e1bf2799a04c57ac54661acfa727f3ac1530344b326b3c14a18ef15c627a397",
+        "MacOS/EbbDesktop": "3ee2616b245322154ceb8d6d3aefe6c5d19159385f047403231e1fef10a346c6",
+        "Helpers/ebb": "826a6a562c792ff7d47c0e890e0aa017db474c48189a704cbb86d8eecc9efcd0",
+        "Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+        "_CodeSignature/CodeResources": "b107047778dea69e5f2902249fd1d50ff3465c470d5d51f85ce81a033788498f"
+      }
+    }
+  },
+  "preservation": {
+    "candidate314Unchanged": true,
+    "previous313Unchanged": true,
+    "normal277Unchanged": true,
+    "allThreeStrictSignatures": "passed",
+    "qaClosed": true,
+    "privatePortClosed": true,
+    "qaSignature": "passed",
+    "fixtureFilesUnchanged": 13,
+    "installerUnchanged": true,
+    "liveQA": "not completed: CUA cgWindowNotFound for QA app and Finder",
+    "serviceActionsExecuted": false,
+    "removalExecuted": false,
+    "installedDaemonChanged": false
+  },
+  "renders": [
+    {
+      "path": "docs/qa/images/helpers320-app-helpers-long-dark.png",
+      "sha256": "810dfe60b5330965e2523df031d1d370ce1239ebfdffa93d42440217d00b8e84",
+      "source": "979d723",
+      "kind": "mounted native component; not live application capture"
+    },
+    {
+      "path": "docs/qa/images/helpers320-app-helpers-normal-light.png",
+      "sha256": "da6a3a8da02d9d09409f4ed45deaf086567da6be3881be576c2be0d82dcce2fd",
+      "source": "979d723",
+      "kind": "mounted native component; not live application capture"
+    },
+    {
+      "path": "docs/qa/images/helpers320-app-helpers-partial-light.png",
+      "sha256": "55396103ca3f4ddd46a420d44b3a562fa98263581cb8743999f5cf1682aa3177",
+      "source": "979d723",
+      "kind": "mounted native component; not live application capture"
+    }
+  ],
+  "cleanup": {
+    "removed": [
+      {
+        "path": "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/release",
+        "allocatedBytes": 109666304
+      },
+      {
+        "path": "/private/tmp/ebb-helpers-320-ub7wcn37",
+        "allocatedBytes": 43634688
+      }
+    ],
+    "allocatedBytes": 153300992,
+    "comparisonAppsPreserved": true,
+    "reusableDebugBuildAndSDKCacheKept": true,
+    "qaFixturesKeptForLiveFollowup": true
+  }
+}

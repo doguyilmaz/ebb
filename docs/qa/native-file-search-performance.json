@@ -1,0 +1,350 @@
+{
+  "date": "2026-11-14",
+  "version": "0.8.2",
+  "build": 246,
+  "branch": "feat/native-workspace",
+  "helperSHA256": "75c186d46f8290af4b36c4f791aa3694f93079df7c29445f5ec09895b0ed11a2",
+  "environment": {
+    "go": "go1.26.11",
+    "os": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M2 Pro"
+  },
+  "benchmark": {
+    "command": "go test ./internal/app -run ^$ -bench ^BenchmarkSearchMillion$ -benchmem -count=5 -benchtime=200ms",
+    "storedFiles": 1000000,
+    "resultLimit": 30,
+    "warmSharingCache": true,
+    "queryNames": {
+      "common": "cache",
+      "rare": "cache-0999999",
+      "missing": "not-present",
+      "glob": "*.bin"
+    },
+    "results": {
+      "before": {
+        "common": {
+          "samples": [
+            {
+              "nsPerOp": 121259125,
+              "bytesPerOp": 92360224,
+              "allocationsPerOp": 3766027
+            },
+            {
+              "nsPerOp": 118585230,
+              "bytesPerOp": 92360216,
+              "allocationsPerOp": 3766027
+            },
+            {
+              "nsPerOp": 117491916,
+              "bytesPerOp": 92360272,
+              "allocationsPerOp": 3766027
+            },
+            {
+              "nsPerOp": 115695500,
+              "bytesPerOp": 92360216,
+              "allocationsPerOp": 3766027
+            },
+            {
+              "nsPerOp": 120538958,
+              "bytesPerOp": 92360216,
+              "allocationsPerOp": 3766027
+            }
+          ],
+          "medianMilliseconds": 118.58523,
+          "medianBytesPerOp": 92360216,
+          "medianAllocationsPerOp": 3766027
+        },
+        "rare": {
+          "samples": [
+            {
+              "nsPerOp": 46751625,
+              "bytesPerOp": 24001224,
+              "allocationsPerOp": 1000015
+            },
+            {
+              "nsPerOp": 46881433,
+              "bytesPerOp": 24001230,
+              "allocationsPerOp": 1000015
+            },
+            {
+              "nsPerOp": 48181250,
+              "bytesPerOp": 24001224,
+              "allocationsPerOp": 1000015
+            },
+            {
+              "nsPerOp": 47730267,
+              "bytesPerOp": 24001224,
+              "allocationsPerOp": 1000015
+            },
+            {
+              "nsPerOp": 46926267,
+              "bytesPerOp": 24001224,
+              "allocationsPerOp": 1000015
+            }
+          ],
+          "medianMilliseconds": 46.926267,
+          "medianBytesPerOp": 24001224,
+          "medianAllocationsPerOp": 1000015
+        },
+        "missing": {
+          "samples": [
+            {
+              "nsPerOp": 40893333,
+              "bytesPerOp": 24001032,
+              "allocationsPerOp": 1000010
+            },
+            {
+              "nsPerOp": 39992180,
+              "bytesPerOp": 24001050,
+              "allocationsPerOp": 1000010
+            },
+            {
+              "nsPerOp": 39492570,
+              "bytesPerOp": 24001032,
+              "allocationsPerOp": 1000010
+            },
+            {
+              "nsPerOp": 39297521,
+              "bytesPerOp": 24001032,
+              "allocationsPerOp": 1000010
+            },
+            {
+              "nsPerOp": 39920680,
+              "bytesPerOp": 24001032,
+              "allocationsPerOp": 1000010
+            }
+          ],
+          "medianMilliseconds": 39.92068,
+          "medianBytesPerOp": 24001032,
+          "medianAllocationsPerOp": 1000010
+        },
+        "glob": {
+          "samples": [
+            {
+              "nsPerOp": 132176708,
+              "bytesPerOp": 89960216,
+              "allocationsPerOp": 3666027
+            },
+            {
+              "nsPerOp": 135292542,
+              "bytesPerOp": 89960216,
+              "allocationsPerOp": 3666027
+            },
+            {
+              "nsPerOp": 130405146,
+              "bytesPerOp": 89960216,
+              "allocationsPerOp": 3666027
+            },
+            {
+              "nsPerOp": 135771625,
+              "bytesPerOp": 89960272,
+              "allocationsPerOp": 3666027
+            },
+            {
+              "nsPerOp": 135871708,
+              "bytesPerOp": 89960216,
+              "allocationsPerOp": 3666027
+            }
+          ],
+          "medianMilliseconds": 135.292542,
+          "medianBytesPerOp": 89960216,
+          "medianAllocationsPerOp": 3666027
+        }
+      },
+      "after": {
+        "common": {
+          "samples": [
+            {
+              "nsPerOp": 25951359,
+              "bytesPerOp": 11034,
+              "allocationsPerOp": 141
+            },
+            {
+              "nsPerOp": 25682364,
+              "bytesPerOp": 11032,
+              "allocationsPerOp": 141
+            },
+            {
+              "nsPerOp": 25659958,
+              "bytesPerOp": 11032,
+              "allocationsPerOp": 141
+            },
+            {
+              "nsPerOp": 25646469,
+              "bytesPerOp": 11032,
+              "allocationsPerOp": 141
+            },
+            {
+              "nsPerOp": 25713172,
+              "bytesPerOp": 11032,
+              "allocationsPerOp": 141
+            }
+          ],
+          "medianMilliseconds": 25.682364,
+          "medianBytesPerOp": 11032,
+          "medianAllocationsPerOp": 141
+        },
+        "rare": {
+          "samples": [
+            {
+              "nsPerOp": 31361744,
+              "bytesPerOp": 1409,
+              "allocationsPerOp": 20
+            },
+            {
+              "nsPerOp": 31288173,
+              "bytesPerOp": 1411,
+              "allocationsPerOp": 20
+            },
+            {
+              "nsPerOp": 31733607,
+              "bytesPerOp": 1409,
+              "allocationsPerOp": 20
+            },
+            {
+              "nsPerOp": 31880143,
+              "bytesPerOp": 1409,
+              "allocationsPerOp": 20
+            },
+            {
+              "nsPerOp": 31512702,
+              "bytesPerOp": 1409,
+              "allocationsPerOp": 20
+            }
+          ],
+          "medianMilliseconds": 31.512702,
+          "medianBytesPerOp": 1409,
+          "medianAllocationsPerOp": 20
+        },
+        "missing": {
+          "samples": [
+            {
+              "nsPerOp": 25577099,
+              "bytesPerOp": 1216,
+              "allocationsPerOp": 15
+            },
+            {
+              "nsPerOp": 26177604,
+              "bytesPerOp": 1216,
+              "allocationsPerOp": 15
+            },
+            {
+              "nsPerOp": 25575781,
+              "bytesPerOp": 1216,
+              "allocationsPerOp": 15
+            },
+            {
+              "nsPerOp": 25590188,
+              "bytesPerOp": 1216,
+              "allocationsPerOp": 15
+            },
+            {
+              "nsPerOp": 25683906,
+              "bytesPerOp": 1216,
+              "allocationsPerOp": 15
+            }
+          ],
+          "medianMilliseconds": 25.590188,
+          "medianBytesPerOp": 1216,
+          "medianAllocationsPerOp": 15
+        },
+        "glob": {
+          "samples": [
+            {
+              "nsPerOp": 10383262,
+              "bytesPerOp": 10984,
+              "allocationsPerOp": 139
+            },
+            {
+              "nsPerOp": 10424341,
+              "bytesPerOp": 10984,
+              "allocationsPerOp": 139
+            },
+            {
+              "nsPerOp": 10389769,
+              "bytesPerOp": 10984,
+              "allocationsPerOp": 139
+            },
+            {
+              "nsPerOp": 10334691,
+              "bytesPerOp": 10984,
+              "allocationsPerOp": 139
+            },
+            {
+              "nsPerOp": 10317443,
+              "bytesPerOp": 10984,
+              "allocationsPerOp": 139
+            }
+          ],
+          "medianMilliseconds": 10.383262,
+          "medianBytesPerOp": 10984,
+          "medianAllocationsPerOp": 139
+        }
+      }
+    },
+    "boundaries": [
+      "Flat synthetic arena; no physical million-file scan",
+      "Tree construction, persisted tree loading, sharing-cache initialization, HTTP and UI rendering excluded",
+      "No benchmark findings or shared blocks; metadata/notes tested separately",
+      "Old common/glob algorithm stopped at 100000 matches and could omit the largest; new one scans all attached names",
+      "B/op is per-call allocation, not retained RSS or leak evidence"
+    ]
+  },
+  "checks": {
+    "fullGo": {
+      "passedRootTests": 387,
+      "passedPackages": 28,
+      "skippedRootTests": [
+        {
+          "package": "github.com/doguyilmaz/ebb/internal/plist",
+          "test": "TestNativePlistComparison"
+        },
+        {
+          "package": "github.com/doguyilmaz/ebb/internal/server",
+          "test": "TestNativeAPIComparison"
+        },
+        {
+          "package": "github.com/doguyilmaz/ebb/internal/walk",
+          "test": "TestNativeComparison"
+        }
+      ]
+    },
+    "focusedRace": {
+      "passedRootTests": 155,
+      "passedPackages": 5,
+      "skippedRootTests": [
+        {
+          "package": "github.com/doguyilmaz/ebb/internal/server",
+          "test": "TestNativeAPIComparison"
+        }
+      ]
+    }
+  },
+  "goVet": "pass",
+  "newGoRootTests": 11,
+  "swiftSourcesChanged": false,
+  "swiftSuiteRerun": false,
+  "webSourcesChanged": false,
+  "webSuiteRerun": false,
+  "packagedNativeSmoke": "pass",
+  "strictCandidateAndQASignatures": "pass",
+  "gui": {
+    "finalBuild": 246,
+    "reportedEngine": "0.8.2",
+    "uppercaseSubstring": "pass",
+    "singleStarGlob": "pass",
+    "exactFileDetails": "pass",
+    "appearance": "light",
+    "qaExited": true,
+    "previewPreserved": true,
+    "realScanOrCleanupExecuted": false
+  },
+  "limits": [
+    "Cold Last load and lock acquisition are not made interruptible",
+    "Cancellation checks are cooperative during traversal, not a wall-clock deadline",
+    "Unusual complex globs retain path.Match and have no measured speed claim",
+    "Installed legacy daemon unchanged; measured improvements require the new helper",
+    "Broad product coverage and engine handoff remain open"
+  ]
+}

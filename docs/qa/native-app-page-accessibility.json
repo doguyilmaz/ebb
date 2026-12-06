@@ -1,0 +1,15 @@
+{
+  "source": "26ddc93",
+  "version": "0.8.127",
+  "build": 373,
+  "passedFunctions": 21,
+  "liveHiddenLibraryExcluded": [
+    "leftovers",
+    "updates"
+  ],
+  "liveLibraryRestored": true,
+  "removedAllocatedBytes": 1455857664,
+  "removedFiles": 13059,
+  "previousComparisonAppsVerified": 99,
+  "fixtureFilesVerified": 13
+}

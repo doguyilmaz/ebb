@@ -1,0 +1,106 @@
+{
+  "targetsPerPlan": 512,
+  "fixturesPreserved": true,
+  "trials": [
+    {
+      "warmup": true,
+      "order": [
+        "727",
+        "728"
+      ],
+      "planMilliseconds": {
+        "727": 78.276,
+        "728": 56.107
+      }
+    },
+    {
+      "warmup": false,
+      "order": [
+        "728",
+        "727"
+      ],
+      "planMilliseconds": {
+        "728": 53.766,
+        "727": 52.378
+      }
+    },
+    {
+      "warmup": false,
+      "order": [
+        "727",
+        "728"
+      ],
+      "planMilliseconds": {
+        "727": 53.427,
+        "728": 52.502
+      }
+    },
+    {
+      "warmup": false,
+      "order": [
+        "728",
+        "727"
+      ],
+      "planMilliseconds": {
+        "728": 51.761,
+        "727": 54.11
+      }
+    },
+    {
+      "warmup": false,
+      "order": [
+        "727",
+        "728"
+      ],
+      "planMilliseconds": {
+        "727": 52.93,
+        "728": 53.284
+      }
+    },
+    {
+      "warmup": false,
+      "order": [
+        "728",
+        "727"
+      ],
+      "planMilliseconds": {
+        "728": 52.607,
+        "727": 53.368
+      }
+    },
+    {
+      "warmup": false,
+      "order": [
+        "727",
+        "728"
+      ],
+      "planMilliseconds": {
+        "727": 51.306,
+        "728": 52.386
+      }
+    },
+    {
+      "warmup": false,
+      "order": [
+        "728",
+        "727"
+      ],
+      "planMilliseconds": {
+        "728": 52.244,
+        "727": 51.241
+      }
+    },
+    {
+      "warmup": false,
+      "order": [
+        "727",
+        "728"
+      ],
+      "planMilliseconds": {
+        "727": 50.815,
+        "728": 53.376
+      }
+    }
+  ],
+  "medianPairedDifferenceMilliseconds": 0.678
+}

@@ -1,0 +1,17 @@
+# Cloud protection at the point of selection
+
+Build **0.8.238 /484** carries the cleanup protection from 483 into Browse and item details. A protected file or folder stays visible and can still be opened, revealed in Finder or inspected. The detail footer displays “Kept · Cloud location.” Browse uses a lock in the checkbox position, while the native row keeps its path and size. The chart sidebar and contextual menus also indicate the protection. Keyboard, checkbox and menu selection can add eligible rows from a mixed result. A protected item already present in a selection can still be removed from that selection, and other selections stay in place.
+
+The engine derives the optional `cloudProtected` response field from the same named locations as the cleanup guard and from native sync roots recorded in the scan. The view receives this metadata for stored and live small files, search results, and concrete chart entries. The directory endpoint applies it to the bounded result after filtering and ranking. Saved scan files keep their existing format. An older service can omit the field, in which case the desktop falls back to the existing review workflow. Cleanup checks still run on the engine before changes.
+
+## Verification
+
+- The saved-tree regression checks a conventional MEGA path, a neighboring local path, and a separate synthetic native sync root. It reloads the existing snapshot format, checks inheritance when opening a subtree, and verifies the hint in Search, Files, Children, Directory, Details and the chart. The small-file case uses the same descriptor read as Browse.
+- All 30 Go packages passed. The app, cleanup, tree and server suites passed with the race detector. `go vet ./...` and generated TypeScript schema consistency passed.
+- The 38 focused Swift tests passed. They check the detail footer with a long multilingual name in both appearances, matching mixed selections and stale choices in the native table, and protection with Space in Rings, Blocks and Columns. Existing layout and old-service fixtures continue to pass.
+- The full Swift suites passed with 897 XCTest cases counted, seven opt-in skips and 277 Swift Testing cases.
+- Both signed helpers read one saved scan written by 483, without rescanning. Thirteen HTTP responses matched after omitting the new optional field, including ranking, byte counts, exact paths and small-file metadata. The four source files and three saved-state fingerprints matched. The 483 app and helper fingerprints also matched after preparation.
+- In the isolated foreground app, Storage opened the MEGA branch. Browse showed the protected folder and file, and the detail footer showed the protection beside the available Finder action. List showed locks on both the stored file and the small file. Space did not include the protected folder. The adjacent local folder retained its checkbox, and review of its same-named file contained only the local path. Discard preserved the local selection. Both checks of the saved-state and source fingerprints passed, with zero cleanup operations.
+- The exact 484 helper passed the packaged native integration sweep, including sandbox Trash and byte-for-byte undo in a separate fixture. Both package signatures passed strict verification.
+
+This checkpoint verifies known cloud locations and flags recorded in the snapshot. Actual cloud connections, offline behavior and custom sync roots without recorded flags remain open.

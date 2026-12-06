@@ -1,0 +1,73 @@
+{
+  "source": "3cabba8a3222cab31c7f2e87e82652af530c93d2",
+  "version": "0.8.71",
+  "build": 317,
+  "app": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.71-317/ebb Refined.app",
+  "signature": "strict-deep-passed",
+  "hashes": {
+    "Contents/MacOS/EbbDesktop": "8bf1c74c51d6f10826f0bcb1b66eec64c7fb6210cf28dd40160ecdfd8fa5ee8f",
+    "Contents/Helpers/ebb": "808ec1b70ff1b5ffc49507aa2b10bea203fc7e126c333f78baa03f60ea880c7f",
+    "Contents/Info.plist": "9a00a7b5fe33b0e24b8652d4f98c456c1c38becb1482a3f5ed2c9592833de597"
+  },
+  "preserved": [
+    {
+      "path": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+      "version": "0.8.31",
+      "build": "277",
+      "fingerprintsUnchanged": true,
+      "signature": "passed"
+    },
+    {
+      "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.68-314/ebb Refined.app",
+      "version": "0.8.68",
+      "build": "314",
+      "fingerprintsUnchanged": true,
+      "signature": "passed"
+    },
+    {
+      "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.69-315/ebb Refined.app",
+      "version": "0.8.69",
+      "build": "315",
+      "fingerprintsUnchanged": true,
+      "signature": "passed"
+    },
+    {
+      "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.70-316/ebb Refined.app",
+      "version": "0.8.70",
+      "build": "316",
+      "fingerprintsUnchanged": true,
+      "signature": "passed"
+    }
+  ],
+  "tests": {
+    "xctestPassed": 554,
+    "swiftTestingPassed": 235,
+    "optionalSkipped": 2,
+    "failures": 0,
+    "log": "/tmp/ebb-browse-323-full.log"
+  },
+  "liveQA": {
+    "status": "pending",
+    "error": "Computer Use server error -10005: cgWindowNotFound",
+    "surface": "Finder",
+    "qaAppLaunched": false
+  },
+  "scope": "Browse readable sorted side list and complete ancestor navigation; removal and service-control authority unchanged",
+  "cleanup": {
+    "removed": [
+      {
+        "path": "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/release",
+        "identityVerified": true,
+        "allocatedBytesRemoved": 111284224
+      },
+      {
+        "path": "/private/tmp/ebb-browse-323-wb0xps4f",
+        "identityVerified": true,
+        "allocatedBytesRemoved": 15511552
+      }
+    ],
+    "allocatedBytesRemoved": 126795776,
+    "reusableDebugAndSDKCacheRetained": true,
+    "comparisonAppsRetained": true
+  }
+}

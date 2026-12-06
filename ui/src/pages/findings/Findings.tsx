@@ -1,4 +1,4 @@
-import { ChevronRight, EyeOff, FolderSearch, Hand, Terminal, Trash2, Wand2 } from "lucide-react";
+import { ChevronRight, EyeOff, FolderSearch, Hand, ListChecks, Terminal, Trash2, Wand2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useFindings, useIgnore, useReveal, useSetNote } from "#/api/hooks.ts";
 import type { Action, FindingView } from "#/api/types.gen.ts";
@@ -12,7 +12,7 @@ import { Check } from "#/ui/Check.tsx";
 import { CountUp } from "#/ui/CountUp.tsx";
 import { PageHead } from "#/ui/PageHead.tsx";
 import { Safety } from "#/ui/Safety.tsx";
-import { Loading, Problem } from "#/ui/states.tsx";
+import { Empty, Loading, Problem } from "#/ui/states.tsx";
 import { Info } from "#/ui/Tip.tsx";
 import { grouped, groupState, matches, pickable, type Filter } from "./triage.ts";
 
@@ -41,7 +41,7 @@ export default function Findings() {
     } else document.getElementById(id)?.scrollIntoView({ block: "start" });
   }, [findings.data]);
 
-  if (findings.error) return <Problem error={findings.error} />;
+  if (findings.error) return <Problem error={findings.error} onRetry={() => findings.refetch()} />;
   if (!findings.data) return <Loading label="Reading the findings…" />;
   const all = findings.data.findings ?? [];
   const shown = all.filter((f) => matches(f, filter));
@@ -53,10 +53,12 @@ export default function Findings() {
   return (
     <>
       <PageHead title="Findings" sub="What takes space and whether it is safe to remove. Pick what you want gone, then review the plan; nothing runs before you approve it.">
-        <label className="row muted small-text">
-          <input type="checkbox" checked={showIgnored} onChange={(e) => setShowIgnored(e.target.checked)} /> Show ignored
+        <div className="row muted small-text">
+          <label className="row" style={{ cursor: "pointer" }}>
+            <Check state={showIgnored ? "all" : "none"} label="Show ignored" onClick={() => setShowIgnored((v) => !v)} /> Show ignored
+          </label>
           <Info term="ignore" />
-        </label>
+        </div>
       </PageHead>
 
       <section className="card triage-head">
@@ -95,7 +97,15 @@ export default function Findings() {
       {grouped(shown).map(([cat, list]) => (
         <Group key={cat} cat={cat} list={list} open={open} onOpen={setOpen} />
       ))}
-      {shown.length === 0 && <p className="empty card">{all.length === 0 ? "Nothing stands out on this disk." : "Nothing here with this filter."}</p>}
+      {shown.length === 0 && (
+        all.length === 0 ? (
+          <Empty icon={ListChecks} title="Nothing stands out">Nothing stands out on this disk.</Empty>
+        ) : (
+          <Empty icon={ListChecks} title="Nothing matches this filter" action={<button className="btn" onClick={() => setFilter("all")}>Show all findings</button>}>
+            Try another safety level or show all findings.
+          </Empty>
+        )
+      )}
     </>
   );
 }

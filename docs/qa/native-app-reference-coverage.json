@@ -1,0 +1,64 @@
+{
+  "ebbSource": "c6de5de",
+  "mode": "focused source coverage review",
+  "referenceCodeExecuted": false,
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/tw93/Mole/4abf1058879572bb4c073685efc3572b552bf248/bin/uninstall.sh",
+      "sha256": "cf06ba72655926ae292cf8199b37e4774eb8a29b212e9a54f1a17ec3353c614d",
+      "bytes": 102164
+    },
+    {
+      "url": "https://raw.githubusercontent.com/tw93/Mole/4abf1058879572bb4c073685efc3572b552bf248/lib/uninstall/batch.sh",
+      "sha256": "97692b6cf14e0014096f091af14b9b7708637950d57822512ac70d8062384a7f",
+      "bytes": 172031
+    },
+    {
+      "url": "https://raw.githubusercontent.com/tw93/Mole/4abf1058879572bb4c073685efc3572b552bf248/lib/uninstall/config_refs.sh",
+      "sha256": "a1996b6b57bc9428012abc083c9cc7074581bc3fbad659b11d4a4744fe8ced1a",
+      "bytes": 3459
+    },
+    {
+      "url": "https://raw.githubusercontent.com/tw93/Mole/4abf1058879572bb4c073685efc3572b552bf248/lib/uninstall/review.sh",
+      "sha256": "d533b8f16c97141ea3ce8663dd3fa69f8e40382578a1045a145b634dc480574c",
+      "bytes": 8459
+    },
+    {
+      "url": "https://raw.githubusercontent.com/alienator88/Pearcleaner/7724df7111bff82ae243301cf701992ef05ecf19/Pearcleaner/Logic/AppPathsFetch.swift",
+      "sha256": "902952dd216791702ae57d494ffc04e4aafb0674eb7eec4995c4139a911672d5",
+      "bytes": 42553
+    },
+    {
+      "url": "https://raw.githubusercontent.com/tw93/Mole/4abf1058879572bb4c073685efc3572b552bf248/lib/core/app_protection.sh",
+      "sha256": "a9acc12fd54a0526990e5db7a152408861e6e3a8776e48d9e06801d909a69a2f",
+      "bytes": 137617
+    },
+    {
+      "url": "https://raw.githubusercontent.com/tw93/Mole/4abf1058879572bb4c073685efc3572b552bf248/lib/core/app_protection_data.sh",
+      "sha256": "69b1fdb17c9f010f63af2c3d5e3eb13c3aafefa81100cc2caf3caa1c8fd614e7",
+      "bytes": 18033
+    }
+  ],
+  "implementationUpdates": [
+    {
+      "area": "Host-specific preferences",
+      "source": "0f94107",
+      "evidence": "native-app-host-preferences.md",
+      "remainingReferenceParity": "incomplete"
+    },
+    {
+      "area": "Kept-file explanation and native review",
+      "source": "875a9c4",
+      "evidence": "native-kept-files-review.md",
+      "discoveryOrRemovalAuthorityChanged": false,
+      "remainingReferenceParity": "incomplete"
+    },
+    {
+      "area": "Initial selection versus discovery eligibility",
+      "source": "05f5605",
+      "evidence": "native-app-initial-selection.md",
+      "discoveryOrRemovalAuthorityChanged": false,
+      "remainingReferenceParity": "incomplete"
+    }
+  ]
+}

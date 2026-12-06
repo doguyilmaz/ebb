@@ -1,12 +1,14 @@
 package walk
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/doguyilmaz/ebb/internal/tree"
 )
@@ -89,4 +91,109 @@ func TestUpdateKeepsHardlinksCountedOnce(t *testing.T) {
 	mkfile(t, filepath.Join(root, "linked", "other"), 100)
 	update(t, before, []string{filepath.Join(root, "linked")}, nil)
 	sameTree(t, before, scan(t, root, Options{}).Tree)
+}
+
+func TestRepeatedFileRefreshKeepsOnlyCurrentRecords(t *testing.T) {
+	root := fixture(t)
+	dir := filepath.Join(root, "a")
+	published := scan(t, root, Options{}).Tree
+	if err := os.Rename(filepath.Join(dir, "big.bin"), filepath.Join(dir, "renamed.bin")); err != nil {
+		t.Fatal(err)
+	}
+	fresh := scan(t, root, Options{}).Tree
+	for i := range 4 {
+		working := published.Copy()
+		update(t, working, []string{dir}, nil)
+		sameTree(t, working, fresh)
+		if got := working.Len(); got != fresh.Len() {
+			t.Fatalf("refresh %d retained %d records for %d live nodes", i+1, got, fresh.Len())
+		}
+		if i == 0 {
+			if _, ok := published.Lookup(filepath.Join(dir, "big.bin")); !ok {
+				t.Fatal("working refresh changed the published tree")
+			}
+		}
+		var saved bytes.Buffer
+		if err := working.Save(&saved); err != nil {
+			t.Fatal(err)
+		}
+		var err error
+		published, err = tree.Load(&saved)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sameTree(t, published, fresh)
+	}
+}
+
+func TestEmptyUpdateReportsNoDirectoryWork(t *testing.T) {
+	root := fixture(t)
+	before := scan(t, root, Options{}).Tree
+	res, err := Update(context.Background(), before, nil, nil, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Dirs != 0 || res.Files != 0 {
+		t.Fatalf("empty changes read no folders or files, got %d/%d", res.Dirs, res.Files)
+	}
+}
+
+func TestUpdateCountsEveryInitialFolderJob(t *testing.T) {
+	root := t.TempDir()
+	first, second := filepath.Join(root, "first"), filepath.Join(root, "second")
+	for _, path := range []string{first, second} {
+		if err := os.Mkdir(path, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := scan(t, root, Options{}).Tree
+	res, err := Update(context.Background(), before, []string{first, second}, nil, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Dirs != 2 {
+		t.Fatalf("two initial folder jobs should report two, got %d", res.Dirs)
+	}
+}
+
+func TestUpdateRecomputesDirectoryAgesAfterDeletingNewestFile(t *testing.T) {
+	for _, reader := range []string{"", "generic"} {
+		t.Run("reader="+reader, func(t *testing.T) {
+			root := t.TempDir()
+			parent := filepath.Join(root, "parent")
+			folder := filepath.Join(parent, "album")
+			file := filepath.Join(folder, "newest.png")
+			mkfile(t, file, 2<<20)
+			setTime := func(path string, seconds int64) {
+				stamp := time.Unix(seconds, 0)
+				if err := os.Chtimes(path, stamp, stamp); err != nil {
+					t.Fatal(err)
+				}
+			}
+			setTime(file, 1_900_000_000)
+			setTime(folder, 1_700_000_000)
+			setTime(parent, 1_700_000_000)
+			before := scan(t, root, Options{Reader: reader}).Tree
+			if err := os.Remove(file); err != nil {
+				t.Fatal(err)
+			}
+			setTime(folder, 1_800_000_000)
+			if _, err := Update(context.Background(), before, []string{folder}, nil, Options{Reader: reader}); err != nil {
+				t.Fatal(err)
+			}
+			fresh := scan(t, root, Options{Reader: reader}).Tree
+			for _, path := range []string{root, parent, folder} {
+				oldID, ok := before.Lookup(path)
+				newID, found := fresh.Lookup(path)
+				if !ok || !found {
+					t.Fatal("missing directory", path)
+				}
+				got, want := before.Node(oldID), fresh.Node(newID)
+				got.ID, got.Parent, want.ID, want.Parent = 0, 0, 0, 0
+				if got != want {
+					t.Fatalf("directory age at %s: updated %+v, full %+v", path, got, want)
+				}
+			}
+		})
+	}
 }

@@ -82,19 +82,23 @@ type event struct {
 	data []byte
 }
 
-// hub fans out server-sent events to every open browser tab; a slow tab
-// misses events instead of stalling the others.
+// hub fans out events without letting one slow subscriber stall the others.
+// Opted-in subscribers receive an explicit resync marker after an overflow.
 type hub struct {
 	mu   sync.Mutex
-	subs map[chan event]struct{}
+	subs map[chan event]bool
 }
 
-func newHub() *hub { return &hub{subs: map[chan event]struct{}{}} }
+func newHub() *hub { return &hub{subs: map[chan event]bool{}} }
 
 func (h *hub) subscribe() chan event {
+	return h.subscribeResync(false)
+}
+
+func (h *hub) subscribeResync(resync bool) chan event {
 	ch := make(chan event, 32)
 	h.mu.Lock()
-	h.subs[ch] = struct{}{}
+	h.subs[ch] = resync
 	h.mu.Unlock()
 	return ch
 }
@@ -108,10 +112,23 @@ func (h *hub) unsubscribe(ch chan event) {
 func (h *hub) publish(e event) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	for ch := range h.subs {
+	for ch, resync := range h.subs {
 		select {
 		case ch <- e:
 		default:
+			if resync {
+				// Discard stale deltas as one bounded unit. This marker remains
+				// queued even when a later overflow requires another replacement.
+			drain:
+				for {
+					select {
+					case <-ch:
+					default:
+						break drain
+					}
+				}
+				ch <- event{api.EventSyncRequired, []byte("{}")}
+			}
 		}
 	}
 }
@@ -131,14 +148,14 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "streaming unsupported", http.StatusInternalServerError)
 		return
 	}
+	ch := s.hub.subscribeResync(r.URL.Query().Get("resync") == "1")
+	defer s.hub.unsubscribe(ch)
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 	w.WriteHeader(http.StatusOK)
 	fmt.Fprintf(w, "event: %s\ndata: {}\n\n", api.EventHello)
 	fl.Flush()
-	ch := s.hub.subscribe()
-	defer s.hub.unsubscribe(ch)
 	tick := time.NewTicker(25 * time.Second)
 	defer tick.Stop()
 	for {

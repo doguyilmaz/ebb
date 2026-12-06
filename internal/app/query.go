@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -19,11 +18,13 @@ import (
 	"github.com/doguyilmaz/ebb/internal/sys"
 	"github.com/doguyilmaz/ebb/internal/tree"
 	"github.com/doguyilmaz/ebb/internal/volume"
+	"github.com/doguyilmaz/ebb/internal/walk"
 )
 
 var (
-	ErrOutsideRoot = errors.New("path is outside the scanned folder")
-	ErrNotInScan   = errors.New("path is not in the last scan")
+	ErrOutsideRoot      = errors.New("path is outside the scanned folder")
+	ErrNotInScan        = errors.New("path is not in the last scan")
+	ErrBadChoosePurpose = errors.New("unknown folder chooser purpose")
 )
 
 func within(p, root string) bool {
@@ -34,19 +35,20 @@ func within(p, root string) bool {
 // scan and returns its node. Anything not absolute, carrying a NUL or lying
 // outside the scanned root is refused before the tree is consulted.
 func (a *App) Resolve(path string) (*ScanResult, tree.ID, error) {
-	last, err := a.Last()
+	return a.resolve(context.Background(), path)
+}
+
+func (a *App) resolve(ctx context.Context, path string) (*ScanResult, tree.ID, error) {
+	last, err := a.last(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
 	if path == "" {
 		return last, last.Tree.Root(), nil
 	}
-	if strings.ContainsRune(path, 0) || !filepath.IsAbs(path) {
-		return nil, 0, ErrOutsideRoot
-	}
-	real := a.Links.Real(filepath.Clean(path))
-	if !within(real, last.Tree.RootPath()) {
-		return nil, 0, ErrOutsideRoot
+	real, err := a.scannedPath(last.Tree.RootPath(), path)
+	if err != nil {
+		return nil, 0, err
 	}
 	id, ok := last.Tree.Lookup(real)
 	if !ok {
@@ -60,17 +62,14 @@ func kindName(k tree.Kind) string {
 }
 
 func (a *App) item(r *ScanResult, id tree.ID, notes map[string]string) api.Item {
+	return r.itemAtPath(id, a.Links.Display(r.Tree.Path(id)), notes)
+}
+
+func (r *ScanResult) itemAtPath(id tree.ID, path string, notes map[string]string) api.Item {
 	t := r.Tree
 	n := t.Node(id)
-	path := a.Links.Display(t.Path(id))
-	it := api.Item{Path: path, Name: n.Name, Kind: kindName(n.Kind), Alloc: n.Alloc, Bytes: t.Reclaimable(id), Files: n.Files, Modified: n.MaxMtime,
+	return api.Item{Path: path, Name: n.Name, Kind: kindName(n.Kind), Alloc: n.Alloc, Bytes: t.Reclaimable(id), Files: n.Files, Modified: n.MaxMtime,
 		Note: notes["path:"+path]}
-	for _, f := range a.findings(r) {
-		if slices.ContainsFunc(f.Targets, func(tg finding.Target) bool { return within(tg.Path, path) }) {
-			it.Findings = append(it.Findings, f.ID)
-		}
-	}
-	return it
 }
 
 func (a *App) Slice(path string, depth int, minShare float64, maxNodes int) (api.SliceResponse, error) {
@@ -78,7 +77,10 @@ func (a *App) Slice(path string, depth int, minShare float64, maxNodes int) (api
 	if err != nil {
 		return api.SliceResponse{}, err
 	}
-	return api.SliceResponse{Path: a.Links.Display(r.Tree.Path(id)), Root: r.Tree.Slice(id, depth, minShare, maxNodes)}, nil
+	display := a.Links.Display(r.Tree.Path(id))
+	root := r.Tree.Slice(id, depth, minShare, maxNodes)
+	a.browseProtection().slice(root, display, r.Tree, r.Tree.FlagAbove(id, tree.FlagSyncRoot))
+	return api.SliceResponse{Path: display, Root: root}, nil
 }
 
 var ageBuckets = []api.AgeBucket{{Label: "Past week", Days: 7}, {Label: "Past month", Days: 30}, {Label: "Past 3 months", Days: 91},
@@ -105,23 +107,51 @@ func (a *App) Ages(path string) (api.AgesResponse, error) {
 
 // Explain gathers what ebb knows about one path for people and agents alike.
 func (a *App) Explain(path string) (api.Explain, error) {
-	r, id, err := a.Resolve(path)
+	return a.ExplainContext(context.Background(), path)
+}
+
+func (a *App) ExplainContext(ctx context.Context, path string) (api.Explain, error) {
+	r, id, err := a.resolve(ctx, path)
+	var item api.Item
+	protection := a.browseProtection()
+	stored := err == nil
+	if errors.Is(err, ErrNotInScan) {
+		r, item, err = a.smallItem(ctx, path, protection)
+	}
 	if err != nil {
 		return api.Explain{}, err
 	}
 	notes := a.Notes()
-	out := api.Explain{Item: a.item(r, id, notes), Findings: []api.FindingView{}, Biggest: []api.Item{}}
+	findings := a.findings(r)
+	if stored {
+		item = protection.item(a.item(r, id, notes), r.Tree, id)
+		item.Findings = pathFindingIDs(item.Path, findings)
+		if walk.ObserveOnlineOnly(ctx, r.Tree.Path(id)) {
+			item.OnlineOnly = true
+			item.Bytes = 0
+		}
+	} else {
+		item.Note = notes["path:"+item.Path]
+	}
+	out := api.Explain{Item: item, Findings: []api.FindingView{}, Biggest: []api.Item{}}
+	findingPolicy := findingProtection{policy: protection, tree: r.Tree, links: a.Links}
 	display := out.Item.Path
 	ig := a.ignores()
-	for _, f := range a.findings(r) {
+	for _, f := range findings {
 		if slices.ContainsFunc(f.Targets, func(tg finding.Target) bool { return within(tg.Path, display) || within(display, tg.Path) }) {
 			f.UserNote = notes["finding:"+f.ID]
-			out.Findings = append(out.Findings, api.FindingView{Finding: f, Ignored: ignored(ig, f)})
+			out.Findings = append(out.Findings, findingPolicy.project(api.FindingView{Finding: f, Ignored: ignored(ig, f)}))
 		}
 	}
-	kids := r.Tree.Children(id)
-	for _, c := range kids[:min(10, len(kids))] {
-		out.Biggest = append(out.Biggest, a.item(r, c, notes))
+	var kids []tree.ID
+	if stored && !item.OnlineOnly {
+		kids = r.Tree.FirstChildren(id, 10)
+	}
+	for _, c := range kids {
+		out.Biggest = append(out.Biggest, protection.item(a.item(r, c, notes), r.Tree, c))
+	}
+	if err := attachItemFindings(ctx, out.Biggest, findings); err != nil {
+		return api.Explain{}, err
 	}
 	return out, nil
 }
@@ -129,28 +159,48 @@ func (a *App) Explain(path string) (api.Explain, error) {
 // Files lists the largest stored files under path, optionally only those
 // untouched for olderThanDays before the scan.
 func (a *App) Files(path string, minSize uint64, olderThanDays, limit int) (api.FilesResponse, error) {
-	r, id, err := a.Resolve(path)
+	return a.FilesContext(context.Background(), path, minSize, olderThanDays, limit)
+}
+
+func (a *App) FilesContext(ctx context.Context, path string, minSize uint64, olderThanDays, limit int) (api.FilesResponse, error) {
+	r, id, err := a.resolve(ctx, path)
 	if err != nil {
 		return api.FilesResponse{}, err
 	}
 	cutoff := r.Meta.Time.Add(-time.Duration(olderThanDays) * 24 * time.Hour).Unix()
-	keep := func(alloc uint64, mtime int64) bool {
-		return alloc >= minSize && (olderThanDays <= 0 || mtime < cutoff)
+	var keepAge func(int64) bool
+	if olderThanDays > 0 {
+		keepAge = func(mtime int64) bool { return mtime < cutoff }
+	}
+	ids, err := r.Tree.TopFiles(ctx, id, limit, minSize, keepAge)
+	if err != nil {
+		return api.FilesResponse{}, err
 	}
 	notes := a.Notes()
-	out := api.FilesResponse{Path: a.Links.Display(r.Tree.Path(id)), Items: []api.Item{}}
-	for _, f := range r.Tree.TopFunc(id, limit, keep) {
-		out.Items = append(out.Items, a.item(r, f, notes))
+	protection := a.browseProtection()
+	out := api.FilesResponse{Path: a.Links.Display(r.Tree.Path(id)), Items: make([]api.Item, 0, len(ids))}
+	for _, f := range ids {
+		if err := ctx.Err(); err != nil {
+			return api.FilesResponse{}, err
+		}
+		out.Items = append(out.Items, protection.item(a.item(r, f, notes), r.Tree, f))
+	}
+	if err := attachItemFindings(ctx, out.Items, a.findings(r)); err != nil {
+		return api.FilesResponse{}, err
 	}
 	return out, nil
 }
 
 // Status is what the UI and agents see first: version, scan state, the last scan and what changed since.
 func (a *App) Status(version string) api.Status {
-	st := api.Status{Version: version, Scan: a.ScanState(), DefaultRoot: a.Links.Display(a.DefaultRoot()),
+	st := api.Status{Version: version, DefaultRoot: a.Links.Display(a.DefaultRoot()),
 		FullDiskAccess: volume.HasFullDiskAccess(a.Env.Home()), Access: access(a.Env), Sandboxed: sys.Sandboxed(a.Env), Changes: a.Changes(), AskAvailable: a.AskAvailable()}
-	if last, err := a.Last(); err == nil {
-		m := last.Meta
+	_, _ = a.Last()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	st.Scan = a.scanStateLocked()
+	if a.cur != nil {
+		m := a.cur.Meta
 		st.Last = &m
 	}
 	return st
@@ -159,31 +209,56 @@ func (a *App) Status(version string) api.Status {
 // Children lists a folder's stored children and, when asked, the small files
 // folded into it, read live from disk because the scan does not keep them.
 func (a *App) Children(path string, limit int, small bool) (api.ChildrenResponse, error) {
-	r, id, err := a.Resolve(path)
+	return a.ChildrenContext(context.Background(), path, limit, small)
+}
+
+func (a *App) ChildrenContext(ctx context.Context, path string, limit int, small bool) (api.ChildrenResponse, error) {
+	r, id, err := a.resolve(ctx, path)
 	if err != nil {
 		return api.ChildrenResponse{}, err
 	}
 	t := r.Tree
-	out := api.ChildrenResponse{Path: a.Links.Display(t.Path(id)), Items: []api.Item{}}
-	stored := map[string]bool{}
 	notes := a.Notes()
-	for _, c := range t.Children(id) {
-		stored[t.Node(c).Name] = true
-		if len(out.Items) < limit {
-			out.Items = append(out.Items, a.item(r, c, notes))
-		}
+	protection := a.browseProtection()
+	limit = max(0, limit)
+	live := small && t.Node(id).Kind == tree.KindDir
+	var children []tree.ID
+	if live {
+		children = t.Children(id)
+	} else {
+		children = t.FirstChildren(id, limit)
 	}
-	if small && t.Node(id).Kind == tree.KindDir {
-		des, _ := os.ReadDir(t.Path(id))
-		for _, de := range des {
-			if de.IsDir() || stored[de.Name()] {
-				continue
+	visible := children[:min(len(children), limit)]
+	out := api.ChildrenResponse{Path: a.Links.Display(t.Path(id)), Items: make([]api.Item, 0, len(visible))}
+	for _, c := range visible {
+		if err := ctx.Err(); err != nil {
+			return api.ChildrenResponse{}, err
+		}
+		out.Items = append(out.Items, protection.item(a.item(r, c, notes), t, c))
+	}
+	if err := attachItemFindings(ctx, out.Items, a.findings(r)); err != nil {
+		return api.ChildrenResponse{}, err
+	}
+	if live {
+		rel, err := filepath.Rel(t.RootPath(), t.Path(id))
+		if err != nil {
+			return api.ChildrenResponse{}, err
+		}
+		stored := make(map[string]bool, len(children))
+		for _, c := range children {
+			if err := ctx.Err(); err != nil {
+				return api.ChildrenResponse{}, err
 			}
-			info, err := de.Info()
-			if err != nil {
-				continue
+			stored[t.Node(c).Name] = true
+		}
+		err = r.visitDirectory(ctx, rel, func(e walk.DirectoryEntry) error {
+			if e.Err == nil && e.Kind != tree.KindDir && !stored[e.Name] {
+				out.Small = append(out.Small, api.SmallFile{Name: e.Name, Size: e.Logical, Modified: e.Modified})
 			}
-			out.Small = append(out.Small, api.SmallFile{Name: de.Name(), Size: uint64(info.Size()), Modified: info.ModTime().Unix()})
+			return nil
+		})
+		if err != nil {
+			return api.ChildrenResponse{}, err
 		}
 		slices.SortFunc(out.Small, func(x, y api.SmallFile) int { return cmp.Compare(y.Size, x.Size) })
 		out.Small = out.Small[:min(len(out.Small), limit)]
@@ -191,17 +266,29 @@ func (a *App) Children(path string, limit int, small bool) (api.ChildrenResponse
 	return out, nil
 }
 
-func (a *App) Search(q string, limit int) (api.SearchResponse, error) {
-	r, err := a.Last()
+func (a *App) Search(ctx context.Context, q string, limit int) (api.SearchResponse, error) {
+	r, err := a.last(ctx)
 	if err != nil {
 		return api.SearchResponse{}, err
 	}
-	out := api.SearchResponse{Items: []api.Item{}}
-	ids := r.Tree.Find(q, 100000)
-	slices.SortFunc(ids, func(x, y tree.ID) int { return cmp.Compare(r.Tree.Node(y).Alloc, r.Tree.Node(x).Alloc) })
+	ids, err := r.Tree.FindLargest(ctx, q, limit)
+	if err != nil {
+		return api.SearchResponse{}, err
+	}
+	out := api.SearchResponse{Items: make([]api.Item, 0, len(ids)), ScanID: r.Meta.ID}
+	if len(ids) == 0 {
+		return out, nil
+	}
 	notes := a.Notes()
-	for _, id := range ids[:min(limit, len(ids))] {
-		out.Items = append(out.Items, a.item(r, id, notes))
+	protection := a.browseProtection()
+	for _, id := range ids {
+		if err := ctx.Err(); err != nil {
+			return api.SearchResponse{}, err
+		}
+		out.Items = append(out.Items, protection.item(a.item(r, id, notes), r.Tree, id))
+	}
+	if err := attachItemFindings(ctx, out.Items, a.findings(r)); err != nil {
+		return api.SearchResponse{}, err
 	}
 	return out, nil
 }
@@ -213,8 +300,9 @@ func (a *App) Findings(category string, minBytes uint64, withIgnored bool) (api.
 	if err != nil {
 		return api.FindingsResponse{}, err
 	}
-	out := api.FindingsResponse{Findings: []api.FindingView{}}
+	out := api.FindingsResponse{Findings: []api.FindingView{}, ScanID: r.Meta.ID}
 	notes, ig := a.Notes(), a.ignores()
+	protection := findingProtection{policy: a.browseProtection(), tree: r.Tree, links: a.Links}
 	for _, f := range a.findings(r) {
 		if (category != "" && f.Category != category) || f.Bytes < minBytes {
 			continue
@@ -224,9 +312,14 @@ func (a *App) Findings(category string, minBytes uint64, withIgnored bool) (api.
 		if v.Ignored && !withIgnored {
 			continue
 		}
+		v = protection.project(v)
 		out.Findings = append(out.Findings, v)
 		if f.Actionable() && !v.Ignored {
-			out.Reclaimable += f.Bytes
+			if v.Protection != nil {
+				out.Reclaimable += v.Protection.ReviewBytes
+			} else {
+				out.Reclaimable += f.Bytes
+			}
 		}
 	}
 	return out, nil
@@ -243,13 +336,24 @@ func (a *App) Volume() (volume.Breakdown, error) {
 // Reveal shows a scanned path in Finder.
 func (a *App) Reveal(path string) error {
 	r, id, err := a.Resolve(path)
+	var real string
+	if err == nil {
+		real = r.Tree.Path(id)
+	}
+	if errors.Is(err, ErrNotInScan) {
+		var item api.Item
+		_, item, err = a.smallItem(context.Background(), path, browseProtection{})
+		if err == nil {
+			real = a.Links.Real(item.Path)
+		}
+	}
 	if err != nil {
 		return err
 	}
 	if sys.Sandboxed(a.Env) {
 		return nil
 	}
-	return exec.Command("open", "-R", r.Tree.Path(id)).Run()
+	return exec.Command("open", "-R", real).Run()
 }
 
 var choosePrompts = map[string]string{"scan": "Choose a folder for ebb to scan", "protect": "Choose a folder ebb must never touch",
@@ -262,7 +366,7 @@ var choosePrompts = map[string]string{"scan": "Choose a folder for ebb to scan",
 func (a *App) ChooseFolder(ctx context.Context, purpose string) (string, error) {
 	prompt, ok := choosePrompts[purpose]
 	if !ok {
-		return "", fmt.Errorf("unknown purpose %q", purpose)
+		return "", fmt.Errorf("%w %q", ErrBadChoosePurpose, purpose)
 	}
 	out, err := a.Env.Run(ctx, "", "osascript", "-e", "activate", "-e", `POSIX path of (choose folder with prompt "`+prompt+`")`)
 	var exit *exec.ExitError
@@ -279,8 +383,8 @@ func (a *App) ChooseFolder(ctx context.Context, purpose string) (string, error) 
 	return a.Links.Display(p), nil
 }
 
-// Diff compares two snapshots; empty IDs mean the newest one and the scan of
-// the same folder before it.
+// Diff compares two snapshots; empty IDs mean the newest one and the previous
+// scan of the same source.
 func (a *App) Diff(fromID, toID string, minDelta uint64) (api.DiffResponse, error) {
 	metas, err := a.History.List()
 	if err != nil {
@@ -301,8 +405,10 @@ func (a *App) Diff(fromID, toID string, minDelta uint64) (api.DiffResponse, erro
 		if from, err = a.History.Load(fromID); err != nil {
 			return api.DiffResponse{}, ErrNotInScan
 		}
-	} else if from, err = a.History.Previous(to.Meta.Root, to.Meta.Time); err != nil {
-		return api.DiffResponse{To: to.Meta, Changes: []history.Change{}}, nil
+	} else {
+		if from, err = a.History.PreviousIn(metas, to.Meta); err != nil {
+			return api.DiffResponse{To: to.Meta, Changes: []history.Change{}}, nil
+		}
 	}
 	changes := history.Explaining(history.Diff(from, to, minDelta))
 	if changes == nil {

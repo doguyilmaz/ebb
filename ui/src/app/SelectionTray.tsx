@@ -24,7 +24,7 @@ export function SelectionTray() {
           </span>
         )}
       </span>
-      <button className="btn ghost small" onClick={clear}>
+      <button className="btn ghost" onClick={clear}>
         <X size={13} aria-hidden /> Clear
       </button>
       <button className="btn primary" onClick={() => open({ findingIds: [...findings], paths: [...paths] }, { clearSelection: true })}>

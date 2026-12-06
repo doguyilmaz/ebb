@@ -1,0 +1,48 @@
+{
+  "sources": [
+    "2d84bdf",
+    "b61b40f"
+  ],
+  "version": "0.8.139",
+  "build": 385,
+  "previousApps": 111,
+  "previousHashes": 555,
+  "fixtureHashes": 1,
+  "signature": "strict deep passed",
+  "removedFiles": 13100,
+  "removedAllocatedBytes": 1397268480,
+  "removedRoots": [
+    {
+      "path": "/private/tmp/ebb-quick-focus-383-build",
+      "device": 16777234,
+      "inode": 443912585
+    },
+    {
+      "path": "/private/tmp/ebb-maintenance-384-go-cache",
+      "device": 16777234,
+      "inode": 443946744
+    },
+    {
+      "path": "/private/tmp/ebb-maintenance-384-renders",
+      "device": 16777234,
+      "inode": 443944120
+    }
+  ],
+  "live": {
+    "initialPageFits": true,
+    "equalTaskAlignment": true,
+    "distinctAccessibilityGroups": true,
+    "reviewBeforeOperation": true,
+    "demoOperationDisabled": true,
+    "reviewEscapeReturn": true,
+    "nativeChooserCancellation": "verified in384; unchanged operation in385",
+    "backgroundNavigationAndReturn": true,
+    "qaClosed": true,
+    "maintenanceOrRemovalRun": false
+  },
+  "limits": [
+    "Injected operation tests verify state/layout; no real system refresh executed",
+    "VoiceOver speech and full keyboard traversal not measured",
+    "Physical frame pacing and global accessibility matrix remain open"
+  ]
+}

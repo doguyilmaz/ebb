@@ -7,7 +7,10 @@ package walk
 import "C"
 
 import (
+	"context"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -16,14 +19,6 @@ import (
 
 	"github.com/doguyilmaz/ebb/internal/tree"
 )
-
-func setIOPolicy(gentle bool) {
-	throttle := 0
-	if gentle {
-		throttle = 1
-	}
-	C.ebb_set_iopolicy(C.int(throttle))
-}
 
 // benchReader overrides the reader in benchmarks.
 var benchReader reader
@@ -47,11 +42,15 @@ type scratch struct {
 	attr  []byte
 	names []byte
 	out   []C.ebb_entry
-	name  []byte // NUL-terminated child name for openat
+	name  []byte   // NUL-terminated child name for openat
+	used  C.size_t // name bytes returned by the current native batch
 }
 
 type bulkReader struct {
-	scratch sync.Pool
+	scratchMu sync.Mutex
+	// Keep only as many buffers as were needed concurrently. They belong to
+	// this reader for the duration of its scan, even when Go runs a GC.
+	freeScratch []*scratch
 	// noClones is set when the kernel rejects the clone attributes (older
 	// macOS); scans then fall back to the basic attribute set.
 	noClones atomic.Bool
@@ -61,23 +60,47 @@ type bulkReader struct {
 const oNoFollowAny = 0x20000000
 
 func newBulkReader() *bulkReader {
-	r := &bulkReader{}
-	r.scratch.New = func() any {
-		return &scratch{attr: make([]byte, attrBufSize), names: make([]byte, attrBufSize), out: make([]C.ebb_entry, maxEntries)}
+	return &bulkReader{}
+}
+
+func (r *bulkReader) takeScratch() *scratch {
+	r.scratchMu.Lock()
+	if last := len(r.freeScratch) - 1; last >= 0 {
+		sc := r.freeScratch[last]
+		r.freeScratch[last] = nil
+		r.freeScratch = r.freeScratch[:last]
+		r.scratchMu.Unlock()
+		return sc
 	}
-	return r
+	r.scratchMu.Unlock()
+	return newDirectoryScratch(attrBufSize)
+}
+
+func (r *bulkReader) putScratch(sc *scratch) {
+	r.scratchMu.Lock()
+	r.freeScratch = append(r.freeScratch, sc)
+	r.scratchMu.Unlock()
 }
 
 const openFlags = syscall.O_RDONLY | syscall.O_DIRECTORY | syscall.O_CLOEXEC | oNoFollowAny
 
-func (r *bulkReader) open(j job) (int, error) {
-	if j.parent == nil {
+func (sc *scratch) open(s *Session, j job) (int, error) {
+	if j.parent == nil && s.boundRoot == nil {
 		return syscall.Open(j.path, openFlags, 0)
 	}
-	sc := r.scratch.Get().(*scratch)
-	defer r.scratch.Put(sc)
-	sc.name = append(append(sc.name[:0], j.path[strings.LastIndexByte(j.path, '/')+1:]...), 0)
-	fd := int(C.ebb_openat(C.int(j.parent.fd), (*C.char)(unsafe.Pointer(&sc.name[0])), C.int(openFlags)))
+	parent, name := 0, j.path[strings.LastIndexByte(j.path, '/')+1:]
+	if j.parent != nil {
+		parent = j.parent.fd
+	} else {
+		parent = s.boundRoot.fd
+		var err error
+		name, err = filepath.Rel(s.ioRoot, j.path)
+		if err != nil || !filepath.IsLocal(name) {
+			return -1, ErrScanRootChanged
+		}
+	}
+	sc.name = append(append(sc.name[:0], name...), 0)
+	fd := int(C.ebb_openat(C.int(parent), (*C.char)(unsafe.Pointer(&sc.name[0])), C.int(openFlags)))
 	if fd < 0 {
 		return -1, syscall.Errno(-fd)
 	}
@@ -86,49 +109,101 @@ func (r *bulkReader) open(j job) (int, error) {
 
 func (r *bulkReader) readDir(s *Session, j job, b *batch) error {
 	path := j.path
-	fd, err := r.open(j)
+	var sc *scratch
+	if s.selection != nil {
+		// A selected-file inspection creates a short-lived session. Reuse
+		// its working storage across inspections; each read owns one buffer.
+		sc = largeVisitBuffers.take()
+		defer largeVisitBuffers.put(sc)
+	} else {
+		sc = r.takeScratch()
+		defer r.putScratch(sc)
+	}
+	fd, err := sc.open(s, j)
 	if err != nil {
 		return &os.PathError{Op: "open", Path: path, Err: err}
 	}
-	if err := r.read(fd, path, b); err != nil {
+	if s.boundRoot != nil {
+		var st syscall.Stat_t
+		if syscall.Fstat(fd, &st) != nil || uint64(st.Dev) != s.boundRoot.device || st.Flags&sfDataless != 0 {
+			syscall.Close(fd)
+			return ErrScanRootChanged
+		}
+	}
+	if j.refresh && j.dir != s.t.Root() {
+		var st syscall.Stat_t
+		if err := syscall.Fstat(fd, &st); err != nil {
+			syscall.Close(fd)
+			return &os.PathError{Op: "fstat", Path: path, Err: err}
+		}
+		b.directoryMtime = statFields(&st).mtime
+	}
+	hasChildDirectory, err := r.readContext(s.ctx, fd, path, b, sc)
+	if err != nil {
 		syscall.Close(fd)
 		return err
 	}
-	if d, ok := s.keep(fd); ok {
-		b.fd = d
-	} else {
-		syscall.Close(fd)
+	// Only jobs for subdirectories can use this descriptor after the read.
+	if hasChildDirectory {
+		if d, ok := s.keep(fd); ok {
+			b.fd = d
+			return nil
+		}
 	}
+	syscall.Close(fd)
 	return nil
 }
 
 func (r *bulkReader) read(fd int, path string, b *batch) error {
-	sc := r.scratch.Get().(*scratch)
-	defer r.scratch.Put(sc)
+	sc := r.takeScratch()
+	defer r.putScratch(sc)
+	_, err := r.readContext(context.Background(), fd, path, b, sc)
+	return err
+}
+
+func (r *bulkReader) readContext(ctx context.Context, fd int, path string, b *batch, sc *scratch) (bool, error) {
+	hasChildDirectory := false
 	for {
-		var used C.size_t
+		if err := ctx.Err(); err != nil {
+			return false, err
+		}
 		wantClone := C.int(1)
 		if r.noClones.Load() {
 			wantClone = 0
 		}
 		n := C.ebb_bulk(C.int(fd), (*C.char)(unsafe.Pointer(&sc.attr[0])), C.size_t(len(sc.attr)),
-			&sc.out[0], C.int(len(sc.out)), (*C.char)(unsafe.Pointer(&sc.names[0])), C.size_t(len(sc.names)), &used, wantClone)
+			&sc.out[0], C.int(len(sc.out)), (*C.char)(unsafe.Pointer(&sc.names[0])), C.size_t(len(sc.names)), &sc.used, wantClone)
 		if n == -C.int(syscall.EINVAL) && wantClone == 1 {
 			r.noClones.Store(true)
 			continue
 		}
 		if n < 0 {
-			return &os.PathError{Op: "getattrlistbulk", Path: path, Err: syscall.Errno(-n)}
+			return false, &os.PathError{Op: "getattrlistbulk", Path: path, Err: syscall.Errno(-n)}
 		}
 		if n == 0 {
-			return nil
+			return hasChildDirectory, nil
 		}
+		if err := b.budget.reserve(uint64(n), uint64(sc.used)); err != nil {
+			return false, err
+		}
+		// A wide directory spans kernel reads. Keep completed records in
+		// place instead of copying its entire listing on every slice growth.
+		// Keep ordinary directories in one reusable buffer. Once the listing
+		// outgrows that pool, coalesce short reads to avoid tiny blocks.
+		wide := len(b.entries)+int(n) > maxPooledEntries || len(b.fullBlocks) > 0
+		if wide && len(b.entries) >= 512 && (int(n) > cap(b.entries)-len(b.entries) || int(sc.used) > cap(b.names)-len(b.names)) {
+			b.fullBlocks = append(b.fullBlocks, entryBlock{entries: b.entries, names: b.names})
+			b.entries, b.names = nil, nil
+		}
+		b.entries = slices.Grow(b.entries, int(n))
 		base := uint32(len(b.names))
-		b.names = append(b.names, sc.names[:used]...)
+		b.names = append(b.names, sc.names[:sc.used]...)
 		for i := range int(n) {
 			ce := &sc.out[i]
+			kind := tree.Kind(ce.kind)
+			hasChildDirectory = hasChildDirectory || kind == tree.KindDir && ce.err == 0 && ce.mount == 0 && uint32(ce.flags)&sfDataless == 0
 			b.entries = append(b.entries, entry{
-				nameOff: base + uint32(ce.name_off), nameLen: uint16(ce.name_len), kind: tree.Kind(ce.kind), mount: ce.mount != 0,
+				nameOff: base + uint32(ce.name_off), nameLen: uint16(ce.name_len), kind: kind, mount: ce.mount != 0,
 				alloc: uint64(ce.alloc), logical: uint64(ce.logical),
 				mtime: int64(ce.mtime), nlink: uint32(ce.nlink), ino: uint64(ce.ino), flags: uint32(ce.flags), ext: uint32(ce.ext),
 				cloneID: uint64(ce.clone_id), cloneRefs: uint32(ce.clone_refs),

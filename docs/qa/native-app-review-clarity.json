@@ -1,0 +1,216 @@
+{
+  "checkpoint": 301,
+  "version": "0.8.55",
+  "branch": "feat/native-redesign",
+  "sourceCommit": "3e38ca8",
+  "presentationCommit": "9bb36d0",
+  "scope": "Apps review clarity and native reading context; broad redesign and reference parity remain active",
+  "package": {
+    "version": "0.8.55",
+    "build": 301,
+    "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.55-301/ebb Refined.app",
+    "normalTarget": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "normalTargetVersion": "0.8.31",
+    "normalTargetUnchanged": true,
+    "normalObservedRunningAfterQA": false,
+    "normalObservedPIDs": [],
+    "normalRestartedByAgent": false,
+    "normalInMemoryBuildVerified": false,
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "7521639204b54d5ce71b373568cf0a0612b24f6b96e5dc86d4b33f3ccd581ec8",
+    "candidateDesktopSHA256": "4fea2919614759dd555eec0589d4ec72f0f890b4b8481a649f98b9ca85c3cc5f",
+    "isolatedQAHelperSHA256": "7521639204b54d5ce71b373568cf0a0612b24f6b96e5dc86d4b33f3ccd581ec8",
+    "isolatedQADesktopSHA256": "283eec5b32dfee697ebd2be302e4b04fc4dd2c94db11bb8a304c072d5729866b",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "normalTargetStrictDeepSignature": "passed",
+    "isolatedQA": "Updated while closed; CUA launched, exercised, quit and absence confirmed",
+    "qaIdentityAndEnvironmentPreserved": true,
+    "candidateSourceBytesUnchanged": true,
+    "installedServiceChanged": false,
+    "packagedFrom": "3e38ca8, before verification evidence commit",
+    "previousCandidateUnchanged": true,
+    "postPackagingFingerprint": {
+      "device": 16777234,
+      "inode": 436932964,
+      "files": {
+        "Info.plist": "764f1f6fd61b5834a31f15e731d5331a145604a11aea221e75cb5c040cbf9c4e",
+        "MacOS/EbbDesktop": "4fea2919614759dd555eec0589d4ec72f0f890b4b8481a649f98b9ca85c3cc5f",
+        "Helpers/ebb": "7521639204b54d5ce71b373568cf0a0612b24f6b96e5dc86d4b33f3ccd581ec8",
+        "Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+        "_CodeSignature/CodeResources": "f9943b1549657b4c753793bb303b766920874651093a1bbe6b1b1932f367e363"
+      }
+    },
+    "normalBaselinePreviouslyObservedRunning": true
+  },
+  "preservedCandidates": [
+    {
+      "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.51-297/ebb Refined.app",
+      "unchanged": true,
+      "signature": "passed"
+    },
+    {
+      "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.52-298/ebb Refined.app",
+      "unchanged": true,
+      "signature": "passed"
+    },
+    {
+      "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.53-299/ebb Refined.app",
+      "unchanged": true,
+      "signature": "passed"
+    },
+    {
+      "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.54-300/ebb Refined.app",
+      "unchanged": true,
+      "signature": "passed"
+    }
+  ],
+  "verification": {
+    "fullNativeSuite": {
+      "source": "9bb36d0",
+      "xctestDiscovered": 481,
+      "xctestPassed": 479,
+      "xctestSkipped": 2,
+      "swiftTestingPassed": 234,
+      "totalPassed": 713,
+      "failures": 0
+    },
+    "finalFocusedSuite": {
+      "source": "3e38ca8",
+      "passed": 34,
+      "failures": 0,
+      "scope": "App inspection, file evidence, inventory, outline ownership/scroll, detail layout and removed-app layouts"
+    },
+    "renders": {
+      "totalNativeRenders": 447,
+      "visuallyInspected": [
+        "live-app-workspace-ready-light.png",
+        "live-app-ready-610-dark.png",
+        "live-app-expired-610-dark.png",
+        "app-evidence-entitlement-dark.png"
+      ]
+    },
+    "retainedImages": [
+      {
+        "path": "docs/qa/images/redesign308-live-app-workspace-ready-light.png",
+        "sha256": "d88369dbb9555d2ccfd32e129b6f393c5d6f95135bda652dbbe9d36ee8a9132e",
+        "width": 1112,
+        "height": 704
+      },
+      {
+        "path": "docs/qa/images/redesign308-live-app-workspace-refreshing-dark.png",
+        "sha256": "01e36b8627f79ce6762a4dfb414c6001e0a0b75f04f1022cc891d8cce726a18d",
+        "width": 1112,
+        "height": 704
+      },
+      {
+        "path": "docs/qa/images/redesign308-live-app-expired-610-dark.png",
+        "sha256": "03009fa6620edca3e04e71c8afad048e8faad0157cf63cb8c1c59c1391c1add5",
+        "width": 610,
+        "height": 540
+      },
+      {
+        "path": "docs/qa/images/redesign308-app-evidence-entitlement-dark.png",
+        "sha256": "a68ef811dfdf288cfb4fd839b673d3b98c412a8d1ae09a9d8735abb4d52107d8",
+        "width": 400,
+        "height": 336
+      }
+    ],
+    "layout": "Ready, expired and refreshing states keep outline frames at 610/781-point detail widths and the 1112-point workspace. Retained selections are visible but disabled when results are not ready.",
+    "correctness": [
+      "Unknown, zero, partial and overflowing aggregate sizes remain distinct",
+      "Receipt timestamp is separate from engine creation and expiry",
+      "Association explanation cannot make protected paths selectable",
+      "Retired native node and menu targets cannot act on replacement results",
+      "No-highlight viewport retains the file/offset when a new row is inserted above it"
+    ],
+    "live": {
+      "tool": "CUA",
+      "isolatedBuild": "0.8.55 /301",
+      "fixture": "SampleDisk / Renamed Editor",
+      "observed": [
+        "Selected row and detail both report Ready to review",
+        "App and data measurements, partial marker, receipt time and shared-file count are visible",
+        "Read-only per-file popover explains known-location association and protected shared data with its path and unmeasured size",
+        "Escape dismisses the popover",
+        "Check again retains four selected paths and 16 KB",
+        "Same Code/shared/config/extension rows remain at the same reading position after recheck",
+        "Information action still works on the replacement result",
+        "QA quit and absence verified"
+      ],
+      "scrollBefore": 0.8947368421052632,
+      "scrollAfter": 0.8947368421052632,
+      "intermediateReproduction": {
+        "build": "0.8.54 /300",
+        "scrollBefore": 0.8947368421052632,
+        "scrollAfter": 0,
+        "outcome": "Fixed before final delivery"
+      },
+      "limits": [
+        "Screenshots and AX values do not measure animation frames or physical trackpad quality",
+        "No real user removal/reset, full disk scan, Homebrew change or host maintenance ran",
+        "Exact packaged-helper integration and broad Go/web suites were not repeated for native presentation changes",
+        "Whole-app memory leak freedom and complete reference parity are not claimed"
+      ]
+    },
+    "logs": [
+      {
+        "path": "/tmp/ebb-redesign-308-full.log",
+        "sha256": "4386c22301118226be193a2605477f57c1d1d1af75e5df48aa176917f79f8871"
+      },
+      {
+        "path": "/tmp/ebb-redesign-308-scroll.log",
+        "sha256": "6eafe7ee47b825880bcd05f37be7013f135909d1d83ba56dd7f63376b87abe2f"
+      },
+      {
+        "path": "/tmp/ebb-redesign-308-package-final.log",
+        "sha256": "5cde05d00eabfaf74c5d5267bb1a54b4d7da80b48362a6c72e0fa3e553882e1e"
+      }
+    ]
+  },
+  "cleanup": {
+    "items": [
+      {
+        "kind": "build",
+        "path": "/private/tmp/ebb-redesign-308-build",
+        "dev": 16777234,
+        "ino": 436909427,
+        "uid": 501,
+        "allocatedBytes": 1058017280,
+        "regularFiles": 9719,
+        "removed": true
+      },
+      {
+        "kind": "render",
+        "path": "/private/tmp/ebb-redesign-308-renders",
+        "dev": 16777234,
+        "ino": 436909428,
+        "uid": 501,
+        "allocatedBytes": 37982208,
+        "regularFiles": 447,
+        "removed": true
+      }
+    ],
+    "freeBefore": 14652493824,
+    "foreignCompilerWorkingDirectoriesPreserved": [
+      "~",
+      "~/Developer/FORK/notesandtasks/Packages/CreataskKit",
+      "~/Developer/FORK/notesandtasks/Packages/CreataskKit/.swiftpm/xcode"
+    ],
+    "allocatedBytesRemoved": 1095999488,
+    "freeAfter": 15754723328
+  },
+  "otherAppProcessObservation": [
+    {
+      "pid": 4392,
+      "executable": "/Applications/ebb.app/Contents/MacOS/ebb"
+    },
+    {
+      "pid": 25368,
+      "executable": "~/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop"
+    }
+  ],
+  "otherAppsRestartedByAgent": false,
+  "remaining": "Broader Apps composition and discovery/ownership audit, main screens, Duplicates comparison and scope, Settings, storage-provider safety, reference feature gaps and measured whole-app performance/reliability."
+}

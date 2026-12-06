@@ -1,0 +1,46 @@
+{
+  "timestamp": "2026-11-14T12:47:26.810534+00:00",
+  "baseCommit": "990d4a9",
+  "branch": "feat/native-workspace",
+  "version": "0.8.13",
+  "build": 259,
+  "helperSHA256": "cd85c17eabb678982e24e5acfc712e234619dea6a5cc2469666228f8bc6c899c",
+  "nativeTests": {
+    "xctest": 187,
+    "swiftTestingFunctions": 12,
+    "detailRequestTests": 7,
+    "detailLayoutTests": 2,
+    "stateRenderCount": 14
+  },
+  "packagedIntegration": "passed",
+  "packagedHandoff": "passed",
+  "strictSignatures": {
+    "candidate": "passed",
+    "closedPrivateQACopy": "passed"
+  },
+  "originalQAInstaller": "sha256 unchanged",
+  "liveGUI": {
+    "status": "pending",
+    "reason": "Sky Computer Use native pipe startup failed",
+    "notClaimed": [
+      "live sheet transitions",
+      "scroll feel",
+      "frame rate",
+      "keyboard end-to-end",
+      "zero leaks"
+    ]
+  },
+  "cleanup": {
+    "path": "macos/.build",
+    "allocatedBytesRemoved": 424030208,
+    "logicalBytesRemoved": 417087021,
+    "completed": true
+  },
+  "logs": [
+    "/tmp/ebb-native-259-swift-tests.log",
+    "/tmp/ebb-native-259-package.log",
+    "/tmp/ebb-native-259-smoke.log",
+    "/tmp/ebb-native-259-handoff-smoke.log"
+  ],
+  "desktopSHA256": "14db4d176e91d4365b48c8f42c8d03d138ae3b50eb550a7b07dd3fda6d963e59"
+}

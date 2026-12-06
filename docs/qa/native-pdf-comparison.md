@@ -1,0 +1,13 @@
+# Native PDF comparison
+
+Prepared **0.8.158 /404**, source `95200e6`. In Duplicates → Similar PDFs, choose a local folder and a reference PDF inside it. The reference and current candidate share a page position. A magnifier navigates to the largest visual change. Each file card shows name, location, size and modified date. Coverage details list skipped files and incomplete directories. [Mounted macOS workspace](images/pdf-comparison-404.png).
+
+The comparison ranks ordered, 256-pixel renders using their colors, visible content and page proportions. The largest corresponding-page difference sets the rank. Documents need the same page count, with a maximum of 12 pages and 32 MiB per file. The private catalog admits up to 512 PDF observations. Exceeding the limit fails the whole catalog. Per-batch limits are 32 candidates and 128 MiB including the reference. File identity is checked around each batch and preview and again before publishing a multi-batch result. Embedded text contributes visually. Separate text, OCR and metadata analysis remain outside this feature. Results carry no removal authority.
+
+The real-helper fixture had 35 ranked documents and four analyzer skips. The same rendered pages with different PDF bytes scored zero. A shared cover with a revised second page pointed to page 2. Reordered pages scored differently. The test also covered encrypted and malformed PDFs, unequal and excessive page counts, symlinks, a changed file, a retired owner and invalid preview pages. Original fixture bytes were checked before the deliberate mutation. The matching image workspace probe also passed with the 404 helper. Both probes used an isolated sandbox and left its global scan empty.
+
+Three optimized runtime trials against the packaged helper measured 156–184 ms for 40 two-page PDFs and 1,168–1,293 ms for 128 twelve-page PDFs. The synthetic benchmark includes helper discovery, guarded reads, ranking and final verification. Physical input, frame pacing and varied real-world document quality remain open.
+
+The Swift suite passed 1,029 tests with seven optional fixture tests skipped. All 30 Go packages, three focused race suites and the web typecheck and 80 tests passed. The PDF catalog limit test checks that 512 skipped observations fit and a 513th fails the entire result. The package passed strict deep signature verification. All 650 checked artifacts across 130 earlier comparison bundles retained their SHA-256 hashes.
+
+After the owned processes exited, the directory identity and open-file check passed. Cleanup removed 1,703,301,120 allocated bytes of temporary build and test data.

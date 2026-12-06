@@ -1,0 +1,21 @@
+# Native observation client and inspector bridge
+
+Sources `dc4d78d` and `d54bca5`, branch `feat/native-workspace`. Native Swift models/client now consume the [observation-owned review API](native-absent-app-owners.md). The existing inspector can request an observed candidate, enforce an explicit empty initial removal selection and retire an already-gone server owner. The opt-in observer owner and visible Left behind workspace are **not implemented yet**. Prepared **0.8.40 /286** stays unchanged.
+
+An inspection request uses a closed installed/observed enum. An observed request encodes only its nonce and session/candidate selection; mixed JSON is rejected, and no client-supplied historical metadata becomes a proof. All observation route handles are validated before transport. Missing-report mode is explicit and defaults off for old helpers. An unexpected installed/absent response cannot become a ready review.
+
+A new observed candidate starts with no selected files. Rechecking the same candidate retains the user's edited choice; another disappearance cycle gets a new key and empty selection. HTTP 410 with the inspection-expired code counts as an already released owner, so cancellation does not create a false error or prevent another check. Existing outline/worker cancellation, drain and bounded choice history remain.
+
+Baseline/refresh HTTP requests allow 150 seconds around the helper's two-minute read. Keepalive, dismissal and observation stop use 30 seconds; inspection start uses 30, and wait/cancel use 150. Ordinary long-operation defaults remain 660 seconds. These are transport contracts, not timers used to repair ordering or retry races.
+
+## Verification
+
+The first and final complete native suites passed **382 XCTest +230 Swift Testing tests =612 tests**. A focused Core rerun after adding explicit deadlines passed 53 XCTest and two Swift Testing tests. New cases cover request exclusivity, optional arrays, absence-mode compatibility, exact routes/auth/body/deadlines, invalid handles, empty initial selection, candidate-cycle boundaries, unexpected report mode and already-retired owner cleanup. No Go or web product files changed, so their previously passed full checks were not repeated.
+
+An exact native `EbbNativeSmoke --app-observation` binary used the actual Swift client against a separately built helper with CLI version **0.8.41**. In an empty owned home it created one fixture app and preference, established a baseline, moved the fixture app into owned Trash, decoded the missing candidate, renewed/read the session and opened a fresh data-only inspection. It required approval, moved the preference to Trash, restored its exact bytes and decoded the real HTTP 410 after dismissing a later review. No global scan was created and the fixture app was never launched or registered. Both processes exited before the fixture root was removed.
+
+The first smoke compile needed an optional-capabilities assertion. The first actual probe then found a fixture spelling mismatch: Foundation resolved `/private/var` to `/var`, while helper identity retained the configured spelling. The candidate was already correctly returned as missing. The smoke now preserves the helper spelling for API identity and resolves paths only to validate its temporary-root boundary. No product guard or model was weakened to make the probe pass. The exact helper/client hashes and build provenance are recorded in the evidence; this is not a packaged native app release.
+
+After every owned job ended, **755,105,792 allocated bytes (about 720 MiB)** were removed from the identity-checked build and draft-helper directories. Foreign compiler activity, normal/Preview/installed-service PIDs, normal app fingerprint, Prepared286 helper/signature and the closed private QA copy were preserved. [Exact evidence and limits](native-app-observation-client.json).
+
+The [next integration design](../NATIVE-LEFT-BEHIND-DESIGN.md) records the app-owned opt-in/feed/readiness lifecycle, quiet native list/inspector and validation still required. Backend/client success and offscreen component tests do not establish visual quality, actual interaction smoothness or FPS. The full product goal remains active.

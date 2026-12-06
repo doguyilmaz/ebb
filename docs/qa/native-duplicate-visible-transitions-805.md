@@ -1,0 +1,13 @@
+# Exact-copy results in the foreground
+
+November 28, 2026. Signed build **0.8.559 / 805**, source `a1e7519`.
+
+The earlier drawing investigation found missing copy actions and preview captions while the comparison window was covered. Build 805 was checked in the foreground on a Mac with two window sizes, 1200 × 792 and 1380 × 900 points, in light and dark appearance. Each session ran two round trips between the all-files results and the exact matches of one reference file. The isolated saved scan contained three groups of three PNGs and 28 other files. The local fixture helper accepted the searches through the saved-scan route, and the app received progress and results through its usual event stream. Search timing starts with that request. The native file chooser and button-to-result interaction require separate timing.
+
+Two ScreenCaptureKit streams recorded the same interval. One captured the independent app window, and the other cropped the corresponding region from the display. Both retained a quiet baseline and distinct captured frames using their display-time timestamps. Across the 16 transitions, 398 checks confirmed foreground ownership, the focused window, unobstructed placement against other ordinary app windows and the same window bounds. The result endpoint confirmed the reference path and group count. Accessibility confirmed the expected filenames and kept and comparison actions.
+
+In both streams, the first captured frame with the new result included the copy controls and both preview buttons. Progress frames retained the prior comparison, with review controls dimmed while the search was active. The visible result rail changed between the match list and the reference details while the comparison stayed in place. The earlier missing-controls symptom did not recur in any of these foreground samples.
+
+The display crop recorded 36 changed frames. Its first changed content arrived 61.6–77.0 ms after dispatch. The last changed content in each sample arrived 152.0–190.5 ms after dispatch. These intervals include helper work, progress delivery and capture. They measure captured changes on this fixture. Physical refresh pacing, loaded photo and PDF previews across a mode switch, and the full native chooser journey remain open.
+
+[Raw timing and visibility record](../../dist/native/Comparisons/805-duplicate-transitions/measurement.json) · [Light, narrow display frames](../../dist/native/Comparisons/805-duplicate-transitions/light-narrow-display.png) · [Dark, wide display frames](../../dist/native/Comparisons/805-duplicate-transitions/dark-wide-display.png)

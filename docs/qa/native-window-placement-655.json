@@ -1,0 +1,3061 @@
+{
+  "profiles": [
+    {
+      "build": "649",
+      "mainThreadSamples": 370,
+      "layoutRecursionWarning": true,
+      "layoutRecursionSamples": [
+        {
+          "msFromFirstAppMainSample": 213.0,
+          "frames": [
+            "_NSDetectedLayoutRecursion",
+            "NSPerformVisuallyAtomicChange",
+            "-[NSView _layoutSubtreeIfNeededAndAllowTemporaryEngine:]",
+            "NSPerformVisuallyAtomicChange",
+            "-[NSView layoutSubtreeIfNeeded]",
+            "-[NSWindow(NSConstraintBasedLayoutInternal) _layoutViewTree]",
+            "-[NSWindow _oldPlaceWindow:fromServer:]",
+            "-[NSWindow _setFrameCommon:display:fromServer:]",
+            "WorkspaceWindowNSView.viewDidMoveToWindow()",
+            "@objc WorkspaceWindowNSView.viewDidMoveToWindow()",
+            "-[NSView _setWindow:]",
+            "__21-[NSView _setWindow:]_block_invoke.159",
+            "-[NSView _setWindow:]",
+            "-[NSView addSubview:]",
+            "-[NSView addSubview:positioned:relativeTo:]",
+            "NSHostingView.swiftui_addManagedSubview(_:positioned:relativeTo:)",
+            "@objc NSHostingView.swiftui_addManagedSubview(_:positioned:relativeTo:)",
+            "_AppKitAddSubview",
+            "DisplayList.ViewUpdater.updateItemView(container:from:localState:)",
+            "DisplayList.ViewUpdater.updateInheritedView(container:from:parentState:)",
+            "DisplayList.ViewUpdater.render(rootView:from:time:version:maxVersion:environment:)",
+            "closure #1 in renderOnMainThread #1 () in ViewGraph.renderDisplayList(_:asynchronously:time:nextTime:targetTimestamp:version:maxVersion:)",
+            "ViewGraphRenderDelegate.withMainThreadRender(wasAsync:_:)",
+            "ViewGraph.renderDisplayList(_:asynchronously:time:nextTime:targetTimestamp:version:maxVersion:)",
+            "protocol witness for ViewGraphRenderHost.renderDisplayList(_:asynchronously:time:nextTime:targetTimestamp:version:maxVersion:) in conformance ViewGraph",
+            "closure #1 in ViewGraphRootValueUpdater.render(interval:updateDisplayList:targetTimestamp:)",
+            "ViewGraphRootValueUpdater.render(interval:updateDisplayList:targetTimestamp:)",
+            "closure #1 in NSHostingView.layout()",
+            "<deduplicated_symbol>",
+            "<deduplicated_symbol>",
+            "+[NSAnimationContext runAnimationGroup:]"
+          ]
+        }
+      ]
+    },
+    {
+      "build": "655",
+      "mainThreadSamples": 386,
+      "layoutRecursionWarning": false,
+      "layoutRecursionSamples": []
+    }
+  ],
+  "restoration": {
+    "sameBuild": {
+      "initial": [
+        1030,
+        248,
+        1380,
+        900
+      ],
+      "resized": [
+        1030,
+        248,
+        1260,
+        792
+      ],
+      "restored": [
+        1030,
+        248,
+        1260,
+        792
+      ],
+      "checkForChangesEnabledInBothLaunches": true
+    },
+    "upgradeFrom649": {
+      "initial": [
+        1030,
+        248,
+        1380,
+        900
+      ],
+      "resized": [
+        1030,
+        248,
+        1260,
+        792
+      ],
+      "restored": [
+        1030,
+        248,
+        1260,
+        792
+      ],
+      "checkForChangesEnabledInBothLaunches": true
+    }
+  },
+  "windowAndAccessibility": {
+    "machine": "Mac14,9",
+    "macOS": "26.7.1",
+    "launch": "fresh app and helper processes with warm OS caches",
+    "accessibilityPolling": true,
+    "sourceFingerprintChecked": true,
+    "helperExitedAfterEachQuit": true,
+    "idleSampling": null,
+    "builds": [
+      {
+        "version": "0.8.409",
+        "build": "655",
+        "scenarios": {
+          "empty": {
+            "files": 0,
+            "historySnapshots": 0,
+            "samples": [
+              {
+                "openingAccessibilityMS": 302.21425000490854,
+                "windowMS": 242.8625833344995,
+                "helperRecordMS": 270.6726666656323,
+                "workspaceAccessibilityMS": 548.0554583336925,
+                "accessibilityReads": 3,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ],
+                    "ms": 242.8625833344995
+                  },
+                  {
+                    "bounds": [
+                      1039,
+                      254,
+                      1362,
+                      888
+                    ],
+                    "ms": 257.4944583393517
+                  },
+                  {
+                    "ms": 271.44262500223704,
+                    "bounds": [
+                      1037,
+                      252,
+                      1366,
+                      892
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1032,
+                      249,
+                      1376,
+                      898
+                    ],
+                    "ms": 324.4868750043679
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      248,
+                      1378,
+                      900
+                    ],
+                    "ms": 341.45191666902974
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 356.52016667154385
+                  }
+                ],
+                "longestAccessibilityReadMS": 124.80599999980768,
+                "appTimingMS": {
+                  "openingAppeared": 207.11304166616173,
+                  "appInitialized": 9.688375001132954,
+                  "connectionStarted": 246.0786250012461,
+                  "connectionReady": 305.4739583385526,
+                  "statusDecoded": 290.2124583342811,
+                  "engineConnected": 280.6840000048396,
+                  "workspaceAppeared": 349.373208337056
+                }
+              },
+              {
+                "openingAccessibilityMS": 285.6688749961904,
+                "windowMS": 230.46445833460893,
+                "helperRecordMS": 258.7277916682069,
+                "accessibilityReads": 3,
+                "workspaceAccessibilityMS": 526.0841249983059,
+                "windowFrames": [
+                  {
+                    "ms": 230.46445833460893,
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ]
+                  },
+                  {
+                    "ms": 243.56824999995297,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "ms": 259.20883333310485,
+                    "bounds": [
+                      1036,
+                      252,
+                      1368,
+                      892
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1033,
+                      250,
+                      1374,
+                      896
+                    ],
+                    "ms": 299.3145000000368
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ],
+                    "ms": 315.23462499899324
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      248,
+                      1378,
+                      900
+                    ],
+                    "ms": 334.8435000007157
+                  },
+                  {
+                    "ms": 472.81258333532605,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "appTimingMS": {
+                  "connectionReady": 299.84924999735085,
+                  "workspaceAppeared": 345.11762500187615,
+                  "engineConnected": 289.9349583312869,
+                  "appInitialized": 9.274166666727979,
+                  "openingAppeared": 190.41424999886658,
+                  "statusDecoded": 292.21391666214913,
+                  "connectionStarted": 211.24308332946384
+                },
+                "longestAccessibilityReadMS": 122.57404167030472
+              },
+              {
+                "longestAccessibilityReadMS": 105.01841666700784,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1043,
+                      257,
+                      1354,
+                      882
+                    ],
+                    "ms": 243.34720833576284
+                  },
+                  {
+                    "ms": 258.8330833314103,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1036,
+                      252,
+                      1368,
+                      892
+                    ],
+                    "ms": 273.6429583383142
+                  },
+                  {
+                    "ms": 289.9037083334406,
+                    "bounds": [
+                      1034,
+                      251,
+                      1372,
+                      894
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ],
+                    "ms": 334.83287499984726
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      248,
+                      1378,
+                      900
+                    ],
+                    "ms": 350.7677083325689
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 369.94554166449234
+                  }
+                ],
+                "workspaceAccessibilityMS": 568.9780000029714,
+                "openingAccessibilityMS": 317.4828749979497,
+                "accessibilityReads": 3,
+                "appTimingMS": {
+                  "openingAppeared": 203.4627500033821,
+                  "engineConnected": 320.49162500334205,
+                  "workspaceAppeared": 376.1913333364646,
+                  "connectionReady": 329.9448750040028,
+                  "statusDecoded": 322.7415833316627,
+                  "appInitialized": 8.774166664807126,
+                  "connectionStarted": 240.70366667001508
+                },
+                "windowMS": 243.34720833576284,
+                "helperRecordMS": 288.813791667053
+              },
+              {
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1042,
+                      256,
+                      1356,
+                      884
+                    ],
+                    "ms": 252.248333330499
+                  },
+                  {
+                    "bounds": [
+                      1039,
+                      254,
+                      1362,
+                      888
+                    ],
+                    "ms": 266.46879166946746
+                  },
+                  {
+                    "bounds": [
+                      1037,
+                      252,
+                      1366,
+                      892
+                    ],
+                    "ms": 280.654374997539
+                  },
+                  {
+                    "bounds": [
+                      1032,
+                      249,
+                      1376,
+                      898
+                    ],
+                    "ms": 330.4144166686456
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 364.3711249969783
+                  }
+                ],
+                "windowMS": 252.248333330499,
+                "accessibilityReads": 3,
+                "appTimingMS": {
+                  "connectionReady": 315.0805416662479,
+                  "engineConnected": 288.23558333533583,
+                  "appInitialized": 10.775958333397284,
+                  "openingAppeared": 215.18712500255788,
+                  "statusDecoded": 290.3132916690083,
+                  "connectionStarted": 253.1804166646907,
+                  "workspaceAppeared": 359.9002916671452
+                },
+                "helperRecordMS": 279.2702500009909,
+                "openingAccessibilityMS": 312.70162500004517,
+                "longestAccessibilityReadMS": 120.17829166870797,
+                "workspaceAccessibilityMS": 559.0608749989769
+              },
+              {
+                "accessibilityReads": 3,
+                "helperRecordMS": 271.8020416650688,
+                "appTimingMS": {
+                  "engineConnected": 307.6951666662353,
+                  "workspaceAppeared": 365.43012499896577,
+                  "appInitialized": 10.008624994952697,
+                  "openingAppeared": 194.06099999469006,
+                  "connectionStarted": 233.70712499308866,
+                  "statusDecoded": 310.11195832979865,
+                  "connectionReady": 317.1460416633636
+                },
+                "openingAccessibilityMS": 299.64891666168114,
+                "windowMS": 230.54399999818997,
+                "workspaceAccessibilityMS": 528.7184583285125,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ],
+                    "ms": 230.54399999818997
+                  },
+                  {
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ],
+                    "ms": 243.55195833049947
+                  },
+                  {
+                    "bounds": [
+                      1036,
+                      252,
+                      1368,
+                      892
+                    ],
+                    "ms": 259.38883332855767
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ],
+                    "ms": 317.24637499428354
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      248,
+                      1378,
+                      900
+                    ],
+                    "ms": 331.8909583322238
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 349.14254166506
+                  }
+                ],
+                "longestAccessibilityReadMS": 104.66779166745255
+              },
+              {
+                "workspaceAccessibilityMS": 498.5489166647312,
+                "windowMS": 216.5335416648304,
+                "accessibilityReads": 2,
+                "appTimingMS": {
+                  "openingAppeared": 193.0002916706144,
+                  "statusDecoded": 271.81358333473327,
+                  "appInitialized": 9.19900000008056,
+                  "engineConnected": 269.3882500025211,
+                  "connectionReady": 296.14104166830657,
+                  "workspaceAppeared": 340.03979167027865,
+                  "connectionStarted": 234.82700000022305
+                },
+                "openingAccessibilityMS": 437.631541666633,
+                "windowFrames": [
+                  {
+                    "ms": 216.5335416648304,
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ]
+                  },
+                  {
+                    "ms": 231.9563749988447,
+                    "bounds": [
+                      1042,
+                      256,
+                      1356,
+                      884
+                    ]
+                  },
+                  {
+                    "ms": 248.2756250028615,
+                    "bounds": [
+                      1040,
+                      254,
+                      1360,
+                      888
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1037,
+                      253,
+                      1366,
+                      890
+                    ],
+                    "ms": 264.5587083316059
+                  },
+                  {
+                    "ms": 453.4287916685571,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "longestAccessibilityReadMS": 173.07266666466603,
+                "helperRecordMS": 263.60037500126055
+              }
+            ],
+            "warmup": {
+              "longestAccessibilityReadMS": 133.9624166721478,
+              "appTimingMS": {
+                "connectionStarted": 293.89958333194954,
+                "openingAppeared": 248.93929166864837,
+                "statusDecoded": 345.8908333341242,
+                "workspaceAppeared": 414.2680000004475,
+                "appInitialized": 12.340958332060836,
+                "engineConnected": 340.888916667609,
+                "connectionReady": 361.24574999848846
+              },
+              "workspaceAccessibilityMS": 614.6112916685524,
+              "windowMS": 276.19908333872445,
+              "accessibilityReads": 3,
+              "windowFrames": [
+                {
+                  "ms": 276.19908333872445,
+                  "bounds": [
+                    1043,
+                    256,
+                    1354,
+                    884
+                  ]
+                },
+                {
+                  "ms": 291.87333333538845,
+                  "bounds": [
+                    1040,
+                    255,
+                    1360,
+                    886
+                  ]
+                },
+                {
+                  "ms": 306.0876250019646,
+                  "bounds": [
+                    1038,
+                    253,
+                    1364,
+                    890
+                  ]
+                },
+                {
+                  "ms": 322.1435833329451,
+                  "bounds": [
+                    1035,
+                    251,
+                    1370,
+                    894
+                  ]
+                },
+                {
+                  "ms": 376.1044583370676,
+                  "bounds": [
+                    1031,
+                    249,
+                    1378,
+                    898
+                  ]
+                },
+                {
+                  "ms": 392.52883333392674,
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ]
+                }
+              ],
+              "helperRecordMS": 321.19737500033807,
+              "openingAccessibilityMS": 357.07454166549724
+            },
+            "summary": {
+              "windowMS": {
+                "observed": 6,
+                "median": 236.70329166634474,
+                "min": 216.5335416648304,
+                "max": 252.248333330499
+              },
+              "openingAccessibilityMS": {
+                "observed": 6,
+                "median": 307.45793750247685,
+                "min": 285.6688749961904,
+                "max": 437.631541666633
+              },
+              "helperRecordMS": {
+                "observed": 6,
+                "median": 271.23735416535055,
+                "min": 258.7277916682069,
+                "max": 288.813791667053
+              },
+              "workspaceAccessibilityMS": {
+                "observed": 6,
+                "median": 538.3869583311025,
+                "min": 498.5489166647312,
+                "max": 568.9780000029714
+              }
+            },
+            "appTimingSummaryMS": {
+              "initialization": {
+                "observed": 6,
+                "median": 9.481270833930466,
+                "min": 8.774166664807126,
+                "max": 10.775958333397284
+              },
+              "startConnection": {
+                "observed": 6,
+                "median": 228.77875000267522,
+                "min": 201.96891666273586,
+                "max": 242.40445833129343
+              },
+              "connectEngine": {
+                "observed": 6,
+                "median": 54.52160417189589,
+                "min": 34.56125000229804,
+                "max": 79.78795833332697
+              },
+              "fetchAndDecodeStatus": {
+                "observed": 6,
+                "median": 2.3478749972127844,
+                "min": 2.07770833367249,
+                "max": 9.528458329441492
+              },
+              "publishConnection": {
+                "observed": 6,
+                "median": 11.448416669736616,
+                "min": 7.034083333564922,
+                "max": 24.76724999723956
+              },
+              "mountWorkspace": {
+                "observed": 6,
+                "median": 45.04406250271131,
+                "min": 43.898750001972076,
+                "max": 48.28408333560219
+              }
+            }
+          },
+          "wide": {
+            "files": 16800,
+            "historySnapshots": 2,
+            "samples": [
+              {
+                "longestAccessibilityReadMS": 178.81437499454478,
+                "helperRecordMS": 258.5204999995767,
+                "appTimingMS": {
+                  "overviewReadsStarted": 438.04850000014994,
+                  "statusDecoded": 263.03216666565277,
+                  "openingAppeared": 200.9610833338229,
+                  "folderMapReady": 448.5052500021993,
+                  "folderMapAppeared": 464.2590416697203,
+                  "connectionStarted": 225.89275000063935,
+                  "appInitialized": 9.268791669455823,
+                  "connectionReady": 285.7054166670423,
+                  "engineConnected": 260.8408750020317,
+                  "workspaceAppeared": 340.3429583340767,
+                  "folderMapReceived": 448.3453333377838
+                },
+                "workspaceAccessibilityMS": 525.7297083371668,
+                "windowMS": 244.03304166480666,
+                "folderMapAccessibilityMS": 525.7297083371668,
+                "windowFrames": [
+                  {
+                    "ms": 244.03304166480666,
+                    "bounds": [
+                      1043,
+                      257,
+                      1354,
+                      882
+                    ]
+                  },
+                  {
+                    "ms": 258.99954167107353,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "ms": 459.85629166534636,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "accessibilityReads": 2
+              },
+              {
+                "helperRecordMS": 269.9582499990356,
+                "accessibilityReads": 3,
+                "workspaceAccessibilityMS": 598.362458331394,
+                "longestAccessibilityReadMS": 120.02974999631988,
+                "appTimingMS": {
+                  "workspaceAppeared": 368.70570832979865,
+                  "folderMapReceived": 497.93216666876106,
+                  "folderMapAppeared": 514.7909583320143,
+                  "folderMapReady": 498.1320833321661,
+                  "openingAppeared": 203.30479166295845,
+                  "appInitialized": 16.194541662116535,
+                  "connectionStarted": 239.53612500190502,
+                  "engineConnected": 297.7031666669063,
+                  "connectionReady": 314.52641666692216,
+                  "overviewReadsStarted": 468.21270832879236,
+                  "statusDecoded": 300.7056249989546
+                },
+                "openingAccessibilityMS": 308.3296666663955,
+                "windowFrames": [
+                  {
+                    "ms": 229.27095833438216,
+                    "bounds": [
+                      1043,
+                      256,
+                      1354,
+                      884
+                    ]
+                  },
+                  {
+                    "ms": 244.1733750019921,
+                    "bounds": [
+                      1040,
+                      255,
+                      1360,
+                      886
+                    ]
+                  },
+                  {
+                    "ms": 256.91141666902695,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "ms": 329.49341666244436,
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ]
+                  },
+                  {
+                    "ms": 346.2053333350923,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "folderMapAccessibilityMS": 598.362458331394,
+                "windowMS": 229.27095833438216
+              },
+              {
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1043,
+                      257,
+                      1354,
+                      882
+                    ],
+                    "ms": 248.91275000118185
+                  },
+                  {
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ],
+                    "ms": 278.8336250014254
+                  },
+                  {
+                    "bounds": [
+                      1036,
+                      252,
+                      1368,
+                      892
+                    ],
+                    "ms": 294.7556666622404
+                  },
+                  {
+                    "bounds": [
+                      1034,
+                      251,
+                      1372,
+                      894
+                    ],
+                    "ms": 310.2848749986151
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 362.9619166677003
+                  }
+                ],
+                "appTimingMS": {
+                  "folderMapAppeared": 543.3547083302983,
+                  "folderMapReady": 528.6843333306024,
+                  "openingAppeared": 213.59391666192096,
+                  "statusDecoded": 337.41329166514333,
+                  "overviewReadsStarted": 512.0058749962482,
+                  "appInitialized": 11.293791663774755,
+                  "folderMapReceived": 528.5373750011786,
+                  "connectionStarted": 249.9151250012801,
+                  "connectionReady": 351.93974999856437,
+                  "workspaceAppeared": 408.33095832931576,
+                  "engineConnected": 333.8939999957802
+                },
+                "openingAccessibilityMS": 346.9577500000014,
+                "helperRecordMS": 307.3422916640993,
+                "longestAccessibilityReadMS": 100.76616666628979,
+                "accessibilityReads": 3,
+                "folderMapAccessibilityMS": 616.4558333330206,
+                "windowMS": 248.91275000118185,
+                "workspaceAccessibilityMS": 616.4558333330206
+              },
+              {
+                "folderMapAccessibilityMS": 634.713624996948,
+                "longestAccessibilityReadMS": 137.03366666595684,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1042,
+                      256,
+                      1356,
+                      884
+                    ],
+                    "ms": 285.55870833224617
+                  },
+                  {
+                    "ms": 301.08345833286876,
+                    "bounds": [
+                      1039,
+                      254,
+                      1362,
+                      888
+                    ]
+                  },
+                  {
+                    "ms": 317.0423749979818,
+                    "bounds": [
+                      1037,
+                      252,
+                      1366,
+                      892
+                    ]
+                  },
+                  {
+                    "ms": 380.86979166109813,
+                    "bounds": [
+                      1031,
+                      248,
+                      1378,
+                      900
+                    ]
+                  },
+                  {
+                    "ms": 397.85229166591307,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "appTimingMS": {
+                  "folderMapReady": 534.8723333299858,
+                  "overviewReadsStarted": 516.9752083311323,
+                  "folderMapAppeared": 550.4992083297111,
+                  "openingAppeared": 245.5879583285423,
+                  "connectionStarted": 295.90749999624677,
+                  "engineConnected": 345.4891666624462,
+                  "workspaceAppeared": 419.2975833284436,
+                  "statusDecoded": 349.08441666630097,
+                  "connectionReady": 363.41179166629445,
+                  "appInitialized": 15.713333326857537,
+                  "folderMapReceived": 534.712666660198
+                },
+                "helperRecordMS": 316.24812499649124,
+                "workspaceAccessibilityMS": 634.713624996948,
+                "openingAccessibilityMS": 360.1239583294955,
+                "windowMS": 285.55870833224617,
+                "accessibilityReads": 3
+              },
+              {
+                "folderMapAccessibilityMS": 617.9882500000531,
+                "accessibilityReads": 3,
+                "appTimingMS": {
+                  "folderMapReceived": 486.32770833501127,
+                  "overviewReadsStarted": 467.52425000158837,
+                  "appInitialized": 10.754250004538335,
+                  "connectionReady": 314.2151666688733,
+                  "folderMapReady": 488.4425000054762,
+                  "folderMapAppeared": 501.493333336839,
+                  "workspaceAppeared": 368.9217916689813,
+                  "statusDecoded": 288.19066667347215,
+                  "openingAppeared": 213.35437500238186,
+                  "connectionStarted": 251.81308333412744,
+                  "engineConnected": 285.96925000601914
+                },
+                "openingAccessibilityMS": 375.6269166697166,
+                "helperRecordMS": 278.6042083389475,
+                "workspaceAccessibilityMS": 551.1335416667862,
+                "windowMS": 248.47987500106683,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1042,
+                      256,
+                      1356,
+                      884
+                    ],
+                    "ms": 248.47987500106683
+                  },
+                  {
+                    "ms": 263.3510833402397,
+                    "bounds": [
+                      1040,
+                      254,
+                      1360,
+                      888
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1037,
+                      253,
+                      1366,
+                      890
+                    ],
+                    "ms": 279.1473750039586
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 391.2626250021276
+                  },
+                  {
+                    "bounds": [
+                      1029,
+                      248,
+                      1382,
+                      900
+                    ],
+                    "ms": 406.88179167045746
+                  },
+                  {
+                    "ms": 566.5929583337856,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "longestAccessibilityReadMS": 129.2242916606483
+              },
+              {
+                "windowMS": 222.31095833558356,
+                "accessibilityReads": 2,
+                "folderMapAccessibilityMS": 491.38604167092126,
+                "workspaceAccessibilityMS": 491.38604167092126,
+                "longestAccessibilityReadMS": 157.70350000093458,
+                "appTimingMS": {
+                  "folderMapAppeared": 432.84679167118156,
+                  "openingAppeared": 193.69120833289344,
+                  "overviewReadsStarted": 411.6636666658451,
+                  "connectionReady": 276.85800000472227,
+                  "engineConnected": 254.87254167092033,
+                  "folderMapReady": 420.6763750044047,
+                  "connectionStarted": 223.43316666956525,
+                  "folderMapReceived": 420.56712500198046,
+                  "statusDecoded": 257.21162500121864,
+                  "appInitialized": 10.57112499984214,
+                  "workspaceAppeared": 328.29416666936595
+                },
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ],
+                    "ms": 222.31095833558356
+                  },
+                  {
+                    "bounds": [
+                      1041,
+                      255,
+                      1358,
+                      886
+                    ],
+                    "ms": 238.1261250047828
+                  },
+                  {
+                    "ms": 253.73308333655586,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "ms": 429.78391666838434,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "helperRecordMS": 253.25145833630813
+              }
+            ],
+            "warmup": {
+              "workspaceAccessibilityMS": 613.0772500036983,
+              "folderMapAccessibilityMS": 613.0772500036983,
+              "windowMS": 271.892166667385,
+              "longestAccessibilityReadMS": 182.710416665941,
+              "accessibilityReads": 2,
+              "helperRecordMS": 348.86279166676104,
+              "appTimingMS": {
+                "engineConnected": 352.3315416678088,
+                "openingAppeared": 231.83983333728975,
+                "appInitialized": 9.003958330140449,
+                "workspaceAppeared": 438.27333333319984,
+                "folderMapReceived": 548.9702083359589,
+                "folderMapAppeared": 562.9506666664383,
+                "connectionStarted": 275.8174583359505,
+                "connectionReady": 380.0545416670502,
+                "statusDecoded": 355.11937500268687,
+                "folderMapReady": 549.1573333347333,
+                "overviewReadsStarted": 533.6434166674735
+              },
+              "openingAccessibilityMS": 532.3159583349479,
+              "windowFrames": [
+                {
+                  "ms": 271.892166667385,
+                  "bounds": [
+                    1042,
+                    256,
+                    1356,
+                    884
+                  ]
+                },
+                {
+                  "ms": 303.24345833651023,
+                  "bounds": [
+                    1037,
+                    252,
+                    1366,
+                    892
+                  ]
+                },
+                {
+                  "ms": 318.7548333371524,
+                  "bounds": [
+                    1035,
+                    251,
+                    1370,
+                    894
+                  ]
+                },
+                {
+                  "ms": 333.64895833074115,
+                  "bounds": [
+                    1033,
+                    250,
+                    1374,
+                    896
+                  ]
+                },
+                {
+                  "ms": 349.6049583336571,
+                  "bounds": [
+                    1032,
+                    249,
+                    1376,
+                    898
+                  ]
+                },
+                {
+                  "ms": 550.7111249971786,
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ]
+                }
+              ]
+            },
+            "summary": {
+              "windowMS": {
+                "observed": 6,
+                "median": 246.25645833293675,
+                "min": 222.31095833558356,
+                "max": 285.55870833224617
+              },
+              "openingAccessibilityMS": {
+                "observed": 4,
+                "median": 353.54085416474845,
+                "min": 308.3296666663955,
+                "max": 375.6269166697166
+              },
+              "helperRecordMS": {
+                "observed": 6,
+                "median": 274.28122916899156,
+                "min": 253.25145833630813,
+                "max": 316.24812499649124
+              },
+              "workspaceAccessibilityMS": {
+                "observed": 6,
+                "median": 574.7479999990901,
+                "min": 491.38604167092126,
+                "max": 634.713624996948
+              },
+              "folderMapAccessibilityMS": {
+                "observed": 6,
+                "median": 607.4091458322073,
+                "min": 491.38604167092126,
+                "max": 634.713624996948
+              }
+            },
+            "appTimingSummaryMS": {
+              "initialization": {
+                "observed": 6,
+                "median": 11.024020834156545,
+                "min": 9.268791669455823,
+                "max": 16.194541662116535
+              },
+              "startConnection": {
+                "observed": 6,
+                "median": 230.98145833864692,
+                "min": 212.8620416697231,
+                "max": 280.19416666938923
+              },
+              "connectEngine": {
+                "observed": 6,
+                "median": 42.26489583379589,
+                "min": 31.439375001355074,
+                "max": 83.97887499450007
+              },
+              "fetchAndDecodeStatus": {
+                "observed": 6,
+                "median": 2.670770831173286,
+                "min": 2.1912916636210866,
+                "max": 3.595250003854744
+              },
+              "publishConnection": {
+                "observed": 6,
+                "median": 17.086416668462334,
+                "min": 13.820791667967569,
+                "max": 26.02449999540113
+              },
+              "mountWorkspace": {
+                "observed": 6,
+                "median": 54.67208333357121,
+                "min": 51.43616666464368,
+                "max": 56.3912083307514
+              },
+              "mountFolderMap": {
+                "observed": 6,
+                "median": 131.8865833345626,
+                "min": 104.55262500181561,
+                "max": 146.08525000221562
+              },
+              "startOverviewReads": {
+                "observed": 6,
+                "median": 153.43624999877647,
+                "min": 134.8056666611228,
+                "max": 160.0661249976838
+              },
+              "readFolderMap": {
+                "observed": 6,
+                "median": 17.134479166998062,
+                "min": 8.903458336135373,
+                "max": 29.719458339968696
+              },
+              "publishFolderMap": {
+                "observed": 6,
+                "median": 0.15979166710167192,
+                "min": 0.10925000242423266,
+                "max": 2.1147916704649106
+              },
+              "mountPublishedFolderMap": {
+                "observed": 6,
+                "median": 15.148624999710592,
+                "min": 12.170416666776873,
+                "max": 16.658874999848194
+              }
+            }
+          }
+        }
+      },
+      {
+        "version": "0.8.403",
+        "build": "649",
+        "scenarios": {
+          "empty": {
+            "files": 0,
+            "historySnapshots": 0,
+            "samples": [
+              {
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ],
+                    "ms": 245.4162499998347
+                  },
+                  {
+                    "ms": 260.7342500050436,
+                    "bounds": [
+                      1039,
+                      254,
+                      1362,
+                      888
+                    ]
+                  },
+                  {
+                    "ms": 275.941583335225,
+                    "bounds": [
+                      1037,
+                      253,
+                      1366,
+                      890
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 475.208666670369
+                  }
+                ],
+                "longestAccessibilityReadMS": 177.96820832882077,
+                "workspaceAccessibilityMS": 533.8174583375803,
+                "windowMS": 245.4162499998347,
+                "accessibilityReads": 2,
+                "openingAccessibilityMS": 453.91112500510644,
+                "appTimingMS": {
+                  "engineConnected": 280.9600833352306,
+                  "statusDecoded": 283.11158333235653,
+                  "connectionStarted": 248.32945833622944,
+                  "appInitialized": 15.426916666910984,
+                  "workspaceAppeared": 354.1217083329684,
+                  "connectionReady": 309.94579166872427,
+                  "openingAppeared": 208.0703750034445
+                },
+                "helperRecordMS": 275.47829166724114
+              },
+              {
+                "workspaceAccessibilityMS": 471.7110416677315,
+                "windowFrames": [
+                  {
+                    "ms": 238.00237500108778,
+                    "bounds": [
+                      1043,
+                      257,
+                      1354,
+                      882
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ],
+                    "ms": 253.66058333020192
+                  },
+                  {
+                    "bounds": [
+                      1029,
+                      248,
+                      1382,
+                      900
+                    ],
+                    "ms": 428.9503333347966
+                  },
+                  {
+                    "ms": 442.91566666652216,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "longestAccessibilityReadMS": 160.7304999997723,
+                "windowMS": 238.00237500108778,
+                "accessibilityReads": 2,
+                "helperRecordMS": 253.1808749990887,
+                "appTimingMS": {
+                  "connectionStarted": 220.51941666722996,
+                  "connectionReady": 274.339958334167,
+                  "engineConnected": 252.97199999477016,
+                  "statusDecoded": 254.9600416678004,
+                  "openingAppeared": 199.783166666748,
+                  "workspaceAppeared": 321.1261249962263,
+                  "appInitialized": 16.456041666970123
+                }
+              },
+              {
+                "workspaceAccessibilityMS": 460.688333332655,
+                "accessibilityReads": 2,
+                "windowMS": 216.27895833080402,
+                "windowFrames": [
+                  {
+                    "ms": 216.27895833080402,
+                    "bounds": [
+                      1043,
+                      257,
+                      1354,
+                      882
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ],
+                    "ms": 231.82766666286625
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 412.1777083273628
+                  }
+                ],
+                "longestAccessibilityReadMS": 167.19749999901978,
+                "helperRecordMS": 231.33658333244966,
+                "appTimingMS": {
+                  "connectionReady": 252.09037499735132,
+                  "openingAppeared": 175.8351666649105,
+                  "engineConnected": 230.7089999958407,
+                  "connectionStarted": 197.99762500042561,
+                  "workspaceAppeared": 296.92995832738234,
+                  "appInitialized": 8.566999997128733,
+                  "statusDecoded": 232.86816666222876
+                }
+              },
+              {
+                "windowMS": 219.26616667042254,
+                "helperRecordMS": 247.76354166533565,
+                "longestAccessibilityReadMS": 121.05637499917066,
+                "windowFrames": [
+                  {
+                    "ms": 219.26616667042254,
+                    "bounds": [
+                      1043,
+                      257,
+                      1354,
+                      882
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1041,
+                      255,
+                      1358,
+                      886
+                    ],
+                    "ms": 232.62049999902956
+                  },
+                  {
+                    "ms": 248.23916667082813,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1032,
+                      250,
+                      1376,
+                      896
+                    ],
+                    "ms": 292.4347916705301
+                  },
+                  {
+                    "ms": 309.28025000321213,
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ]
+                  },
+                  {
+                    "ms": 323.6556666670367,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "appTimingMS": {
+                  "statusDecoded": 293.96029166673543,
+                  "engineConnected": 292.1354166683159,
+                  "connectionStarted": 220.20812499977183,
+                  "openingAppeared": 189.7617499998887,
+                  "appInitialized": 9.115291664784309,
+                  "workspaceAppeared": 349.537791669718,
+                  "connectionReady": 303.7745833353256
+                },
+                "accessibilityReads": 3,
+                "openingAccessibilityMS": 273.0513749993406,
+                "workspaceAccessibilityMS": 531.2329583321116
+              },
+              {
+                "windowMS": 231.37358333042357,
+                "helperRecordMS": 243.8058749976335,
+                "longestAccessibilityReadMS": 177.09741666476475,
+                "accessibilityReads": 2,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ],
+                    "ms": 231.37358333042357
+                  },
+                  {
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ],
+                    "ms": 244.53854166495148
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 435.38641666964395
+                  }
+                ],
+                "openingAccessibilityMS": 421.6364583335235,
+                "workspaceAccessibilityMS": 520.8956249989569,
+                "appTimingMS": {
+                  "openingAppeared": 188.70654166676104,
+                  "engineConnected": 244.2780416677124,
+                  "connectionStarted": 211.19066666869912,
+                  "workspaceAppeared": 320.9862916628481,
+                  "connectionReady": 272.9939999990165,
+                  "appInitialized": 9.036625000589993,
+                  "statusDecoded": 247.20862499816576
+                }
+              },
+              {
+                "windowMS": 246.94295832887292,
+                "accessibilityReads": 3,
+                "openingAccessibilityMS": 321.98649999918416,
+                "longestAccessibilityReadMS": 103.10245833534282,
+                "helperRecordMS": 292.7827083331067,
+                "windowFrames": [
+                  {
+                    "ms": 246.94295832887292,
+                    "bounds": [
+                      1042,
+                      256,
+                      1356,
+                      884
+                    ]
+                  },
+                  {
+                    "ms": 263.34854166634614,
+                    "bounds": [
+                      1039,
+                      254,
+                      1362,
+                      888
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1037,
+                      252,
+                      1366,
+                      892
+                    ],
+                    "ms": 279.78441666346043
+                  },
+                  {
+                    "ms": 295.8629999993718,
+                    "bounds": [
+                      1035,
+                      251,
+                      1370,
+                      894
+                    ]
+                  },
+                  {
+                    "ms": 335.2283333297237,
+                    "bounds": [
+                      1032,
+                      249,
+                      1376,
+                      898
+                    ]
+                  },
+                  {
+                    "ms": 350.77745832677465,
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ]
+                  },
+                  {
+                    "ms": 371.8825833275332,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "workspaceAccessibilityMS": 549.7089583295747,
+                "appTimingMS": {
+                  "engineConnected": 335.17041666345904,
+                  "openingAppeared": 214.94704166252632,
+                  "appInitialized": 10.241583331662696,
+                  "workspaceAppeared": 395.3975416661706,
+                  "connectionStarted": 260.9711666664225,
+                  "connectionReady": 351.71674999583047,
+                  "statusDecoded": 337.0944583293749
+                }
+              }
+            ],
+            "warmup": {
+              "windowMS": 869.286250002915,
+              "accessibilityReads": 4,
+              "longestAccessibilityReadMS": 103.37024999898858,
+              "workspaceAccessibilityMS": 1235.5568333368865,
+              "appTimingMS": {
+                "engineConnected": 994.494416670932,
+                "workspaceAppeared": 1057.6911250027479,
+                "statusDecoded": 997.6132916708593,
+                "connectionStarted": 820.8747500029858,
+                "appInitialized": 542.2461666676099,
+                "connectionReady": 1010.7121666660532,
+                "openingAppeared": 787.7538333341363
+              },
+              "helperRecordMS": 898.9010833320208,
+              "windowFrames": [
+                {
+                  "bounds": [
+                    1036,
+                    252,
+                    1368,
+                    892
+                  ],
+                  "ms": 869.286250002915
+                },
+                {
+                  "bounds": [
+                    1034,
+                    251,
+                    1372,
+                    894
+                  ],
+                  "ms": 883.9307500020368
+                },
+                {
+                  "bounds": [
+                    1033,
+                    250,
+                    1374,
+                    896
+                  ],
+                  "ms": 899.5643333328189
+                },
+                {
+                  "ms": 947.5026250001974,
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ]
+                },
+                {
+                  "ms": 1006.3874166662572,
+                  "bounds": [
+                    1029,
+                    248,
+                    1382,
+                    900
+                  ]
+                },
+                {
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ],
+                  "ms": 1025.202500000887
+                }
+              ],
+              "openingAccessibilityMS": 933.8119166714023
+            },
+            "summary": {
+              "windowMS": {
+                "observed": 6,
+                "median": 234.68797916575568,
+                "min": 216.27895833080402,
+                "max": 246.94295832887292
+              },
+              "openingAccessibilityMS": {
+                "observed": 4,
+                "median": 371.8114791663538,
+                "min": 273.0513749993406,
+                "max": 453.91112500510644
+              },
+              "helperRecordMS": {
+                "observed": 6,
+                "median": 250.47220833221218,
+                "min": 231.33658333244966,
+                "max": 292.7827083331067
+              },
+              "workspaceAccessibilityMS": {
+                "observed": 6,
+                "median": 526.0642916655343,
+                "min": 460.688333332655,
+                "max": 549.7089583295747
+              }
+            },
+            "appTimingSummaryMS": {
+              "initialization": {
+                "observed": 6,
+                "median": 9.678437498223502,
+                "min": 8.566999997128733,
+                "max": 16.456041666970123
+              },
+              "startConnection": {
+                "observed": 6,
+                "median": 207.57810416762368,
+                "min": 189.43062500329688,
+                "max": 250.7295833347598
+              },
+              "connectEngine": {
+                "observed": 6,
+                "median": 32.89937499721418,
+                "min": 32.4525833275402,
+                "max": 74.19924999703653
+              },
+              "fetchAndDecodeStatus": {
+                "observed": 6,
+                "median": 2.0697708350780886,
+                "min": 1.8248749984195456,
+                "max": 2.9305833304533735
+              },
+              "publishConnection": {
+                "observed": 6,
+                "median": 19.301062500744592,
+                "min": 9.814291668590158,
+                "max": 26.834208336367738
+              },
+              "mountWorkspace": {
+                "observed": 6,
+                "median": 45.30139583221171,
+                "min": 43.68079167034011,
+                "max": 47.992291663831566
+              }
+            }
+          },
+          "wide": {
+            "files": 16800,
+            "historySnapshots": 2,
+            "samples": [
+              {
+                "workspaceAccessibilityMS": 560.1911666672095,
+                "appTimingMS": {
+                  "overviewReadsStarted": 444.2321666647331,
+                  "statusDecoded": 262.41112500429153,
+                  "folderMapAppeared": 482.7848749991972,
+                  "workspaceAppeared": 343.8393750038813,
+                  "engineConnected": 260.6863750042976,
+                  "appInitialized": 9.225291665643454,
+                  "connectionStarted": 226.4524166675983,
+                  "folderMapReceived": 466.39108333329204,
+                  "connectionReady": 290.81808333285153,
+                  "folderMapReady": 466.5772083317279,
+                  "openingAppeared": 190.7054583352874
+                },
+                "openingAccessibilityMS": 287.0080416687415,
+                "windowFrames": [
+                  {
+                    "ms": 223.4877500013681,
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ]
+                  },
+                  {
+                    "ms": 239.3069583340548,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "ms": 252.82912499824306,
+                    "bounds": [
+                      1036,
+                      252,
+                      1368,
+                      892
+                    ]
+                  },
+                  {
+                    "ms": 302.92287500196835,
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ]
+                  },
+                  {
+                    "ms": 334.39616666873917,
+                    "bounds": [
+                      1031,
+                      248,
+                      1378,
+                      900
+                    ]
+                  },
+                  {
+                    "ms": 475.5490416646353,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "windowMS": 223.4877500013681,
+                "folderMapAccessibilityMS": 560.1911666672095,
+                "accessibilityReads": 3,
+                "longestAccessibilityReadMS": 125.47254166565835,
+                "helperRecordMS": 252.2603750039707
+              },
+              {
+                "folderMapAccessibilityMS": 717.7526666637277,
+                "windowFrames": [
+                  {
+                    "ms": 256.17204166337615,
+                    "bounds": [
+                      1042,
+                      256,
+                      1356,
+                      884
+                    ]
+                  },
+                  {
+                    "ms": 269.9815416635829,
+                    "bounds": [
+                      1039,
+                      254,
+                      1362,
+                      888
+                    ]
+                  },
+                  {
+                    "ms": 284.8009583321982,
+                    "bounds": [
+                      1037,
+                      252,
+                      1366,
+                      892
+                    ]
+                  },
+                  {
+                    "ms": 336.6294166626176,
+                    "bounds": [
+                      1032,
+                      249,
+                      1376,
+                      898
+                    ]
+                  },
+                  {
+                    "ms": 355.82729166344507,
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ]
+                  },
+                  {
+                    "ms": 371.64116666826885,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "windowMS": 256.17204166337615,
+                "helperRecordMS": 284.20175000064773,
+                "appTimingMS": {
+                  "folderMapReady": 557.9747916635824,
+                  "connectionReady": 356.31137499876786,
+                  "connectionStarted": 236.725208334974,
+                  "folderMapAppeared": 576.388916662836,
+                  "folderMapReceived": 557.7946666671778,
+                  "appInitialized": 10.250250001263339,
+                  "engineConnected": 329.87591666460503,
+                  "statusDecoded": 336.85412500199163,
+                  "openingAppeared": 206.35004166251747,
+                  "overviewReadsStarted": 529.4758750023902,
+                  "workspaceAppeared": 417.24754166352795
+                },
+                "longestAccessibilityReadMS": 128.33387499995297,
+                "openingAccessibilityMS": 320.6579999969108,
+                "accessibilityReads": 4,
+                "workspaceAccessibilityMS": 645.9653333295137
+              },
+              {
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ],
+                    "ms": 230.4371666687075
+                  },
+                  {
+                    "ms": 243.95691666722996,
+                    "bounds": [
+                      1039,
+                      254,
+                      1362,
+                      888
+                    ]
+                  },
+                  {
+                    "ms": 260.4340416728519,
+                    "bounds": [
+                      1037,
+                      252,
+                      1366,
+                      892
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1035,
+                      251,
+                      1370,
+                      894
+                    ],
+                    "ms": 276.8122083361959
+                  },
+                  {
+                    "bounds": [
+                      1032,
+                      249,
+                      1376,
+                      898
+                    ],
+                    "ms": 318.2770000057644
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      248,
+                      1378,
+                      900
+                    ],
+                    "ms": 331.8381249991944
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 348.9087083362392
+                  }
+                ],
+                "workspaceAccessibilityMS": 587.8004166661412,
+                "openingAccessibilityMS": 301.7453333377489,
+                "folderMapAccessibilityMS": 587.8004166661412,
+                "appTimingMS": {
+                  "appInitialized": 11.026958338334225,
+                  "folderMapReceived": 502.6087500009453,
+                  "openingAppeared": 196.48666666762438,
+                  "overviewReadsStarted": 481.23012500582263,
+                  "connectionStarted": 233.27908333885716,
+                  "folderMapAppeared": 518.9129583377508,
+                  "connectionReady": 320.5741666679387,
+                  "statusDecoded": 308.73554167192196,
+                  "folderMapReady": 502.7634583384497,
+                  "workspaceAppeared": 375.48429166781716,
+                  "engineConnected": 306.6054583323421
+                },
+                "accessibilityReads": 3,
+                "windowMS": 230.4371666687075,
+                "helperRecordMS": 273.8218750018859,
+                "longestAccessibilityReadMS": 100.89783333387459
+              },
+              {
+                "workspaceAccessibilityMS": 499.2252916636062,
+                "openingAccessibilityMS": 414.67800000100397,
+                "longestAccessibilityReadMS": 170.20770833914867,
+                "helperRecordMS": 244.00054166471818,
+                "windowMS": 213.16500000102678,
+                "appTimingMS": {
+                  "folderMapReceived": 428.15574999985984,
+                  "connectionStarted": 214.2881249965285,
+                  "engineConnected": 246.66379166592378,
+                  "overviewReadsStarted": 414.8401249985909,
+                  "folderMapAppeared": 442.6776249965769,
+                  "connectionReady": 272.46899999590823,
+                  "openingAppeared": 178.619541664375,
+                  "statusDecoded": 248.87275000219233,
+                  "folderMapReady": 428.3754999996745,
+                  "workspaceAppeared": 325.44249999773456,
+                  "appInitialized": 8.955541663453914
+                },
+                "folderMapAccessibilityMS": 499.2252916636062,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1043,
+                      257,
+                      1354,
+                      882
+                    ],
+                    "ms": 213.16500000102678
+                  },
+                  {
+                    "ms": 228.85529166524066,
+                    "bounds": [
+                      1040,
+                      255,
+                      1360,
+                      886
+                    ]
+                  },
+                  {
+                    "ms": 244.46808333595982,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "ms": 430.6093333361787,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "accessibilityReads": 2
+              },
+              {
+                "accessibilityReads": 3,
+                "appTimingMS": {
+                  "statusDecoded": 245.2444166628993,
+                  "overviewReadsStarted": 411.77095832972554,
+                  "folderMapAppeared": 445.063791667053,
+                  "folderMapReceived": 430.68187499738997,
+                  "appInitialized": 9.0162499982398,
+                  "openingAppeared": 174.41804166446673,
+                  "folderMapReady": 430.8231666655047,
+                  "engineConnected": 242.46754166961182,
+                  "connectionReady": 260.9381666625268,
+                  "connectionStarted": 205.40674999938346,
+                  "workspaceAppeared": 311.4850416677655
+                },
+                "longestAccessibilityReadMS": 122.6909583347151,
+                "helperRecordMS": 222.57212499971502,
+                "workspaceAccessibilityMS": 526.202374996501,
+                "windowMS": 207.24283333402127,
+                "openingAccessibilityMS": 254.08529166452354,
+                "windowFrames": [
+                  {
+                    "ms": 207.24283333402127,
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ]
+                  },
+                  {
+                    "ms": 223.1187500001397,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "ms": 269.84795833413955,
+                    "bounds": [
+                      1034,
+                      251,
+                      1372,
+                      894
+                    ]
+                  },
+                  {
+                    "ms": 282.95720833557425,
+                    "bounds": [
+                      1032,
+                      250,
+                      1376,
+                      896
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ],
+                    "ms": 302.3806249984773
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 443.68308332923334
+                  }
+                ],
+                "folderMapAccessibilityMS": 526.202374996501
+              },
+              {
+                "longestAccessibilityReadMS": 123.05533333710628,
+                "windowMS": 223.8933333355817,
+                "helperRecordMS": 238.2162083304138,
+                "folderMapAccessibilityMS": 541.4493333300925,
+                "workspaceAccessibilityMS": 541.4493333300925,
+                "appTimingMS": {
+                  "folderMapAppeared": 462.3697916686069,
+                  "openingAppeared": 189.97574999957578,
+                  "folderMapReady": 447.1664166630944,
+                  "engineConnected": 259.50133333390113,
+                  "overviewReadsStarted": 426.43912499625003,
+                  "workspaceAppeared": 333.02320833172416,
+                  "connectionStarted": 221.19916666997597,
+                  "statusDecoded": 263.46149999881163,
+                  "connectionReady": 279.5908333355328,
+                  "appInitialized": 8.717333330423571,
+                  "folderMapReceived": 447.0045833295444
+                },
+                "openingAccessibilityMS": 270.740541665873,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1041,
+                      255,
+                      1358,
+                      886
+                    ],
+                    "ms": 223.8933333355817
+                  },
+                  {
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ],
+                    "ms": 240.12991666677408
+                  },
+                  {
+                    "bounds": [
+                      1034,
+                      251,
+                      1372,
+                      894
+                    ],
+                    "ms": 286.99037499609403
+                  },
+                  {
+                    "bounds": [
+                      1032,
+                      250,
+                      1376,
+                      896
+                    ],
+                    "ms": 301.2702916676062
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ],
+                    "ms": 318.595083335822
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 461.527916668274
+                  }
+                ],
+                "accessibilityReads": 3
+              }
+            ],
+            "warmup": {
+              "longestAccessibilityReadMS": 121.70516666810727,
+              "appTimingMS": {
+                "appInitialized": 9.301791666075587,
+                "engineConnected": 270.0722500012489,
+                "statusDecoded": 271.90825000434415,
+                "folderMapReady": 475.05379166977946,
+                "folderMapAppeared": 491.11804166750517,
+                "workspaceAppeared": 356.81450000265613,
+                "connectionReady": 301.2000833332422,
+                "overviewReadsStarted": 454.7789583375561,
+                "connectionStarted": 237.54112500319025,
+                "openingAppeared": 198.2637083347072,
+                "folderMapReceived": 474.8377916694153
+              },
+              "helperRecordMS": 260.2893333314569,
+              "openingAccessibilityMS": 296.9259166638949,
+              "accessibilityReads": 3,
+              "windowMS": 234.2515833370271,
+              "windowFrames": [
+                {
+                  "bounds": [
+                    1044,
+                    257,
+                    1352,
+                    882
+                  ],
+                  "ms": 234.2515833370271
+                },
+                {
+                  "bounds": [
+                    1039,
+                    254,
+                    1362,
+                    888
+                  ],
+                  "ms": 247.28204166603973
+                },
+                {
+                  "bounds": [
+                    1036,
+                    252,
+                    1368,
+                    892
+                  ],
+                  "ms": 262.7545416689827
+                },
+                {
+                  "bounds": [
+                    1031,
+                    249,
+                    1378,
+                    898
+                  ],
+                  "ms": 313.4018333366839
+                },
+                {
+                  "bounds": [
+                    1031,
+                    248,
+                    1378,
+                    900
+                  ],
+                  "ms": 332.6135416646139
+                },
+                {
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ],
+                  "ms": 347.2157916694414
+                }
+              ],
+              "workspaceAccessibilityMS": 567.6666666695382,
+              "folderMapAccessibilityMS": 567.6666666695382
+            },
+            "summary": {
+              "windowMS": {
+                "observed": 6,
+                "median": 223.6905416684749,
+                "min": 207.24283333402127,
+                "max": 256.17204166337615
+              },
+              "openingAccessibilityMS": {
+                "observed": 6,
+                "median": 294.3766875032452,
+                "min": 254.08529166452354,
+                "max": 414.67800000100397
+              },
+              "helperRecordMS": {
+                "observed": 6,
+                "median": 248.13045833434444,
+                "min": 222.57212499971502,
+                "max": 284.20175000064773
+              },
+              "workspaceAccessibilityMS": {
+                "observed": 6,
+                "median": 550.820249998651,
+                "min": 499.2252916636062,
+                "max": 645.9653333295137
+              },
+              "folderMapAccessibilityMS": {
+                "observed": 6,
+                "median": 550.820249998651,
+                "min": 499.2252916636062,
+                "max": 717.7526666637277
+              }
+            },
+            "appTimingSummaryMS": {
+              "initialization": {
+                "observed": 6,
+                "median": 9.120770831941627,
+                "min": 8.717333330423571,
+                "max": 11.026958338334225
+              },
+              "startConnection": {
+                "observed": 6,
+                "median": 214.85447917075362,
+                "min": 196.39050000114366,
+                "max": 226.47495833371067
+              },
+              "connectEngine": {
+                "observed": 6,
+                "median": 37.68147916707676,
+                "min": 32.37566666939529,
+                "max": 93.15070832963102
+              },
+              "fetchAndDecodeStatus": {
+                "observed": 6,
+                "median": 2.492916664778022,
+                "min": 1.7247499999939464,
+                "max": 6.978208337386604
+              },
+              "publishConnection": {
+                "observed": 6,
+                "median": 17.7932916667487,
+                "min": 11.838624996016733,
+                "max": 28.406958328559995
+              },
+              "mountWorkspace": {
+                "observed": 6,
+                "median": 53.22683333361056,
+                "min": 50.54687500523869,
+                "max": 60.936166664760094
+              },
+              "mountFolderMap": {
+                "observed": 6,
+                "median": 136.26212499730173,
+                "min": 117.23512499884237,
+                "max": 159.14137499930803
+              },
+              "startOverviewReads": {
+                "observed": 6,
+                "median": 152.12343749954016,
+                "min": 142.37112500268267,
+                "max": 173.16450000362238
+              },
+              "readFolderMap": {
+                "observed": 6,
+                "median": 20.97204166420852,
+                "min": 13.315625001268927,
+                "max": 28.318791664787568
+              },
+              "publishFolderMap": {
+                "observed": 6,
+                "median": 0.17097916497732513,
+                "min": 0.14129166811471805,
+                "max": 0.2197499998146668
+              },
+              "mountPublishedFolderMap": {
+                "observed": 6,
+                "median": 15.67643750240677,
+                "min": 14.240625001548324,
+                "max": 18.414124999253545
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "appOnly": {
+    "machine": "Mac14,9",
+    "macOS": "26.7.1",
+    "launch": "fresh app and helper processes with warm OS caches",
+    "accessibilityPolling": false,
+    "sourceFingerprintChecked": true,
+    "helperExitedAfterEachQuit": true,
+    "idleSampling": null,
+    "builds": [
+      {
+        "version": "0.8.409",
+        "build": "655",
+        "scenarios": {
+          "wide": {
+            "files": 16800,
+            "historySnapshots": 2,
+            "samples": [
+              {
+                "windowFrames": [],
+                "accessibilityReads": 0,
+                "longestAccessibilityReadMS": 0,
+                "appTimingMS": {
+                  "workspaceAppeared": 348.99283332924824,
+                  "folderMapReady": 443.4642916676239,
+                  "appInitialized": 24.490708332450595,
+                  "folderMapAppeared": 456.33883333357517,
+                  "openingAppeared": 231.43479166174075,
+                  "statusDecoded": 287.8627083337051,
+                  "engineConnected": 285.311499996169,
+                  "connectionStarted": 252.88487500074552,
+                  "overviewReadsStarted": 433.0483333324082,
+                  "folderMapReceived": 443.2677083314047,
+                  "connectionReady": 297.49337500106776
+                }
+              },
+              {
+                "windowFrames": [],
+                "longestAccessibilityReadMS": 0,
+                "accessibilityReads": 0,
+                "appTimingMS": {
+                  "folderMapAppeared": 432.9297916701762,
+                  "connectionStarted": 232.12529166630702,
+                  "workspaceAppeared": 327.2753333367291,
+                  "engineConnected": 263.5400416693301,
+                  "folderMapReady": 419.9276250001276,
+                  "connectionReady": 274.8858333361568,
+                  "statusDecoded": 265.32004166801926,
+                  "overviewReadsStarted": 410.2541666725301,
+                  "folderMapReceived": 419.7710416701739,
+                  "openingAppeared": 196.55670833890326,
+                  "appInitialized": 12.46112499939045
+                }
+              },
+              {
+                "appTimingMS": {
+                  "statusDecoded": 253.47200000396697,
+                  "openingAppeared": 198.40962500165915,
+                  "workspaceAppeared": 324.6235416663694,
+                  "connectionReady": 262.3508333344944,
+                  "engineConnected": 251.58820833894424,
+                  "folderMapReady": 417.35620833787834,
+                  "folderMapAppeared": 428.9864583333838,
+                  "folderMapReceived": 417.2077083348995,
+                  "overviewReadsStarted": 405.506166665873,
+                  "connectionStarted": 219.48679166962393,
+                  "appInitialized": 13.347708336368669
+                },
+                "windowFrames": [],
+                "accessibilityReads": 0,
+                "longestAccessibilityReadMS": 0
+              },
+              {
+                "longestAccessibilityReadMS": 0,
+                "accessibilityReads": 0,
+                "appTimingMS": {
+                  "folderMapReady": 426.7852083357866,
+                  "folderMapAppeared": 439.38962500396883,
+                  "overviewReadsStarted": 413.6022083403077,
+                  "connectionStarted": 237.6944583375007,
+                  "workspaceAppeared": 329.5655000038096,
+                  "engineConnected": 268.7569583358709,
+                  "connectionReady": 278.978416667087,
+                  "appInitialized": 9.291166672483087,
+                  "folderMapReceived": 426.6240416691289,
+                  "openingAppeared": 186.69795833557146,
+                  "statusDecoded": 270.4452083344222
+                },
+                "windowFrames": []
+              },
+              {
+                "accessibilityReads": 0,
+                "longestAccessibilityReadMS": 0,
+                "appTimingMS": {
+                  "connectionStarted": 228.7222916711471,
+                  "workspaceAppeared": 322.4425416701706,
+                  "connectionReady": 272.4107916728826,
+                  "appInitialized": 10.602250004012603,
+                  "openingAppeared": 196.16000000678468,
+                  "engineConnected": 260.89087500440655,
+                  "statusDecoded": 262.9396250049467,
+                  "folderMapReady": 407.2224166666274,
+                  "folderMapAppeared": 418.6898750049295,
+                  "folderMapReceived": 407.08791666838806,
+                  "overviewReadsStarted": 398.46833334013354
+                },
+                "windowFrames": []
+              },
+              {
+                "accessibilityReads": 0,
+                "windowFrames": [],
+                "appTimingMS": {
+                  "appInitialized": 9.297916672949214,
+                  "folderMapReceived": 408.9186250057537,
+                  "connectionStarted": 229.82562500692438,
+                  "statusDecoded": 264.49441666773055,
+                  "openingAppeared": 198.26720833953004,
+                  "connectionReady": 273.24787500401726,
+                  "workspaceAppeared": 323.03166666679317,
+                  "folderMapAppeared": 421.8997083371505,
+                  "engineConnected": 262.51558333751746,
+                  "folderMapReady": 409.07170833816053,
+                  "overviewReadsStarted": 399.714708335523
+                },
+                "longestAccessibilityReadMS": 0
+              },
+              {
+                "accessibilityReads": 0,
+                "longestAccessibilityReadMS": 0,
+                "appTimingMS": {
+                  "workspaceAppeared": 379.3122499992023,
+                  "folderMapReady": 474.6434999979101,
+                  "folderMapAppeared": 487.63054166920483,
+                  "folderMapReceived": 474.5171666654642,
+                  "overviewReadsStarted": 464.8222916657687,
+                  "connectionStarted": 241.93375000322703,
+                  "openingAppeared": 198.1917083321605,
+                  "connectionReady": 328.1917499989504,
+                  "appInitialized": 13.166583332349546,
+                  "engineConnected": 316.6990416648332,
+                  "statusDecoded": 318.6094166667317
+                },
+                "windowFrames": []
+              },
+              {
+                "accessibilityReads": 0,
+                "appTimingMS": {
+                  "folderMapReady": 461.08329166600015,
+                  "workspaceAppeared": 371.8634166652919,
+                  "engineConnected": 309.875541664951,
+                  "appInitialized": 11.112000000139233,
+                  "connectionReady": 321.22733333380893,
+                  "statusDecoded": 311.67041666049045,
+                  "openingAppeared": 202.0881249991362,
+                  "folderMapReceived": 460.9466249967227,
+                  "overviewReadsStarted": 452.03841666079825,
+                  "folderMapAppeared": 472.8054999941378,
+                  "connectionStarted": 235.8742500000517
+                },
+                "longestAccessibilityReadMS": 0,
+                "windowFrames": []
+              },
+              {
+                "windowFrames": [],
+                "accessibilityReads": 0,
+                "longestAccessibilityReadMS": 0,
+                "appTimingMS": {
+                  "statusDecoded": 260.9280833348748,
+                  "appInitialized": 8.494624999002554,
+                  "folderMapAppeared": 425.1054583291989,
+                  "workspaceAppeared": 322.21783333079657,
+                  "connectionReady": 270.911541665555,
+                  "folderMapReceived": 412.69545833347365,
+                  "folderMapReady": 412.85808333486784,
+                  "engineConnected": 258.96875000034925,
+                  "overviewReadsStarted": 403.7016666625277,
+                  "openingAppeared": 202.8411249993951,
+                  "connectionStarted": 222.85758333600825
+                }
+              },
+              {
+                "appTimingMS": {
+                  "statusDecoded": 237.38558333570836,
+                  "workspaceAppeared": 300.72875000041677,
+                  "appInitialized": 11.20483333215816,
+                  "openingAppeared": 183.80866666848306,
+                  "connectionStarted": 204.15504166885512,
+                  "folderMapReceived": 394.217374996515,
+                  "engineConnected": 235.63741666293936,
+                  "connectionReady": 246.6636249955627,
+                  "folderMapReady": 394.37320833530976,
+                  "overviewReadsStarted": 385.0041666664765,
+                  "folderMapAppeared": 406.63825000228826
+                },
+                "longestAccessibilityReadMS": 0,
+                "windowFrames": [],
+                "accessibilityReads": 0
+              },
+              {
+                "accessibilityReads": 0,
+                "windowFrames": [],
+                "appTimingMS": {
+                  "statusDecoded": 261.0097083306755,
+                  "engineConnected": 259.3340833336697,
+                  "appInitialized": 9.553208328725304,
+                  "folderMapAppeared": 418.24262499721954,
+                  "workspaceAppeared": 320.2787916670786,
+                  "openingAppeared": 192.04487499519018,
+                  "connectionReady": 269.6166249952512,
+                  "folderMapReady": 406.6665833306615,
+                  "overviewReadsStarted": 394.85266666451935,
+                  "folderMapReceived": 406.51024999533547,
+                  "connectionStarted": 228.34995832818095
+                },
+                "longestAccessibilityReadMS": 0
+              },
+              {
+                "windowFrames": [],
+                "accessibilityReads": 0,
+                "longestAccessibilityReadMS": 0,
+                "appTimingMS": {
+                  "connectionReady": 251.98008333245525,
+                  "engineConnected": 240.8027083365596,
+                  "appInitialized": 9.146416668954771,
+                  "folderMapReady": 394.2459166646586,
+                  "statusDecoded": 242.76733333681477,
+                  "overviewReadsStarted": 385.2770416706335,
+                  "workspaceAppeared": 303.96433333226014,
+                  "folderMapReceived": 394.07908333669184,
+                  "connectionStarted": 205.44283333583735,
+                  "folderMapAppeared": 407.02329167106654,
+                  "openingAppeared": 182.47220833291067
+                }
+              }
+            ],
+            "warmup": {
+              "windowFrames": [],
+              "longestAccessibilityReadMS": 0,
+              "appTimingMS": {
+                "overviewReadsStarted": 515.4281666691531,
+                "workspaceAppeared": 424.9986249997164,
+                "folderMapReady": 529.1351666674018,
+                "statusDecoded": 355.29245833458845,
+                "openingAppeared": 222.0134583330946,
+                "folderMapAppeared": 542.9781250059023,
+                "connectionReady": 365.7442916664877,
+                "engineConnected": 353.0372500026715,
+                "folderMapReceived": 528.9452916695154,
+                "connectionStarted": 262.33004166715546,
+                "appInitialized": 12.707583337032702
+              },
+              "accessibilityReads": 0
+            },
+            "summary": {},
+            "appTimingSummaryMS": {
+              "initialization": {
+                "observed": 12,
+                "median": 10.857125002075918,
+                "min": 8.494624999002554,
+                "max": 24.490708332450595
+              },
+              "startConnection": {
+                "observed": 12,
+                "median": 219.2304583331861,
+                "min": 192.95020833669696,
+                "max": 228.7671666708775
+              },
+              "connectEngine": {
+                "observed": 12,
+                "median": 32.297604164341465,
+                "min": 30.98412500548875,
+                "max": 74.76529166160617
+              },
+              "fetchAndDecodeStatus": {
+                "observed": 12,
+                "median": 1.897083333460614,
+                "min": 1.675624997005798,
+                "max": 2.5512083375360817
+              },
+              "publishConnection": {
+                "observed": 12,
+                "median": 9.374604163895128,
+                "min": 8.533208332664799,
+                "max": 9.98345833068015
+              },
+              "mountWorkspace": {
+                "observed": 12,
+                "median": 51.213395832746755,
+                "min": 49.78379166277591,
+                "max": 62.27270833187504
+              },
+              "mountFolderMap": {
+                "observed": 12,
+                "median": 103.71093750291038,
+                "min": 96.24733333475888,
+                "max": 109.82412500015926
+              },
+              "startOverviewReads": {
+                "observed": 12,
+                "median": 133.96037500569946,
+                "min": 125.23604166926816,
+                "max": 143.15533333137864
+              },
+              "readFolderMap": {
+                "observed": 12,
+                "median": 9.365041663841112,
+                "min": 8.619583328254521,
+                "max": 13.02183332882123
+              },
+              "publishFolderMap": {
+                "observed": 12,
+                "median": 0.15608333706040867,
+                "min": 0.12633333244593814,
+                "max": 0.19658333621919155
+              },
+              "mountPublishedFolderMap": {
+                "observed": 12,
+                "median": 12.434729167580372,
+                "min": 11.467458338302094,
+                "max": 13.00216667004861
+              }
+            }
+          }
+        }
+      },
+      {
+        "version": "0.8.403",
+        "build": "649",
+        "scenarios": {
+          "wide": {
+            "files": 16800,
+            "historySnapshots": 2,
+            "samples": [
+              {
+                "appTimingMS": {
+                  "folderMapAppeared": 449.20462500158465,
+                  "workspaceAppeared": 323.7488750019111,
+                  "connectionReady": 272.7447083379957,
+                  "connectionStarted": 221.74329166591633,
+                  "folderMapReceived": 434.1012500008219,
+                  "statusDecoded": 258.2740416692104,
+                  "appInitialized": 9.623041667509824,
+                  "engineConnected": 256.1640833373531,
+                  "overviewReadsStarted": 414.60512499907054,
+                  "openingAppeared": 200.28575000469573,
+                  "folderMapReady": 434.2555833354709
+                },
+                "accessibilityReads": 0,
+                "longestAccessibilityReadMS": 0,
+                "windowFrames": []
+              },
+              {
+                "accessibilityReads": 0,
+                "windowFrames": [],
+                "appTimingMS": {
+                  "openingAppeared": 181.85554166848306,
+                  "statusDecoded": 256.70279166661203,
+                  "connectionReady": 268.93141666369047,
+                  "engineConnected": 254.94062499637948,
+                  "connectionStarted": 223.9869583354448,
+                  "overviewReadsStarted": 405.93329166586045,
+                  "folderMapAppeared": 440.38037499558413,
+                  "folderMapReceived": 424.5790833301726,
+                  "folderMapReady": 424.76120833453024,
+                  "workspaceAppeared": 320.6014166644309,
+                  "appInitialized": 9.211041666276287
+                },
+                "longestAccessibilityReadMS": 0
+              },
+              {
+                "accessibilityReads": 0,
+                "windowFrames": [],
+                "longestAccessibilityReadMS": 0,
+                "appTimingMS": {
+                  "connectionStarted": 246.8372916628141,
+                  "connectionReady": 293.0677916665445,
+                  "openingAppeared": 210.2830833318876,
+                  "folderMapAppeared": 484.7706250002375,
+                  "engineConnected": 279.347499999858,
+                  "workspaceAppeared": 350.67500000150176,
+                  "overviewReadsStarted": 445.6084583289339,
+                  "statusDecoded": 281.19858333229786,
+                  "folderMapReceived": 468.2384166662814,
+                  "folderMapReady": 468.4730833323556,
+                  "appInitialized": 9.943458331690636
+                }
+              },
+              {
+                "accessibilityReads": 0,
+                "appTimingMS": {
+                  "engineConnected": 254.5204999987618,
+                  "openingAppeared": 200.05220833263593,
+                  "statusDecoded": 256.3892083344399,
+                  "connectionReady": 269.0113749995362,
+                  "folderMapReady": 411.4246666649706,
+                  "overviewReadsStarted": 395.0100833317265,
+                  "folderMapReceived": 411.295333331509,
+                  "folderMapAppeared": 425.2306249982212,
+                  "appInitialized": 8.630374999484047,
+                  "workspaceAppeared": 317.95445833267877,
+                  "connectionStarted": 221.45220833044732
+                },
+                "longestAccessibilityReadMS": 0,
+                "windowFrames": []
+              },
+              {
+                "appTimingMS": {
+                  "engineConnected": 245.16949999815552,
+                  "folderMapReady": 405.7183333352441,
+                  "folderMapReceived": 405.57470833300613,
+                  "workspaceAppeared": 312.2149166665622,
+                  "connectionStarted": 212.69300000130897,
+                  "appInitialized": 8.793083332420792,
+                  "overviewReadsStarted": 389.7959166642977,
+                  "statusDecoded": 246.98316666763276,
+                  "openingAppeared": 181.29295833205106,
+                  "folderMapAppeared": 419.0607499986072,
+                  "connectionReady": 258.30620832857676
+                },
+                "windowFrames": [],
+                "accessibilityReads": 0,
+                "longestAccessibilityReadMS": 0
+              },
+              {
+                "windowFrames": [],
+                "appTimingMS": {
+                  "connectionStarted": 219.7764166703564,
+                  "openingAppeared": 199.99216667201836,
+                  "connectionReady": 266.7773333378136,
+                  "statusDecoded": 254.7058750060387,
+                  "appInitialized": 8.765375001530629,
+                  "engineConnected": 252.6668749997043,
+                  "folderMapReady": 413.16200000437675,
+                  "workspaceAppeared": 317.4911250025616,
+                  "folderMapReceived": 413.02700000233017,
+                  "folderMapAppeared": 426.8472500043572,
+                  "overviewReadsStarted": 399.6708333361312
+                },
+                "longestAccessibilityReadMS": 0,
+                "accessibilityReads": 0
+              },
+              {
+                "windowFrames": [],
+                "accessibilityReads": 0,
+                "longestAccessibilityReadMS": 0,
+                "appTimingMS": {
+                  "folderMapReady": 404.23895833373535,
+                  "folderMapAppeared": 417.82508333562873,
+                  "connectionStarted": 213.76316666282946,
+                  "connectionReady": 259.6481666623731,
+                  "statusDecoded": 247.96437499753665,
+                  "workspaceAppeared": 313.3747083338676,
+                  "openingAppeared": 183.39204166841228,
+                  "appInitialized": 8.215374997234903,
+                  "folderMapReceived": 404.0906250011176,
+                  "engineConnected": 246.0270000010496,
+                  "overviewReadsStarted": 388.7142916646553
+                }
+              },
+              {
+                "accessibilityReads": 0,
+                "windowFrames": [],
+                "longestAccessibilityReadMS": 0,
+                "appTimingMS": {
+                  "appInitialized": 10.176916664931923,
+                  "folderMapReady": 420.94299999735085,
+                  "openingAppeared": 194.72570833022473,
+                  "engineConnected": 261.40887499786913,
+                  "statusDecoded": 263.1277083273744,
+                  "overviewReadsStarted": 404.464666666172,
+                  "folderMapReceived": 420.82508333260193,
+                  "connectionStarted": 229.77520833228482,
+                  "connectionReady": 274.40895832842216,
+                  "workspaceAppeared": 324.8154999964754,
+                  "folderMapAppeared": 435.47720833157655
+                }
+              },
+              {
+                "accessibilityReads": 0,
+                "windowFrames": [],
+                "appTimingMS": {
+                  "overviewReadsStarted": 404.38074999838136,
+                  "statusDecoded": 263.1271249993006,
+                  "engineConnected": 261.2872083336697,
+                  "connectionReady": 275.2752500018687,
+                  "folderMapReceived": 419.9025416673976,
+                  "appInitialized": 8.831166669551749,
+                  "workspaceAppeared": 325.8528333317372,
+                  "connectionStarted": 230.17500000423752,
+                  "openingAppeared": 199.64037500176346,
+                  "folderMapReady": 420.05995833460474,
+                  "folderMapAppeared": 433.62475000321865
+                },
+                "longestAccessibilityReadMS": 0
+              },
+              {
+                "accessibilityReads": 0,
+                "windowFrames": [],
+                "longestAccessibilityReadMS": 0,
+                "appTimingMS": {
+                  "connectionStarted": 217.92366666340968,
+                  "overviewReadsStarted": 404.9130833300296,
+                  "openingAppeared": 186.96424999507144,
+                  "appInitialized": 9.225833331583999,
+                  "folderMapReady": 422.68629166210303,
+                  "folderMapAppeared": 436.57570832874626,
+                  "engineConnected": 249.15424999926472,
+                  "statusDecoded": 251.13895833055722,
+                  "connectionReady": 262.65608333051205,
+                  "folderMapReceived": 422.54070832859725,
+                  "workspaceAppeared": 317.05474999762373
+                }
+              },
+              {
+                "longestAccessibilityReadMS": 0,
+                "appTimingMS": {
+                  "folderMapAppeared": 407.3297499999171,
+                  "folderMapReady": 392.9424583329819,
+                  "engineConnected": 234.67191666713916,
+                  "overviewReadsStarted": 378.52987500082236,
+                  "folderMapReceived": 392.80541666812496,
+                  "connectionStarted": 201.7082499951357,
+                  "connectionReady": 249.28595832898282,
+                  "openingAppeared": 180.31283333402826,
+                  "statusDecoded": 236.6330416625715,
+                  "workspaceAppeared": 301.8512499984354,
+                  "appInitialized": 10.114749995409511
+                },
+                "windowFrames": [],
+                "accessibilityReads": 0
+              },
+              {
+                "appTimingMS": {
+                  "folderMapReceived": 426.44512499828124,
+                  "connectionReady": 273.0518333337386,
+                  "connectionStarted": 228.37137500027893,
+                  "folderMapReady": 426.6287499995087,
+                  "engineConnected": 259.4607499995618,
+                  "statusDecoded": 261.2693333358038,
+                  "folderMapAppeared": 441.5081666666083,
+                  "overviewReadsStarted": 408.98366666806396,
+                  "workspaceAppeared": 325.9660416661063,
+                  "appInitialized": 10.199750002357177,
+                  "openingAppeared": 193.1982500027516
+                },
+                "windowFrames": [],
+                "longestAccessibilityReadMS": 0,
+                "accessibilityReads": 0
+              }
+            ],
+            "warmup": {
+              "longestAccessibilityReadMS": 0,
+              "accessibilityReads": 0,
+              "windowFrames": [],
+              "appTimingMS": {
+                "statusDecoded": 1481.314750002639,
+                "connectionStarted": 1390.7214166683843,
+                "connectionReady": 1494.7691666675382,
+                "appInitialized": 1149.5162916689878,
+                "folderMapReceived": 1651.63662499981,
+                "workspaceAppeared": 1548.763124999823,
+                "overviewReadsStarted": 1635.4064166662283,
+                "folderMapReady": 1651.796458332683,
+                "openingAppeared": 1349.0861666650744,
+                "engineConnected": 1478.7436250044266,
+                "folderMapAppeared": 1666.6339583316585
+              }
+            },
+            "summary": {},
+            "appTimingSummaryMS": {
+              "initialization": {
+                "observed": 12,
+                "median": 9.218437498930143,
+                "min": 8.215374997234903,
+                "max": 10.199750002357177
+              },
+              "startConnection": {
+                "observed": 12,
+                "median": 212.4710416646849,
+                "min": 191.5934999997262,
+                "max": 236.89383333112346
+              },
+              "connectEngine": {
+                "observed": 12,
+                "median": 32.37016666753334,
+                "min": 30.953666660934687,
+                "max": 34.420791671436746
+              },
+              "fetchAndDecodeStatus": {
+                "observed": 12,
+                "median": 1.8598958340589888,
+                "min": 1.718833329505287,
+                "max": 2.1099583318573423
+              },
+              "publishConnection": {
+                "observed": 12,
+                "median": 11.970333333010785,
+                "min": 11.281250001047738,
+                "max": 14.47066666878527
+              },
+              "mountWorkspace": {
+                "observed": 12,
+                "median": 52.11764583509648,
+                "min": 48.94308333314257,
+                "max": 57.60720833495725
+              },
+              "mountFolderMap": {
+                "observed": 12,
+                "median": 110.00891666844836,
+                "min": 104.45037500176113,
+                "max": 134.09562499873573
+              },
+              "startOverviewReads": {
+                "observed": 12,
+                "median": 132.19160416701925,
+                "min": 125.99870833219029,
+                "max": 152.5406666623894
+              },
+              "readFolderMap": {
+                "observed": 12,
+                "median": 16.322833333106246,
+                "min": 13.356166666198988,
+                "max": 22.62995833734749
+              },
+              "publishFolderMap": {
+                "observed": 12,
+                "median": 0.1469583330617752,
+                "min": 0.11791666474891827,
+                "max": 0.2346666660741903
+              },
+              "mountPublishedFolderMap": {
+                "observed": 12,
+                "median": 14.138354166789213,
+                "min": 13.34241666336311,
+                "max": 16.297541667881887
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

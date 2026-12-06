@@ -1,5 +1,5 @@
 import { bytes } from "#/lib/format.ts";
-import { ageFill, css, fill, frame, inkOn, type ColorMode, type Palette, type RGB } from "./colors.ts";
+import { ageFill, css, fill, frame, inkOn, mix, type ColorMode, type Palette, type RGB } from "./colors.ts";
 import { HEADER, isFramed, type Arc, type Rect, type Shape } from "./layout.ts";
 import type { Frame } from "./morph.ts";
 
@@ -97,8 +97,10 @@ export function drawArcs(ctx: CanvasRenderingContext2D, frames: Frame<Arc>[], cx
   if (hovered) {
     const path = new Path2D();
     arcPath(path, hovered.shape, cx, cy);
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = p.text;
+    ctx.fillStyle = css(mix(color(hovered.shape), [255, 255, 255], 0.12));
+    ctx.fill(path);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = p.surfaceCss;
     ctx.stroke(path);
   }
 }
@@ -177,6 +179,7 @@ function rectPath(path: Path2D, x: number, y: number, w: number, h: number, radi
 export function drawRects(ctx: CanvasRenderingContext2D, frames: Frame<Rect>[], p: Palette, em: Emphasis, color: Colorer, w: number, h: number, gap: number) {
   const b = new Batches();
   for (const { shape: r, alpha } of frames) {
+    if (r.header === "" && r.node.children?.length) continue;
     const rw = r.x1 - r.x0 - gap;
     const rh = r.y1 - r.y0 - gap;
     if (rw < 0.5 || rh < 0.5 || alpha <= 0.01 || r.x1 < 0 || r.y1 < 0 || r.x0 > w || r.y0 > h) continue;
@@ -212,7 +215,7 @@ export function drawTreemapLabels(ctx: CanvasRenderingContext2D, rects: Rect[], 
       const room = w > sw + 70;
       ctx.font = `600 11.5px ${FONT}`;
       ctx.textAlign = "left";
-      const t = fitText(ctx, nameOf(r), w - 12 - (room ? sw + 8 : 0));
+      const t = fitText(ctx, r.header || nameOf(r), w - 12 - (room ? sw + 8 : 0));
       if (t) ctx.fillText(t, r.x0 + 6, r.y0 + HEADER / 2 + 1);
       if (room) {
         ctx.font = `400 11px ${FONT}`;

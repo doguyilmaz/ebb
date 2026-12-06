@@ -1,0 +1,146 @@
+{
+  "sourceCommits": [
+    "dc4d78d",
+    "d54bca5"
+  ],
+  "branch": "feat/native-workspace",
+  "scope": "Native Swift observation models/client and existing inspector bridge; opt-in observer owner and Left behind presentation not implemented yet",
+  "nativeRequestModel": {
+    "target": "installed(path,additionalPaths) or observed(session,candidate), represented as a closed enum",
+    "encoding": "observed target emits only id/presence; no old app metadata, path or paths",
+    "decoding": "mixed installed/observed JSON rejected",
+    "routeIdentifiers": "32-character lowercase hex required before transport",
+    "applicationMissing": "explicit report field; absent field defaults false for older helpers"
+  },
+  "inspector": {
+    "selection": "empty for a new observed candidate; explicit edited choice retained only for the same session/candidate; new disappearance cycle resets selection",
+    "reportMode": "unexpected installed/absent report mode cannot become ready",
+    "retirement": "HTTP 410/app-inspection-expired means already released; next inspection can proceed",
+    "existingLifecycle": "same native outline/worker cancellation/drain and bounded choice history preserved"
+  },
+  "httpDeadlinesSeconds": {
+    "presenceStartAndRefresh": 150,
+    "presenceGetKeepaliveDismissStop": 30,
+    "inspectionStart": 30,
+    "inspectionWaitAndCancel": 150,
+    "unchangedDefaultLongMutation": 660
+  },
+  "checks": {
+    "initialFullNative": {
+      "XCTest": 382,
+      "SwiftTesting": 230,
+      "total": 612,
+      "result": "passed",
+      "log": "/tmp/ebb-native-297-swift-tests-initial.log"
+    },
+    "metadataDeadlineCoreRegression": {
+      "XCTest": 53,
+      "SwiftTesting": 2,
+      "result": "passed",
+      "log": "/tmp/ebb-native-297-core-deadlines.log"
+    },
+    "finalFullNative": {
+      "XCTest": 382,
+      "SwiftTesting": 230,
+      "total": 612,
+      "result": "passed",
+      "log": "/tmp/ebb-native-297-swift-tests-final.log"
+    },
+    "newTests": [
+      "mutually exclusive request encoding/decoding and no public old metadata",
+      "nullable/omitted session arrays and no invented candidate measurements",
+      "old report compatibility and explicit missing flag",
+      "exact route/method/auth/body and deadline contracts",
+      "forged identifiers rejected before transport",
+      "observed selection starts empty and respects candidate cycles",
+      "unexpected report mode refused",
+      "retired server owner does not leave a false retirement error or block next inspection"
+    ],
+    "goRepeated": false,
+    "goReason": "Go product source unchanged from the already verified owner/API implementation d12857d",
+    "webRepeated": false,
+    "webReason": "No web source/API type change since previous full web verification"
+  },
+  "exactNativeClientProbe": {
+    "helperSHA256": "57a97c8058c33689e079c453d4c7875a3d51a178abc38c34a5b007e93912efab",
+    "nativeClientSHA256": "bdf3defb56dcdcc1928c2ad702b06b58be7476fdd4e966d3835a91c4b825a5e5",
+    "nativeClientChecks": [
+      "ok    Swift observation models/client, real native absence, missing bundle excluded, exact approval/Trash/Undo and dismissed-owner error decoding"
+    ],
+    "globalScanCreated": false,
+    "nativeAppLaunchedOrRegistered": false,
+    "fixtureRemovedAfterOwnersExit": true
+  },
+  "probeSourceProvenance": {
+    "nativeClientSource": "d54bca5, byte-identical native source used by final probe before the source commit",
+    "helperBuildHead": "dc4d78d",
+    "helperProductGoSource": "unchanged from d12857d",
+    "helperBuildState": "Swift-only pending changes existed during helper build; helper hash identifies the exact binary",
+    "helperCLIVersion": "0.8.41",
+    "nativeAppPackage": false
+  },
+  "initialProbeCorrections": [
+    "Smoke capability assertion now handles the older optional Health.capabilities model",
+    "Foundation resolves /private/var to /var while helper identity retains the configured spelling; smoke keeps helper spelling for API identity and resolves only the owned-root boundary",
+    "Actual owned candidate was already present/missing correctly; no Go product guard or native model was weakened"
+  ],
+  "packagedCandidateUnchanged": {
+    "version": "0.8.40",
+    "build": 286,
+    "sourceCommit": "3daa6af",
+    "normalFingerprintUnchanged": true,
+    "preparedStrictDeepSignature": "passed",
+    "qaStrictDeepSignature": "passed",
+    "qaObservedClosed": true,
+    "helperSHA256": "1e79c98984016028b1910353ce10bfff2fa27315c6b1a6ecd86cf47a51f3f924",
+    "preservedObservedProcesses": [
+      "4392 /Applications/ebb.app/Contents/MacOS/ebb",
+      "25368 ~/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop",
+      "94172 ~/Developer/FORK/discain/dist/native-refined/ebb Refined.app/Contents/MacOS/EbbDesktop"
+    ]
+  },
+  "cleanup": {
+    "items": [
+      {
+        "kind": "build",
+        "path": "/private/tmp/ebb-native-297-build",
+        "dev": 16777234,
+        "ino": 435743319,
+        "uid": 501,
+        "allocatedBytes": 735731712,
+        "regularFiles": 7629,
+        "removed": true
+      },
+      {
+        "kind": "probe",
+        "path": "/private/tmp/ebb-native-297-helper-probe",
+        "dev": 16777234,
+        "ino": 435768318,
+        "uid": 501,
+        "allocatedBytes": 19374080,
+        "regularFiles": 1,
+        "removed": true
+      }
+    ],
+    "freeBefore": 24217206784,
+    "foreignCompilerWorkingDirectoriesPreserved": [
+      "~"
+    ],
+    "allocatedBytesRemoved": 755105792,
+    "freeAfter": 24977145856
+  },
+  "remaining": [
+    "EbbStore-owned opt-in observation job, keepalive, coalesced feed/readiness and connection/shutdown lifetime",
+    "Left behind native list/inspector, quiet fixed inline status, dismiss/forget and progressive details",
+    "Lifetime/deallocation/late-publication and real native layout/keyboard/trackpad/motion verification",
+    "New integrated prepared native package after verification"
+  ],
+  "limits": [
+    "Models and inspector-state tests do not implement or demonstrate the new visible workspace",
+    "Probe modifies only its owned temporary home; registered/indexed/process metadata lookups are read-only and never whole-disk absence proof",
+    "No new native package or successful live CUA session in this stage",
+    "Existing offscreen component tests are not GUI smoothness/FPS evidence",
+    "No whole-app leak-freedom, full security-audit, reference-parity or App Store-readiness claim",
+    "Broad product goal remains active"
+  ]
+}

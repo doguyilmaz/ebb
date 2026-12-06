@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"slices"
+	"strings"
 
 	"github.com/doguyilmaz/ebb/internal/sys"
 )
@@ -44,6 +45,9 @@ func JSON(ctx context.Context, env sys.Env, data []byte) ([]byte, error) {
 // which plutil writes for every plist (JSON fails on dates and data, which
 // some Info.plist files hold).
 func Strings(ctx context.Context, env sys.Env, path string, keys ...string) (map[string]string, error) {
+	if values, handled, err := nativeStringsFile(ctx, path, keys); handled {
+		return values, err
+	}
 	out, err := env.Run(ctx, "", "plutil", "-convert", "xml1", "-o", "-", path)
 	if err != nil {
 		return nil, err
@@ -51,15 +55,40 @@ func Strings(ctx context.Context, env sys.Env, path string, keys ...string) (map
 	return topStrings(out, keys)
 }
 
+// StringsData decodes already-read bytes, so callers can bind metadata to the
+// same bounded file read they fingerprinted. It invokes no external tool.
+func StringsData(ctx context.Context, data []byte, keys ...string) (map[string]string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if len(data) == 0 || len(data) > 16<<20 {
+		return nil, errors.New("property list data is empty or exceeds 16 MiB")
+	}
+	if values, handled, err := nativeStringsBytes(data, keys); handled {
+		if err == nil {
+			err = ctx.Err()
+		}
+		return values, err
+	}
+	values, err := topStrings(data, keys)
+	if err == nil {
+		err = ctx.Err()
+	}
+	return values, err
+}
+
 func topStrings(data []byte, keys []string) (map[string]string, error) {
 	d := xml.NewDecoder(bytes.NewReader(data))
-	d.Strict = false
 	got := map[string]string{}
 	depth, key := 0, ""
+	root, dictionary, pending := false, false, false
 	for {
 		tok, err := d.Token()
 		if err != nil {
 			if errors.Is(err, io.EOF) {
+				if !dictionary || depth != 0 || pending {
+					return nil, errors.New("invalid property list dictionary")
+				}
 				return got, nil
 			}
 			return got, err
@@ -67,9 +96,24 @@ func topStrings(data []byte, keys []string) (map[string]string, error) {
 		switch t := tok.(type) {
 		case xml.StartElement:
 			depth++
+			if depth == 1 {
+				if root || t.Name.Local != "plist" {
+					return nil, errors.New("invalid property list root")
+				}
+				root = true
+			}
+			if depth == 2 {
+				if dictionary || t.Name.Local != "dict" {
+					return nil, errors.New("property list root must contain one dictionary")
+				}
+				dictionary = true
+			}
 			// plist > dict > key|string: depth 3 is the top-level dict's children.
 			if depth != 3 {
 				continue
+			}
+			if (t.Name.Local == "key") == pending {
+				return nil, errors.New("property list dictionary needs alternating keys and values")
 			}
 			var text string
 			if err := d.DecodeElement(&text, &t); err != nil {
@@ -79,16 +123,23 @@ func topStrings(data []byte, keys []string) (map[string]string, error) {
 			switch t.Name.Local {
 			case "key":
 				key = text
+				pending = true
 			case "string":
 				if slices.Contains(keys, key) {
 					got[key] = text
 				}
 				key = ""
+				pending = false
 			default:
 				key = ""
+				pending = false
 			}
 		case xml.EndElement:
 			depth--
+		case xml.CharData:
+			if depth < 3 && strings.TrimSpace(string(t)) != "" {
+				return nil, errors.New("unexpected text outside property list values")
+			}
 		}
 	}
 }

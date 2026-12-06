@@ -1,0 +1,83 @@
+{
+  "date": "2026-11-17",
+  "version": "0.8.130",
+  "build": 376,
+  "source": "6c238a7",
+  "package": "dist/native-refined/Prepared/0.8.130-376/ebb Refined.app",
+  "packageSHA256": {
+    "Contents/Helpers/ebb": "41d2e06727663c3ce96fe8dc3fe8ff59396a0132fd2fee8cdc3c17f16a6603a6",
+    "Contents/Info.plist": "c6b4174969926777a8b30227fa8999fc03912261790887c94fbe103f72ae299a",
+    "Contents/MacOS/EbbDesktop": "dd42abee63dec6634df511a234a65abc08719d4d80f67e3a17c9a57bba3395ac",
+    "Contents/Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+    "Contents/_CodeSignature/CodeResources": "eed156a60b8f8dacafea559183b3e1a0728a176be9e329ccd1705a49d99bf628"
+  },
+  "finalQAUnsignedCodeMatchesPackage": true,
+  "unsignedDesktopSHA256": "b7a225be9a1e1c24c2c149d3e9fb1bcf60c22628cf5a8a10ccfee63dd4940409",
+  "finalQAHelperBytesMatchPackage": true,
+  "strictDeepSignaturesPassed": true,
+  "tests": {
+    "uniquePassed": 102,
+    "xctestSelected": 99,
+    "xctestInitiallySkipped": 1,
+    "swiftTestingPassed": 3,
+    "skippedIntegrationPassedSeparately": true,
+    "logsSHA256": {
+      "ebb-preview-inspection-376-final-tests.log": "07a40cedb1856dc8696d4cf58b58c1729d8296cf5fef3e587f812c93ec3e6b4a",
+      "ebb-preview-inspection-376-final-regression.log": "ee2660b2c79f2ab24c7cdf6d3ff4453eb9ad3cad34aad2496f1359627f1bfa12",
+      "ebb-preview-inspection-376-final-helper.json": "df7935392505828689458c3b80ffb8e3347a943e01043c54479b3fb15850ec27",
+      "ebb-preview-inspection-376-final-package.log": "5a5398d171b6a889ccba1baff727db95c413a1565652d60cc9ec4e58b9e70d92"
+    }
+  },
+  "packagedHelper": {
+    "helperSHA256": "41d2e06727663c3ce96fe8dc3fe8ff59396a0132fd2fee8cdc3c17f16a6603a6",
+    "liveGUIExercised": false,
+    "nativeStoreChecks": [
+      "ok    native folder search, guarded PNG/PDF previews, exact-keeper review, Trash/Undo and no global scan"
+    ],
+    "globalScanCreated": false,
+    "nativeAppLaunchedOrRegistered": false,
+    "fixtureRemovedAfterOwnersExit": true
+  },
+  "live": {
+    "photoZoomPan": true,
+    "keyboardFocusAndFit": true,
+    "threePagePDFAndFitReset": true,
+    "paneExpansionAndEscape": true,
+    "narrowWindowBounds": true,
+    "capturesSHA256": {
+      "ebb-preview-inspection-376-pdf-page3.jpg": "f89d017337d89b9cfd9701beea8c490c9aeb962339582d443e64265c5e936388",
+      "ebb-preview-inspection-376-photo-pan.jpg": "6953b0f3a8929a296df5381fd628f1d68e8fa9bccbea914ec832a15de120e262",
+      "ebb-preview-inspection-376-narrow-restored.jpg": "57409f32f15b560c31aeb8357b367788690f2b79e3714b72ec9609e50c4491e8"
+    },
+    "physicalPinchVerified": false,
+    "frameTimingMeasured": false,
+    "wholeAppLeakFreedomEstablished": false,
+    "broadReferencePaintingDefectResolved": false
+  },
+  "preserved": {
+    "previousApps": 102,
+    "previousAppFileHashesMatched": 510,
+    "fixtureFilesUnchanged": 6,
+    "fixtureBytes": 6810914
+  },
+  "cleanup": [
+    {
+      "path": "/private/tmp/ebb-preview-inspection-376-build",
+      "files": 11171,
+      "allocatedBytes": 1215229952,
+      "removed": true
+    },
+    {
+      "path": "/private/tmp/ebb-preview-inspection-376-go-cache",
+      "files": 1794,
+      "allocatedBytes": 164876288,
+      "removed": true
+    },
+    {
+      "path": "/private/tmp/ebb-duplicate-frame-375-ott3jm6a/ebb Inspection QA.app",
+      "files": 5,
+      "allocatedBytes": 42770432,
+      "removed": true
+    }
+  ]
+}

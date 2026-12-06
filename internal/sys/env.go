@@ -22,6 +22,9 @@ const SandboxEnv = "EBB_SANDBOX"
 
 type Env interface {
 	Home() string
+	SharedLaunchAgentDirectory() string
+	SystemLaunchDaemonDirectory() string
+	SystemBrowserLibrary() string
 	OS() string
 	Arch() string
 	Hostname() string
@@ -48,6 +51,27 @@ func (real) Home() string {
 
 func (real) OS() string   { return runtime.GOOS }
 func (real) Arch() string { return runtime.GOARCH }
+
+func (r real) SharedLaunchAgentDirectory() string {
+	if r.OS() != "darwin" || Sandboxed(r) || r.Getenv(HomeEnv) != "" {
+		return ""
+	}
+	return "/Library/LaunchAgents"
+}
+
+func (r real) SystemLaunchDaemonDirectory() string {
+	if r.SharedLaunchAgentDirectory() == "" {
+		return ""
+	}
+	return "/Library/LaunchDaemons"
+}
+
+func (r real) SystemBrowserLibrary() string {
+	if r.SharedLaunchAgentDirectory() == "" {
+		return ""
+	}
+	return "/Library"
+}
 
 func (real) Hostname() string {
 	h, err := os.Hostname()
@@ -124,4 +148,25 @@ func (o overlay) Home() string {
 	}
 	h, _ := os.UserHomeDir()
 	return h
+}
+
+func (o overlay) SharedLaunchAgentDirectory() string {
+	if o.OS() != "darwin" || Sandboxed(o) || o.Getenv(HomeEnv) != "" {
+		return ""
+	}
+	return o.Env.SharedLaunchAgentDirectory()
+}
+
+func (o overlay) SystemLaunchDaemonDirectory() string {
+	if o.OS() != "darwin" || Sandboxed(o) || o.Getenv(HomeEnv) != "" {
+		return ""
+	}
+	return o.Env.SystemLaunchDaemonDirectory()
+}
+
+func (o overlay) SystemBrowserLibrary() string {
+	if o.OS() != "darwin" || Sandboxed(o) || o.Getenv(HomeEnv) != "" {
+		return ""
+	}
+	return o.Env.SystemBrowserLibrary()
 }

@@ -14,7 +14,28 @@ func (a *App) Apps(ctx context.Context) (api.AppsResponse, error) {
 	if err != nil {
 		return api.AppsResponse{}, err
 	}
-	list, _ := apps.Source{Env: a.Env, Tree: r.Tree, Links: a.Links}.Installed(ctx)
+	env, validateHome := a.inspectionEnvironment(r.Tree)
+	if err := validateHome(); err != nil {
+		return api.AppsResponse{}, err
+	}
+	list, _ := apps.Source{Env: env, Tree: r.Tree, Links: a.Links}.Installed(ctx)
+	if len(list) > 0 {
+		protection := findingProtection{policy: a.browseProtection(), tree: r.Tree, links: a.Links}
+		for i := range list {
+			if err := ctx.Err(); err != nil {
+				return api.AppsResponse{}, err
+			}
+			app := &list[i]
+			app.Protection = protection.reason(app.Path)
+			for j := range app.Leftovers {
+				target := &app.Leftovers[j]
+				target.Protection = protection.reason(target.Path)
+			}
+		}
+	}
+	if err := validateHome(); err != nil {
+		return api.AppsResponse{}, err
+	}
 	out := api.AppsResponse{Apps: list}
 	if list == nil {
 		out.Apps = []apps.App{}

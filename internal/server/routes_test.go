@@ -14,6 +14,8 @@ import (
 
 	"github.com/doguyilmaz/ebb/internal/api"
 	"github.com/doguyilmaz/ebb/internal/app"
+	"github.com/doguyilmaz/ebb/internal/state"
+	"github.com/doguyilmaz/ebb/internal/sys"
 )
 
 func (c *client) get(path string, out any) (int, string) {
@@ -94,6 +96,21 @@ func TestChildrenListsSmallFiles(t *testing.T) {
 	if ch.Items[0].Name != "big.bin" || ch.Items[0].Kind != "file" {
 		t.Fatalf("%+v", ch.Items)
 	}
+	folder := filepath.Join(root, "a")
+	if err := os.Rename(folder, filepath.Join(root, "Offline fixture")); err != nil {
+		t.Fatal(err)
+	}
+	query := "?path=" + url.QueryEscape(folder)
+	for _, path := range []string{"/api/v1/children" + query + "&small=1", "/api/v1/directory" + query} {
+		var unavailable api.Error
+		if status, body := c.get(path, &unavailable); status != 409 || unavailable.Code != "scan-location-unavailable" {
+			t.Fatalf("%d %s", status, body)
+		}
+	}
+	var recorded api.ChildrenResponse
+	if status, body := c.get("/api/v1/children"+query, &recorded); status != 200 || len(recorded.Items) != 1 || recorded.Items[0].Name != "big.bin" || len(recorded.Small) != 0 {
+		t.Fatalf("%d %s", status, body)
+	}
 }
 
 func TestSearchAndFindings(t *testing.T) {
@@ -105,6 +122,130 @@ func TestSearchAndFindings(t *testing.T) {
 	var fr api.FindingsResponse
 	if status, body := c.get("/api/v1/findings", &fr); status != 200 || fr.Findings == nil {
 		t.Fatalf("%d %s", status, body)
+	}
+}
+
+func TestFindingReviewUsesTheDisplayedScan(t *testing.T) {
+	c := newClient(t)
+	root := c.app.Env.Home()
+	for i := range c.app.Rules.Rules {
+		rule := &c.app.Rules.Rules[i]
+		if rule.ID == "dotcache" {
+			rule.MinSize, rule.MinTarget = 1<<20, 1<<20
+		}
+	}
+	writeCache := func(name string) string {
+		t.Helper()
+		path := filepath.Join(root, ".cache", name)
+		if err := os.MkdirAll(path, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(path, "fixture.bin"), make([]byte, 8<<20), 0600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	read := func(count int) (string, api.FindingView) {
+		t.Helper()
+		latest, err := c.app.Scan(context.Background(), app.ScanOptions{Root: root, Full: true}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var found api.FindingsResponse
+		if status, _ := c.get("/api/v1/findings", &found); status != http.StatusOK || found.ScanID != latest.Meta.ID || found.ScanID == "" {
+			t.Fatalf("findings have no matching scan ID: %d %s", status, found.ScanID)
+		}
+		for _, f := range found.Findings {
+			if f.RuleID == "dotcache" && len(f.Targets) == count {
+				return found.ScanID, f
+			}
+		}
+		t.Fatalf("expected %d recorded cache targets: %+v", count, found.Findings)
+		return "", api.FindingView{}
+	}
+	firstPath := writeCache("previous-cache")
+	previous, previousFinding := read(1)
+	secondPath := writeCache("new-cache")
+	current, currentFinding := read(2)
+	if previous == current || previousFinding.ID != currentFinding.ID {
+		t.Fatalf("fixture must repeat a finding ID on two different scans: %q %q %q %q", previous, current, previousFinding.ID, currentFinding.ID)
+	}
+	prepare := func(scanID string) (int, map[string]any) {
+		t.Helper()
+		request, err := json.Marshal(api.PlanRequest{FindingIDs: []string{previousFinding.ID}, FindingScanID: scanID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c.post("/api/v1/plans", "", true, string(request))
+	}
+	if status, response := prepare(previous); status != http.StatusConflict || response["code"] != "finding-scan-changed" {
+		t.Fatalf("stale finding scope: %d %+v", status, response)
+	}
+	var reviews api.ReviewsResponse
+	if status, body := c.get("/api/v1/reviews", &reviews); status != http.StatusOK || len(reviews.Reviews) != 0 {
+		t.Fatalf("stale request registered a review: %d %s", status, body)
+	}
+	if status, response := prepare(current); status != http.StatusOK || response["id"] == nil {
+		t.Fatalf("current finding scope: %d %+v", status, response)
+	}
+	if status, body := c.get("/api/v1/reviews", &reviews); status != http.StatusOK || len(reviews.Reviews) != 1 {
+		t.Fatalf("current review was not registered: %d %s", status, body)
+	}
+	paths := map[string]bool{}
+	for _, item := range reviews.Reviews[0].Plan.Items {
+		paths[item.Path] = true
+	}
+	if len(paths) != 2 || !paths[firstPath] || !paths[secondPath] {
+		t.Fatalf("review targets differ from the current finding: %+v", paths)
+	}
+}
+
+func TestBrowseReviewUsesTheDisplayedScan(t *testing.T) {
+	c, root := scanned(t)
+	old, err := c.app.Last()
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "a", "note.txt")
+	updated := []byte("Current revision of the fixture")
+	if err := os.WriteFile(path, updated, 0600); err != nil {
+		t.Fatal(err)
+	}
+	current, err := c.app.Scan(context.Background(), app.ScanOptions{Root: root, Full: true}, nil)
+	if err != nil || old.Meta.ID == current.Meta.ID {
+		t.Fatalf("fixture requires a different scan ID for the same location: %v", err)
+	}
+	prepare := func(scanID string) (int, map[string]any) {
+		t.Helper()
+		req, err := json.Marshal(api.PlanRequest{Paths: []string{path}, PathScanID: scanID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c.post("/api/v1/plans", "", true, string(req))
+	}
+	if status, response := prepare(old.Meta.ID); status != http.StatusConflict || response["code"] != "path-scan-changed" {
+		t.Fatalf("old scan review: %d %+v", status, response)
+	}
+	var reviews api.ReviewsResponse
+	if status, body := c.get("/api/v1/reviews", &reviews); status != http.StatusOK || len(reviews.Reviews) != 0 {
+		t.Fatalf("old scan registered a review: %d %s", status, body)
+	}
+	for _, id := range []string{current.Meta.ID, ""} {
+		if status, response := prepare(id); status != http.StatusOK || response["id"] == nil {
+			t.Fatalf("current or legacy review: %d %+v", status, response)
+		}
+	}
+	if status, body := c.get("/api/v1/reviews", &reviews); status != http.StatusOK || len(reviews.Reviews) != 2 {
+		t.Fatalf("expected two reviews: %d %s", status, body)
+	}
+	for _, review := range reviews.Reviews {
+		items := review.Plan.Items
+		if len(items) != 1 || items[0].Path != path || items[0].Action.Kind != "trash" || items[0].Blocked != "" {
+			t.Fatalf("unexpected review items: %+v", items)
+		}
+	}
+	if data, err := os.ReadFile(path); string(data) != string(updated) || err != nil {
+		t.Fatalf("review changed the file: %q %v", data, err)
 	}
 }
 
@@ -160,6 +301,120 @@ func TestSettingsRoundTripAndValidation(t *testing.T) {
 		if code, _ := c.post("/api/v1/settings", "", true, bad); code != 400 {
 			t.Fatalf("%s accepted: %d", bad, code)
 		}
+	}
+}
+
+func TestSettingsComparePreservesNewerProtection(t *testing.T) {
+	c := newClient(t)
+	var original api.Settings
+	c.get("/api/v1/settings", &original)
+	desired := original
+	desired.Threads = 4
+	if status, _ := c.post("/api/v1/settings", "", true, `{"protect":["~/Owned/**"]}`); status != 200 {
+		t.Fatalf("protection save: %d", status)
+	}
+	save := func(expected, proposed api.Settings) (int, map[string]any) {
+		body, err := json.Marshal(map[string]api.Settings{"expected": expected, "desired": proposed})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c.post("/api/v1/settings/compare", "", true, string(body))
+	}
+	if status, out := save(original, desired); status != 409 || out["code"] != "settings-changed" {
+		t.Fatalf("stale draft accepted: %d %v", status, out)
+	}
+	var current api.Settings
+	c.get("/api/v1/settings", &current)
+	if current.Threads != original.Threads || len(current.Protect) != 1 || current.Protect[0] != "~/Owned/**" {
+		t.Fatalf("stale save altered preferences: %+v", current)
+	}
+	desired.Protect = current.Protect
+	if status, out := save(current, desired); status != 200 || out["threads"] != float64(4) {
+		t.Fatalf("rebased draft failed: %d %v", status, out)
+	}
+	c.get("/api/v1/settings", &current)
+	if current.Threads != 4 || len(current.Protect) != 1 || current.Protect[0] != "~/Owned/**" {
+		t.Fatalf("rebased save lost protection: %+v", current)
+	}
+}
+
+func TestFolderProtectionSaveReportsCleanupConflict(t *testing.T) {
+	c := newClient(t)
+	var original api.Settings
+	c.get("/api/v1/settings", &original)
+	desired := original
+	desired.Protect = []string{"~/Owned/**"}
+	body, err := json.Marshal(map[string]api.Settings{"expected": original, "desired": desired})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lease, err := state.TryLease(filepath.Join(sys.StateDir(c.app.Env), "cleanup-protection.lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = lease.Close() })
+	if status, out := c.post("/api/v1/settings/compare", "", true, string(body)); status != http.StatusConflict || out["code"] != "cleanup-protection-busy" {
+		t.Fatalf("protection changed during cleanup: %d %v", status, out)
+	}
+	var current api.Settings
+	c.get("/api/v1/settings", &current)
+	if len(current.Protect) != 0 {
+		t.Fatalf("busy save altered protection: %+v", current)
+	}
+	if err := lease.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if status, out := c.post("/api/v1/settings/compare", "", true, string(body)); status != http.StatusOK {
+		t.Fatalf("protection could not be saved after cleanup: %d %v", status, out)
+	}
+}
+
+func TestProtectionChangePublishesOnlyAfterSavingRules(t *testing.T) {
+	c := newClient(t)
+	events := c.s.hub.subscribe()
+	defer c.s.hub.unsubscribe(events)
+	var original api.Settings
+	c.get("/api/v1/settings", &original)
+	if status, _ := c.post("/api/v1/settings", "", true, `{"threads":4}`); status != http.StatusOK {
+		t.Fatalf("ordinary settings update failed: %d", status)
+	}
+	if status, _ := c.post("/api/v1/settings", "", true, `{"protect":["~/Owned/**"]}`); status != http.StatusOK {
+		t.Fatalf("folder rule update failed: %d", status)
+	}
+	if status, _ := c.post("/api/v1/settings", "", true, `{"protect":["~/Owned/**"]}`); status != http.StatusOK {
+		t.Fatalf("idempotent update failed: %d", status)
+	}
+	select {
+	case e := <-events:
+		if e.name != api.EventProtectionChanged || string(e.data) != "{}" {
+			t.Fatalf("unexpected event: %+v", e)
+		}
+	default:
+		t.Fatal("no notification for saved protection")
+	}
+	select {
+	case e := <-events:
+		t.Fatalf("spurious notification: %+v", e)
+	default:
+	}
+	var current api.Settings
+	c.get("/api/v1/settings", &current)
+	proposed := current
+	proposed.Protect = []string{}
+	body, err := json.Marshal(map[string]api.Settings{"expected": current, "desired": proposed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status, _ := c.post("/api/v1/settings/compare", "", true, string(body)); status != http.StatusOK {
+		t.Fatalf("comparison update failed: %d", status)
+	}
+	select {
+	case e := <-events:
+		if e.name != api.EventProtectionChanged {
+			t.Fatalf("unexpected event: %+v", e)
+		}
+	default:
+		t.Fatal("no notification for removal of protection")
 	}
 }
 

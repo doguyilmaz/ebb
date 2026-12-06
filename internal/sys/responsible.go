@@ -3,7 +3,6 @@ package sys
 import (
 	"os"
 	"path/filepath"
-	"strings"
 )
 
 // Responsibility is what macOS asks about when this process reads protected
@@ -20,7 +19,12 @@ func Responsible(env Env) Responsibility {
 	if real, err := filepath.EvalSymlinks(exe); err == nil {
 		exe = real
 	}
-	return responsible(os.Getppid(), exe, env.Getenv("TERM_PROGRAM"))
+	ppid := os.Getppid()
+	parent := ""
+	if ppid != 1 && AppBundlePath(exe) != "" {
+		parent = processExecutable(ppid)
+	}
+	return responsibleWithParent(ppid, exe, env.Getenv("TERM_PROGRAM"), parent)
 }
 
 var terminals = map[string]string{
@@ -29,11 +33,16 @@ var terminals = map[string]string{
 }
 
 func responsible(ppid int, exe, termProgram string) Responsibility {
+	return responsibleWithParent(ppid, exe, termProgram, "")
+}
+
+func responsibleWithParent(ppid int, exe, termProgram, parentExecutable string) Responsibility {
+	bundle := AppBundlePath(exe)
+	if bundle != "" && (ppid == 1 || AppBundlePath(parentExecutable) == bundle && filepath.Base(filepath.Dir(parentExecutable)) == "MacOS") {
+		return Responsibility{Kind: "app", Path: bundle}
+	}
 	if ppid != 1 {
 		return Responsibility{Kind: "terminal", Name: terminals[termProgram]}
-	}
-	if i := strings.Index(exe, ".app/Contents/MacOS/"); i >= 0 {
-		return Responsibility{Kind: "app", Path: exe[:i+len(".app")]}
 	}
 	return Responsibility{Kind: "binary", Path: exe}
 }

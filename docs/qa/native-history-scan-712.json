@@ -1,0 +1,801 @@
+{
+  "host": "Apple M2 Pro, macOS 26.7.1, AC power",
+  "builds": {
+    "711": "0.8.465",
+    "712": "0.8.466"
+  },
+  "synthetic": {
+    "711": {
+      "mostly-small-folders": [
+        {
+          "nsPerOp": 36950,
+          "bytesPerOp": 29041,
+          "allocationsPerOp": 1015
+        },
+        {
+          "nsPerOp": 37002,
+          "bytesPerOp": 29040,
+          "allocationsPerOp": 1015
+        },
+        {
+          "nsPerOp": 36775,
+          "bytesPerOp": 29040,
+          "allocationsPerOp": 1015
+        },
+        {
+          "nsPerOp": 37182,
+          "bytesPerOp": 29040,
+          "allocationsPerOp": 1015
+        },
+        {
+          "nsPerOp": 37175,
+          "bytesPerOp": 29040,
+          "allocationsPerOp": 1015
+        }
+      ],
+      "large-folders": [
+        {
+          "nsPerOp": 23251321,
+          "bytesPerOp": 24559064,
+          "allocationsPerOp": 504040
+        },
+        {
+          "nsPerOp": 23225538,
+          "bytesPerOp": 24559358,
+          "allocationsPerOp": 504040
+        },
+        {
+          "nsPerOp": 23165156,
+          "bytesPerOp": 24558907,
+          "allocationsPerOp": 504040
+        },
+        {
+          "nsPerOp": 23162277,
+          "bytesPerOp": 24558905,
+          "allocationsPerOp": 504040
+        },
+        {
+          "nsPerOp": 25141657,
+          "bytesPerOp": 24558663,
+          "allocationsPerOp": 504040
+        }
+      ]
+    },
+    "pathOnly": {
+      "mostly-small-folders": [
+        {
+          "nsPerOp": 37980,
+          "bytesPerOp": 29040,
+          "allocationsPerOp": 1015
+        },
+        {
+          "nsPerOp": 37821,
+          "bytesPerOp": 29040,
+          "allocationsPerOp": 1015
+        },
+        {
+          "nsPerOp": 37413,
+          "bytesPerOp": 29040,
+          "allocationsPerOp": 1015
+        },
+        {
+          "nsPerOp": 36822,
+          "bytesPerOp": 29040,
+          "allocationsPerOp": 1015
+        },
+        {
+          "nsPerOp": 36623,
+          "bytesPerOp": 29040,
+          "allocationsPerOp": 1015
+        }
+      ],
+      "large-folders": [
+        {
+          "nsPerOp": 20016507,
+          "bytesPerOp": 16510933,
+          "allocationsPerOp": 303040
+        },
+        {
+          "nsPerOp": 19333354,
+          "bytesPerOp": 16511083,
+          "allocationsPerOp": 303040
+        },
+        {
+          "nsPerOp": 19471799,
+          "bytesPerOp": 16510852,
+          "allocationsPerOp": 303040
+        },
+        {
+          "nsPerOp": 19485982,
+          "bytesPerOp": 16510850,
+          "allocationsPerOp": 303040
+        },
+        {
+          "nsPerOp": 19421431,
+          "bytesPerOp": 16510861,
+          "allocationsPerOp": 303040
+        }
+      ]
+    },
+    "712": {
+      "mostly-small-folders": [
+        {
+          "nsPerOp": 10122,
+          "bytesPerOp": 12976,
+          "allocationsPerOp": 13
+        },
+        {
+          "nsPerOp": 9966,
+          "bytesPerOp": 12976,
+          "allocationsPerOp": 13
+        },
+        {
+          "nsPerOp": 10017,
+          "bytesPerOp": 12976,
+          "allocationsPerOp": 13
+        },
+        {
+          "nsPerOp": 10088,
+          "bytesPerOp": 12976,
+          "allocationsPerOp": 13
+        },
+        {
+          "nsPerOp": 10192,
+          "bytesPerOp": 12976,
+          "allocationsPerOp": 13
+        }
+      ],
+      "large-folders": [
+        {
+          "nsPerOp": 13337195,
+          "bytesPerOp": 13279043,
+          "allocationsPerOp": 101038
+        },
+        {
+          "nsPerOp": 13656805,
+          "bytesPerOp": 13278719,
+          "allocationsPerOp": 101038
+        },
+        {
+          "nsPerOp": 13205966,
+          "bytesPerOp": 13278739,
+          "allocationsPerOp": 101038
+        },
+        {
+          "nsPerOp": 13102943,
+          "bytesPerOp": 13278873,
+          "allocationsPerOp": 101038
+        },
+        {
+          "nsPerOp": 13088005,
+          "bytesPerOp": 13278577,
+          "allocationsPerOp": 101038
+        }
+      ]
+    }
+  },
+  "densePaired": {
+    "fixture": "40 files of 12 MiB, 2401 qualifying nested directories; fresh processes, warm local APFS metadata, seven alternating pairs",
+    "mixedSnapshotDiff": "Both signed releases decoded history from both releases and returned the same growth and no-change answers.",
+    "samples": {
+      "711": [
+        {
+          "wallMs": 113.127084,
+          "cpuSeconds": 0.27,
+          "rssBytes": 34275328,
+          "peakFootprintBytes": 17613616,
+          "blockInputs": 0,
+          "blockOutputs": 0,
+          "historyBytes": 12016,
+          "stages": {
+            "buildHistory": 3.98675,
+            "fullWalk": 53.392625,
+            "inspectFindings": 6.700583,
+            "inspectVolume": 23.897375,
+            "saveHistory": 6.040709,
+            "saveLast": 6.536709,
+            "total": 100.895417
+          }
+        },
+        {
+          "wallMs": 116.730375,
+          "cpuSeconds": 0.26,
+          "rssBytes": 33046528,
+          "peakFootprintBytes": 16270056,
+          "blockInputs": 0,
+          "blockOutputs": 0,
+          "historyBytes": 12019,
+          "stages": {
+            "buildHistory": 4.138959,
+            "fullWalk": 52.009875,
+            "inspectFindings": 7.160209,
+            "inspectVolume": 24.262417,
+            "saveHistory": 7.431459,
+            "saveLast": 8.8625,
+            "total": 104.176958
+          }
+        },
+        {
+          "wallMs": 116.123,
+          "cpuSeconds": 0.26,
+          "rssBytes": 34177024,
+          "peakFootprintBytes": 16253744,
+          "blockInputs": 0,
+          "blockOutputs": 0,
+          "historyBytes": 12016,
+          "stages": {
+            "buildHistory": 4.388209,
+            "fullWalk": 52.569125,
+            "inspectFindings": 6.347833,
+            "inspectVolume": 25.802042,
+            "saveHistory": 6.733167,
+            "saveLast": 7.931417,
+            "total": 104.078458
+          }
+        },
+        {
+          "wallMs": 117.141542,
+          "cpuSeconds": 0.26,
+          "rssBytes": 35078144,
+          "peakFootprintBytes": 17122024,
+          "blockInputs": 0,
+          "blockOutputs": 0,
+          "historyBytes": 12016,
+          "stages": {
+            "buildHistory": 4.207084,
+            "fullWalk": 51.739459,
+            "inspectFindings": 5.776458,
+            "inspectVolume": 25.591667,
+            "saveHistory": 7.694375,
+            "saveLast": 8.854875,
+            "total": 104.182708
+          }
+        },
+        {
+          "wallMs": 116.0955,
+          "cpuSeconds": 0.26,
+          "rssBytes": 34537472,
+          "peakFootprintBytes": 15745768,
+          "blockInputs": 0,
+          "blockOutputs": 0,
+          "historyBytes": 12015,
+          "stages": {
+            "buildHistory": 4.164292,
+            "fullWalk": 51.884458,
+            "inspectFindings": 5.638875,
+            "inspectVolume": 25.446333,
+            "saveHistory": 8.247542,
+            "saveLast": 7.108333,
+            "total": 102.795708
+          }
+        },
+        {
+          "wallMs": 114.229584,
+          "cpuSeconds": 0.27,
+          "rssBytes": 32292864,
+          "peakFootprintBytes": 15975192,
+          "blockInputs": 0,
+          "blockOutputs": 0,
+          "historyBytes": 12015,
+          "stages": {
+            "buildHistory": 3.876542,
+            "fullWalk": 53.342542,
+            "inspectFindings": 5.186333,
+            "inspectVolume": 24.872208,
+            "saveHistory": 7.340084,
+            "saveLast": 7.078041,
+            "total": 102.042375
+          }
+        },
+        {
+          "wallMs": 119.706,
+          "cpuSeconds": 0.26,
+          "rssBytes": 35012608,
+          "peakFootprintBytes": 17351472,
+          "blockInputs": 0,
+          "blockOutputs": 0,
+          "historyBytes": 12016,
+          "stages": {
+            "buildHistory": 4.071166,
+            "fullWalk": 52.540875,
+            "inspectFindings": 6.108958,
+            "inspectVolume": 25.481792,
+            "saveHistory": 8.463958,
+            "saveLast": 9.889041,
+            "total": 106.856208
+          }
+        }
+      ],
+      "712": [
+        {
+          "wallMs": 111.188625,
+          "cpuSeconds": 0.25,
+          "rssBytes": 31539200,
+          "peakFootprintBytes": 15385344,
+          "blockInputs": 0,
+          "blockOutputs": 0,
+          "historyBytes": 12019,
+          "stages": {
+            "buildHistory": 1.484084,
+            "fullWalk": 53.070958,
+            "inspectFindings": 2.88,
+            "inspectVolume": 26.830834,
+            "saveHistory": 7.30375,
+            "saveLast": 7.297125,
+            "total": 99.158125
+          }
+        },
+        {
+          "wallMs": 109.038208,
+          "cpuSeconds": 0.24,
+          "rssBytes": 32538624,
+          "peakFootprintBytes": 14238488,
+          "blockInputs": 0,
+          "blockOutputs": 0,
+          "historyBytes": 12018,
+          "stages": {
+            "buildHistory": 1.629459,
+            "fullWalk": 50.477042,
+            "inspectFindings": 3.186584,
+            "inspectVolume": 24.836375,
+            "saveHistory": 7.568792,
+            "saveLast": 9.291667,
+            "total": 97.316459
+          }
+        },
+        {
+          "wallMs": 109.562833,
+          "cpuSeconds": 0.25,
+          "rssBytes": 32653312,
+          "peakFootprintBytes": 16122648,
+          "blockInputs": 0,
+          "blockOutputs": 0,
+          "historyBytes": 12017,
+          "stages": {
+            "buildHistory": 1.104625,
+            "fullWalk": 52.922375,
+            "inspectFindings": 3.023167,
+            "inspectVolume": 24.68675,
+            "saveHistory": 6.253917,
+            "saveLast": 9.198584,
+            "total": 97.476416
+          }
+        },
+        {
+          "wallMs": 107.237791,
+          "cpuSeconds": 0.25,
+          "rssBytes": 33570816,
+          "peakFootprintBytes": 16352000,
+          "blockInputs": 0,
+          "blockOutputs": 0,
+          "historyBytes": 12020,
+          "stages": {
+            "buildHistory": 1.618583,
+            "fullWalk": 51.701958,
+            "inspectFindings": 3.092,
+            "inspectVolume": 24.123333,
+            "saveHistory": 6.344417,
+            "saveLast": 6.936417,
+            "total": 94.117083
+          }
+        },
+        {
+          "wallMs": 109.228625,
+          "cpuSeconds": 0.25,
+          "rssBytes": 34258944,
+          "peakFootprintBytes": 18055936,
+          "blockInputs": 0,
+          "blockOutputs": 0,
+          "historyBytes": 12018,
+          "stages": {
+            "buildHistory": 1.149291,
+            "fullWalk": 52.89225,
+            "inspectFindings": 3.150084,
+            "inspectVolume": 24.51075,
+            "saveHistory": 5.968333,
+            "saveLast": 8.523417,
+            "total": 96.478542
+          }
+        },
+        {
+          "wallMs": 104.870125,
+          "cpuSeconds": 0.24,
+          "rssBytes": 31375360,
+          "peakFootprintBytes": 14402328,
+          "blockInputs": 0,
+          "blockOutputs": 0,
+          "historyBytes": 12020,
+          "stages": {
+            "buildHistory": 1.742792,
+            "fullWalk": 48.155292,
+            "inspectFindings": 2.991667,
+            "inspectVolume": 25.051042,
+            "saveHistory": 7.581708,
+            "saveLast": 6.611958,
+            "total": 92.3865
+          }
+        },
+        {
+          "wallMs": 110.358709,
+          "cpuSeconds": 0.26,
+          "rssBytes": 34717696,
+          "peakFootprintBytes": 18170600,
+          "blockInputs": 0,
+          "blockOutputs": 0,
+          "historyBytes": 12019,
+          "stages": {
+            "buildHistory": 1.438625,
+            "fullWalk": 55.8025,
+            "inspectFindings": 2.662083,
+            "inspectVolume": 23.637584,
+            "saveHistory": 6.027917,
+            "saveLast": 7.92,
+            "total": 97.783083
+          }
+        }
+      ]
+    },
+    "median": {
+      "711": {
+        "wallMs": 116.123,
+        "cpuSeconds": 0.26,
+        "rssBytes": 34275328,
+        "peakFootprintBytes": 16270056,
+        "blockInputs": 0,
+        "blockOutputs": 0,
+        "historyBytes": 12016,
+        "stages": {
+          "buildHistory": 4.138959,
+          "fullWalk": 52.540875,
+          "inspectFindings": 6.108958,
+          "inspectVolume": 25.446333,
+          "saveHistory": 7.431459,
+          "saveLast": 7.931417,
+          "total": 104.078458
+        }
+      },
+      "712": {
+        "wallMs": 109.228625,
+        "cpuSeconds": 0.25,
+        "rssBytes": 32653312,
+        "peakFootprintBytes": 16122648,
+        "blockInputs": 0,
+        "blockOutputs": 0,
+        "historyBytes": 12019,
+        "stages": {
+          "buildHistory": 1.484084,
+          "fullWalk": 52.89225,
+          "inspectFindings": 3.023167,
+          "inspectVolume": 24.68675,
+          "saveHistory": 6.344417,
+          "saveLast": 7.92,
+          "total": 97.316459
+        }
+      }
+    }
+  },
+  "widePaired": {
+    "configuration": "Local filesystem, warm metadata cache, fresh full-scan process per sample, then scoped helper API.",
+    "layout": "folders",
+    "samples": {
+      "before": [
+        {
+          "fullMs": 1202.4275419971673,
+          "scanCPUSeconds": 4.9399999999999995,
+          "scanPeakRSSBytes": 46137344,
+          "scanPeakFootprintBytes": 30049048,
+          "scanBlockInputs": 0,
+          "scanBlockOutputs": 0,
+          "filesPerSecond": 45767.414732196514,
+          "walkMs": 1141.563,
+          "snapshotBytes": 409072,
+          "scanStateBytes": 411052,
+          "scannedBytes": 98385920,
+          "files": 55032,
+          "dirs": 55279,
+          "unchangedRefreshMs": 272.5037920026807,
+          "incremental": true,
+          "foldersRelisted": 2112,
+          "reusedTreeFile": false,
+          "exactDuplicatesMs": 22.4879159941338,
+          "hashed": 32,
+          "matches": 16,
+          "reviewMs": 2.88175001333002,
+          "trashMs": 29.729709000093862,
+          "restoreSingleMs": 19.590291994973086,
+          "workloadStateBytes": 347520
+        },
+        {
+          "fullMs": 1207.1699169900967,
+          "scanCPUSeconds": 4.96,
+          "scanPeakRSSBytes": 45629440,
+          "scanPeakFootprintBytes": 29688624,
+          "scanBlockInputs": 0,
+          "scanBlockOutputs": 0,
+          "filesPerSecond": 45587.61714110166,
+          "walkMs": 1144.706209,
+          "snapshotBytes": 408951,
+          "scanStateBytes": 410930,
+          "scannedBytes": 98385920,
+          "files": 55032,
+          "dirs": 55279,
+          "unchangedRefreshMs": 251.50320898683276,
+          "incremental": true,
+          "foldersRelisted": 2112,
+          "reusedTreeFile": false,
+          "exactDuplicatesMs": 22.008375002769753,
+          "hashed": 32,
+          "matches": 16,
+          "reviewMs": 2.9500000091502443,
+          "trashMs": 30.51075000257697,
+          "restoreSingleMs": 18.29145800729748,
+          "workloadStateBytes": 347523
+        },
+        {
+          "fullMs": 1190.3098750044592,
+          "scanCPUSeconds": 4.869999999999999,
+          "scanPeakRSSBytes": 46186496,
+          "scanPeakFootprintBytes": 30311216,
+          "scanBlockInputs": 0,
+          "scanBlockOutputs": 0,
+          "filesPerSecond": 46233.3390284558,
+          "walkMs": 1127.831209,
+          "snapshotBytes": 409031,
+          "scanStateBytes": 411010,
+          "scannedBytes": 98385920,
+          "files": 55032,
+          "dirs": 55279,
+          "unchangedRefreshMs": 260.3054589999374,
+          "incremental": true,
+          "foldersRelisted": 2112,
+          "reusedTreeFile": false,
+          "exactDuplicatesMs": 26.815042001544498,
+          "hashed": 32,
+          "matches": 16,
+          "reviewMs": 3.475083998637274,
+          "trashMs": 28.698832989903167,
+          "restoreSingleMs": 20.134333011810668,
+          "workloadStateBytes": 347527
+        },
+        {
+          "fullMs": 1337.283832996036,
+          "scanCPUSeconds": 5.4399999999999995,
+          "scanPeakRSSBytes": 44761088,
+          "scanPeakFootprintBytes": 28656456,
+          "scanBlockInputs": 0,
+          "scanBlockOutputs": 0,
+          "filesPerSecond": 41152.07156636816,
+          "walkMs": 1264.417917,
+          "snapshotBytes": 408984,
+          "scanStateBytes": 410964,
+          "scannedBytes": 98385920,
+          "files": 55032,
+          "dirs": 55279,
+          "unchangedRefreshMs": 342.91225000924896,
+          "incremental": true,
+          "foldersRelisted": 2112,
+          "reusedTreeFile": false,
+          "exactDuplicatesMs": 21.903166998527013,
+          "hashed": 32,
+          "matches": 16,
+          "reviewMs": 2.7154589915880933,
+          "trashMs": 32.57375000976026,
+          "restoreSingleMs": 21.423334008431993,
+          "workloadStateBytes": 347519
+        },
+        {
+          "fullMs": 1214.5942920033121,
+          "scanCPUSeconds": 4.949999999999999,
+          "scanPeakRSSBytes": 46383104,
+          "scanPeakFootprintBytes": 30196504,
+          "scanBlockInputs": 0,
+          "scanBlockOutputs": 0,
+          "filesPerSecond": 45308.95654814252,
+          "walkMs": 1142.357083,
+          "snapshotBytes": 409110,
+          "scanStateBytes": 411088,
+          "scannedBytes": 98385920,
+          "files": 55032,
+          "dirs": 55279,
+          "unchangedRefreshMs": 204.4195420021424,
+          "incremental": true,
+          "foldersRelisted": 752,
+          "reusedTreeFile": false,
+          "exactDuplicatesMs": 27.815834007924423,
+          "hashed": 32,
+          "matches": 16,
+          "reviewMs": 2.9672090022359043,
+          "trashMs": 33.77579200605396,
+          "restoreSingleMs": 17.755041000782512,
+          "workloadStateBytes": 347514
+        }
+      ],
+      "after": [
+        {
+          "fullMs": 1200.0147090002429,
+          "scanCPUSeconds": 4.8999999999999995,
+          "scanPeakRSSBytes": 44417024,
+          "scanPeakFootprintBytes": 27935512,
+          "scanBlockInputs": 0,
+          "scanBlockOutputs": 0,
+          "filesPerSecond": 45859.437877930926,
+          "walkMs": 1138.470292,
+          "snapshotBytes": 408951,
+          "scanStateBytes": 410930,
+          "scannedBytes": 98385920,
+          "files": 55032,
+          "dirs": 55279,
+          "unchangedRefreshMs": 261.57787500415,
+          "incremental": true,
+          "foldersRelisted": 2112,
+          "reusedTreeFile": false,
+          "exactDuplicatesMs": 21.375957992859185,
+          "hashed": 32,
+          "matches": 16,
+          "reviewMs": 3.0641670018667355,
+          "trashMs": 27.64866698998958,
+          "restoreSingleMs": 20.474999997531995,
+          "workloadStateBytes": 347525
+        },
+        {
+          "fullMs": 1186.7319169978146,
+          "scanCPUSeconds": 4.859999999999999,
+          "scanPeakRSSBytes": 44646400,
+          "scanPeakFootprintBytes": 28607232,
+          "scanBlockInputs": 0,
+          "scanBlockOutputs": 0,
+          "filesPerSecond": 46372.731037031124,
+          "walkMs": 1125.693875,
+          "snapshotBytes": 408896,
+          "scanStateBytes": 410873,
+          "scannedBytes": 98385920,
+          "files": 55032,
+          "dirs": 55279,
+          "unchangedRefreshMs": 269.69866700528655,
+          "incremental": true,
+          "foldersRelisted": 2112,
+          "reusedTreeFile": false,
+          "exactDuplicatesMs": 20.672124999691732,
+          "hashed": 32,
+          "matches": 16,
+          "reviewMs": 2.843292008037679,
+          "trashMs": 27.93349999410566,
+          "restoreSingleMs": 19.34395800344646,
+          "workloadStateBytes": 347520
+        },
+        {
+          "fullMs": 1364.2272910074098,
+          "scanCPUSeconds": 5.13,
+          "scanPeakRSSBytes": 46907392,
+          "scanPeakFootprintBytes": 30556976,
+          "scanBlockInputs": 0,
+          "scanBlockOutputs": 0,
+          "filesPerSecond": 40339.31908762929,
+          "walkMs": 1299.501166,
+          "snapshotBytes": 408873,
+          "scanStateBytes": 410853,
+          "scannedBytes": 98385920,
+          "files": 55032,
+          "dirs": 55279,
+          "unchangedRefreshMs": 278.819792001741,
+          "incremental": true,
+          "foldersRelisted": 2112,
+          "reusedTreeFile": false,
+          "exactDuplicatesMs": 21.201208990532905,
+          "hashed": 32,
+          "matches": 16,
+          "reviewMs": 3.446167000220157,
+          "trashMs": 30.546834008418955,
+          "restoreSingleMs": 21.97616700141225,
+          "workloadStateBytes": 347522
+        },
+        {
+          "fullMs": 1254.4860000052722,
+          "scanCPUSeconds": 5.12,
+          "scanPeakRSSBytes": 41811968,
+          "scanPeakFootprintBytes": 25887512,
+          "scanBlockInputs": 0,
+          "scanBlockOutputs": 0,
+          "filesPerSecond": 43868.16592593996,
+          "walkMs": 1191.387292,
+          "snapshotBytes": 409079,
+          "scanStateBytes": 411048,
+          "scannedBytes": 98385920,
+          "files": 55032,
+          "dirs": 55279,
+          "unchangedRefreshMs": 268.63370899809524,
+          "incremental": true,
+          "foldersRelisted": 2112,
+          "reusedTreeFile": false,
+          "exactDuplicatesMs": 27.77912499732338,
+          "hashed": 32,
+          "matches": 16,
+          "reviewMs": 3.2568750029895455,
+          "trashMs": 32.02591699664481,
+          "restoreSingleMs": 17.988583000260405,
+          "workloadStateBytes": 347511
+        },
+        {
+          "fullMs": 1234.4781249994412,
+          "scanCPUSeconds": 5.010000000000001,
+          "scanPeakRSSBytes": 45662208,
+          "scanPeakFootprintBytes": 29639472,
+          "scanBlockInputs": 0,
+          "scanBlockOutputs": 0,
+          "filesPerSecond": 44579.16174093803,
+          "walkMs": 1164.217791,
+          "snapshotBytes": 408849,
+          "scanStateBytes": 410827,
+          "scannedBytes": 98385920,
+          "files": 55032,
+          "dirs": 55279,
+          "unchangedRefreshMs": 220.6082500051707,
+          "incremental": true,
+          "foldersRelisted": 752,
+          "reusedTreeFile": false,
+          "exactDuplicatesMs": 27.639209001790732,
+          "hashed": 32,
+          "matches": 16,
+          "reviewMs": 3.4833340032491833,
+          "trashMs": 30.322417005663738,
+          "restoreSingleMs": 20.335291992523707,
+          "workloadStateBytes": 347516
+        }
+      ]
+    },
+    "median": {
+      "before": {
+        "fullMs": 1207.1699169900967,
+        "scanCPUSeconds": 4.949999999999999,
+        "scanPeakRSSBytes": 46137344,
+        "scanPeakFootprintBytes": 30049048,
+        "scanBlockInputs": 0,
+        "scanBlockOutputs": 0,
+        "filesPerSecond": 45587.61714110166,
+        "walkMs": 1142.357083,
+        "snapshotBytes": 409031,
+        "scanStateBytes": 411010,
+        "scannedBytes": 98385920,
+        "files": 55032,
+        "dirs": 55279,
+        "unchangedRefreshMs": 260.3054589999374,
+        "incremental": true,
+        "foldersRelisted": 2112,
+        "reusedTreeFile": false,
+        "exactDuplicatesMs": 22.4879159941338,
+        "hashed": 32,
+        "matches": 16,
+        "reviewMs": 2.9500000091502443,
+        "trashMs": 30.51075000257697,
+        "restoreSingleMs": 19.590291994973086,
+        "workloadStateBytes": 347520
+      },
+      "after": {
+        "fullMs": 1234.4781249994412,
+        "scanCPUSeconds": 5.010000000000001,
+        "scanPeakRSSBytes": 44646400,
+        "scanPeakFootprintBytes": 28607232,
+        "scanBlockInputs": 0,
+        "scanBlockOutputs": 0,
+        "filesPerSecond": 44579.16174093803,
+        "walkMs": 1164.217791,
+        "snapshotBytes": 408896,
+        "scanStateBytes": 410873,
+        "scannedBytes": 98385920,
+        "files": 55032,
+        "dirs": 55279,
+        "unchangedRefreshMs": 268.63370899809524,
+        "incremental": true,
+        "foldersRelisted": 2112,
+        "reusedTreeFile": false,
+        "exactDuplicatesMs": 21.375957992859185,
+        "hashed": 32,
+        "matches": 16,
+        "reviewMs": 3.2568750029895455,
+        "trashMs": 30.322417005663738,
+        "restoreSingleMs": 20.335291992523707,
+        "workloadStateBytes": 347520
+      }
+    }
+  }
+}

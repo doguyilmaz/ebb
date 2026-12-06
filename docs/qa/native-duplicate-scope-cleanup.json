@@ -1,0 +1,43 @@
+{
+  "removed": [
+    {
+      "path": "/private/tmp/ebb-scope-332-build-hb2ok3cg",
+      "allocatedBytesBefore": 187973632
+    },
+    {
+      "path": "~/Developer/FORK/discain/ui/node_modules",
+      "allocatedBytesBefore": 137678848
+    },
+    {
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/index.html",
+      "allocatedBytesBefore": 4096
+    },
+    {
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/apple-touch-icon.png",
+      "allocatedBytesBefore": 32768
+    },
+    {
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/theme.js",
+      "allocatedBytesBefore": 4096
+    },
+    {
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/_headers",
+      "allocatedBytesBefore": 4096
+    },
+    {
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/fonts",
+      "allocatedBytesBefore": 106496
+    },
+    {
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/assets",
+      "allocatedBytesBefore": 647168
+    },
+    {
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/favicon.svg",
+      "allocatedBytesBefore": 12288
+    }
+  ],
+  "allocatedBytesRemoved": 326463488,
+  "retainedFilesVerified": 2646,
+  "sourceAndAllComparisonAppsPreserved": true
+}

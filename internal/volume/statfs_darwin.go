@@ -5,6 +5,8 @@ import (
 	"syscall"
 )
 
+func statfsReadOnly(st *syscall.Statfs_t) bool { return st.Flags&mntReadOnly != 0 }
+
 func fromStatfs(st *syscall.Statfs_t) Breakdown {
 	bs := uint64(st.Bsize)
 	total := st.Blocks * bs

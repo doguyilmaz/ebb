@@ -1,0 +1,351 @@
+{
+  "version": "0.8.114",
+  "build": 360,
+  "status": "prepared; scoped live QA passed; broad acceptance remains open",
+  "verification": {
+    "nativeXCTest": 39,
+    "nativeSwiftTesting": 16,
+    "regressionBeforeFixAssertions": 3,
+    "affectedModes": [
+      "Rings",
+      "Blocks",
+      "Columns"
+    ],
+    "liveGUI": "QA360: normal/expanded canonical breadcrumbs, Blocks/Columns pointer navigation, Command-Up, Escape restore and map file-details with expanded location passed",
+    "breadcrumbBeforeFixAssertions": 4
+  },
+  "measurementScope": "Debug synchronous offscreen component work, not live pointer/compositor frames or app FPS",
+  "performanceClaim": "No demonstrated speedup. Unhelpful conditional-opacity experiment reverted. Byte label formatting was not a measured bottleneck.",
+  "measurements": {
+    "before": [
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 238.334,
+        "mode": "Sunburst",
+        "operation": "highlight",
+        "p95Microseconds": 325.125,
+        "samples": 600
+      },
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 2.333,
+        "mode": "Sunburst",
+        "operation": "byteLabel",
+        "p95Microseconds": 2.916,
+        "samples": 600
+      },
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 7915,
+        "mode": "Sunburst",
+        "operation": "folderRoundTrip",
+        "p95Microseconds": 11705.875,
+        "samples": 30
+      },
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 180.667,
+        "mode": "Treemap",
+        "operation": "highlight",
+        "p95Microseconds": 214.791,
+        "samples": 600
+      },
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 2.375,
+        "mode": "Treemap",
+        "operation": "byteLabel",
+        "p95Microseconds": 2.958,
+        "samples": 600
+      },
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 6934,
+        "mode": "Treemap",
+        "operation": "folderRoundTrip",
+        "p95Microseconds": 7784.667,
+        "samples": 30
+      },
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 59.583,
+        "mode": "Icicle",
+        "operation": "highlight",
+        "p95Microseconds": 68.334,
+        "samples": 600
+      },
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 2.333,
+        "mode": "Icicle",
+        "operation": "byteLabel",
+        "p95Microseconds": 3.417,
+        "samples": 600
+      },
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 2979.834,
+        "mode": "Icicle",
+        "operation": "folderRoundTrip",
+        "p95Microseconds": 41517.291,
+        "samples": 30
+      }
+    ],
+    "reproduction": [],
+    "rejectedExperiment": [
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 250.416,
+        "mode": "Sunburst",
+        "operation": "highlight",
+        "p95Microseconds": 726.625,
+        "samples": 600
+      },
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 2.459,
+        "mode": "Sunburst",
+        "operation": "byteLabel",
+        "p95Microseconds": 2.833,
+        "samples": 600
+      },
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 7975.709,
+        "mode": "Sunburst",
+        "operation": "folderRoundTrip",
+        "p95Microseconds": 9532.25,
+        "samples": 30
+      },
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 182.584,
+        "mode": "Treemap",
+        "operation": "highlight",
+        "p95Microseconds": 331.041,
+        "samples": 600
+      },
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 2.541,
+        "mode": "Treemap",
+        "operation": "byteLabel",
+        "p95Microseconds": 3.084,
+        "samples": 600
+      },
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 7774.792,
+        "mode": "Treemap",
+        "operation": "folderRoundTrip",
+        "p95Microseconds": 12811.5,
+        "samples": 30
+      },
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 62.458,
+        "mode": "Icicle",
+        "operation": "highlight",
+        "p95Microseconds": 100.667,
+        "samples": 600
+      },
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 2.583,
+        "mode": "Icicle",
+        "operation": "byteLabel",
+        "p95Microseconds": 6.791,
+        "samples": 600
+      },
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 2921.875,
+        "mode": "Icicle",
+        "operation": "folderRoundTrip",
+        "p95Microseconds": 5221.541,
+        "samples": 30
+      }
+    ],
+    "accepted": [
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 240.5,
+        "mode": "Sunburst",
+        "operation": "highlight",
+        "p95Microseconds": 346.625,
+        "samples": 600
+      },
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 2.375,
+        "mode": "Sunburst",
+        "operation": "byteLabel",
+        "p95Microseconds": 5.667,
+        "samples": 600
+      },
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 7633.875,
+        "mode": "Sunburst",
+        "operation": "folderRoundTrip",
+        "p95Microseconds": 8108.083,
+        "samples": 30
+      },
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 177.083,
+        "mode": "Treemap",
+        "operation": "highlight",
+        "p95Microseconds": 195.958,
+        "samples": 600
+      },
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 2.375,
+        "mode": "Treemap",
+        "operation": "byteLabel",
+        "p95Microseconds": 3.125,
+        "samples": 600
+      },
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 6908.334,
+        "mode": "Treemap",
+        "operation": "folderRoundTrip",
+        "p95Microseconds": 8888.666,
+        "samples": 30
+      },
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 60.084,
+        "mode": "Icicle",
+        "operation": "highlight",
+        "p95Microseconds": 73.708,
+        "samples": 600
+      },
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 2.292,
+        "mode": "Icicle",
+        "operation": "byteLabel",
+        "p95Microseconds": 2.75,
+        "samples": 600
+      },
+      {
+        "livePointerOrFrameBenchmark": false,
+        "medianMicroseconds": 2750.084,
+        "mode": "Icicle",
+        "operation": "folderRoundTrip",
+        "p95Microseconds": 3134.458,
+        "samples": 30
+      }
+    ]
+  },
+  "logs": {
+    "before": {
+      "path": "/tmp/ebb-chart-359-before.log",
+      "sha256": "867f0304c4401f0ad67f5b2b0c05d083b7872085bb9eea1a001ff1a6c86abd26"
+    },
+    "reproduction": {
+      "path": "/tmp/ebb-chart-359-regression-before.log",
+      "sha256": "8b22f2e510250c246b4d05e043e4feb2fc98d45e29fe9da8a5ab08ba03191fec"
+    },
+    "rejectedExperiment": {
+      "path": "/tmp/ebb-chart-359-after.log",
+      "sha256": "a3aeb0c99d2d1a43e7d7d56c47bbdbb94078fc8f2bc8f2a1b31504658371ed20"
+    },
+    "accepted": {
+      "path": "/tmp/ebb-chart-359-final.log",
+      "sha256": "c32d856e85b50c480b9539ca5846910cb574e3e3b9e972b4fea0b03cda7a6888"
+    },
+    "breadcrumbBefore": {
+      "path": "/tmp/ebb-chart-360-breadcrumb-existing-before.log",
+      "sha256": "56cfe3b29123442c818bd29b288fa0fc1766df0a4e5fb055d7987795145be033"
+    },
+    "accepted360": {
+      "path": "/tmp/ebb-chart-360-final.log",
+      "sha256": "fb628693433cb47dddc55c8980420aa6e52e689e3c37e716d18ad4c13703ed94"
+    }
+  },
+  "sourceFiles": {
+    "macos/Sources/EbbDesktop/DiskMapNSView.swift": "c10df0989013d1c01060e184beaaed3b741c66a50cfe5c2a47e14a37895663f8",
+    "macos/Tests/EbbDesktopTests/NativeMapHoverTests.swift": "cc2a6ae06a32252ea8e7f83ccbb841a81ec842479f590edd7f74c83d9bde6cee",
+    "macos/Tests/EbbDesktopTests/DiskMapResponseMeasurements.swift": "780b15a2f8f75bc11582e44e9e6aa0b63c1ebb141edeab6312c5779f770970f8",
+    "macos/Sources/EbbDesktop/FolderBreadcrumb.swift": "8b80ddafb984f0370f97e6e24d152d792d74f6212997222592b7084c1cd64be6",
+    "macos/Tests/EbbDesktopTests/FolderBreadcrumbTests.swift": "8cd43b9322a6aa04b68c5972728b789e2da22c7cce2fafc4ac043e2f853fdd55"
+  },
+  "comparisonBaselineApps": 86,
+  "comparisonBaselineFiles": 430,
+  "allSevenParentWorkstreamsOpen": true,
+  "hoverSource": "a3b99c81545401fa953ec6d83203a78367d4045c",
+  "source": "b9844778ca97712fe0ad138ad9a81f52f8a5a1b6",
+  "previousPrepared": {
+    "version": "0.8.113",
+    "build": 359,
+    "package": "dist/native-refined/Prepared/0.8.113-359/ebb Refined.app",
+    "packageFiles": {
+      "Contents/Info.plist": "7613f6560f49e29bf1489019dbd641db2e49a3364c52e99990c41df77fcf8e3e",
+      "Contents/MacOS/EbbDesktop": "39fef3fcb504d84d8da4c6761622a50516467b3073153cf05f1c4075c8371c07",
+      "Contents/Helpers/ebb": "f7f4d8be9ef8005344f1369276d5b14bf83fcaefa94e2a8827ca929781eda125",
+      "Contents/Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+      "Contents/_CodeSignature/CodeResources": "bd18fa663c37be1c0c9a1fb8f9a41691a81f51bcc15a7846541cef6e69d83af7"
+    }
+  },
+  "liveObserved": [
+    "CUA recovered; old354 parent button works while breadcrumb fails",
+    "QA359 launches in preserved fixture environment",
+    "QA359 canonical breadcrumb failure reproduced",
+    "QA359 pointer ring entry to Copies and center return work; settled header/pane placement retained",
+    "QA360 canonical root breadcrumb returns to SampleDisk with Parent folder disabled",
+    "QA360 expanded root and intermediate breadcrumbs navigate correctly",
+    "QA360 expanded Blocks and Columns pointer folder entry works",
+    "QA360 Command-Up returns to the containing folder; Escape restores standard layout",
+    "QA360 chart file details are 660 by440; expanded location fits without overflow; Escape dismisses"
+  ],
+  "package": "dist/native-refined/Prepared/0.8.114-360/ebb Refined.app",
+  "strictDeepSignature": "passed",
+  "packageFiles": {
+    "Contents/Info.plist": "0fd2a667687866eaa1df76673256ca96059cfa6f67135000f5b6c6f354b66a48",
+    "Contents/MacOS/EbbDesktop": "be5403c1bdeebe257200c9e8a65bc279b5c9b1342ecdcb41c8519d61380a1240",
+    "Contents/Helpers/ebb": "ea63e6bcdf5cafadaa879cd7325e0ef4fb35fb640ef0d0a35be1231007879a6a",
+    "Contents/Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+    "Contents/_CodeSignature/CodeResources": "ac0970e013f1964a0f6a29cde788db70d8ee3da2f1506a527a2fb922b0f55799"
+  },
+  "liveLimits": [
+    "No physical frame-time or FPS measurement",
+    "No standalone new screenshots saved; native CUA captures inspected in this session",
+    "No complete acceptance of355-358 feature journeys",
+    "No user files removed; existing six preview fixture files remain unchanged"
+  ],
+  "toolRecovery": "One ScreenCaptureKit invalid-parameter error during reacquisition recovered by binding the known QA app path again",
+  "qa": {
+    "version": "0.8.114",
+    "build": 360,
+    "environmentPreserved": true,
+    "helperBytesMatchPackage": true,
+    "signature": "passed by closed-target updater"
+  },
+  "cleanup": {
+    "allocatedBytesRemoved": 1368477696,
+    "filesRemoved": 12814,
+    "roots": [
+      {
+        "path": "/private/tmp/ebb-chart-359-build",
+        "device": 16777234,
+        "inode": 442440386,
+        "allocatedBytes": 1203609600,
+        "files": 11020
+      },
+      {
+        "path": "/private/tmp/ebb-chart-359-go-cache",
+        "device": 16777234,
+        "inode": 442461650,
+        "allocatedBytes": 164868096,
+        "files": 1794
+      }
+    ],
+    "openFilesBeforeRemoval": false,
+    "priorAppFilesReverified": 430,
+    "previewFilesReverified": 6
+  }
+}

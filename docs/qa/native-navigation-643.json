@@ -1,0 +1,1203 @@
+{
+  "machine": "Mac14,9",
+  "macOS": "26.7.1",
+  "launch": "isolated visible Demo through Launch Services; saved fixtures, warm OS caches",
+  "sourceFingerprintChecked": true,
+  "helperExitedAfterEachQuit": true,
+  "builds": [
+    {
+      "version": "0.8.397",
+      "build": "643",
+      "scenarios": {
+        "small": {
+          "files": 28,
+          "historySnapshots": 2,
+          "samples": [
+            [
+              {
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "inputToContentMS": 228.84,
+                "changedFrameIntervalsMS": [],
+                "completeFrames": 51,
+                "pressReturnedMS": 157.87875,
+                "destination": "Browse",
+                "lastContentChangeMS": 228.84,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundBefore": true,
+                "foregroundAfter": true
+              },
+              {
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "inputToContentMS": 108.16616666666667,
+                "changedFrameIntervalsMS": [],
+                "completeFrames": 38,
+                "pressReturnedMS": 73.89291666666666,
+                "destination": "Storage",
+                "lastContentChangeMS": 108.16616666666667,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundBefore": true,
+                "foregroundAfter": true
+              },
+              {
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "inputToContentMS": 196.42883333333333,
+                "changedFrameIntervalsMS": [],
+                "completeFrames": 37,
+                "pressReturnedMS": 134.87158333333332,
+                "destination": "Browse",
+                "lastContentChangeMS": 196.42883333333333,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundBefore": true,
+                "foregroundAfter": true
+              },
+              {
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "inputToContentMS": 108.48675,
+                "changedFrameIntervalsMS": [],
+                "completeFrames": 44,
+                "pressReturnedMS": 73.73491666666666,
+                "destination": "Storage",
+                "lastContentChangeMS": 108.48675,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundBefore": true,
+                "foregroundAfter": true
+              }
+            ],
+            [
+              {
+                "inputToContentMS": 224.87358333333333,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundAfter": true,
+                "lastContentChangeMS": 224.87358333333333,
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "changedFrameIntervalsMS": [],
+                "completeFrames": 42,
+                "foregroundBefore": true,
+                "destination": "Browse",
+                "pressReturnedMS": 160.891
+              },
+              {
+                "inputToContentMS": 99.054625,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundAfter": true,
+                "lastContentChangeMS": 99.054625,
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "changedFrameIntervalsMS": [],
+                "completeFrames": 41,
+                "foregroundBefore": true,
+                "destination": "Storage",
+                "pressReturnedMS": 74.35129166666667
+              },
+              {
+                "inputToContentMS": 176.75745833333332,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundAfter": true,
+                "lastContentChangeMS": 176.75745833333332,
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "changedFrameIntervalsMS": [],
+                "completeFrames": 49,
+                "foregroundBefore": true,
+                "destination": "Browse",
+                "pressReturnedMS": 119.76329166666666
+              },
+              {
+                "inputToContentMS": 103.52479166666666,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundAfter": true,
+                "lastContentChangeMS": 103.52479166666666,
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "changedFrameIntervalsMS": [],
+                "completeFrames": 26,
+                "foregroundBefore": true,
+                "destination": "Storage",
+                "pressReturnedMS": 62.912124999999996
+              }
+            ],
+            [
+              {
+                "pressReturnedMS": 160.58483333333334,
+                "foregroundBefore": true,
+                "foregroundAfter": true,
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "completeFrames": 41,
+                "changedFrameIntervalsMS": [],
+                "destination": "Browse",
+                "inputToContentMS": 223.772,
+                "lastContentChangeMS": 223.772
+              },
+              {
+                "pressReturnedMS": 90.14541666666666,
+                "foregroundBefore": true,
+                "foregroundAfter": true,
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "completeFrames": 23,
+                "changedFrameIntervalsMS": [],
+                "destination": "Storage",
+                "inputToContentMS": 121.57304166666667,
+                "lastContentChangeMS": 121.57304166666667
+              },
+              {
+                "pressReturnedMS": 125.64270833333333,
+                "foregroundBefore": true,
+                "foregroundAfter": true,
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "completeFrames": 43,
+                "changedFrameIntervalsMS": [],
+                "destination": "Browse",
+                "inputToContentMS": 169.31804166666666,
+                "lastContentChangeMS": 169.31804166666666
+              },
+              {
+                "pressReturnedMS": 68.87329166666666,
+                "foregroundBefore": true,
+                "foregroundAfter": true,
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "completeFrames": 44,
+                "changedFrameIntervalsMS": [],
+                "destination": "Storage",
+                "inputToContentMS": 115.15170833333333,
+                "lastContentChangeMS": 115.15170833333333
+              }
+            ],
+            [
+              {
+                "completeFrames": 41,
+                "lastContentChangeMS": 221.74462499999998,
+                "inputToContentMS": 221.74462499999998,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "changedFrameIntervalsMS": [],
+                "pressReturnedMS": 155.722625,
+                "foregroundBefore": true,
+                "destination": "Browse",
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundAfter": true
+              },
+              {
+                "completeFrames": 33,
+                "lastContentChangeMS": 115.11512499999999,
+                "inputToContentMS": 115.11512499999999,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "changedFrameIntervalsMS": [],
+                "pressReturnedMS": 78.68004166666667,
+                "foregroundBefore": true,
+                "destination": "Storage",
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundAfter": true
+              },
+              {
+                "completeFrames": 48,
+                "lastContentChangeMS": 179.260625,
+                "inputToContentMS": 179.260625,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "changedFrameIntervalsMS": [],
+                "pressReturnedMS": 115.489125,
+                "foregroundBefore": true,
+                "destination": "Browse",
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundAfter": true
+              },
+              {
+                "completeFrames": 25,
+                "lastContentChangeMS": 95.416625,
+                "inputToContentMS": 95.416625,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "changedFrameIntervalsMS": [],
+                "pressReturnedMS": 63.953375,
+                "foregroundBefore": true,
+                "destination": "Storage",
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundAfter": true
+              }
+            ],
+            [
+              {
+                "pressReturnedMS": 161.70195833333332,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "inputToContentMS": 223.78616666666665,
+                "foregroundAfter": true,
+                "lastContentChangeMS": 223.78616666666665,
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundBefore": true,
+                "completeFrames": 49,
+                "destination": "Browse",
+                "changedFrameIntervalsMS": []
+              },
+              {
+                "pressReturnedMS": 59.988749999999996,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "inputToContentMS": 79.94691666666667,
+                "foregroundAfter": true,
+                "lastContentChangeMS": 79.94691666666667,
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundBefore": true,
+                "completeFrames": 31,
+                "destination": "Storage",
+                "changedFrameIntervalsMS": []
+              },
+              {
+                "pressReturnedMS": 122.40845833333333,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "inputToContentMS": 196.97816666666665,
+                "foregroundAfter": true,
+                "lastContentChangeMS": 196.97816666666665,
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundBefore": true,
+                "completeFrames": 46,
+                "destination": "Browse",
+                "changedFrameIntervalsMS": []
+              },
+              {
+                "pressReturnedMS": 55.31195833333333,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "inputToContentMS": 79.73954166666667,
+                "foregroundAfter": true,
+                "lastContentChangeMS": 79.73954166666667,
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundBefore": true,
+                "completeFrames": 19,
+                "destination": "Storage",
+                "changedFrameIntervalsMS": []
+              }
+            ]
+          ],
+          "warmup": [
+            {
+              "lastContentChangeMS": 307.10816666666665,
+              "foregroundAfter": false,
+              "inputToContentMS": 307.10816666666665,
+              "windowAfter": [
+                1030,
+                248,
+                1380,
+                900
+              ],
+              "foregroundBefore": true,
+              "changedFrameIntervalsMS": [],
+              "windowBefore": [
+                1030,
+                248,
+                1380,
+                900
+              ],
+              "destination": "Browse",
+              "completeFrames": 49,
+              "pressReturnedMS": 169.36091666666667
+            },
+            {
+              "lastContentChangeMS": 127.73991666666666,
+              "foregroundAfter": false,
+              "inputToContentMS": 127.73991666666666,
+              "windowAfter": [
+                1030,
+                248,
+                1380,
+                900
+              ],
+              "foregroundBefore": true,
+              "changedFrameIntervalsMS": [],
+              "windowBefore": [
+                1030,
+                248,
+                1380,
+                900
+              ],
+              "destination": "Storage",
+              "completeFrames": 45,
+              "pressReturnedMS": 64.96108333333333
+            },
+            {
+              "lastContentChangeMS": 194.05841666666666,
+              "foregroundAfter": true,
+              "inputToContentMS": 194.05841666666666,
+              "windowAfter": [
+                1030,
+                248,
+                1380,
+                900
+              ],
+              "foregroundBefore": true,
+              "changedFrameIntervalsMS": [],
+              "windowBefore": [
+                1030,
+                248,
+                1380,
+                900
+              ],
+              "destination": "Browse",
+              "completeFrames": 42,
+              "pressReturnedMS": 122.03829166666667
+            },
+            {
+              "lastContentChangeMS": 89.98704166666667,
+              "foregroundAfter": true,
+              "inputToContentMS": 89.98704166666667,
+              "windowAfter": [
+                1030,
+                248,
+                1380,
+                900
+              ],
+              "foregroundBefore": true,
+              "changedFrameIntervalsMS": [],
+              "windowBefore": [
+                1030,
+                248,
+                1380,
+                900
+              ],
+              "destination": "Storage",
+              "completeFrames": 42,
+              "pressReturnedMS": 57.82841666666666
+            }
+          ]
+        },
+        "wide": {
+          "files": 16800,
+          "historySnapshots": 2,
+          "samples": [
+            [
+              {
+                "foregroundAfter": true,
+                "changedFrameIntervalsMS": [
+                  88.10695833333332,
+                  14.478833333333332,
+                  16.602125,
+                  17.187583333333333,
+                  16.990416666666665,
+                  16.230999999999998,
+                  16.732958333333332,
+                  15.620999999999999,
+                  16.12858333333333,
+                  17.607666666666667,
+                  16.56,
+                  17.210791666666665,
+                  14.828958333333333
+                ],
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundBefore": true,
+                "pressReturnedMS": 164.94641666666666,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "destination": "Browse",
+                "inputToContentMS": 227.84608333333333,
+                "completeFrames": 51,
+                "lastContentChangeMS": 512.1329583333334
+              },
+              {
+                "foregroundAfter": true,
+                "changedFrameIntervalsMS": [],
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundBefore": true,
+                "pressReturnedMS": 65.90445833333334,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "destination": "Storage",
+                "inputToContentMS": 99.268125,
+                "completeFrames": 40,
+                "lastContentChangeMS": 99.268125
+              },
+              {
+                "foregroundAfter": true,
+                "changedFrameIntervalsMS": [],
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundBefore": true,
+                "pressReturnedMS": 105.08675,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "destination": "Browse",
+                "inputToContentMS": 173.07170833333333,
+                "completeFrames": 41,
+                "lastContentChangeMS": 173.07170833333333
+              },
+              {
+                "foregroundAfter": true,
+                "changedFrameIntervalsMS": [],
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundBefore": true,
+                "pressReturnedMS": 75.38920833333333,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "destination": "Storage",
+                "inputToContentMS": 116.91429166666666,
+                "completeFrames": 44,
+                "lastContentChangeMS": 116.91429166666666
+              }
+            ],
+            [
+              {
+                "destination": "Browse",
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundAfter": true,
+                "pressReturnedMS": 160.52920833333332,
+                "inputToContentMS": 225.11295833333332,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundBefore": true,
+                "changedFrameIntervalsMS": [
+                  51.26258333333333,
+                  18.369666666666667,
+                  15.942583333333333,
+                  17.141041666666666,
+                  16.282166666666665,
+                  15.582083333333333,
+                  15.48625,
+                  16.352916666666665,
+                  17.032416666666666,
+                  16.569208333333332,
+                  16.92620833333333,
+                  15.837458333333332,
+                  16.617541666666668
+                ],
+                "completeFrames": 41,
+                "lastContentChangeMS": 474.51508333333334
+              },
+              {
+                "destination": "Storage",
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundAfter": true,
+                "pressReturnedMS": 80.46833333333333,
+                "inputToContentMS": 116.33933333333333,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundBefore": true,
+                "changedFrameIntervalsMS": [],
+                "completeFrames": 45,
+                "lastContentChangeMS": 116.33933333333333
+              },
+              {
+                "destination": "Browse",
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundAfter": true,
+                "pressReturnedMS": 127.85795833333333,
+                "inputToContentMS": 202.454625,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundBefore": true,
+                "changedFrameIntervalsMS": [],
+                "completeFrames": 48,
+                "lastContentChangeMS": 202.454625
+              },
+              {
+                "destination": "Storage",
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundAfter": true,
+                "pressReturnedMS": 62.59554166666666,
+                "inputToContentMS": 88.0465,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundBefore": true,
+                "changedFrameIntervalsMS": [],
+                "completeFrames": 23,
+                "lastContentChangeMS": 88.0465
+              }
+            ],
+            [
+              {
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundAfter": true,
+                "completeFrames": 49,
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "changedFrameIntervalsMS": [
+                  71.12483333333333,
+                  15.575083333333334,
+                  16.720208333333332,
+                  15.968333333333332,
+                  17.125625,
+                  16.832333333333334,
+                  16.039666666666665,
+                  16.92020833333333,
+                  16.471708333333332,
+                  16.595499999999998,
+                  17.116416666666666,
+                  16.220625,
+                  16.772666666666666
+                ],
+                "foregroundBefore": true,
+                "destination": "Browse",
+                "inputToContentMS": 237.25991666666667,
+                "pressReturnedMS": 162.54208333333332,
+                "lastContentChangeMS": 506.74312499999996
+              },
+              {
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundAfter": true,
+                "completeFrames": 42,
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "changedFrameIntervalsMS": [],
+                "foregroundBefore": true,
+                "destination": "Storage",
+                "inputToContentMS": 91.80683333333333,
+                "pressReturnedMS": 65.84258333333334,
+                "lastContentChangeMS": 91.80683333333333
+              },
+              {
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundAfter": true,
+                "completeFrames": 41,
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "changedFrameIntervalsMS": [],
+                "foregroundBefore": true,
+                "destination": "Browse",
+                "inputToContentMS": 182.54745833333334,
+                "pressReturnedMS": 121.21208333333333,
+                "lastContentChangeMS": 182.54745833333334
+              },
+              {
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundAfter": true,
+                "completeFrames": 45,
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "changedFrameIntervalsMS": [],
+                "foregroundBefore": true,
+                "destination": "Storage",
+                "inputToContentMS": 87.05016666666667,
+                "pressReturnedMS": 64.865625,
+                "lastContentChangeMS": 87.05016666666667
+              }
+            ],
+            [
+              {
+                "changedFrameIntervalsMS": [
+                  88.55875,
+                  14.629791666666666,
+                  16.115083333333335,
+                  16.65975,
+                  17.247458333333334,
+                  15.196208333333333,
+                  16.034541666666666,
+                  16.996125,
+                  16.750291666666666,
+                  16.705166666666667,
+                  16.701999999999998,
+                  16.01545833333333,
+                  17.535791666666665
+                ],
+                "inputToContentMS": 231.9425,
+                "completeFrames": 50,
+                "lastContentChangeMS": 517.0889166666667,
+                "pressReturnedMS": 157.91354166666667,
+                "destination": "Browse",
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundBefore": true,
+                "foregroundAfter": true,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ]
+              },
+              {
+                "changedFrameIntervalsMS": [],
+                "inputToContentMS": 94.08433333333333,
+                "completeFrames": 36,
+                "lastContentChangeMS": 94.08433333333333,
+                "pressReturnedMS": 67.96620833333333,
+                "destination": "Storage",
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundBefore": true,
+                "foregroundAfter": true,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ]
+              },
+              {
+                "changedFrameIntervalsMS": [],
+                "inputToContentMS": 171.60708333333332,
+                "completeFrames": 26,
+                "lastContentChangeMS": 171.60708333333332,
+                "pressReturnedMS": 98.62529166666667,
+                "destination": "Browse",
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundBefore": true,
+                "foregroundAfter": true,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ]
+              },
+              {
+                "changedFrameIntervalsMS": [],
+                "inputToContentMS": 83.989375,
+                "completeFrames": 22,
+                "lastContentChangeMS": 83.989375,
+                "pressReturnedMS": 59.952999999999996,
+                "destination": "Storage",
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "foregroundBefore": true,
+                "foregroundAfter": true,
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ]
+              }
+            ],
+            [
+              {
+                "foregroundBefore": true,
+                "foregroundAfter": true,
+                "inputToContentMS": 232.261875,
+                "destination": "Browse",
+                "changedFrameIntervalsMS": [
+                  70.95008333333332,
+                  16.279833333333332,
+                  16.704958333333334,
+                  16.161833333333334,
+                  16.61775,
+                  16.451249999999998,
+                  16.616083333333332,
+                  17.98195833333333,
+                  14.815208333333333,
+                  17.297375,
+                  16.612041666666666,
+                  16.39575,
+                  15.577708333333332
+                ],
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "lastContentChangeMS": 500.7237083333333,
+                "pressReturnedMS": 162.581,
+                "completeFrames": 49,
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ]
+              },
+              {
+                "foregroundBefore": true,
+                "foregroundAfter": true,
+                "inputToContentMS": 102.943375,
+                "destination": "Storage",
+                "changedFrameIntervalsMS": [],
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "lastContentChangeMS": 102.943375,
+                "pressReturnedMS": 67.37808333333334,
+                "completeFrames": 46,
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ]
+              },
+              {
+                "foregroundBefore": true,
+                "foregroundAfter": true,
+                "inputToContentMS": 177.26866666666666,
+                "destination": "Browse",
+                "changedFrameIntervalsMS": [],
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "lastContentChangeMS": 177.26866666666666,
+                "pressReturnedMS": 109.43249999999999,
+                "completeFrames": 32,
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ]
+              },
+              {
+                "foregroundBefore": true,
+                "foregroundAfter": true,
+                "inputToContentMS": 104.7685,
+                "destination": "Storage",
+                "changedFrameIntervalsMS": [],
+                "windowBefore": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ],
+                "lastContentChangeMS": 104.7685,
+                "pressReturnedMS": 66.86529166666666,
+                "completeFrames": 45,
+                "windowAfter": [
+                  1693,
+                  252,
+                  1380,
+                  900
+                ]
+              }
+            ]
+          ],
+          "warmup": [
+            {
+              "destination": "Browse",
+              "changedFrameIntervalsMS": [
+                201.57816666666665,
+                70.410125,
+                15.184333333333333,
+                16.862458333333333,
+                16.27370833333333,
+                15.833916666666665,
+                16.234125,
+                16.698041666666665,
+                17.481833333333334,
+                16.916958333333334,
+                16.519583333333333,
+                15.372124999999999,
+                18.27070833333333,
+                16.189458333333334
+              ],
+              "lastContentChangeMS": 481.4037083333333,
+              "windowAfter": [
+                1030,
+                248,
+                1380,
+                900
+              ],
+              "pressReturnedMS": 149.598875,
+              "foregroundBefore": false,
+              "foregroundAfter": false,
+              "windowBefore": [
+                1030,
+                248,
+                1380,
+                900
+              ],
+              "completeFrames": 49,
+              "inputToContentMS": 11.578166666666666
+            },
+            {
+              "destination": "Storage",
+              "changedFrameIntervalsMS": [],
+              "lastContentChangeMS": 89.716875,
+              "windowAfter": [
+                1030,
+                248,
+                1380,
+                900
+              ],
+              "pressReturnedMS": 56.32358333333333,
+              "foregroundBefore": true,
+              "foregroundAfter": true,
+              "windowBefore": [
+                1030,
+                248,
+                1380,
+                900
+              ],
+              "completeFrames": 42,
+              "inputToContentMS": 89.716875
+            },
+            {
+              "destination": "Browse",
+              "changedFrameIntervalsMS": [
+                14.864791666666665,
+                99.80820833333333,
+                50.158166666666666,
+                17.473583333333334,
+                166.16308333333333
+              ],
+              "lastContentChangeMS": 556.344125,
+              "windowAfter": [
+                1693,
+                252,
+                1380,
+                900
+              ],
+              "pressReturnedMS": 112.98533333333333,
+              "foregroundBefore": true,
+              "foregroundAfter": true,
+              "windowBefore": [
+                1030,
+                248,
+                1380,
+                900
+              ],
+              "completeFrames": 48,
+              "inputToContentMS": 207.87629166666665
+            },
+            {
+              "destination": "Storage",
+              "changedFrameIntervalsMS": [],
+              "lastContentChangeMS": 98.517125,
+              "windowAfter": [
+                1693,
+                252,
+                1380,
+                900
+              ],
+              "pressReturnedMS": 62.96633333333333,
+              "foregroundBefore": true,
+              "foregroundAfter": true,
+              "windowBefore": [
+                1693,
+                252,
+                1380,
+                900
+              ],
+              "completeFrames": 31,
+              "inputToContentMS": 98.517125
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "displayHz": 60,
+  "reduceMotion": false,
+  "navigationPress": "AXPress",
+  "warmupsPerScenario": 1,
+  "roundsPerLaunch": 2
+}

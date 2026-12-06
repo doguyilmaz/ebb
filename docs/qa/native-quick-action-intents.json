@@ -1,0 +1,44 @@
+{
+  "version": "0.8.136",
+  "build": 382,
+  "source": "93d2676",
+  "previousApps": 108,
+  "verifiedPreviousHashes": 540,
+  "fixtureHashes": 1,
+  "candidateSignature": "strict deep passed",
+  "cleanupRoots": [
+    {
+      "path": "/private/tmp/ebb-quick-actions-382-build",
+      "device": 16777234,
+      "inode": 443882430
+    },
+    {
+      "path": "/private/tmp/ebb-quick-actions-382-go-cache",
+      "device": 16777234,
+      "inode": 443904334
+    },
+    {
+      "path": "/private/tmp/ebb-quick-actions-382-renders",
+      "device": 16777234,
+      "inode": 443882287
+    }
+  ],
+  "cleanupFiles": 13029,
+  "cleanupAllocatedBytes": 1387102208,
+  "cleanupStatus": "removed after terminal sessions, process, open-file and identity checks",
+  "live": {
+    "categoryKeyboard": "Make room \u2192 Manage apps \u2192 Care for your Mac via Tab/Space",
+    "categoryRetainedOnReopen": true,
+    "maintenanceNavigation": true,
+    "searchHandoff": true,
+    "duplicatesSearchNavigation": true,
+    "escapeDismissal": true,
+    "qaClosed": true,
+    "scanOrRemovalPerformed": false,
+    "limits": [
+      "Parent-window capture excludes right edge; actual screen placement not accepted",
+      "Popover subtree absent from CUA accessibility output; keyboard used for internal controls",
+      "Frame pacing and whole-app smoothness not measured"
+    ]
+  }
+}

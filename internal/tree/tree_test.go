@@ -2,11 +2,76 @@ package tree
 
 import (
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"encoding/binary"
 	"io"
+	"slices"
 	"testing"
 )
+
+func TestFinishPreservesStableOrderForEverySmallListing(t *testing.T) {
+	items := []struct {
+		name string
+		size uint64
+	}{{"a", 5}, {"a", 2}, {"\xff", 2}}
+	// Repeated choices give distinct node IDs with equal sort keys. Enumerate
+	// all listings up to six entries, including strict reversals and late ties.
+	patterns := 1
+	for width := range 7 {
+		for pattern := range patterns {
+			tr := New("/r")
+			parent := tr.Root()
+			tr.Write(func(w *Writer) {
+				parent = w.AddDir(parent, []byte("folder"), 1, 0)
+				code := pattern
+				for range width {
+					item := items[code%len(items)]
+					w.AddFile(parent, []byte(item.name), KindFile, item.size, item.size, item.size, 1, 0)
+					code /= len(items)
+				}
+			})
+			expected := tr.Children(parent)
+			slices.SortStableFunc(expected, func(a, b ID) int {
+				left, right := tr.Node(a), tr.Node(b)
+				if left.Alloc != right.Alloc {
+					return cmp.Compare(right.Alloc, left.Alloc)
+				}
+				return cmp.Compare(left.Name, right.Name)
+			})
+			tr.FinishDirs([]ID{parent})
+			if actual := tr.Children(parent); !slices.Equal(actual, expected) {
+				t.Fatalf("incremental finish %d: %v, want %v", pattern, actual, expected)
+			}
+			tr.Finish()
+			if actual := tr.Children(parent); !slices.Equal(actual, expected) {
+				t.Fatalf("full finish %d: %v, want %v", pattern, actual, expected)
+			}
+		}
+		patterns *= len(items)
+	}
+}
+
+func TestFinishDirsKeepsPriorOrderWhenSizesBecomeEqual(t *testing.T) {
+	tr := New("/r")
+	var older, newer, last ID
+	tr.Write(func(w *Writer) {
+		older = w.AddDir(tr.Root(), []byte("same"), 1, 0)
+		newer = w.AddDir(tr.Root(), []byte("same"), 1, 0)
+		last = w.AddDir(tr.Root(), []byte("last"), 1, 0)
+		w.AddFile(older, []byte("one"), KindFile, 2, 2, 2, 1, 0)
+		w.AddFile(newer, []byte("two"), KindFile, 1, 1, 1, 1, 0)
+	})
+	tr.Finish()
+	tr.Write(func(w *Writer) {
+		w.AddFile(newer, []byte("three"), KindFile, 1, 1, 1, 1, 0)
+		w.AddFile(last, []byte("four"), KindFile, 3, 3, 3, 1, 0)
+	})
+	tr.FinishDirs([]ID{last, newer})
+	if got := tr.Children(tr.Root()); !slices.Equal(got, []ID{last, older, newer}) {
+		t.Fatalf("the updated sibling list lost its earlier tie order: %v", got)
+	}
+}
 
 func build(t *testing.T) (*Tree, ID, ID) {
 	t.Helper()
@@ -50,6 +115,32 @@ func TestPropagation(t *testing.T) {
 	}
 }
 
+func TestPathPreservesDeepComponentsAndNameBytes(t *testing.T) {
+	for _, root := range []string{"/", "/Volumes/Fixture/"} {
+		tr := New(root)
+		want := root
+		parent := tr.Root()
+		tr.Write(func(w *Writer) {
+			for range 30 {
+				parent = w.AddDir(parent, []byte("Çalışma 東京"), 1, 0)
+				want += "Çalışma 東京/"
+			}
+			name := []byte{0xff, '.', 'd', 'a', 't'}
+			parent = w.AddFile(parent, name, KindFile, 1, 1, 1, 1, 0)
+			want += string(name)
+		})
+		if got := tr.Path(tr.Root()); got != root {
+			t.Fatalf("root path %q, want %q", got, root)
+		}
+		if got := tr.Path(parent); got != want {
+			t.Fatalf("path %q, want %q", got, want)
+		}
+		if got, ok := tr.Lookup(want); !ok || got != parent {
+			t.Fatalf("lookup got %v, %v; want %v", got, ok, parent)
+		}
+	}
+}
+
 func TestChildrenSortedBySize(t *testing.T) {
 	tr := New("/r")
 	tr.Write(func(w *Writer) {
@@ -61,6 +152,11 @@ func TestChildrenSortedBySize(t *testing.T) {
 	c := tr.Children(tr.Root())
 	if len(c) != 3 || tr.Node(c[0]).Name != "l" || tr.Node(c[1]).Name != "m" || tr.Node(c[2]).Name != "s" {
 		t.Fatal("not sorted by size")
+	}
+	for _, limit := range []int{-1, 0, 1, 2, 3, 10} {
+		if first := tr.FirstChildren(tr.Root(), limit); !slices.Equal(first, c[:min(len(c), max(0, limit))]) {
+			t.Fatalf("first %d children: %v, full order: %v", limit, first, c)
+		}
 	}
 }
 
@@ -85,12 +181,17 @@ func TestHardlinkCountedOnce(t *testing.T) {
 
 func TestReclaimableHardlinkOutside(t *testing.T) {
 	tr := New("/r")
-	var x ID
+	var x, y ID
 	tr.Write(func(w *Writer) {
 		x = w.AddDir(tr.Root(), []byte("x"), 1, 0)
-		y := w.AddDir(tr.Root(), []byte("y"), 1, 0)
-		w.Link(42, 2, 4<<20, x)
+		y = w.AddDir(tr.Root(), []byte("y"), 1, 0)
 		w.AddFile(x, []byte("f"), KindFile, 4<<20, 4<<20, 4<<20, 1, 0)
+	})
+	if got := tr.Reclaimable(x); got != 4<<20 || tr.kept != nil {
+		t.Fatalf("unshared tree returned %d bytes with a %d-entry shared block table", got, len(tr.kept))
+	}
+	tr.Write(func(w *Writer) {
+		w.Link(42, 2, 4<<20, x)
 		w.Link(42, 2, 4<<20, y)
 		w.AddFile(y, []byte("f"), KindFile, 0, 0, 4<<20, 1, FlagShared)
 	})
@@ -221,6 +322,34 @@ func TestLoadRejectsCorrupt(t *testing.T) {
 	}
 	if err := corrupt(func(b []byte) []byte { return b[:len(b)/2] }); err == nil {
 		t.Fatal("truncated file accepted")
+	}
+	badChecksum := append([]byte(nil), good.Bytes()...)
+	badChecksum[len(badChecksum)-8] ^= 1 // The gzip trailer begins with the file CRC.
+	if _, err := Load(bytes.NewReader(badChecksum)); err == nil {
+		t.Fatal("damaged gzip checksum accepted")
+	}
+}
+
+func TestLoadRequiresDirectoriesInTheirParentLists(t *testing.T) {
+	for _, problem := range []string{"detached directory", "wrong parent", "sibling cycle"} {
+		t.Run(problem, func(t *testing.T) {
+			tr, dir, subdir, _ := editTree()
+			switch problem {
+			case "detached directory":
+				tr.first[tr.Root()] = uint32(None)
+			case "wrong parent":
+				tr.first[tr.Root()] = uint32(subdir)
+			case "sibling cycle":
+				tr.next[dir] = uint32(dir)
+			}
+			var saved bytes.Buffer
+			if err := tr.Save(&saved); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Load(&saved); err == nil {
+				t.Fatal("accepted invalid directory links")
+			}
+		})
 	}
 }
 

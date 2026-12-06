@@ -1,0 +1,65 @@
+{
+  "measurement": "QA-only allocation-stack comparison",
+  "osVersion": "26.7.1",
+  "instrumentation": {
+    "debuggableQA": true,
+    "MallocStackLogging": "1 (lite)",
+    "releasePackageInstrumented": false
+  },
+  "before": {
+    "build": "0.5.0 / 213",
+    "samples": [
+      {
+        "label": "initial-overview",
+        "leakBlocks": 330,
+        "leakBytes": 21504,
+        "readonlyWarning": false,
+        "rssKiB": 171488,
+        "tagProjectionCycles": 0
+      },
+      {
+        "label": "without-cleanup",
+        "time": 1794609484.762881,
+        "leakBlocks": 1850,
+        "leakBytes": 118800,
+        "readonlyWarning": false,
+        "rssKiB": 621696,
+        "tagProjectionCycles": 0
+      },
+      {
+        "label": "with-cleanup",
+        "time": 1794609526.357619,
+        "leakBlocks": 2884,
+        "leakBytes": 198496,
+        "readonlyWarning": false,
+        "rssKiB": 394416,
+        "tagProjectionCycles": 4
+      }
+    ],
+    "notes": "Instrumented QA-only process. Generic reported blocks include accessibility/tooling and system XPC; only picker tag cycles are currently source-attributed. Counts do not establish zero leaks."
+  },
+  "after": {
+    "build": "0.5.1 / 214",
+    "samples": [
+      {
+        "label": "patched-baseline",
+        "time": 1794609827.938755,
+        "leakBlocks": 331,
+        "leakBytes": 21568,
+        "readonlyWarning": false,
+        "tagProjectionCycles": 0,
+        "rssKiB": 197968
+      },
+      {
+        "label": "patched-after-workload",
+        "time": 1794609902.874332,
+        "leakBlocks": 2481,
+        "leakBytes": 159184,
+        "readonlyWarning": false,
+        "tagProjectionCycles": 0,
+        "rssKiB": 551232
+      }
+    ]
+  },
+  "interpretation": "TagIndexProjection cycles around the Findings safety picker disappeared in the repeated workload. Generic system/accessibility reports remain. Instrumented RSS is affected by allocation logging and is not a production memory benchmark."
+}

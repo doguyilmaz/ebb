@@ -1,0 +1,17 @@
+{
+  "build": "0.6.0 / 216",
+  "json": {
+    "formatVersion": "1.0.0",
+    "apps": 9,
+    "scannedAt": "2026-11-14T02:15:44.074016+03:00",
+    "relatedLocations": 235,
+    "bytes": 59752
+  },
+  "filteredCSV": {
+    "rows": 1,
+    "name": "Atlas Notes",
+    "columns": 9,
+    "hasUTF8BOM": true,
+    "bytes": 399
+  }
+}

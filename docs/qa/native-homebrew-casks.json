@@ -1,0 +1,176 @@
+{
+  "baseCommit": "a19aec2",
+  "branch": "feat/native-workspace",
+  "date": "2026-11-15",
+  "version": "0.8.31",
+  "build": 277,
+  "status": "full native, 60 renders and exact-package checks passed; native event/CLI fixture proved owned cancellation; live GUI and real-host cask update unverified",
+  "scope": "Reviewed named Homebrew cask/application upgrades with bundle identity, running-app refusal, native launch-triggered cancellation and stable native review",
+  "native": {
+    "configuration": "release",
+    "status": "passed",
+    "xctest": 294,
+    "swiftTesting": 193,
+    "total": 487,
+    "newRuntimeFunctions": 10,
+    "newNativeMonitorFunctions": 5,
+    "newDesktopStateFunctions": 3,
+    "newLayoutFunctions": 2,
+    "log": "/tmp/ebb-native-277-swift-final.log",
+    "focusedPrior": "33 XCTest +15 Swift Testing passed before final UI/notes/owned-preparation additions"
+  },
+  "rendering": {
+    "images": 60,
+    "type": "Nonvisible AppKit/SwiftUI hosts; no live external UI interaction",
+    "workspaceSizes": [
+      "900x704",
+      "1112x704"
+    ],
+    "workspaceStates": [
+      "initial",
+      "updates",
+      "long",
+      "empty",
+      "preparing",
+      "running",
+      "stopping",
+      "failed",
+      "casks",
+      "demo"
+    ],
+    "caskReviewStates": [
+      "closed",
+      "running",
+      "missing",
+      "demo",
+      "busy"
+    ],
+    "reviewSize": "550x594 in every cask state and light/dark appearance",
+    "workspaceListFrame": "(0,254,345,359) in all workspace states and both widths",
+    "notesSize": "440x280",
+    "scrollers": "Small overlay configuration and bounded long content checked",
+    "retainedImages": [
+      "native-cask-review-closed-light.png",
+      "native-cask-review-running-dark.png",
+      "native-cask-review-missing-light.png",
+      "native-cask-review-demo-dark.png",
+      "native-cask-review-busy-light.png",
+      "native-cask-inspector-light.png",
+      "native-cask-inspector-dark.png",
+      "native-cask-notes-dark.png",
+      "native-cask-preparing-dark.png"
+    ]
+  },
+  "processProbe": {
+    "fixture": "Owned temporary shell writes its PID and execs system sleep; a controlled matching launch callback cancels its process group",
+    "status": "passed",
+    "leaderReaped": true,
+    "scope": "Controlled native monitor callback and native process adapter, not a real host app launch/quit or installed Homebrew upgrade"
+  },
+  "hostHomebrewOperations": {
+    "executed": false,
+    "userAppsQuit": false,
+    "scope": "No real host brew info/update/upgrade/uninstall/installer/cleanup/service action; service responses injected and filesystem writes limited to owned temporary fixtures"
+  },
+  "liveGUI": {
+    "status": "unavailable",
+    "errors": [
+      "Sky Computer Use native pipe startup failed",
+      "The browser access host is unavailable"
+    ],
+    "notProven": [
+      "Live macOS launch-notification delivery, pointer/keyboard/window-sheet/trackpad and save/quit dialogs",
+      "Real-world cask installation across Homebrew releases/taps",
+      "Full security audit, whole-app lifetime leak freedom, startup/FPS or App Store readiness"
+    ]
+  },
+  "developmentNotes": [
+    "New native snapshot default closure required explicit MainActor annotation",
+    "A new JSON fixture required its Foundation import",
+    "A guard fixture initially timed out while snapshot suites occupied MainActor; readiness now observes a complete PID off that actor with its own bounded external-process budget",
+    "New-sheet running-state button changed height by 7pt; final reserved row keeps every state at550x594",
+    "Reusable icon views now clear pending content instead of permanently detaching when a cell switches to a formula"
+  ],
+  "unchangedSources": {
+    "go": "No Go/API source change; prior full suite in build 274 passed 29 tested packages",
+    "web": "No TS/schema source change; prior 78 tests/241 expectations and typecheck retained; production bundle rebuilt with0.8.31"
+  },
+  "sources": {
+    "commands": "https://docs.brew.sh/Manpage",
+    "json": "https://docs.brew.sh/Querying-Brew",
+    "installedHomebrewCommit": "9230f0ee0313f78cde0e16bc33b2ce3ba4d383d6",
+    "referenceCodeImported": false
+  },
+  "limits": [
+    "Native launch detection responds to events; it cannot atomically prevent a competing launch or reverse completed file moves",
+    "NSWorkspace is not a complete inventory of headless processes or launchd services",
+    "Checksum-free, unknown-location and unversioned casks remain explicit compatibility limits",
+    "Package scripts/installers/services and dependencies can make broader changes; no force quit, elevated privilege request or full rollback guarantee",
+    "Filesystem/kernel I/O and detached descendants remain outside hard realtime/process-group guarantees",
+    "App Store/Sparkle, unified Apps-page update discovery, uninstall/pin editing and custom/dual-prefix management remain open",
+    "Path-keyed app-icon cache may retain an earlier icon until eviction/session end"
+  ],
+  "logs": [
+    "/tmp/ebb-native-277-focused.log",
+    "/tmp/ebb-native-277-focused-after.log",
+    "/tmp/ebb-native-277-swift-tests.log",
+    "/tmp/ebb-native-277-swift-tests-final.log",
+    "/tmp/ebb-native-277-swift-final.log",
+    "/tmp/ebb-native-277-web-build.log",
+    "/tmp/ebb-native-277-package.log",
+    "/tmp/ebb-native-277-smoke.log",
+    "/tmp/ebb-native-277-handoff-smoke.log",
+    "/tmp/ebb-native-277-service-review-smoke.log"
+  ],
+  "package": {
+    "version": "0.8.31",
+    "build": 277,
+    "candidate": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "05bff29e044a1d0f0556c867f84e086657497adedf98bbb8fbfa21ee37ab3cb3",
+    "candidateDesktopSHA256": "7a3b69e3a0a132e3d873f4f371f48e78044784be420503ed01c4de03022c4cf3",
+    "isolatedQAHelperSHA256": "05bff29e044a1d0f0556c867f84e086657497adedf98bbb8fbfa21ee37ab3cb3",
+    "isolatedQADesktopSHA256": "f443f17d104dc104e0f82532f20fe4b258608233ef80b4ba0bb52a5fd5f12935",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "isolatedQA": "updated while closed; not launched",
+    "installedServiceChanged": false,
+    "candidateObservedRunning": true,
+    "candidateRestarted": false,
+    "candidateSourceBytesUnchanged": true,
+    "nativeIntegration": "passed",
+    "engineHandoffSmoke": "passed",
+    "serviceReviewSmoke": "passed in Demo without launchctl",
+    "packagedFrom": "a19aec2 plus this working-tree wave, before commit",
+    "scriptOnlyChangeAfterPackaging": "Preflight refuses observed running desktop/helper before build and before bundle writes; compiled desktop/helper sources unchanged",
+    "activeCandidate": {
+      "candidateProcessStillRunning": true,
+      "processStartedAfterCandidateSigning": false,
+      "candidateRestartedByAgent": false,
+      "inMemoryBuildVerified": false
+    }
+  },
+  "packagingGuard": {
+    "status": "passed",
+    "exitCode": 1,
+    "guardBeforeBuild": true,
+    "candidateBytesUnchanged": true,
+    "scope": "Read-only process inventory and rejected packager call while candidate was already running; no app quit or restart",
+    "finalGuardRetest": "passed after fail-closed inventory handling",
+    "inventoryFailureProbe": "passed with owned ps fixture; no build or bundle write"
+  },
+  "cleanup": {
+    "paths": [
+      "~/Developer/FORK/discain/macos/.build",
+      "/tmp/ebb-native-277-layout",
+      "/tmp/ebb-native-277-final"
+    ],
+    "removedAllocatedMiB": 560.1,
+    "removedLogicalMiB": 547.04,
+    "freeBeforeGiB": 34.83,
+    "freeAfterGiB": 35.38,
+    "smokeClientSHA256": "a5236ce504cc6b088f1e2b7d0a24d125a2f81802340f9c3a7815a72ab13da6c1",
+    "scope": "Completed owned SwiftPM and temporary component renders only; running candidate, closed QA, installed ebb app/service, comparison app, private installer and unrelated untracked directories preserved"
+  }
+}

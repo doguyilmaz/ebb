@@ -1,0 +1,22 @@
+{
+  "build": "0.5.0 / 213",
+  "pid": 91206,
+  "workload": "isolated 175294-file fixture; native page navigation",
+  "samples": [
+    {
+      "name": "warm-before-navigation",
+      "time": 1794609026.416522,
+      "rssKiB": 187920
+    },
+    {
+      "name": "after-25-page-changes",
+      "time": 1794609074.015417,
+      "rssKiB": 174496
+    },
+    {
+      "name": "after-50-page-changes",
+      "time": 1794609107.058362,
+      "rssKiB": 174672
+    }
+  ]
+}

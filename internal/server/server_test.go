@@ -38,7 +38,12 @@ func newClient(t *testing.T) *client {
 	}
 	s := New(a, "test", "secret")
 	srv := httptest.NewServer(s)
-	t.Cleanup(srv.Close)
+	t.Cleanup(func() {
+		srv.Close()
+		// HTTP cancellation only requests a stop; completion can still write the
+		// scan snapshot. Drain owned work before TempDir removes its home.
+		<-a.BeginShutdown()
+	})
 	return &client{t: t, srv: srv, s: s, app: a}
 }
 

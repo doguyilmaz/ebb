@@ -1,0 +1,42 @@
+{
+  "version": "0.8.89",
+  "build": 335,
+  "source": "57863a6",
+  "tests": {
+    "selectedXCTest": 21,
+    "failures": 0,
+    "log": "/tmp/ebb-stable-workspace-tests.log"
+  },
+  "live": {
+    "expandedComparisonSurvivesRefresh": true,
+    "expandedComparisonSurvivesNavigation": true,
+    "escapeRestoresCopies": true,
+    "fullScanFilesUnchanged": 356,
+    "fullScanTimeUnchanged": "10:17:53",
+    "removalPerformed": false,
+    "observedPages": [
+      "Duplicates",
+      "Browse",
+      "Cleanup",
+      "Apps",
+      "Settings"
+    ],
+    "allStatesOverflowCertified": false
+  },
+  "package": {
+    "version": "0.8.89",
+    "build": 335,
+    "source": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.89-335/ebb Refined.app",
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "priorAppsPreserved": 61,
+    "qaEnvironmentPreserved": true,
+    "strictSignatureVerified": true
+  },
+  "cleanup": {
+    "scratchRemoved": "/private/tmp/ebb-stable-workspace-335-build",
+    "allocatedBytesRemoved": 899035136,
+    "repositoryFilesUnchanged": 2288,
+    "appBundlesUnchanged": 62,
+    "openFilesBeforeRemoval": 0
+  }
+}

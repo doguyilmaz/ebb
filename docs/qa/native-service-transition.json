@@ -1,0 +1,93 @@
+{
+  "date": "2026-11-14",
+  "version": "0.8.7",
+  "build": 253,
+  "branch": "feat/native-workspace",
+  "helperSHA256": "0d2be984ddcda71972e237799ecdcfb9c9d65cd8145b6bcbb8c9e2b19249b03e",
+  "reproducedBefore": [
+    "Injected public Restart bootstrap refusal left replacement definition installed",
+    "Repeated race run advertised serving discovery while daemon status was still empty"
+  ],
+  "checks": {
+    "newGoRootTests": 22,
+    "fullGo": {
+      "passedRootTests": 447,
+      "testedPackages": 29,
+      "noTestPackages": 4,
+      "skippedOptInRootTests": 3
+    },
+    "focusedRace": {
+      "passedRootTests": 218,
+      "testedPackages": 7,
+      "skippedOptInRootTests": 1
+    },
+    "readinessRegressionRaceRepeats": 10,
+    "goVet": "pass",
+    "swiftRelease": {
+      "xctest": 161,
+      "swiftTesting": 4,
+      "totalPassed": 165,
+      "failures": 0
+    },
+    "webTests": 72,
+    "webTypecheck": "pass",
+    "generatedAPIConsistency": "pass",
+    "webProductionBuild": "pass",
+    "strictSignatures": "pass",
+    "packagedNativeSmoke": "pass",
+    "packagedHandoffSmoke": "pass",
+    "qaHelperMatchesFinalPackage": true
+  },
+  "serviceFixtures": {
+    "launchctl": "injected only; no host service mutation",
+    "publicRestartRollback": "pass",
+    "stageStopVerify": "install/restart/uninstall",
+    "rollback": "bootstrap/verification/cancellation failures; preserves definition bytes/mode and launch/login choice",
+    "recovery": "retained backup retry; pending/legacy/non-private/symlink backup refusal",
+    "journalWriteFailureBeforeCommit": "aborts without unloading live service",
+    "interruptedController": "reported only after transition lease is free",
+    "detachedWorker": "actual child session, inherited descriptor, exclusion, journal ownership, release",
+    "rpc": "private real loopback HTTP, master header, body-only ticket, discovery recheck and no redirects"
+  },
+  "native": {
+    "controller": "fixed bundled helper; independent of disappearing HTTP endpoint",
+    "handshake": "bounded cancellation/timeout and owned child exit",
+    "reader": "bounded local journal and matching change identity; detects released controller lease",
+    "guiEngine": "0.8.7",
+    "scanContention": "inline retained result; release then full-scan retry passed",
+    "fixtureFilesAfterRetry": 323,
+    "lightDark": "service status, Details popover and fixed footer verified",
+    "statusPresentationFixture": "restoring to failed/recovery; following Web access card did not move",
+    "sampleServiceActions": "disabled; restore not executed",
+    "presentationFixtureRemoved": true,
+    "lightRestored": true,
+    "qaQuit": "pass",
+    "cuaStaleWindow": "normal QA reopen recovered binding; process alive, no new app crash report",
+    "finalReopen": "Engine 0.8.7, Light, no presentation fixture, normal quit",
+    "qaMainSignature": "separate QA bundle identifier; helper bytes match the final candidate"
+  },
+  "preserved": {
+    "worktreeCreated": false,
+    "installedLegacyService": "0.1.6 unchanged",
+    "preview": "0.3.1 /197 unchanged",
+    "userDataCleanup": false,
+    "hostLaunchdChange": false,
+    "comparisonPackages": true,
+    "untrackedAgentsAndSemanticReview": true
+  },
+  "cleanup": {
+    "path": "macos/.build",
+    "allocatedBytesBefore": 409436160,
+    "approxMiB": 390.5,
+    "method": "du -sk, then removal after all owned build/smoke processes finished and QA quit",
+    "meaningfulPackagesPreserved": true
+  },
+  "limits": [
+    "Live launchd replacement/KeepAlive/disabled-loaded recovery require dedicated QA before release",
+    "Rollback preserves definitions/launch state, not externally overwritten executable bytes",
+    "Not a power-loss transaction or transfer/discard of pending reviews",
+    "Legacy live owners are refused; no automatic migration performed",
+    "Native owner/version guidance, app-artifact update/distribution and broader product work continue",
+    "No new scan-speed/FPS, zero-leak or complete-security claim"
+  ]
+}

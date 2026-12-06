@@ -102,7 +102,8 @@ func TestGuardProtectedPaths(t *testing.T) {
 	g := Guard{Home: "/Users/h", Roots: []string{"/"}}
 	for _, p := range []string{"/", "/System", "/System/Library/x", "/Users/h", "/Users/h/Documents", "/Users/h/Library",
 		"/Users/h/Library/Keychains/login.keychain-db", "/usr/bin/ls", "/Applications", "/Users/h/Library/Mobile Documents/x",
-		"/Users/h/Library/CloudStorage/Dropbox/a", "/etc/hosts", "/Volumes/Backup", "relative/x", "/Users/h/a/../../../etc"} {
+		"/Users/h/Library/CloudStorage/Dropbox/a", "/etc/hosts", "/Volumes/Backup", "relative/x", "/Users/h/a/../../../etc",
+		"/Users/h/Dropbox/a", "/Users/h/Google Drive/x", "/Library/Keychains/System.keychain"} {
 		if err := g.Check(p); err == nil {
 			t.Errorf("%s must be protected", p)
 		}
@@ -173,6 +174,101 @@ func TestPlanBlockedWhileRunning(t *testing.T) {
 	p, _ := planner(env, f).Plan(Request{FindingIDs: []string{f.ID}})
 	if !strings.Contains(p.Items[0].Blocked, "Quit Xcode") {
 		t.Fatalf("%+v", p.Items[0])
+	}
+}
+
+// An app opened after the plan was made still holds its files when it runs.
+func TestExecuteRefusesWhileOwnerRuns(t *testing.T) {
+	env, home := sandboxEnv(t)
+	target := filepath.Join(home, "w", "dd")
+	mkfile(t, filepath.Join(target, "f"), 10)
+	busy := false
+	env.RunFn = func(_, name string, args ...string) ([]byte, error) {
+		if name == "pgrep" && busy && args[len(args)-1] == "Xcode" {
+			return []byte("123\n"), nil
+		}
+		return nil, errors.New("no")
+	}
+	f := findingFor(target, finding.Regenerable, finding.Action{Kind: "delete", Quit: []string{"Xcode"}})
+	p, _ := planner(env, f).Plan(Request{FindingIDs: []string{f.ID}})
+	if p.Items[0].Blocked != "" {
+		t.Fatalf("%+v", p.Items[0])
+	}
+	busy = true
+	res, err := executor(env).Execute(context.Background(), p, nil)
+	if err != nil || res.Refused != 1 || !strings.Contains(res.Ops[0].Error, "Quit Xcode") || !exists(filepath.Join(target, "f")) {
+		t.Fatalf("%+v %v", res, err)
+	}
+}
+
+// Emptying a Trash in the plan that also moves things to the Trash must not
+// delete those for good, wherever their paths sort.
+func TestEmptyTrashKeepsWhatThePlanTrashes(t *testing.T) {
+	env, home := sandboxEnv(t)
+	trash := filepath.Join(home, ".Trash")
+	mkfile(t, filepath.Join(trash, "old.bin"), 1<<20)
+	early := filepath.Join(home, ".Archive", "a.zip") // ".A" sorts before ".Trash"
+	late := filepath.Join(home, "w", "b.zip")
+	mkfile(t, early, 10)
+	mkfile(t, late, 10)
+	fs := []finding.Finding{findingFor(trash, finding.Caution, finding.Action{Kind: "empty-trash"}),
+		findingFor(early, finding.Caution, finding.Action{Kind: "trash"}), findingFor(late, finding.Caution, finding.Action{Kind: "trash"})}
+	p, err := planner(env, fs...).Plan(Request{FindingIDs: []string{fs[0].ID, fs[1].ID, fs[2].ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Approved = true
+	ex := executor(env)
+	res, err := ex.Execute(context.Background(), p, nil)
+	if err != nil || res.Done != 3 {
+		t.Fatalf("%+v %v", res, err)
+	}
+	for _, op := range res.Ops {
+		if op.Action == "trash" {
+			if err := Undo(env, ex.Log, op.ID); err != nil {
+				t.Errorf("%s: %v", filepath.Base(op.Path), err)
+			}
+		}
+	}
+	if exists(filepath.Join(trash, "old.bin")) {
+		t.Fatal("the Trash was not emptied")
+	}
+}
+
+// Emptying a Trash removes a symlink in it, never what it points to, and
+// leaves what the person protects.
+func TestEmptyTrashKeepsLinkTargetsAndProtected(t *testing.T) {
+	env, home := sandboxEnv(t)
+	trash := filepath.Join(home, ".Trash")
+	precious := filepath.Join(home, "w", "precious")
+	mkfile(t, filepath.Join(precious, "keep"), 10)
+	mkfile(t, filepath.Join(trash, "old.bin"), 1<<20)
+	mkfile(t, filepath.Join(trash, "kept", "x"), 10)
+	for _, l := range [][2]string{{precious, "dirlink"}, {filepath.Join(precious, "keep"), "filelink"}} {
+		if err := os.Symlink(l[0], filepath.Join(trash, l[1])); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f := findingFor(trash, finding.Caution, finding.Action{Kind: "empty-trash"})
+	pl := planner(env, f)
+	pl.Protect = []string{"~/.Trash/kept"}
+	p, err := pl.Plan(Request{FindingIDs: []string{f.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Approved = true
+	ex := executor(env)
+	ex.Guard.Protect = pl.Protect
+	if _, err := ex.Execute(context.Background(), p, nil); err != nil {
+		t.Fatal(err)
+	}
+	var left []string
+	des, _ := os.ReadDir(trash)
+	for _, d := range des {
+		left = append(left, d.Name())
+	}
+	if strings.Join(left, " ") != "kept" || !exists(filepath.Join(precious, "keep")) {
+		t.Fatalf("left in the Trash %q, link target there: %v", left, exists(filepath.Join(precious, "keep")))
 	}
 }
 
@@ -278,6 +374,42 @@ func TestNestedItemsDeduped(t *testing.T) {
 	}
 }
 
+// Sorted by bytes, "b-c" and "b.d" fall between "b" and "b/x": the folder's
+// contents are not next to it, yet they go with it.
+func TestNestedItemsDedupedPastSiblings(t *testing.T) {
+	env, home := sandboxEnv(t)
+	w := filepath.Join(home, "w")
+	for _, d := range []string{"b/x", "b-c", "b.d"} {
+		mkfile(t, filepath.Join(w, d, "f"), 10)
+	}
+	var fs []finding.Finding
+	var ids []string
+	for _, rel := range []string{"b/x", "b", "b-c", "b.d", "b"} {
+		f := findingFor(filepath.Join(w, rel), finding.Regenerable, finding.Action{Kind: "delete"})
+		f.ID = rel
+		if slices.Contains(ids, rel) {
+			f.ID = rel + " again"
+		}
+		fs, ids = append(fs, f), append(ids, f.ID)
+	}
+	p, err := planner(env, fs...).Plan(Request{FindingIDs: ids})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, it := range p.Items {
+		rel, _ := filepath.Rel(w, it.Path)
+		got = append(got, rel)
+	}
+	if strings.Join(got, " ") != "b b-c b.d" || p.Bytes != 3<<20 || p.Items[0].FindingID != "b" {
+		t.Fatalf("items %q, %d bytes: b/x goes with b and counts once, the first b wins", got, p.Bytes)
+	}
+	res, err := executor(env).Execute(context.Background(), p, nil)
+	if err != nil || res.Done != 3 || res.Refused != 0 || res.Freed != 3<<20 {
+		t.Fatalf("%+v %v", res, err)
+	}
+}
+
 func TestPlanArbitraryPathIsCautiousTrash(t *testing.T) {
 	env, home := sandboxEnv(t)
 	mkfile(t, filepath.Join(home, "w", "stuff", "f"), 10)
@@ -293,6 +425,30 @@ func TestGuardCaseVariants(t *testing.T) {
 		if err := g.Check(p); err == nil {
 			t.Errorf("APFS ignores case, so %s is protected too", p)
 		}
+	}
+}
+
+// APFS takes a name with composed letters (NFC, as typed) and one with
+// decomposed letters (NFD, as Finder often stores them) for the same name.
+func TestGuardProtectListIgnoresUnicodeNormalization(t *testing.T) {
+	home := t.TempDir()
+	composed, decomposed := "M\u00fcller", "Mu\u0308ller"
+	mkfile(t, filepath.Join(home, "Arbeit", "Kunden", decomposed, "x"), 10)
+	for _, c := range []struct{ protect, path string }{
+		{"~/Arbeit/Kunden/" + composed, "Arbeit/Kunden/" + decomposed},
+		{"~/Arbeit/Kunden/" + composed, "Arbeit/Kunden/" + decomposed + "/x"},
+		{"~/Arbeit/Kunden/" + composed + "/**", "Arbeit/Kunden/" + decomposed + "/x"},
+		{"~/Arbeit/Kunden/" + decomposed, "Arbeit/Kunden/" + composed + "/x"},
+		{"~/Arbeit/Kunden/" + composed + "/Akten", "Arbeit/Kunden/" + decomposed},
+	} {
+		g := Guard{Home: home, Roots: []string{home}, Protect: []string{c.protect}}
+		if err := g.Check(filepath.Join(home, c.path)); err == nil {
+			t.Errorf("protect %+q does not cover %+q", c.protect, c.path)
+		}
+	}
+	g := Guard{Home: home, Roots: []string{home}, Protect: []string{"~/Arbeit/Kunden/" + composed}}
+	if err := g.Check(filepath.Join(home, "Arbeit", "Kunden", "Mueller")); err != nil {
+		t.Fatalf("another name stays allowed: %v", err)
 	}
 }
 
@@ -314,8 +470,14 @@ func TestExecuteDeleteRechecksAfterRename(t *testing.T) {
 	env, home := sandboxEnv(t)
 	target := filepath.Join(home, "w", "cache")
 	mkfile(t, filepath.Join(target, "f"), 1<<20)
-	res, err := executor(env).Execute(context.Background(), planFor(t, env, target, finding.Regenerable), nil)
-	if err != nil || res.Done != 1 || exists(target) {
+	ex := executor(env)
+	var intentBeforeReceipt bool
+	res, err := ex.Execute(context.Background(), planFor(t, env, target, finding.Regenerable), func(event Event) {
+		if event.State == "done" {
+			intentBeforeReceipt = ex.Log.HasPendingDeletion()
+		}
+	})
+	if err != nil || res.Done != 1 || exists(target) || !intentBeforeReceipt || ex.Log.HasPendingDeletion() {
 		t.Fatalf("%+v %v", res, err)
 	}
 	des, _ := os.ReadDir(filepath.Join(home, "w"))
@@ -323,6 +485,50 @@ func TestExecuteDeleteRechecksAfterRename(t *testing.T) {
 		if strings.HasPrefix(d.Name(), ".ebb-delete-") {
 			t.Fatal("temporary name left behind")
 		}
+	}
+}
+
+// A delete that cannot remove everything (here a read-only folder inside)
+// leaves the rest under its own name, where the person and the next scan
+// still see it, not under the private name it was moved to.
+func TestExecuteDeleteFailureLeavesTheRestInPlace(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root removes read-only folders")
+	}
+	env, home := sandboxEnv(t)
+	target := filepath.Join(home, "w", "cache")
+	mkfile(t, filepath.Join(target, "ro", "f"), 1<<20)
+	mkfile(t, filepath.Join(target, "rw", "g"), 1<<20)
+	p := planFor(t, env, target, finding.Regenerable)
+	ro := filepath.Join(target, "ro")
+	if err := os.Chmod(ro, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		filepath.WalkDir(filepath.Join(home, "w"), func(p string, d os.DirEntry, err error) error {
+			if err == nil && d.IsDir() {
+				os.Chmod(p, 0o755)
+			}
+			return nil
+		})
+	})
+	var failed string
+	res, err := executor(env).Execute(context.Background(), p, func(e Event) {
+		if e.State == "failed" {
+			failed = e.Err
+		}
+	})
+	if err != nil || res.Failed != 1 {
+		t.Fatalf("%+v %v", res, err)
+	}
+	des, _ := os.ReadDir(filepath.Join(home, "w"))
+	for _, d := range des {
+		if strings.HasPrefix(d.Name(), ".ebb-delete-") {
+			t.Fatalf("what could not be removed hides in %s", d.Name())
+		}
+	}
+	if !exists(filepath.Join(ro, "f")) || strings.Contains(failed, ".ebb-delete-") || !strings.Contains(failed, "permission denied") {
+		t.Fatalf("the rest stays at %s (%v), failure reads %q", target, exists(filepath.Join(ro, "f")), failed)
 	}
 }
 
@@ -406,6 +612,28 @@ func TestGuardRefusesFoldersHoldingProtectedOnes(t *testing.T) {
 	}
 }
 
+func TestGuardProtectsExactEscapedFolderAndItsAncestors(t *testing.T) {
+	home := t.TempDir()
+	parent := `Projects/Studio [A]/{B}`
+	folder := parent + `/Exports*?/S\T `
+	child := folder + "/index.txt"
+	siblings := []string{parent + "/Other", parent + `/Exports*?/S\\T `, "Projects/Studio A/{B}/Exports12/index.txt"}
+	for _, p := range append([]string{child}, siblings...) {
+		mkfile(t, filepath.Join(home, p), 1)
+	}
+	g := Guard{Home: home, Roots: []string{home}, Protect: []string{`~/Projects/Studio \[A\]/\{B\}/Exports\*\?/S\\T /**`}}
+	for _, p := range []string{child, folder, filepath.Dir(folder), parent} {
+		if err := g.Check(filepath.Join(home, p)); err == nil || !strings.Contains(err.Error(), "protect list") {
+			t.Errorf("%q must stay protected by the selected folder: %v", p, err)
+		}
+	}
+	for _, p := range siblings {
+		if err := g.Check(filepath.Join(home, p)); err != nil {
+			t.Errorf("%q is outside the selected folder: %v", p, err)
+		}
+	}
+}
+
 func TestGuardKeepsEbbsOwnFiles(t *testing.T) {
 	home := t.TempDir()
 	state := filepath.Join(home, ".local", "state", "ebb")
@@ -463,6 +691,47 @@ func TestPlanOnlyWhatTheScanVouchesFor(t *testing.T) {
 	}
 }
 
+func TestPlanKeepsConventionalCloudFiles(t *testing.T) {
+	env, home := sandboxEnv(t)
+	cloud := filepath.Join(home, "MEGA", "Projects", "delivery.bin")
+	nearby := filepath.Join(home, "MEGA archive", "Projects", "delivery.bin")
+	for _, path := range []string{cloud, nearby} {
+		mkfile(t, path, 1<<20)
+	}
+	scan, err := walk.Scan(context.Background(), walk.Options{Root: home}, 0, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{cloud, nearby} {
+		if _, ok := scan.Tree.Lookup(path); !ok {
+			t.Fatalf("scan did not report %s", path)
+		}
+	}
+	pl := planner(env)
+	pl.Tree = scan.Tree
+	plan, err := pl.Plan(Request{Paths: []string{cloud, nearby}, Source: "cli"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Items) != 2 {
+		t.Fatalf("expected both reviewed items, got %+v", plan.Items)
+	}
+	for _, item := range plan.Items {
+		switch item.Path {
+		case cloud:
+			if !strings.Contains(item.Blocked, "cloud") {
+				t.Errorf("MEGA file must stay in place, got %q", item.Blocked)
+			}
+		case nearby:
+			if item.Blocked != "" {
+				t.Errorf("similarly named local folder must remain eligible, got %q", item.Blocked)
+			}
+		default:
+			t.Errorf("unexpected review target %q", item.Path)
+		}
+	}
+}
+
 func TestUninstallPlan(t *testing.T) {
 	env, home := sandboxEnv(t)
 	bundle := filepath.Join(home, "Applications", "Notely.app")
@@ -473,6 +742,12 @@ func TestUninstallPlan(t *testing.T) {
 	mkfile(t, filepath.Join(support, "db"), 2<<20)
 	var ran []string
 	busy := false
+	env.ProcessesFn = func(context.Context) ([]sys.ProcessIdentity, error) {
+		if busy {
+			return []sys.ProcessIdentity{{PID: 123, Executable: filepath.Join(bundle, "Contents", "MacOS", "Notely")}}, nil
+		}
+		return nil, nil
+	}
 	env.RunFn = func(_ string, name string, args ...string) ([]byte, error) {
 		ran = append(ran, name+" "+strings.Join(args, " "))
 		if name == "pgrep" && busy {
@@ -491,7 +766,7 @@ func TestUninstallPlan(t *testing.T) {
 		t.Fatalf("Apple apps are never uninstalled: %v", err)
 	}
 	if p, err := pl.Plan(Request{App: "com.example.store"}); err == nil && p.Items[0].Action.Kind != "manual" {
-		t.Fatalf("an app installed for every user goes through Finder: %+v", p.Items[0])
+		t.Fatalf("a privileged bundle whose permissions cannot be verified stays manual: %+v", p.Items[0])
 	}
 	busy = true
 	p, err := pl.Plan(Request{App: "Notely"})
@@ -507,22 +782,39 @@ func TestUninstallPlan(t *testing.T) {
 		t.Fatalf("an uninstall always waits for the person: %+v %v", p, err)
 	}
 	for _, it := range p.Items {
+		if it.Path == agent {
+			if it.Action.Kind != "manual" || it.Action.Unload || it.Action.Hint == "" {
+				t.Fatalf("an unverified configuration must stay for a separate app review: %+v", it)
+			}
+			continue
+		}
 		if it.Blocked != "" || it.Action.Kind != "trash" {
 			t.Fatalf("%+v", it)
-		}
-		if it.Path == agent && !it.Action.Unload {
-			t.Fatal("the launch agent is stopped before it goes")
 		}
 	}
 	p.Approved = true
 	res, err := executor(env).Execute(context.Background(), p, nil)
-	if err != nil || res.Done != 3 || exists(bundle) || exists(agent) || exists(support) {
+	if err != nil || res.Done != 2 || res.Manual != 1 || exists(bundle) || !exists(agent) || exists(support) {
 		t.Fatalf("%+v %v", res, err)
 	}
-	if !slices.ContainsFunc(ran, func(c string) bool {
-		return strings.HasPrefix(c, "launchctl bootout gui/") && strings.HasSuffix(c, "com.example.Notely.helper.plist")
+	if slices.ContainsFunc(ran, func(c string) bool {
+		return strings.HasPrefix(c, "launchctl ")
 	}) {
 		t.Fatalf("ran %q", ran)
+	}
+}
+
+func TestExecutorRefusesServiceControlWithoutAnInspection(t *testing.T) {
+	env, home := sandboxEnv(t)
+	file := filepath.Join(home, "Library", "LaunchAgents", "fixture.plist")
+	mkfile(t, file, 32)
+	env.RunFn = func(string, string, ...string) ([]byte, error) {
+		t.Fatal("an unverified action ran an external command")
+		return nil, nil
+	}
+	it := Item{Path: file, Action: finding.Action{Kind: "trash", Unload: true}}
+	if _, err := executor(env).run(context.Background(), it); err == nil || !exists(file) {
+		t.Fatalf("unverified service action did not keep its file: %v", err)
 	}
 }
 
@@ -601,5 +893,66 @@ func TestCommandFailureSaysWhatTheToolSaid(t *testing.T) {
 	}
 	if !strings.Contains(failed, "the cache is locked") {
 		t.Fatalf("failure reads %q", failed)
+	}
+}
+
+func TestSelectiveUninstallUsesExactApplicationAndKeepsSharedData(t *testing.T) {
+	env, home := sandboxEnv(t)
+	bundle := filepath.Join(home, "Applications", "Notely.app")
+	second := filepath.Join(home, "Applications", "Other Notely.app")
+	support := filepath.Join(home, "Library", "Application Support", "Notely")
+	shared := filepath.Join(home, "Library", "Group Containers", "group.com.example.Notely")
+	for _, p := range []string{bundle, second, support, shared} {
+		mkfile(t, filepath.Join(p, "data"), 10)
+	}
+	pl := planner(env)
+	pl.Tree = scanTree(t, home)
+	pl.Apps = []apps.App{
+		{Name: "Notely", BundleID: "com.example.Notely", Path: bundle, Leftovers: []finding.Target{{Path: support}, {Path: shared}}, SharedPaths: []string{shared}},
+		{Name: "Notely", BundleID: "com.example.Notely", Path: second},
+	}
+	if _, err := pl.Plan(Request{App: "com.example.Notely"}); err == nil {
+		t.Fatal("ambiguous bundle identity accepted")
+	}
+	selected := []string{support}
+	plan, err := pl.Plan(Request{App: bundle, AppPaths: &selected})
+	if err != nil || len(plan.Items) != 1 || plan.Items[0].Path != support || !plan.NeedsApproval {
+		t.Fatalf("selective uninstall: %+v %v", plan, err)
+	}
+	outside := []string{second}
+	if _, err := pl.Plan(Request{App: bundle, AppPaths: &outside}); err == nil {
+		t.Fatal("unrelated application path accepted")
+	}
+	empty := []string{}
+	if _, err := pl.Plan(Request{App: bundle, AppPaths: &empty}); !errors.Is(err, ErrEmptyPlan) {
+		t.Fatalf("explicit empty selection became full uninstall: %v", err)
+	}
+	if _, err := pl.Plan(Request{AppPaths: &selected}); err == nil {
+		t.Fatal("selection without app identity accepted")
+	}
+	plan, err = pl.Plan(Request{App: bundle})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range plan.Items {
+		if it.Path == shared && it.Action.Kind != "manual" {
+			t.Fatal("shared app data scheduled for removal")
+		}
+	}
+}
+
+func TestRootOwnershipFlagDoesNotOverrideNativeDeletePermissions(t *testing.T) {
+	env, home := sandboxEnv(t)
+	bundle := filepath.Join(home, "Applications", "Accessible.app")
+	mkfile(t, filepath.Join(bundle, "Contents", "MacOS", "Accessible"), 1024)
+	if !apps.CanTrashBundle(bundle) {
+		t.Skip("native platform cannot verify deletion rights")
+	}
+	pl := planner(env)
+	pl.Tree = scanTree(t, home)
+	pl.Apps = []apps.App{{Name: "Accessible", BundleID: "com.example.Accessible", Path: bundle, RootOwned: true}}
+	plan, err := pl.Plan(Request{App: bundle})
+	if err != nil || len(plan.Items) != 1 || plan.Items[0].Action.Kind != "trash" || !plan.NeedsApproval {
+		t.Fatalf("accessible bundle: %+v %v", plan, err)
 	}
 }

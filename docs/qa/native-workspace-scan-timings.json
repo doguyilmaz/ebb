@@ -1,0 +1,66 @@
+{
+  "fixture": "SampleDisk with 175k files and 502,500 generated empty folders",
+  "note": "Local warm filesystem cache. Observation includes HTTP polling; enumeration duration is reported separately. Not an FPS measurement.",
+  "runs": [
+    {
+      "requestedFull": true,
+      "incremental": false,
+      "foldersRechecked": 0,
+      "resultFolders": 502950,
+      "resultFiles": 175079,
+      "enumerationSeconds": 13.697539,
+      "observedRequestToIdleSeconds": 13.906989,
+      "error": ""
+    },
+    {
+      "requestedFull": true,
+      "incremental": false,
+      "foldersRechecked": 0,
+      "resultFolders": 502950,
+      "resultFiles": 175080,
+      "enumerationSeconds": 12.686608,
+      "observedRequestToIdleSeconds": 12.896588,
+      "error": ""
+    },
+    {
+      "requestedFull": true,
+      "incremental": false,
+      "foldersRechecked": 0,
+      "resultFolders": 502950,
+      "resultFiles": 175081,
+      "enumerationSeconds": 12.402944,
+      "observedRequestToIdleSeconds": 12.634419,
+      "error": ""
+    },
+    {
+      "requestedFull": false,
+      "incremental": true,
+      "foldersRechecked": 0,
+      "resultFolders": 502950,
+      "resultFiles": 175081,
+      "enumerationSeconds": 2.1e-05,
+      "observedRequestToIdleSeconds": 0.22141,
+      "error": ""
+    },
+    {
+      "requestedFull": false,
+      "incremental": true,
+      "foldersRechecked": 0,
+      "resultFolders": 502950,
+      "resultFiles": 175081,
+      "enumerationSeconds": 2.5e-05,
+      "observedRequestToIdleSeconds": 0.216131,
+      "error": ""
+    },
+    {
+      "requestedFull": false,
+      "incremental": true,
+      "foldersRechecked": 0,
+      "resultFolders": 502950,
+      "resultFiles": 175081,
+      "enumerationSeconds": 2.4e-05,
+      "observedRequestToIdleSeconds": 0.218476,
+      "error": ""
+    }
+  ]
+}

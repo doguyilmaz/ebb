@@ -1,0 +1,91 @@
+{
+  "date": "2026-11-17",
+  "sourceCommits": [
+    "2df5171",
+    "8dd7290"
+  ],
+  "version": "0.8.134",
+  "build": 380,
+  "acceptedFocusedFunctions": 44,
+  "packagedHelperIntegrationFunctions": 1,
+  "skippedFunctions": 0,
+  "preparedPackage": {
+    "destination": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.134-380/ebb Refined.app",
+    "previousBundleAt": null,
+    "atomicExchange": false,
+    "signature": "passed",
+    "fingerprint": {
+      "device": 16777234,
+      "inode": 443815218,
+      "files": {
+        "Info.plist": "5d047389cd8e20819d6aa36a50357ff31aa1848396789951e2233feed47c6172",
+        "MacOS/EbbDesktop": "9bc6a2218fb1adada57731adc84fb9001477d916c6e8190bfe9ac647bce20902",
+        "Helpers/ebb": "d9df36636c36d01955d321762065ac7b1e6699a59880028fadf39e2ccb3c01bb",
+        "Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+        "_CodeSignature/CodeResources": "222558a6d79b634864d0dd97f5379040d93f529cb870bf2606ef47121dd41e41"
+      }
+    }
+  },
+  "preservation": {
+    "previousAppsUnchanged": 105,
+    "previousBundleHashesUnchanged": 525,
+    "ownedMediaFilesUnchanged": 4,
+    "ownedMediaBytes": 18430346,
+    "preparedSignaturesVerified": [
+      "0.8.133/379",
+      "0.8.134/380"
+    ]
+  },
+  "live": {
+    "isolatedBundle": "com.doguyilmaz.ebb.detail380.qa",
+    "ownedMediaOnly": true,
+    "pdfZoomContentScale": "passed after reproduced379 failure",
+    "pageResetAndIndependentComparison": "passed",
+    "paneExpansionAndEscapeRestoration": "passed",
+    "closedAfterQA": true,
+    "physicalTrackpadOrFrameTiming": "not accepted",
+    "broadReferenceFirstFramePainting": "open"
+  },
+  "cleanup": {
+    "removed": [
+      {
+        "path": "/private/tmp/ebb-detail-preview-379-build",
+        "device": 16777234,
+        "inode": 443760854,
+        "files": 11236,
+        "allocatedBytes": 1220227072
+      },
+      {
+        "path": "/private/tmp/ebb-detail-preview-379-go-cache",
+        "device": 16777234,
+        "inode": 443793193,
+        "files": 1794,
+        "allocatedBytes": 164876288
+      },
+      {
+        "path": "/private/tmp/ebb-detail-preview-379-fixture-module-cache",
+        "device": 16777234,
+        "inode": 443779626,
+        "files": 170,
+        "allocatedBytes": 136810496
+      },
+      {
+        "path": "/private/tmp/ebb-detail-preview-379-v5zaflv_/fixture-bin",
+        "device": 16777234,
+        "inode": 443780097,
+        "files": 1,
+        "allocatedBytes": 90112
+      },
+      {
+        "path": "/private/tmp/ebb-detail-preview-379-v5zaflv_/measure-bin",
+        "device": 16777234,
+        "inode": 443816032,
+        "files": 1,
+        "allocatedBytes": 3530752
+      }
+    ],
+    "files": 13202,
+    "allocatedBytes": 1525534720,
+    "allExactPathsAbsent": true
+  }
+}

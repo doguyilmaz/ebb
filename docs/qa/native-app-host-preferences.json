@@ -1,0 +1,148 @@
+{
+  "version": "0.8.65",
+  "build": 311,
+  "sourceCommit": "0f9410701253cf91b13f02fc99b417b63fc8b2f1",
+  "preparedApp": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.65-311/ebb Refined.app",
+  "desktopSHA256": "e32967b0e146749094163993249adaa27fce522a6cc43a92b2ae481824fea690",
+  "helperSHA256": "f50040f4ef68debad29a62ec67feb2e83d2290d4ee850820106a82f4f4050e79",
+  "isolatedQADesktopSHA256": "64496f341cc4e815bf538e32b7924cf8e4e3395af9e7e40c553b41803b7faa60",
+  "qaDesktopSignatureNote": "Private QA retains its own bundle identity and environment, so re-signing changes desktop bytes; helper bytes match the prepared candidate exactly.",
+  "signature": "strict deep verification passed",
+  "goTests": {
+    "passedTopLevelFunctions": 309,
+    "failed": 0,
+    "skipped": 2,
+    "packages": {
+      "apps": 70,
+      "app": 128,
+      "clean": 63,
+      "walk": 48
+    },
+    "skipReasons": {
+      "TestNativeAbsentApplicationOwnedFixtureProbe": "explicit owned-app native absence probe gate",
+      "TestNativeComparison": "EBB_NATIVE_BENCH_ROOT not set"
+    },
+    "log": "/tmp/ebb-apps-318-go-tests.jsonl"
+  },
+  "nativeTests": {
+    "xctestPassed": 31,
+    "failed": 0,
+    "skipped": 0,
+    "swiftTestingSelected": 0,
+    "filter": "AppInspection|AppFileInventory|AppFilesOutline",
+    "log": "/tmp/ebb-apps-318-native-tests.log"
+  },
+  "renders": {
+    "count": 10,
+    "rules": 5,
+    "appearances": [
+      "light",
+      "dark"
+    ],
+    "widthPoints": 400,
+    "maximumHeightPoints": 450,
+    "retained": [
+      "images/apps318-host-preferences-light.png",
+      "images/apps318-host-preferences-dark.png"
+    ]
+  },
+  "microbenchmark": {
+    "claims": 8192,
+    "samples": 3,
+    "duration": "200ms",
+    "beforeMillisecondsPerOperation": [
+      2.56,
+      3.002
+    ],
+    "afterMillisecondsPerOperation": [
+      0.44,
+      0.511
+    ],
+    "bytesPerOperation": 1664,
+    "allocationsPerOperation": 36,
+    "wholeAppPerformanceMeasured": false,
+    "logs": [
+      "/tmp/ebb-apps-318-claims-bench.log",
+      "/tmp/ebb-apps-318-claims-final.log"
+    ]
+  },
+  "liveQA": {
+    "authoredApps": 2,
+    "catalogueRefreshedWithoutDiskScan": true,
+    "selectedAppLocations": 5,
+    "eligiblePreferenceFiles": 2,
+    "sharedHelperFileKept": true,
+    "unknownHostFileKept": true,
+    "neighborIdentifierExcluded": true,
+    "nativeRelationshipAndKeptReasonPopovers": "verified with AX and screenshots",
+    "reviewItems": 2,
+    "reviewBytesDisplayed": "8 KB",
+    "reviewExcludedApplicationAndParentDirectories": true,
+    "reviewExcludedSharedAndUncertain": true,
+    "discardPreservesSelection": true,
+    "checkAgainPreservesSelection": true,
+    "clearedBeforeQuit": true,
+    "removalExecuted": false,
+    "source": "CUA native accessibility and screenshots; live captures not saved to disk"
+  },
+  "postQA": {
+    "preservedCandidates": [
+      {
+        "version": "0.8.62",
+        "build": 308,
+        "signature": "passed",
+        "fingerprintUnchanged": true
+      },
+      {
+        "version": "0.8.63",
+        "build": 309,
+        "signature": "passed",
+        "fingerprintUnchanged": true
+      },
+      {
+        "version": "0.8.64",
+        "build": 310,
+        "signature": "passed",
+        "fingerprintUnchanged": true
+      },
+      {
+        "version": "0.8.65",
+        "build": 311,
+        "signature": "passed",
+        "fingerprintUnchanged": true
+      }
+    ],
+    "normal277FingerprintUnchanged": true,
+    "qaClosed": true,
+    "privatePortClosed": true,
+    "qaSignature": "passed",
+    "authoredFixtureFilesUnchanged": 9,
+    "mediaFixtureFilesUnchanged": 4,
+    "installerUnchanged": true,
+    "removalExecuted": false,
+    "installedDaemonChanged": false
+  },
+  "storage": {
+    "removedAllocatedBytes": 109539328,
+    "removedRoots": {
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/release": 107515904,
+      "/private/tmp/ebb-apps-318-rdia_k5g": 2023424
+    },
+    "debugBuildRetainedForOngoingTests": "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug",
+    "reason": "Broad goal remains active; reusable incremental debug outputs avoid recompiling the full native suite. Available disk recovered to over 11 GiB during this run. Finished release/render artifacts removed.",
+    "comparisonAppsRemoved": false
+  },
+  "primaryFormatReference": {
+    "url": "https://raw.githubusercontent.com/apple-oss-distributions/CF/main/CFPreferences.c",
+    "sha256": "c455857bd9764420dbc794901839a5f5d88a53ff5eb26e7de63d2277e6ff5965",
+    "bytes": 35545,
+    "executed": false,
+    "scope": "historical Core Foundation filename convention, not exhaustive current macOS behavior"
+  },
+  "limits": [
+    "Focused development verification, not complete security audit or reference parity",
+    "No user file removal or real host service control",
+    "No whole-app leak guarantee or physical FPS measurement",
+    "Broader premium design, Apps/service relationships, duplicate features and cloud/external work remain open"
+  ]
+}

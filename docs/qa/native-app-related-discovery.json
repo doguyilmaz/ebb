@@ -1,0 +1,121 @@
+{
+  "baseCommit": "ee34a61",
+  "workBatch": 284,
+  "basePreparedVersion": "0.8.34",
+  "basePreparedBuild": 280,
+  "status": "Live related-file/collision discovery and private membership revalidation implemented/tested; unshipped; measured inspection/context/plan/native UI bridge remains",
+  "newRegressionFunctions": 10,
+  "go": {
+    "testedPackages": 29,
+    "fullSuite": "passed on final source/tests",
+    "vet": "passed",
+    "focusedRacePackages": 3,
+    "focusedRace": "passed on final source/tests"
+  },
+  "discovery": {
+    "requestedPlaces": 12,
+    "documentedDefaults": "Existing exact stable Chrome and VS Code defaults only",
+    "wholeSubtreeWalk": false,
+    "dataFileContentsRead": false,
+    "appMetadataRevalidationRead": true,
+    "sizeOrContentProof": false,
+    "deletionAuthority": false,
+    "wholeMacCompletenessClaim": false,
+    "relationKinds": [
+      "identifier",
+      "name",
+      "documented"
+    ],
+    "knownSharedVersusIncompleteCatalogueUncertainty": "separate flags, with keep explanations",
+    "sameBundleDuplicateInstallations": "related data shared",
+    "parentChildClaimOverlap": "shared in both directions",
+    "groupAndDocumentedSharedData": "kept",
+    "chosenParentAndHomeAliases": "real identity bound and redirects refused; displayed paths retained",
+    "leafDataLinksAndOutsideHomeLibraryEscapes": "not followed or retained as candidates"
+  },
+  "bounds": {
+    "directoryEntries": 32768,
+    "candidates": 512,
+    "retainedTargetPathBytes": 1048576,
+    "perTargetPathBytes": 4096,
+    "reportedIssues": 128,
+    "metadata": "Existing bounded catalogue/proof reads; normal filesystem calls are not promised to be interruptible mid-call"
+  },
+  "candidateProof": {
+    "binds": [
+      "candidate membership",
+      "relationship/shared/uncertain flags",
+      "requested-place completeness",
+      "home identity/resolution",
+      "owned bundle and catalogue proof"
+    ],
+    "deliberatelyDoesNotBind": [
+      "matched data contents",
+      "matched data size",
+      "whole subtree evidence"
+    ],
+    "zeroAndJSONDecodedValues": "cannot revalidate",
+    "publicMutation": "rejected"
+  },
+  "benchmark": {
+    "machine": "Apple M2 Pro, darwin/arm64",
+    "claimers": 8192,
+    "runs": 3,
+    "samples": [
+      {
+        "iterations": 20,
+        "nsPerOp": 224198,
+        "bytesAllocatedPerOp": 560,
+        "allocationsPerOp": 12
+      },
+      {
+        "iterations": 20,
+        "nsPerOp": 207373,
+        "bytesAllocatedPerOp": 560,
+        "allocationsPerOp": 12
+      },
+      {
+        "iterations": 20,
+        "nsPerOp": 212335,
+        "bytesAllocatedPerOp": 560,
+        "allocationsPerOp": 12
+      }
+    ],
+    "medianMs": 0.212335,
+    "scope": "Pure synthetic one-path collision matcher only, no FS/catalogue/measurement/API/plan/UI cost. Final matcher source unchanged by later home-alias support; no end-to-end speed or before/after speedup claim."
+  },
+  "packaging": {
+    "newPackage": false,
+    "currentPrepared": "dist/native-refined/Prepared/0.8.34-280/ebb Refined.app",
+    "ordinaryTargetChangedByThisWork": false,
+    "isolatedQAChangedByThisWork": false,
+    "installedServiceChangedByThisWork": false
+  },
+  "remainingBeforeDirectAppFlow": [
+    "Verified per-volume measurement scopes with bounded retained contexts/expiry and exact eligible target membership",
+    "Measurement/provenance/content identity must be checked independently from candidate membership",
+    "Trusted plan/execute/config/protection/shared-data revalidation with current admission/work lease/approval/single-use rules",
+    "Check selected-bundle running ownership with identical-executable-name fixture before enabling direct-app execution",
+    "Trash/undo receipts and optional compatible scan refresh without requiring or replacing global disk scan",
+    "Native discovery/intake/inspector states with retained browsing",
+    "Owned-fixture removal/reset/undo and live native UI verification"
+  ],
+  "logs": [
+    "/tmp/ebb-native-284-related-focused.log",
+    "/tmp/ebb-native-284-go-tests.log",
+    "/tmp/ebb-native-284-go-vet.log",
+    "/tmp/ebb-native-284-related-race.log",
+    "/tmp/ebb-native-284-related-claim-benchmark.log"
+  ],
+  "cleanup": {
+    "paths": [
+      "/tmp/ebb-native-284-go-race-cache"
+    ],
+    "removedAllocatedMiB": 110.13,
+    "removedLogicalMiB": 105.23,
+    "freeBeforeGiB": 29.81,
+    "freeAfterGiB": 29.92,
+    "exclusiveCreationAndIdentityVerified": true,
+    "scope": "Completed exclusively created job-specific race cache after all owned jobs terminated. Fixtures cleaned by test owners; no worktree/Swift build/package created by this work. Existing app bundles, service and unrelated artifacts preserved. Global free-space changes are not wholly attributable to this cleanup."
+  }
+}

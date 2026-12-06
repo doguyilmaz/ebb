@@ -1,0 +1,3764 @@
+{
+  "olderBuildPairs": {
+    "machine": "Mac14,9",
+    "macOS": "26.7.1",
+    "launch": "fresh app and helper processes with warm OS caches",
+    "sourceFingerprintChecked": true,
+    "helperExitedAfterEachQuit": true,
+    "idleSampling": null,
+    "builds": [
+      {
+        "version": "0.8.401",
+        "build": "647",
+        "scenarios": {
+          "wide": {
+            "files": 16800,
+            "historySnapshots": 2,
+            "samples": [
+              {
+                "openingAccessibilityMS": 282.77408333087806,
+                "helperRecordMS": 252.1704166647396,
+                "workspaceAccessibilityMS": 557.281208333734,
+                "longestAccessibilityReadMS": 122.3015833311365,
+                "folderMapAccessibilityMS": 557.281208333734,
+                "accessibilityReads": 3,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1042,
+                      256,
+                      1356,
+                      884
+                    ],
+                    "ms": 236.84866666735616
+                  },
+                  {
+                    "ms": 252.66695833124686,
+                    "bounds": [
+                      1039,
+                      254,
+                      1362,
+                      888
+                    ]
+                  },
+                  {
+                    "ms": 299.7401666652877,
+                    "bounds": [
+                      1033,
+                      250,
+                      1374,
+                      896
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1032,
+                      249,
+                      1376,
+                      898
+                    ],
+                    "ms": 318.6287499993341
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ],
+                    "ms": 332.799708332459
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 468.85174999624724
+                  }
+                ],
+                "windowMS": 236.84866666735616
+              },
+              {
+                "longestAccessibilityReadMS": 128.37262499670032,
+                "windowMS": 214.0587499961839,
+                "folderMapAccessibilityMS": 545.9649583353894,
+                "windowFrames": [
+                  {
+                    "ms": 214.0587499961839,
+                    "bounds": [
+                      1043,
+                      257,
+                      1354,
+                      882
+                    ]
+                  },
+                  {
+                    "ms": 229.3137500018929,
+                    "bounds": [
+                      1041,
+                      255,
+                      1358,
+                      886
+                    ]
+                  },
+                  {
+                    "ms": 246.13449999742443,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "ms": 295.994416665053,
+                    "bounds": [
+                      1032,
+                      250,
+                      1376,
+                      896
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ],
+                    "ms": 321.56479166587815
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 467.8295833291486
+                  }
+                ],
+                "openingAccessibilityMS": 279.6115000019199,
+                "workspaceAccessibilityMS": 545.9649583353894,
+                "accessibilityReads": 3,
+                "helperRecordMS": 243.64420833444456
+              },
+              {
+                "folderMapAccessibilityMS": 551.1152916733408,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1043,
+                      257,
+                      1354,
+                      882
+                    ],
+                    "ms": 221.80050000315532
+                  },
+                  {
+                    "bounds": [
+                      1041,
+                      255,
+                      1358,
+                      886
+                    ],
+                    "ms": 234.67904167046072
+                  },
+                  {
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ],
+                    "ms": 247.351375001017
+                  },
+                  {
+                    "bounds": [
+                      1032,
+                      250,
+                      1376,
+                      896
+                    ],
+                    "ms": 299.85145833779825
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ],
+                    "ms": 328.49075000558514
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 469.4970833370462
+                  }
+                ],
+                "windowMS": 221.80050000315532,
+                "helperRecordMS": 246.94466667278903,
+                "longestAccessibilityReadMS": 122.40304166334681,
+                "workspaceAccessibilityMS": 551.1152916733408,
+                "accessibilityReads": 3,
+                "openingAccessibilityMS": 283.12629167339765
+              },
+              {
+                "folderMapAccessibilityMS": 548.5377083314233,
+                "windowFrames": [
+                  {
+                    "ms": 230.99925000133226,
+                    "bounds": [
+                      1040,
+                      255,
+                      1360,
+                      886
+                    ]
+                  },
+                  {
+                    "ms": 249.41195833525853,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1032,
+                      249,
+                      1376,
+                      898
+                    ],
+                    "ms": 301.98416666826233
+                  },
+                  {
+                    "ms": 316.0397916653892,
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 468.42212499905145
+                  }
+                ],
+                "helperRecordMS": 248.920874997566,
+                "windowMS": 230.99925000133226,
+                "accessibilityReads": 3,
+                "longestAccessibilityReadMS": 120.02216667315224,
+                "workspaceAccessibilityMS": 548.5377083314233,
+                "openingAccessibilityMS": 284.5281249974505
+              },
+              {
+                "helperRecordMS": 253.73504166782368,
+                "longestAccessibilityReadMS": 126.71083333407296,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ],
+                    "ms": 223.0497083364753
+                  },
+                  {
+                    "bounds": [
+                      1039,
+                      254,
+                      1362,
+                      888
+                    ],
+                    "ms": 239.89437500131316
+                  },
+                  {
+                    "bounds": [
+                      1037,
+                      252,
+                      1366,
+                      892
+                    ],
+                    "ms": 254.150375003519
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 373.17666666785954
+                  },
+                  {
+                    "bounds": [
+                      1029,
+                      248,
+                      1382,
+                      900
+                    ],
+                    "ms": 388.8506666698959
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 551.3012916708249
+                  }
+                ],
+                "openingAccessibilityMS": 354.65466666937573,
+                "folderMapAccessibilityMS": 609.5655000026454,
+                "workspaceAccessibilityMS": 533.2414583317586,
+                "accessibilityReads": 3,
+                "windowMS": 223.0497083364753
+              },
+              {
+                "workspaceAccessibilityMS": 498.6916249981732,
+                "folderMapAccessibilityMS": 498.6916249981732,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1043,
+                      257,
+                      1354,
+                      882
+                    ],
+                    "ms": 229.7937916664523
+                  },
+                  {
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ],
+                    "ms": 248.0727083311649
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 435.6744583346881
+                  }
+                ],
+                "accessibilityReads": 2,
+                "longestAccessibilityReadMS": 168.67208333860617,
+                "windowMS": 229.7937916664523,
+                "helperRecordMS": 247.5831666670274
+              },
+              {
+                "accessibilityReads": 2,
+                "windowMS": 220.04308333271183,
+                "longestAccessibilityReadMS": 166.6743750029127,
+                "openingAccessibilityMS": 420.01737499958836,
+                "workspaceAccessibilityMS": 500.3851666697301,
+                "helperRecordMS": 252.8917083327542,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1043,
+                      257,
+                      1354,
+                      882
+                    ],
+                    "ms": 220.04308333271183
+                  },
+                  {
+                    "bounds": [
+                      1041,
+                      255,
+                      1358,
+                      886
+                    ],
+                    "ms": 235.08937500446336
+                  },
+                  {
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ],
+                    "ms": 253.3424166686018
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 438.9898333392921
+                  }
+                ],
+                "folderMapAccessibilityMS": 500.3851666697301
+              },
+              {
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1043,
+                      257,
+                      1354,
+                      882
+                    ],
+                    "ms": 222.86604166583857
+                  },
+                  {
+                    "ms": 236.61041666491656,
+                    "bounds": [
+                      1041,
+                      255,
+                      1358,
+                      886
+                    ]
+                  },
+                  {
+                    "ms": 254.2728749976959,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "ms": 439.95558332971996,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "windowMS": 222.86604166583857,
+                "workspaceAccessibilityMS": 520.3404583298834,
+                "helperRecordMS": 253.82645833451534,
+                "openingAccessibilityMS": 421.934041667555,
+                "longestAccessibilityReadMS": 167.65974999725586,
+                "folderMapAccessibilityMS": 520.3404583298834,
+                "accessibilityReads": 2
+              },
+              {
+                "openingAccessibilityMS": 272.1094166627154,
+                "longestAccessibilityReadMS": 127.66887500038138,
+                "windowFrames": [
+                  {
+                    "ms": 221.96779166552005,
+                    "bounds": [
+                      1043,
+                      257,
+                      1354,
+                      882
+                    ]
+                  },
+                  {
+                    "ms": 238.99783333035884,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1032,
+                      250,
+                      1376,
+                      896
+                    ],
+                    "ms": 291.9033333309926
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 462.5327916655806
+                  }
+                ],
+                "accessibilityReads": 3,
+                "windowMS": 221.96779166552005,
+                "helperRecordMS": 238.5200416611042,
+                "workspaceAccessibilityMS": 550.2548750009737,
+                "folderMapAccessibilityMS": 550.2548750009737
+              },
+              {
+                "folderMapAccessibilityMS": 591.2585416663205,
+                "windowMS": 225.21258333290461,
+                "helperRecordMS": 264.46933333500056,
+                "windowFrames": [
+                  {
+                    "ms": 225.21258333290461,
+                    "bounds": [
+                      1043,
+                      257,
+                      1354,
+                      882
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ],
+                    "ms": 265.17716667149216
+                  },
+                  {
+                    "ms": 316.5148333355319,
+                    "bounds": [
+                      1032,
+                      250,
+                      1376,
+                      896
+                    ]
+                  },
+                  {
+                    "ms": 333.7887916713953,
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 357.64937500061933
+                  }
+                ],
+                "accessibilityReads": 3,
+                "workspaceAccessibilityMS": 591.2585416663205,
+                "openingAccessibilityMS": 302.41129166824976,
+                "longestAccessibilityReadMS": 106.98487500485498
+              },
+              {
+                "openingAccessibilityMS": 284.7567083372269,
+                "folderMapAccessibilityMS": 565.2320833396516,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1043,
+                      257,
+                      1354,
+                      882
+                    ],
+                    "ms": 235.28925000573508
+                  },
+                  {
+                    "bounds": [
+                      1040,
+                      255,
+                      1360,
+                      886
+                    ],
+                    "ms": 251.99179167248076
+                  },
+                  {
+                    "bounds": [
+                      1034,
+                      250,
+                      1372,
+                      896
+                    ],
+                    "ms": 300.1167916736449
+                  },
+                  {
+                    "bounds": [
+                      1032,
+                      249,
+                      1376,
+                      898
+                    ],
+                    "ms": 318.46070833853446
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 338.68520833493676
+                  }
+                ],
+                "windowMS": 235.28925000573508,
+                "workspaceAccessibilityMS": 565.2320833396516,
+                "helperRecordMS": 251.51062500663102,
+                "longestAccessibilityReadMS": 121.69245833501918,
+                "accessibilityReads": 3
+              },
+              {
+                "folderMapAccessibilityMS": 517.6860416613636,
+                "windowMS": 212.38287499727448,
+                "workspaceAccessibilityMS": 517.6860416613636,
+                "windowFrames": [
+                  {
+                    "ms": 212.38287499727448,
+                    "bounds": [
+                      1043,
+                      257,
+                      1354,
+                      882
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1041,
+                      255,
+                      1358,
+                      886
+                    ],
+                    "ms": 229.34541666472796
+                  },
+                  {
+                    "bounds": [
+                      1034,
+                      251,
+                      1372,
+                      894
+                    ],
+                    "ms": 278.7445833309903
+                  },
+                  {
+                    "bounds": [
+                      1032,
+                      250,
+                      1376,
+                      896
+                    ],
+                    "ms": 304.68245832889806
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 448.1415833288338
+                  }
+                ],
+                "accessibilityReads": 3,
+                "helperRecordMS": 228.29841666680295,
+                "longestAccessibilityReadMS": 125.64508333161939,
+                "openingAccessibilityMS": 261.9509166615899
+              }
+            ],
+            "warmup": {
+              "accessibilityReads": 3,
+              "windowMS": 249.61650000477675,
+              "windowFrames": [
+                {
+                  "bounds": [
+                    1041,
+                    255,
+                    1358,
+                    886
+                  ],
+                  "ms": 249.61650000477675
+                },
+                {
+                  "bounds": [
+                    1038,
+                    253,
+                    1364,
+                    890
+                  ],
+                  "ms": 265.58683333860245
+                },
+                {
+                  "bounds": [
+                    1032,
+                    250,
+                    1376,
+                    896
+                  ],
+                  "ms": 309.43316667253384
+                },
+                {
+                  "ms": 345.4672083389596,
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ]
+                }
+              ],
+              "workspaceAccessibilityMS": 569.0213333364227,
+              "longestAccessibilityReadMS": 122.5369999956456,
+              "openingAccessibilityMS": 295.24279166798806,
+              "folderMapAccessibilityMS": 569.0213333364227,
+              "helperRecordMS": 265.11150000442285
+            },
+            "summary": {
+              "windowMS": {
+                "observed": 12,
+                "median": 222.95787500115694,
+                "min": 212.38287499727448,
+                "max": 236.84866666735616
+              },
+              "openingAccessibilityMS": {
+                "observed": 11,
+                "median": 284.5281249974505,
+                "min": 261.9509166615899,
+                "max": 421.934041667555
+              },
+              "helperRecordMS": {
+                "observed": 12,
+                "median": 250.2157500020985,
+                "min": 228.29841666680295,
+                "max": 264.46933333500056
+              },
+              "workspaceAccessibilityMS": {
+                "observed": 12,
+                "median": 547.2513333334064,
+                "min": 498.6916249981732,
+                "max": 591.2585416663205
+              },
+              "folderMapAccessibilityMS": {
+                "observed": 12,
+                "median": 549.3962916661985,
+                "min": 498.6916249981732,
+                "max": 609.5655000026454
+              }
+            }
+          }
+        }
+      },
+      {
+        "version": "0.8.400",
+        "build": "646",
+        "scenarios": {
+          "wide": {
+            "files": 16800,
+            "historySnapshots": 2,
+            "samples": [
+              {
+                "folderMapAccessibilityMS": 556.6882499988424,
+                "accessibilityReads": 3,
+                "workspaceAccessibilityMS": 556.6882499988424,
+                "longestAccessibilityReadMS": 124.63191666756757,
+                "windowMS": 231.97233332757605,
+                "openingAccessibilityMS": 281.65941666520666,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1041,
+                      255,
+                      1358,
+                      886
+                    ],
+                    "ms": 231.97233332757605
+                  },
+                  {
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ],
+                    "ms": 247.07216666138265
+                  },
+                  {
+                    "bounds": [
+                      1032,
+                      250,
+                      1376,
+                      896
+                    ],
+                    "ms": 300.27037499530707
+                  },
+                  {
+                    "ms": 325.06308332813205,
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 464.0131666601519
+                  }
+                ],
+                "helperRecordMS": 245.68949999957113
+              },
+              {
+                "folderMapAccessibilityMS": 492.7868333325023,
+                "longestAccessibilityReadMS": 160.73787499772152,
+                "openingAccessibilityMS": 410.7679583321442,
+                "workspaceAccessibilityMS": 492.7868333325023,
+                "windowFrames": [
+                  {
+                    "ms": 235.54916666762438,
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ]
+                  },
+                  {
+                    "ms": 250.02962500002468,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1029,
+                      248,
+                      1382,
+                      900
+                    ],
+                    "ms": 423.7680416699732
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 440.925499999139
+                  }
+                ],
+                "windowMS": 235.54916666762438,
+                "helperRecordMS": 249.56791666772915,
+                "accessibilityReads": 2
+              },
+              {
+                "openingAccessibilityMS": 283.3363749959972,
+                "windowFrames": [
+                  {
+                    "ms": 231.5489999964484,
+                    "bounds": [
+                      1041,
+                      255,
+                      1358,
+                      886
+                    ]
+                  },
+                  {
+                    "ms": 247.22349999501603,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "ms": 301.88241666473914,
+                    "bounds": [
+                      1032,
+                      250,
+                      1376,
+                      896
+                    ]
+                  },
+                  {
+                    "ms": 325.5200833300478,
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ]
+                  },
+                  {
+                    "ms": 465.61587500036694,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "longestAccessibilityReadMS": 123.9362499982235,
+                "accessibilityReads": 3,
+                "windowMS": 231.5489999964484,
+                "workspaceAccessibilityMS": 554.366291667975,
+                "folderMapAccessibilityMS": 554.366291667975,
+                "helperRecordMS": 245.1820833302918
+              },
+              {
+                "workspaceAccessibilityMS": 549.741124996217,
+                "openingAccessibilityMS": 279.4359583276673,
+                "accessibilityReads": 3,
+                "longestAccessibilityReadMS": 132.36250000045402,
+                "windowMS": 216.0709166637389,
+                "helperRecordMS": 244.8595833266154,
+                "folderMapAccessibilityMS": 549.741124996217,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ],
+                    "ms": 216.0709166637389
+                  },
+                  {
+                    "bounds": [
+                      1040,
+                      254,
+                      1360,
+                      888
+                    ],
+                    "ms": 228.94737499882467
+                  },
+                  {
+                    "bounds": [
+                      1037,
+                      253,
+                      1366,
+                      890
+                    ],
+                    "ms": 245.30537499958882
+                  },
+                  {
+                    "bounds": [
+                      1032,
+                      249,
+                      1376,
+                      898
+                    ],
+                    "ms": 297.1205416615703
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ],
+                    "ms": 313.525583333103
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 330.7327499933308
+                  }
+                ]
+              },
+              {
+                "longestAccessibilityReadMS": 124.3185416678898,
+                "windowFrames": [
+                  {
+                    "ms": 213.69916666299105,
+                    "bounds": [
+                      1043,
+                      257,
+                      1354,
+                      882
+                    ]
+                  },
+                  {
+                    "ms": 229.03808332921471,
+                    "bounds": [
+                      1041,
+                      255,
+                      1358,
+                      886
+                    ]
+                  },
+                  {
+                    "ms": 280.8849583307165,
+                    "bounds": [
+                      1034,
+                      251,
+                      1372,
+                      894
+                    ]
+                  },
+                  {
+                    "ms": 306.7188749992056,
+                    "bounds": [
+                      1032,
+                      250,
+                      1376,
+                      896
+                    ]
+                  },
+                  {
+                    "ms": 447.6418333288166,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "helperRecordMS": 228.6130416614469,
+                "folderMapAccessibilityMS": 538.2690416663536,
+                "windowMS": 213.69916666299105,
+                "accessibilityReads": 3,
+                "openingAccessibilityMS": 262.3443749980652,
+                "workspaceAccessibilityMS": 538.2690416663536
+              },
+              {
+                "workspaceAccessibilityMS": 528.8919166705455,
+                "helperRecordMS": 242.14120833494235,
+                "folderMapAccessibilityMS": 528.8919166705455,
+                "windowMS": 209.84829166991403,
+                "openingAccessibilityMS": 271.0985833327868,
+                "accessibilityReads": 3,
+                "longestAccessibilityReadMS": 123.91058333741967,
+                "windowFrames": [
+                  {
+                    "ms": 209.84829166991403,
+                    "bounds": [
+                      1043,
+                      257,
+                      1354,
+                      882
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1040,
+                      255,
+                      1360,
+                      886
+                    ],
+                    "ms": 225.43337500246707
+                  },
+                  {
+                    "ms": 242.55020833516028,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "ms": 287.8729166695848,
+                    "bounds": [
+                      1034,
+                      250,
+                      1372,
+                      896
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ],
+                    "ms": 314.6150416650926
+                  },
+                  {
+                    "ms": 451.3912916663685,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ]
+              },
+              {
+                "folderMapAccessibilityMS": 489.9225833360106,
+                "helperRecordMS": 249.03749999793945,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1043,
+                      257,
+                      1354,
+                      882
+                    ],
+                    "ms": 232.04149999946821
+                  },
+                  {
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ],
+                    "ms": 249.50770832947455
+                  },
+                  {
+                    "ms": 430.1273333330755,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "longestAccessibilityReadMS": 159.18333332956536,
+                "workspaceAccessibilityMS": 489.9225833360106,
+                "windowMS": 232.04149999946821,
+                "accessibilityReads": 2
+              },
+              {
+                "helperRecordMS": 245.5152916663792,
+                "openingAccessibilityMS": 280.08008332835743,
+                "windowMS": 217.56616666243644,
+                "longestAccessibilityReadMS": 123.57408332900377,
+                "folderMapAccessibilityMS": 555.4372916667489,
+                "windowFrames": [
+                  {
+                    "ms": 217.56616666243644,
+                    "bounds": [
+                      1043,
+                      256,
+                      1354,
+                      884
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1040,
+                      255,
+                      1360,
+                      886
+                    ],
+                    "ms": 231.65941666229628
+                  },
+                  {
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ],
+                    "ms": 246.37049999728333
+                  },
+                  {
+                    "ms": 298.6115833336953,
+                    "bounds": [
+                      1032,
+                      249,
+                      1376,
+                      898
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ],
+                    "ms": 324.67170833115233
+                  },
+                  {
+                    "ms": 464.45020833198214,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "accessibilityReads": 3,
+                "workspaceAccessibilityMS": 555.4372916667489
+              },
+              {
+                "longestAccessibilityReadMS": 122.70987500232877,
+                "windowMS": 215.8971249955357,
+                "helperRecordMS": 228.77770833292743,
+                "windowFrames": [
+                  {
+                    "ms": 215.8971249955357,
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ]
+                  },
+                  {
+                    "ms": 283.37083332735347,
+                    "bounds": [
+                      1034,
+                      251,
+                      1372,
+                      894
+                    ]
+                  },
+                  {
+                    "ms": 311.28412499674596,
+                    "bounds": [
+                      1032,
+                      250,
+                      1376,
+                      896
+                    ]
+                  },
+                  {
+                    "ms": 451.5578333302983,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "workspaceAccessibilityMS": 524.6192916674772,
+                "accessibilityReads": 3,
+                "openingAccessibilityMS": 264.86424999893643,
+                "folderMapAccessibilityMS": 524.6192916674772
+              },
+              {
+                "openingAccessibilityMS": 279.95533333159983,
+                "accessibilityReads": 3,
+                "longestAccessibilityReadMS": 135.1683333341498,
+                "workspaceAccessibilityMS": 546.9394583342364,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ],
+                    "ms": 234.94583333376795
+                  },
+                  {
+                    "ms": 247.54833333281567,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1032,
+                      250,
+                      1376,
+                      896
+                    ],
+                    "ms": 296.74191666708793
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ],
+                    "ms": 316.1480416674749
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      248,
+                      1378,
+                      900
+                    ],
+                    "ms": 331.20116666395916
+                  },
+                  {
+                    "ms": 482.25833332980983,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "folderMapAccessibilityMS": 546.9394583342364,
+                "helperRecordMS": 247.10125000274274,
+                "windowMS": 234.94583333376795
+              },
+              {
+                "helperRecordMS": 245.38933332951274,
+                "openingAccessibilityMS": 426.9603749999078,
+                "longestAccessibilityReadMS": 181.06674999580719,
+                "workspaceAccessibilityMS": 529.4522916665301,
+                "accessibilityReads": 2,
+                "folderMapAccessibilityMS": 529.4522916665301,
+                "windowFrames": [
+                  {
+                    "ms": 214.91045832954114,
+                    "bounds": [
+                      1043,
+                      257,
+                      1354,
+                      882
+                    ]
+                  },
+                  {
+                    "ms": 228.14837499754503,
+                    "bounds": [
+                      1041,
+                      255,
+                      1358,
+                      886
+                    ]
+                  },
+                  {
+                    "ms": 245.8929583299323,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "ms": 445.23166666476754,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "windowMS": 214.91045832954114
+              },
+              {
+                "helperRecordMS": 243.97475000296254,
+                "windowMS": 212.27604166779201,
+                "openingAccessibilityMS": 421.9572500005597,
+                "longestAccessibilityReadMS": 177.5676250035758,
+                "workspaceAccessibilityMS": 520.4272916671471,
+                "accessibilityReads": 2,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1043,
+                      256,
+                      1354,
+                      884
+                    ],
+                    "ms": 212.27604166779201
+                  },
+                  {
+                    "bounds": [
+                      1040,
+                      254,
+                      1360,
+                      888
+                    ],
+                    "ms": 227.6952916654409
+                  },
+                  {
+                    "bounds": [
+                      1037,
+                      253,
+                      1366,
+                      890
+                    ],
+                    "ms": 244.38920833199518
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 441.37833333661547
+                  }
+                ],
+                "folderMapAccessibilityMS": 520.4272916671471
+              }
+            ],
+            "warmup": {
+              "folderMapAccessibilityMS": 1101.9424166661338,
+              "longestAccessibilityReadMS": 121.15133333281847,
+              "workspaceAccessibilityMS": 1101.9424166661338,
+              "windowMS": 754.3089999962831,
+              "windowFrames": [
+                {
+                  "bounds": [
+                    1044,
+                    257,
+                    1352,
+                    882
+                  ],
+                  "ms": 754.3089999962831
+                },
+                {
+                  "bounds": [
+                    1042,
+                    256,
+                    1356,
+                    884
+                  ],
+                  "ms": 773.9972916679108
+                },
+                {
+                  "bounds": [
+                    1039,
+                    254,
+                    1362,
+                    888
+                  ],
+                  "ms": 790.4086666676449
+                },
+                {
+                  "bounds": [
+                    1032,
+                    249,
+                    1376,
+                    898
+                  ],
+                  "ms": 847.7427083344082
+                },
+                {
+                  "bounds": [
+                    1031,
+                    249,
+                    1378,
+                    898
+                  ],
+                  "ms": 864.4091249952908
+                },
+                {
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ],
+                  "ms": 883.1575833319221
+                }
+              ],
+              "accessibilityReads": 3,
+              "helperRecordMS": 789.9143749964423,
+              "openingAccessibilityMS": 829.577500000596
+            },
+            "summary": {
+              "windowMS": {
+                "observed": 12,
+                "median": 216.81854166308767,
+                "min": 209.84829166991403,
+                "max": 235.54916666762438
+              },
+              "openingAccessibilityMS": {
+                "observed": 11,
+                "median": 280.08008332835743,
+                "min": 262.3443749980652,
+                "max": 426.9603749999078
+              },
+              "helperRecordMS": {
+                "observed": 12,
+                "median": 245.28570832990226,
+                "min": 228.6130416614469,
+                "max": 249.56791666772915
+              },
+              "workspaceAccessibilityMS": {
+                "observed": 12,
+                "median": 533.8606666664418,
+                "min": 489.9225833360106,
+                "max": 556.6882499988424
+              },
+              "folderMapAccessibilityMS": {
+                "observed": 12,
+                "median": 533.8606666664418,
+                "min": 489.9225833360106,
+                "max": 556.6882499988424
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "inProcessAndControlPairs": {
+    "machine": "Mac14,9",
+    "macOS": "26.7.1",
+    "launch": "fresh app and helper processes with warm OS caches",
+    "sourceFingerprintChecked": true,
+    "helperExitedAfterEachQuit": true,
+    "idleSampling": null,
+    "builds": [
+      {
+        "version": "0.8.402",
+        "build": "648",
+        "scenarios": {
+          "wide": {
+            "files": 16800,
+            "historySnapshots": 2,
+            "samples": [
+              {
+                "windowFrames": [
+                  {
+                    "ms": 226.79583333228948,
+                    "bounds": [
+                      1040,
+                      255,
+                      1360,
+                      886
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ],
+                    "ms": 244.7336249970249
+                  },
+                  {
+                    "ms": 262.77854166255565,
+                    "bounds": [
+                      1036,
+                      252,
+                      1368,
+                      892
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ],
+                    "ms": 309.63770832750015
+                  },
+                  {
+                    "ms": 323.07162499637343,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "windowMS": 226.79583333228948,
+                "helperRecordMS": 262.30820833006874,
+                "workspaceAccessibilityMS": 573.8379583272035,
+                "accessibilityReads": 3,
+                "longestAccessibilityReadMS": 110.00258333660895,
+                "appTimingMS": {
+                  "workspaceAppeared": 379.062416664965,
+                  "statusDecoded": 311.9182499940507,
+                  "connectionStarted": 220.92833332862938,
+                  "openingAppeared": 186.60908332822146,
+                  "connectionReady": 327.0141249959124,
+                  "engineConnected": 309.7698749988922,
+                  "folderMapAppeared": 505.0777083306457,
+                  "appInitialized": 8.927625000069384
+                },
+                "folderMapAccessibilityMS": 573.8379583272035,
+                "openingAccessibilityMS": 294.34729166678153
+              },
+              {
+                "openingAccessibilityMS": 431.9463333376916,
+                "helperRecordMS": 255.17908333131345,
+                "appTimingMS": {
+                  "connectionStarted": 227.59029166627442,
+                  "statusDecoded": 261.5181666697026,
+                  "engineConnected": 259.48237500415416,
+                  "folderMapAppeared": 463.9519583361107,
+                  "openingAppeared": 192.72312500106636,
+                  "connectionReady": 286.34995833272114,
+                  "appInitialized": 9.335833332443144,
+                  "workspaceAppeared": 336.7096666697762
+                },
+                "windowMS": 224.91416666889563,
+                "workspaceAccessibilityMS": 514.6955833333777,
+                "accessibilityReads": 2,
+                "windowFrames": [
+                  {
+                    "ms": 224.91416666889563,
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ],
+                    "ms": 241.18920833279844
+                  },
+                  {
+                    "ms": 257.45458333403803,
+                    "bounds": [
+                      1036,
+                      252,
+                      1368,
+                      892
+                    ]
+                  },
+                  {
+                    "ms": 450.9045416707522,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "longestAccessibilityReadMS": 174.4909999979427,
+                "folderMapAccessibilityMS": 514.6955833333777
+              },
+              {
+                "windowFrames": [
+                  {
+                    "ms": 231.18754167080624,
+                    "bounds": [
+                      1043,
+                      257,
+                      1354,
+                      882
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1040,
+                      255,
+                      1360,
+                      886
+                    ],
+                    "ms": 249.51958333986113
+                  },
+                  {
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ],
+                    "ms": 262.87500000034925
+                  },
+                  {
+                    "ms": 305.1544166664826,
+                    "bounds": [
+                      1034,
+                      250,
+                      1372,
+                      896
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1032,
+                      249,
+                      1376,
+                      898
+                    ],
+                    "ms": 322.11950000055367
+                  },
+                  {
+                    "ms": 337.6099166707718,
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ]
+                  },
+                  {
+                    "ms": 489.13262499991106,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "windowMS": 231.18754167080624,
+                "longestAccessibilityReadMS": 132.89708333468297,
+                "workspaceAccessibilityMS": 575.747416667582,
+                "accessibilityReads": 3,
+                "helperRecordMS": 262.36745833739405,
+                "folderMapAccessibilityMS": 575.747416667582,
+                "openingAccessibilityMS": 288.7010000049486,
+                "appTimingMS": {
+                  "connectionStarted": 230.4913750049309,
+                  "engineConnected": 306.050666666124,
+                  "openingAppeared": 208.19912500155624,
+                  "appInitialized": 8.712666669453029,
+                  "connectionReady": 324.2632500041509,
+                  "statusDecoded": 308.0310000004829,
+                  "folderMapAppeared": 506.008208336425,
+                  "workspaceAppeared": 380.1958750045742
+                }
+              },
+              {
+                "accessibilityReads": 3,
+                "appTimingMS": {
+                  "connectionReady": 324.12658333487343,
+                  "statusDecoded": 307.18166667065816,
+                  "workspaceAppeared": 378.5027916674153,
+                  "openingAppeared": 198.26883333735168,
+                  "appInitialized": 9.439666668185964,
+                  "folderMapAppeared": 517.5145416651503,
+                  "engineConnected": 305.0754166688421,
+                  "connectionStarted": 230.2525000050082
+                },
+                "longestAccessibilityReadMS": 101.07900000002701,
+                "windowFrames": [
+                  {
+                    "ms": 219.50325000216253,
+                    "bounds": [
+                      1043,
+                      257,
+                      1354,
+                      882
+                    ]
+                  },
+                  {
+                    "ms": 234.51354166900273,
+                    "bounds": [
+                      1041,
+                      255,
+                      1358,
+                      886
+                    ]
+                  },
+                  {
+                    "ms": 253.18104166944977,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "ms": 270.707958334242,
+                    "bounds": [
+                      1036,
+                      252,
+                      1368,
+                      892
+                    ]
+                  },
+                  {
+                    "ms": 316.11883333243895,
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ]
+                  },
+                  {
+                    "ms": 333.59141666733194,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "openingAccessibilityMS": 298.4779583348427,
+                "helperRecordMS": 270.22016666887794,
+                "workspaceAccessibilityMS": 587.6552500049002,
+                "folderMapAccessibilityMS": 587.6552500049002,
+                "windowMS": 219.50325000216253
+              },
+              {
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1041,
+                      255,
+                      1358,
+                      886
+                    ],
+                    "ms": 252.89079166395823
+                  },
+                  {
+                    "bounds": [
+                      1038,
+                      254,
+                      1364,
+                      888
+                    ],
+                    "ms": 269.12633333267877
+                  },
+                  {
+                    "bounds": [
+                      1036,
+                      252,
+                      1368,
+                      892
+                    ],
+                    "ms": 285.9959166671615
+                  },
+                  {
+                    "bounds": [
+                      1034,
+                      251,
+                      1372,
+                      894
+                    ],
+                    "ms": 303.262083332811
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      248,
+                      1378,
+                      900
+                    ],
+                    "ms": 352.498916668992
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 369.3619999976363
+                  }
+                ],
+                "workspaceAccessibilityMS": 630.1466250006342,
+                "longestAccessibilityReadMS": 103.35154166386928,
+                "accessibilityReads": 3,
+                "folderMapAccessibilityMS": 630.1466250006342,
+                "windowMS": 252.89079166395823,
+                "helperRecordMS": 302.6499583356781,
+                "appTimingMS": {
+                  "folderMapAppeared": 555.7094999967376,
+                  "connectionStarted": 260.0782083318336,
+                  "appInitialized": 9.993333333113696,
+                  "statusDecoded": 346.4254999998957,
+                  "engineConnected": 341.2083333314513,
+                  "workspaceAppeared": 417.40137500164565,
+                  "connectionReady": 358.30516666464973,
+                  "openingAppeared": 213.99058333190624
+                },
+                "openingAccessibilityMS": 338.05258333450183
+              },
+              {
+                "folderMapAccessibilityMS": 673.4156250022352,
+                "appTimingMS": {
+                  "connectionStarted": 240.71941666625207,
+                  "appInitialized": 9.910166671033949,
+                  "workspaceAppeared": 395.4376250039786,
+                  "engineConnected": 314.8776666712365,
+                  "statusDecoded": 317.3756250034785,
+                  "folderMapAppeared": 536.3218333368422,
+                  "openingAppeared": 205.67912499973318,
+                  "connectionReady": 334.4148333344492
+                },
+                "windowFrames": [
+                  {
+                    "ms": 239.78087500290712,
+                    "bounds": [
+                      1043,
+                      256,
+                      1354,
+                      884
+                    ]
+                  },
+                  {
+                    "ms": 252.89904166857013,
+                    "bounds": [
+                      1040,
+                      255,
+                      1360,
+                      886
+                    ]
+                  },
+                  {
+                    "ms": 266.83645833691116,
+                    "bounds": [
+                      1037,
+                      253,
+                      1366,
+                      890
+                    ]
+                  },
+                  {
+                    "ms": 317.5154166674474,
+                    "bounds": [
+                      1032,
+                      249,
+                      1376,
+                      898
+                    ]
+                  },
+                  {
+                    "ms": 347.2876666710363,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "helperRecordMS": 266.30166667018784,
+                "workspaceAccessibilityMS": 609.2704583352315,
+                "longestAccessibilityReadMS": 108.38191666698549,
+                "windowMS": 239.78087500290712,
+                "accessibilityReads": 4,
+                "openingAccessibilityMS": 299.2801666696323
+              },
+              {
+                "workspaceAccessibilityMS": 622.400625004957,
+                "openingAccessibilityMS": 324.1797916707583,
+                "accessibilityReads": 4,
+                "longestAccessibilityReadMS": 113.78687500109663,
+                "windowFrames": [
+                  {
+                    "ms": 249.4349583357689,
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1038,
+                      254,
+                      1364,
+                      888
+                    ],
+                    "ms": 263.0137916712556
+                  },
+                  {
+                    "bounds": [
+                      1036,
+                      252,
+                      1368,
+                      892
+                    ],
+                    "ms": 278.7324166711187
+                  },
+                  {
+                    "bounds": [
+                      1034,
+                      251,
+                      1372,
+                      894
+                    ],
+                    "ms": 295.4672916675918
+                  },
+                  {
+                    "ms": 345.4089583319728,
+                    "bounds": [
+                      1031,
+                      248,
+                      1378,
+                      900
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 364.5976666666684
+                  }
+                ],
+                "windowMS": 249.4349583357689,
+                "folderMapAccessibilityMS": 691.4653333369642,
+                "helperRecordMS": 292.06479166896315,
+                "appTimingMS": {
+                  "openingAppeared": 213.95720833243104,
+                  "appInitialized": 10.440875004860573,
+                  "connectionStarted": 251.80458333488787,
+                  "folderMapAppeared": 564.9342083343072,
+                  "engineConnected": 330.38362500519725,
+                  "connectionReady": 348.78966667019995,
+                  "workspaceAppeared": 408.402125001885,
+                  "statusDecoded": 333.0868333359831
+                }
+              },
+              {
+                "accessibilityReads": 3,
+                "windowFrames": [
+                  {
+                    "ms": 235.7176250006887,
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ]
+                  },
+                  {
+                    "ms": 255.12829166837037,
+                    "bounds": [
+                      1041,
+                      255,
+                      1358,
+                      886
+                    ]
+                  },
+                  {
+                    "ms": 272.1974166634027,
+                    "bounds": [
+                      1039,
+                      254,
+                      1362,
+                      888
+                    ]
+                  },
+                  {
+                    "ms": 287.8825000007055,
+                    "bounds": [
+                      1036,
+                      252,
+                      1368,
+                      892
+                    ]
+                  },
+                  {
+                    "ms": 346.73358333384385,
+                    "bounds": [
+                      1031,
+                      248,
+                      1378,
+                      900
+                    ]
+                  },
+                  {
+                    "ms": 365.8609999984037,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "folderMapAccessibilityMS": 623.7901249987772,
+                "workspaceAccessibilityMS": 623.7901249987772,
+                "longestAccessibilityReadMS": 134.96383333404083,
+                "openingAccessibilityMS": 330.56062499963446,
+                "windowMS": 235.7176250006887,
+                "helperRecordMS": 287.2636666652397,
+                "appTimingMS": {
+                  "connectionStarted": 262.3947916654288,
+                  "connectionReady": 333.06112499849405,
+                  "openingAppeared": 210.78479166317265,
+                  "folderMapAppeared": 527.3283749993425,
+                  "appInitialized": 10.221833334071562,
+                  "workspaceAppeared": 389.03937499708263,
+                  "statusDecoded": 308.7866666683112,
+                  "engineConnected": 297.90112499904353
+                }
+              },
+              {
+                "windowFrames": [
+                  {
+                    "ms": 245.35379166627536,
+                    "bounds": [
+                      1041,
+                      255,
+                      1358,
+                      886
+                    ]
+                  },
+                  {
+                    "ms": 263.78416666557314,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1036,
+                      252,
+                      1368,
+                      892
+                    ],
+                    "ms": 282.0981666664011
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ],
+                    "ms": 326.12891666940413
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      248,
+                      1378,
+                      900
+                    ],
+                    "ms": 345.13662500103237
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 364.5923750009388
+                  }
+                ],
+                "workspaceAccessibilityMS": 608.3636249968549,
+                "longestAccessibilityReadMS": 107.51524999795947,
+                "helperRecordMS": 281.4918750009383,
+                "appTimingMS": {
+                  "appInitialized": 10.232041662675329,
+                  "engineConnected": 318.8248750011553,
+                  "connectionStarted": 243.31041666300735,
+                  "connectionReady": 336.4958750025835,
+                  "folderMapAppeared": 548.2258333358914,
+                  "statusDecoded": 323.1617083292804,
+                  "workspaceAppeared": 398.8746249960968,
+                  "openingAppeared": 207.8221666670288
+                },
+                "openingAccessibilityMS": 311.45200000173645,
+                "folderMapAccessibilityMS": 685.3317499990226,
+                "windowMS": 245.35379166627536,
+                "accessibilityReads": 4
+              },
+              {
+                "longestAccessibilityReadMS": 121.10941666469444,
+                "windowFrames": [
+                  {
+                    "ms": 229.74487499595853,
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ]
+                  },
+                  {
+                    "ms": 248.87537499307655,
+                    "bounds": [
+                      1041,
+                      255,
+                      1358,
+                      886
+                    ]
+                  },
+                  {
+                    "ms": 262.3949583285139,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "ms": 317.0294583323994,
+                    "bounds": [
+                      1033,
+                      250,
+                      1374,
+                      896
+                    ]
+                  },
+                  {
+                    "ms": 345.319958330947,
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ]
+                  },
+                  {
+                    "ms": 482.90604166686535,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "workspaceAccessibilityMS": 568.1028749968391,
+                "windowMS": 229.74487499595853,
+                "openingAccessibilityMS": 298.41949999536155,
+                "accessibilityReads": 3,
+                "folderMapAccessibilityMS": 568.1028749968391,
+                "appTimingMS": {
+                  "workspaceAppeared": 360.1072499950533,
+                  "appInitialized": 9.939708332240116,
+                  "connectionStarted": 230.57183333003195,
+                  "statusDecoded": 271.5146249975078,
+                  "openingAppeared": 207.54416666022735,
+                  "folderMapAppeared": 492.9456666650367,
+                  "engineConnected": 268.4762916615,
+                  "connectionReady": 301.8037916626781
+                },
+                "helperRecordMS": 261.63279166212305
+              },
+              {
+                "accessibilityReads": 2,
+                "folderMapAccessibilityMS": 564.024083338154,
+                "openingAccessibilityMS": 469.35191666852916,
+                "longestAccessibilityReadMS": 197.66554166562855,
+                "appTimingMS": {
+                  "connectionReady": 310.4558749982971,
+                  "connectionStarted": 237.63454167055897,
+                  "statusDecoded": 280.7832500038785,
+                  "openingAppeared": 198.51891666621668,
+                  "folderMapAppeared": 504.76337500003865,
+                  "appInitialized": 10.742083337390795,
+                  "workspaceAppeared": 369.54808333393885,
+                  "engineConnected": 273.9230416700593
+                },
+                "helperRecordMS": 270.53720833646366,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ],
+                    "ms": 222.14199999871198
+                  },
+                  {
+                    "bounds": [
+                      1041,
+                      255,
+                      1358,
+                      886
+                    ],
+                    "ms": 240.42995833588066
+                  },
+                  {
+                    "bounds": [
+                      1038,
+                      254,
+                      1364,
+                      888
+                    ],
+                    "ms": 253.76420833345037
+                  },
+                  {
+                    "bounds": [
+                      1036,
+                      252,
+                      1368,
+                      892
+                    ],
+                    "ms": 271.6860833315877
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 485.52308333455585
+                  }
+                ],
+                "workspaceAccessibilityMS": 564.024083338154,
+                "windowMS": 222.14199999871198
+              },
+              {
+                "workspaceAccessibilityMS": 633.5590000016964,
+                "openingAccessibilityMS": 351.3385416663368,
+                "helperRecordMS": 320.10345833259635,
+                "folderMapAccessibilityMS": 697.4747916683555,
+                "accessibilityReads": 4,
+                "appTimingMS": {
+                  "openingAppeared": 234.91379166807747,
+                  "workspaceAppeared": 427.6425833304529,
+                  "engineConnected": 355.8445833332371,
+                  "folderMapAppeared": 573.338624999451,
+                  "statusDecoded": 357.974208331143,
+                  "connectionReady": 370.09837499499554,
+                  "connectionStarted": 273.05033332959283,
+                  "appInitialized": 11.463458329671994
+                },
+                "windowMS": 275.95366666355403,
+                "longestAccessibilityReadMS": 101.21899999649031,
+                "windowFrames": [
+                  {
+                    "ms": 275.95366666355403,
+                    "bounds": [
+                      1041,
+                      255,
+                      1358,
+                      886
+                    ]
+                  },
+                  {
+                    "ms": 289.6374999982072,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "ms": 302.5735833289218,
+                    "bounds": [
+                      1036,
+                      252,
+                      1368,
+                      892
+                    ]
+                  },
+                  {
+                    "ms": 321.61554166668793,
+                    "bounds": [
+                      1034,
+                      251,
+                      1372,
+                      894
+                    ]
+                  },
+                  {
+                    "ms": 372.2781666656374,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ]
+              }
+            ],
+            "warmup": {
+              "windowMS": 352.4248333342257,
+              "accessibilityReads": 4,
+              "workspaceAccessibilityMS": 917.8310416682507,
+              "appTimingMS": {
+                "connectionReady": 417.53041667107027,
+                "engineConnected": 396.4767916695564,
+                "workspaceAppeared": 472.5811666721711,
+                "connectionStarted": 355.44283333729254,
+                "statusDecoded": 399.6038750046864,
+                "appInitialized": 30.26254166616127,
+                "openingAppeared": 318.48145833646413,
+                "folderMapAppeared": 601.8227500026114
+              },
+              "folderMapAccessibilityMS": 917.8310416682507,
+              "helperRecordMS": 377.7481249999255,
+              "longestAccessibilityReadMS": 121.0534166675643,
+              "openingAccessibilityMS": 411.12691666785395,
+              "windowFrames": [
+                {
+                  "bounds": [
+                    1044,
+                    257,
+                    1352,
+                    882
+                  ],
+                  "ms": 352.4248333342257
+                },
+                {
+                  "ms": 365.454791666707,
+                  "bounds": [
+                    1040,
+                    254,
+                    1360,
+                    888
+                  ]
+                },
+                {
+                  "ms": 378.158291670843,
+                  "bounds": [
+                    1037,
+                    253,
+                    1366,
+                    890
+                  ]
+                },
+                {
+                  "ms": 426.52962500142166,
+                  "bounds": [
+                    1032,
+                    249,
+                    1376,
+                    898
+                  ]
+                },
+                {
+                  "ms": 445.8981666684849,
+                  "bounds": [
+                    1031,
+                    249,
+                    1378,
+                    898
+                  ]
+                },
+                {
+                  "ms": 460.7641666661948,
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ]
+                }
+              ]
+            },
+            "summary": {
+              "windowMS": {
+                "observed": 12,
+                "median": 233.45258333574748,
+                "min": 219.50325000216253,
+                "max": 275.95366666355403
+              },
+              "openingAccessibilityMS": {
+                "observed": 12,
+                "median": 317.81589583624736,
+                "min": 288.7010000049486,
+                "max": 469.35191666852916
+              },
+              "helperRecordMS": {
+                "observed": 12,
+                "median": 270.3786875026708,
+                "min": 255.17908333131345,
+                "max": 320.10345833259635
+              },
+              "workspaceAccessibilityMS": {
+                "observed": 12,
+                "median": 598.0094375008775,
+                "min": 514.6955833333777,
+                "max": 633.5590000016964
+              },
+              "folderMapAccessibilityMS": {
+                "observed": 12,
+                "median": 605.7226875018387,
+                "min": 514.6955833333777,
+                "max": 697.4747916683555
+              }
+            },
+            "appTimingSummaryMS": {
+              "initialization": {
+                "observed": 12,
+                "median": 9.966520832676906,
+                "min": 8.712666669453029,
+                "max": 11.463458329671994
+              },
+              "startConnection": {
+                "observed": 12,
+                "median": 228.85085416419315,
+                "min": 212.00070832856,
+                "max": 261.58687499992084
+              },
+              "connectEngine": {
+                "observed": 12,
+                "median": 75.16868750099093,
+                "min": 31.89208333787974,
+                "max": 88.84154167026281
+              },
+              "fetchAndDecodeStatus": {
+                "observed": 12,
+                "median": 2.600583331513917,
+                "min": 1.9803333343588747,
+                "max": 10.885541669267695
+              },
+              "publishConnection": {
+                "observed": 12,
+                "median": 16.588583333941642,
+                "min": 11.87966666475404,
+                "max": 30.28916666517034
+              },
+              "mountWorkspace": {
+                "observed": 12,
+                "median": 57.923833333916264,
+                "min": 50.359708337055054,
+                "max": 62.37874999351334
+              },
+              "mountFolderMap": {
+                "observed": 12,
+                "median": 138.2985624986759,
+                "min": 125.81233333185082,
+                "max": 156.5320833324222
+              }
+            }
+          }
+        }
+      },
+      {
+        "version": "0.8.402",
+        "build": "648",
+        "scenarios": {
+          "wide": {
+            "files": 16800,
+            "historySnapshots": 2,
+            "samples": [
+              {
+                "windowMS": 228.23770833201706,
+                "folderMapAccessibilityMS": 566.6035833346541,
+                "helperRecordMS": 256.25025000044843,
+                "longestAccessibilityReadMS": 123.61841667006956,
+                "workspaceAccessibilityMS": 566.6035833346541,
+                "openingAccessibilityMS": 292.2559166618157,
+                "windowFrames": [
+                  {
+                    "ms": 228.23770833201706,
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ]
+                  },
+                  {
+                    "ms": 241.47016666393029,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "ms": 257.43749999674037,
+                    "bounds": [
+                      1036,
+                      252,
+                      1368,
+                      892
+                    ]
+                  },
+                  {
+                    "ms": 308.43104166706325,
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ]
+                  },
+                  {
+                    "ms": 323.6672916682437,
+                    "bounds": [
+                      1031,
+                      248,
+                      1378,
+                      900
+                    ]
+                  },
+                  {
+                    "ms": 340.7876249984838,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "accessibilityReads": 3
+              },
+              {
+                "folderMapAccessibilityMS": 538.9660000000731,
+                "accessibilityReads": 3,
+                "longestAccessibilityReadMS": 122.71387500368292,
+                "workspaceAccessibilityMS": 538.9660000000731,
+                "windowFrames": [
+                  {
+                    "ms": 228.56158333161147,
+                    "bounds": [
+                      1040,
+                      255,
+                      1360,
+                      886
+                    ]
+                  },
+                  {
+                    "ms": 246.1587083307677,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "ms": 296.8700416604406,
+                    "bounds": [
+                      1032,
+                      249,
+                      1376,
+                      898
+                    ]
+                  },
+                  {
+                    "ms": 312.75304166047135,
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ]
+                  },
+                  {
+                    "ms": 331.62833333335584,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "windowMS": 228.56158333161147,
+                "helperRecordMS": 245.40062499727355,
+                "openingAccessibilityMS": 281.2484999958542
+              },
+              {
+                "workspaceAccessibilityMS": 632.1427500006394,
+                "folderMapAccessibilityMS": 632.1427500006394,
+                "accessibilityReads": 3,
+                "windowMS": 246.294124997803,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ],
+                    "ms": 246.294124997803
+                  },
+                  {
+                    "bounds": [
+                      1039,
+                      254,
+                      1362,
+                      888
+                    ],
+                    "ms": 268.2429999986198
+                  },
+                  {
+                    "bounds": [
+                      1036,
+                      252,
+                      1368,
+                      892
+                    ],
+                    "ms": 282.8462500037858
+                  },
+                  {
+                    "bounds": [
+                      1033,
+                      250,
+                      1374,
+                      896
+                    ],
+                    "ms": 301.43800000223564
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      248,
+                      1378,
+                      900
+                    ],
+                    "ms": 351.35799999989104
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 368.33741666487185
+                  }
+                ],
+                "openingAccessibilityMS": 334.20854166615754,
+                "longestAccessibilityReadMS": 110.02916666620877,
+                "helperRecordMS": 299.6348750020843
+              },
+              {
+                "windowFrames": [
+                  {
+                    "ms": 232.3148333307472,
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ]
+                  },
+                  {
+                    "ms": 247.8846666708705,
+                    "bounds": [
+                      1040,
+                      254,
+                      1360,
+                      888
+                    ]
+                  },
+                  {
+                    "ms": 263.0780416657217,
+                    "bounds": [
+                      1037,
+                      253,
+                      1366,
+                      890
+                    ]
+                  },
+                  {
+                    "ms": 317.348166667216,
+                    "bounds": [
+                      1032,
+                      249,
+                      1376,
+                      898
+                    ]
+                  },
+                  {
+                    "ms": 333.5873750038445,
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ]
+                  },
+                  {
+                    "ms": 351.4330833349959,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "windowMS": 232.3148333307472,
+                "folderMapAccessibilityMS": 583.1497916660737,
+                "helperRecordMS": 262.44108333048644,
+                "workspaceAccessibilityMS": 583.1497916660737,
+                "openingAccessibilityMS": 300.2832499987562,
+                "accessibilityReads": 3,
+                "longestAccessibilityReadMS": 127.95645833102753
+              },
+              {
+                "workspaceAccessibilityMS": 680.7199999966542,
+                "helperRecordMS": 352.504416667216,
+                "windowMS": 283.72854166082107,
+                "accessibilityReads": 3,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ],
+                    "ms": 283.72854166082107
+                  },
+                  {
+                    "bounds": [
+                      1041,
+                      255,
+                      1358,
+                      886
+                    ],
+                    "ms": 302.7794166628155
+                  },
+                  {
+                    "bounds": [
+                      1036,
+                      252,
+                      1368,
+                      892
+                    ],
+                    "ms": 334.19883333408507
+                  },
+                  {
+                    "bounds": [
+                      1034,
+                      251,
+                      1372,
+                      894
+                    ],
+                    "ms": 353.6957916658139
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 409.8427499993704
+                  }
+                ],
+                "longestAccessibilityReadMS": 121.82879167085048,
+                "folderMapAccessibilityMS": 680.7199999966542,
+                "openingAccessibilityMS": 392.02724999631755
+              },
+              {
+                "accessibilityReads": 2,
+                "helperRecordMS": 247.84637499396922,
+                "folderMapAccessibilityMS": 517.7313333333586,
+                "workspaceAccessibilityMS": 517.7313333333586,
+                "openingAccessibilityMS": 425.69274999550544,
+                "longestAccessibilityReadMS": 177.10975000227336,
+                "windowMS": 218.72666666604346,
+                "windowFrames": [
+                  {
+                    "ms": 218.72666666604346,
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1041,
+                      255,
+                      1358,
+                      886
+                    ],
+                    "ms": 232.86525000003166
+                  },
+                  {
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ],
+                    "ms": 248.58183332980843
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 444.62966666469583
+                  }
+                ]
+              },
+              {
+                "accessibilityReads": 2,
+                "openingAccessibilityMS": 488.3020000052056,
+                "windowMS": 265.38700000674,
+                "longestAccessibilityReadMS": 187.78683333221124,
+                "workspaceAccessibilityMS": 608.464291668497,
+                "helperRecordMS": 299.7614166670246,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1042,
+                      256,
+                      1356,
+                      884
+                    ],
+                    "ms": 265.38700000674
+                  },
+                  {
+                    "ms": 281.5355000057025,
+                    "bounds": [
+                      1039,
+                      254,
+                      1362,
+                      888
+                    ]
+                  },
+                  {
+                    "ms": 300.5142500041984,
+                    "bounds": [
+                      1037,
+                      252,
+                      1366,
+                      892
+                    ]
+                  },
+                  {
+                    "ms": 503.3076666732086,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "folderMapAccessibilityMS": 608.464291668497
+              },
+              {
+                "folderMapAccessibilityMS": 585.5396666665911,
+                "accessibilityReads": 3,
+                "openingAccessibilityMS": 289.26354166469537,
+                "windowMS": 228.54849999566795,
+                "helperRecordMS": 262.77237499743933,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1042,
+                      256,
+                      1356,
+                      884
+                    ],
+                    "ms": 228.54849999566795
+                  },
+                  {
+                    "bounds": [
+                      1040,
+                      254,
+                      1360,
+                      888
+                    ],
+                    "ms": 245.99241666146554
+                  },
+                  {
+                    "bounds": [
+                      1037,
+                      253,
+                      1366,
+                      890
+                    ],
+                    "ms": 263.290541661263
+                  },
+                  {
+                    "bounds": [
+                      1033,
+                      250,
+                      1374,
+                      896
+                    ],
+                    "ms": 306.8574583303416
+                  },
+                  {
+                    "ms": 322.6665416659671,
+                    "bounds": [
+                      1032,
+                      249,
+                      1376,
+                      898
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 344.5477499990375
+                  }
+                ],
+                "workspaceAccessibilityMS": 585.5396666665911,
+                "longestAccessibilityReadMS": 128.22908333328087
+              },
+              {
+                "workspaceAccessibilityMS": 578.8027083326597,
+                "folderMapAccessibilityMS": 578.8027083326597,
+                "openingAccessibilityMS": 458.50333333510207,
+                "windowMS": 252.69466666941298,
+                "longestAccessibilityReadMS": 190.55404166283552,
+                "accessibilityReads": 2,
+                "windowFrames": [
+                  {
+                    "ms": 252.69466666941298,
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ]
+                  },
+                  {
+                    "ms": 267.949041663087,
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ]
+                  },
+                  {
+                    "ms": 474.64570833108155,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "helperRecordMS": 267.4443333307863
+              },
+              {
+                "windowMS": 246.57245833805064,
+                "accessibilityReads": 2,
+                "folderMapAccessibilityMS": 541.4943750001839,
+                "helperRecordMS": 262.1388333354844,
+                "longestAccessibilityReadMS": 178.1106666676351,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ],
+                    "ms": 246.57245833805064
+                  },
+                  {
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ],
+                    "ms": 264.9803750027786
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 459.6626666680095
+                  }
+                ],
+                "openingAccessibilityMS": 443.0912916723173,
+                "workspaceAccessibilityMS": 541.4943750001839
+              },
+              {
+                "folderMapAccessibilityMS": 594.3785416675382,
+                "openingAccessibilityMS": 291.1569166681147,
+                "workspaceAccessibilityMS": 594.3785416675382,
+                "windowMS": 214.46620833012275,
+                "windowFrames": [
+                  {
+                    "ms": 214.46620833012275,
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ]
+                  },
+                  {
+                    "ms": 247.0415416682954,
+                    "bounds": [
+                      1039,
+                      254,
+                      1362,
+                      888
+                    ]
+                  },
+                  {
+                    "ms": 308.64075000135927,
+                    "bounds": [
+                      1032,
+                      249,
+                      1376,
+                      898
+                    ]
+                  },
+                  {
+                    "ms": 333.86412500112783,
+                    "bounds": [
+                      1031,
+                      248,
+                      1378,
+                      900
+                    ]
+                  },
+                  {
+                    "ms": 483.211749997281,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "longestAccessibilityReadMS": 130.3814999992028,
+                "accessibilityReads": 3,
+                "helperRecordMS": 246.43595833185827
+              },
+              {
+                "openingAccessibilityMS": 344.37541667284677,
+                "workspaceAccessibilityMS": 635.2239583357004,
+                "windowFrames": [
+                  {
+                    "ms": 249.91608333948534,
+                    "bounds": [
+                      1042,
+                      256,
+                      1356,
+                      884
+                    ]
+                  },
+                  {
+                    "ms": 268.6316250037635,
+                    "bounds": [
+                      1039,
+                      254,
+                      1362,
+                      888
+                    ]
+                  },
+                  {
+                    "ms": 283.7835000027553,
+                    "bounds": [
+                      1037,
+                      252,
+                      1366,
+                      892
+                    ]
+                  },
+                  {
+                    "ms": 300.68754166859435,
+                    "bounds": [
+                      1035,
+                      251,
+                      1370,
+                      894
+                    ]
+                  },
+                  {
+                    "ms": 361.98137500468874,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "longestAccessibilityReadMS": 105.7426250044955,
+                "windowMS": 249.91608333948534,
+                "accessibilityReads": 4,
+                "folderMapAccessibilityMS": 700.1757916732458,
+                "helperRecordMS": 297.8186666732654
+              }
+            ],
+            "warmup": {
+              "helperRecordMS": 1461.397291663161,
+              "windowMS": 1435.2615833340678,
+              "windowFrames": [
+                {
+                  "ms": 1435.2615833340678,
+                  "bounds": [
+                    1043,
+                    257,
+                    1354,
+                    882
+                  ]
+                },
+                {
+                  "ms": 1449.213708328898,
+                  "bounds": [
+                    1040,
+                    255,
+                    1360,
+                    886
+                  ]
+                },
+                {
+                  "ms": 1461.8724166648462,
+                  "bounds": [
+                    1038,
+                    253,
+                    1364,
+                    890
+                  ]
+                },
+                {
+                  "ms": 1514.4434166650171,
+                  "bounds": [
+                    1032,
+                    249,
+                    1376,
+                    898
+                  ]
+                },
+                {
+                  "ms": 1541.799541664659,
+                  "bounds": [
+                    1031,
+                    249,
+                    1378,
+                    898
+                  ]
+                },
+                {
+                  "ms": 1684.1260833316483,
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ]
+                }
+              ],
+              "longestAccessibilityReadMS": 125.95575000159442,
+              "workspaceAccessibilityMS": 1756.9717499936814,
+              "accessibilityReads": 3,
+              "folderMapAccessibilityMS": 1756.9717499936814,
+              "openingAccessibilityMS": 1495.938791660592
+            },
+            "summary": {
+              "windowMS": {
+                "observed": 12,
+                "median": 239.3044791642751,
+                "min": 214.46620833012275,
+                "max": 283.72854166082107
+              },
+              "openingAccessibilityMS": {
+                "observed": 12,
+                "median": 339.29197916950216,
+                "min": 281.2484999958542,
+                "max": 488.3020000052056
+              },
+              "helperRecordMS": {
+                "observed": 12,
+                "median": 262.6067291639629,
+                "min": 245.40062499727355,
+                "max": 352.504416667216
+              },
+              "workspaceAccessibilityMS": {
+                "observed": 12,
+                "median": 584.3447291663324,
+                "min": 517.7313333333586,
+                "max": 680.7199999966542
+              },
+              "folderMapAccessibilityMS": {
+                "observed": 12,
+                "median": 584.3447291663324,
+                "min": 517.7313333333586,
+                "max": 700.1757916732458
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "emptyAndSmallSmoke": {
+    "machine": "Mac14,9",
+    "macOS": "26.7.1",
+    "launch": "fresh app and helper processes with warm OS caches",
+    "sourceFingerprintChecked": true,
+    "helperExitedAfterEachQuit": true,
+    "idleSampling": null,
+    "builds": [
+      {
+        "version": "0.8.402",
+        "build": "648",
+        "scenarios": {
+          "empty": {
+            "files": 0,
+            "historySnapshots": 0,
+            "samples": [
+              {
+                "windowMS": 248.3964166676742,
+                "openingAccessibilityMS": 321.19408333528554,
+                "longestAccessibilityReadMS": 102.35183333861642,
+                "appTimingMS": {
+                  "workspaceAppeared": 455.69875000364846,
+                  "statusDecoded": 398.21154166565975,
+                  "connectionReady": 408.7824583330075,
+                  "openingAppeared": 215.32808333722642,
+                  "connectionStarted": 251.02729166974314,
+                  "appInitialized": 9.299791665398516,
+                  "engineConnected": 396.12083333486225
+                },
+                "accessibilityReads": 4,
+                "workspaceAccessibilityMS": 606.2858333316399,
+                "windowFrames": [
+                  {
+                    "ms": 248.3964166676742,
+                    "bounds": [
+                      1042,
+                      256,
+                      1356,
+                      884
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1039,
+                      254,
+                      1362,
+                      888
+                    ],
+                    "ms": 262.2926666663261
+                  },
+                  {
+                    "ms": 279.2076666664798,
+                    "bounds": [
+                      1037,
+                      252,
+                      1366,
+                      892
+                    ]
+                  },
+                  {
+                    "bounds": [
+                      1035,
+                      251,
+                      1370,
+                      894
+                    ],
+                    "ms": 292.47491667047143
+                  },
+                  {
+                    "ms": 337.35937500023283,
+                    "bounds": [
+                      1032,
+                      249,
+                      1376,
+                      898
+                    ]
+                  },
+                  {
+                    "ms": 365.68591666582506,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  },
+                  {
+                    "ms": 419.21441666636383,
+                    "bounds": [
+                      1029,
+                      248,
+                      1382,
+                      900
+                    ]
+                  },
+                  {
+                    "ms": 540.1681250004913,
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ]
+                  }
+                ],
+                "helperRecordMS": 292.05362500215415
+              }
+            ],
+            "warmup": {
+              "longestAccessibilityReadMS": 135.31350000266684,
+              "helperRecordMS": 331.954458328255,
+              "windowFrames": [
+                {
+                  "ms": 313.58604166598525,
+                  "bounds": [
+                    1043,
+                    256,
+                    1354,
+                    884
+                  ]
+                },
+                {
+                  "ms": 332.6979166668025,
+                  "bounds": [
+                    1035,
+                    251,
+                    1370,
+                    894
+                  ]
+                },
+                {
+                  "bounds": [
+                    1031,
+                    249,
+                    1378,
+                    898
+                  ],
+                  "ms": 394.4635833322536
+                },
+                {
+                  "ms": 409.96437500143657,
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ]
+                }
+              ],
+              "appTimingMS": {
+                "workspaceAppeared": 429.69741666456684,
+                "appInitialized": 11.514208330481779,
+                "connectionStarted": 289.96041666687233,
+                "engineConnected": 337.41812499647494,
+                "statusDecoded": 342.01745832979213,
+                "connectionReady": 375.67337499785936,
+                "openingAppeared": 263.97987499512965
+              },
+              "accessibilityReads": 3,
+              "workspaceAccessibilityMS": 638.0176249949727,
+              "openingAccessibilityMS": 374.0037083334755,
+              "windowMS": 313.58604166598525
+            },
+            "summary": {
+              "windowMS": {
+                "observed": 1,
+                "median": 248.3964166676742,
+                "min": 248.3964166676742,
+                "max": 248.3964166676742
+              },
+              "openingAccessibilityMS": {
+                "observed": 1,
+                "median": 321.19408333528554,
+                "min": 321.19408333528554,
+                "max": 321.19408333528554
+              },
+              "helperRecordMS": {
+                "observed": 1,
+                "median": 292.05362500215415,
+                "min": 292.05362500215415,
+                "max": 292.05362500215415
+              },
+              "workspaceAccessibilityMS": {
+                "observed": 1,
+                "median": 606.2858333316399,
+                "min": 606.2858333316399,
+                "max": 606.2858333316399
+              }
+            },
+            "appTimingSummaryMS": {
+              "initialization": {
+                "observed": 1,
+                "median": 9.299791665398516,
+                "min": 9.299791665398516,
+                "max": 9.299791665398516
+              },
+              "startConnection": {
+                "observed": 1,
+                "median": 241.72750000434462,
+                "min": 241.72750000434462,
+                "max": 241.72750000434462
+              },
+              "connectEngine": {
+                "observed": 1,
+                "median": 145.09354166511912,
+                "min": 145.09354166511912,
+                "max": 145.09354166511912
+              },
+              "fetchAndDecodeStatus": {
+                "observed": 1,
+                "median": 2.090708330797497,
+                "min": 2.090708330797497,
+                "max": 2.090708330797497
+              },
+              "publishConnection": {
+                "observed": 1,
+                "median": 10.570916667347774,
+                "min": 10.570916667347774,
+                "max": 10.570916667347774
+              },
+              "mountWorkspace": {
+                "observed": 1,
+                "median": 46.91629167064093,
+                "min": 46.91629167064093,
+                "max": 46.91629167064093
+              }
+            }
+          },
+          "small": {
+            "files": 28,
+            "historySnapshots": 2,
+            "samples": [
+              {
+                "workspaceAccessibilityMS": 591.5160833392292,
+                "longestAccessibilityReadMS": 108.89154166216031,
+                "appTimingMS": {
+                  "workspaceAppeared": 385.2276666657417,
+                  "connectionStarted": 222.43220833479427,
+                  "statusDecoded": 310.64779166626977,
+                  "engineConnected": 308.03800000285264,
+                  "appInitialized": 8.588166667323094,
+                  "folderMapAppeared": 517.6338333330932,
+                  "connectionReady": 328.0008333385922,
+                  "openingAppeared": 190.87041667080484
+                },
+                "openingAccessibilityMS": 297.5684583361726,
+                "windowFrames": [
+                  {
+                    "bounds": [
+                      1044,
+                      257,
+                      1352,
+                      882
+                    ],
+                    "ms": 224.10837500501657
+                  },
+                  {
+                    "bounds": [
+                      1038,
+                      253,
+                      1364,
+                      890
+                    ],
+                    "ms": 241.21812500379747
+                  },
+                  {
+                    "bounds": [
+                      1036,
+                      252,
+                      1368,
+                      892
+                    ],
+                    "ms": 255.83625000581378
+                  },
+                  {
+                    "bounds": [
+                      1034,
+                      251,
+                      1372,
+                      894
+                    ],
+                    "ms": 272.093458333984
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      249,
+                      1378,
+                      898
+                    ],
+                    "ms": 315.1961250041495
+                  },
+                  {
+                    "bounds": [
+                      1031,
+                      248,
+                      1378,
+                      900
+                    ],
+                    "ms": 333.00099999905797
+                  },
+                  {
+                    "bounds": [
+                      1030,
+                      248,
+                      1380,
+                      900
+                    ],
+                    "ms": 350.45829167211195
+                  }
+                ],
+                "accessibilityReads": 3,
+                "helperRecordMS": 270.5079583392944,
+                "folderMapAccessibilityMS": 591.5160833392292,
+                "windowMS": 224.10837500501657
+              }
+            ],
+            "warmup": {
+              "folderMapAccessibilityMS": 500.0395833340008,
+              "windowMS": 230.73445833142614,
+              "helperRecordMS": 244.78362499939976,
+              "longestAccessibilityReadMS": 177.72675000014715,
+              "windowFrames": [
+                {
+                  "bounds": [
+                    1044,
+                    257,
+                    1352,
+                    882
+                  ],
+                  "ms": 230.73445833142614
+                },
+                {
+                  "ms": 245.2219583283295,
+                  "bounds": [
+                    1038,
+                    253,
+                    1364,
+                    890
+                  ]
+                },
+                {
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ],
+                  "ms": 443.60304166184505
+                }
+              ],
+              "appTimingMS": {
+                "engineConnected": 246.90895833191462,
+                "openingAppeared": 192.8091666632099,
+                "folderMapAppeared": 450.3770416631596,
+                "connectionReady": 279.3942499993136,
+                "appInitialized": 9.516041667666286,
+                "connectionStarted": 213.56762499635806,
+                "statusDecoded": 249.04650000098627,
+                "workspaceAppeared": 335.27141666127136
+              },
+              "workspaceAccessibilityMS": 500.0395833340008,
+              "openingAccessibilityMS": 422.94895833038026,
+              "accessibilityReads": 2
+            },
+            "summary": {
+              "windowMS": {
+                "observed": 1,
+                "median": 224.10837500501657,
+                "min": 224.10837500501657,
+                "max": 224.10837500501657
+              },
+              "openingAccessibilityMS": {
+                "observed": 1,
+                "median": 297.5684583361726,
+                "min": 297.5684583361726,
+                "max": 297.5684583361726
+              },
+              "helperRecordMS": {
+                "observed": 1,
+                "median": 270.5079583392944,
+                "min": 270.5079583392944,
+                "max": 270.5079583392944
+              },
+              "workspaceAccessibilityMS": {
+                "observed": 1,
+                "median": 591.5160833392292,
+                "min": 591.5160833392292,
+                "max": 591.5160833392292
+              },
+              "folderMapAccessibilityMS": {
+                "observed": 1,
+                "median": 591.5160833392292,
+                "min": 591.5160833392292,
+                "max": 591.5160833392292
+              }
+            },
+            "appTimingSummaryMS": {
+              "initialization": {
+                "observed": 1,
+                "median": 8.588166667323094,
+                "min": 8.588166667323094,
+                "max": 8.588166667323094
+              },
+              "startConnection": {
+                "observed": 1,
+                "median": 213.84404166747117,
+                "min": 213.84404166747117,
+                "max": 213.84404166747117
+              },
+              "connectEngine": {
+                "observed": 1,
+                "median": 85.60579166805837,
+                "min": 85.60579166805837,
+                "max": 85.60579166805837
+              },
+              "fetchAndDecodeStatus": {
+                "observed": 1,
+                "median": 2.609791663417127,
+                "min": 2.609791663417127,
+                "max": 2.609791663417127
+              },
+              "publishConnection": {
+                "observed": 1,
+                "median": 17.353041672322433,
+                "min": 17.353041672322433,
+                "max": 17.353041672322433
+              },
+              "mountWorkspace": {
+                "observed": 1,
+                "median": 57.22683332714951,
+                "min": 57.22683332714951,
+                "max": 57.22683332714951
+              },
+              "mountFolderMap": {
+                "observed": 1,
+                "median": 132.4061666673515,
+                "min": 132.4061666673515,
+                "max": 132.4061666673515
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

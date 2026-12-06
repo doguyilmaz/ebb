@@ -1,0 +1,14 @@
+{
+  "version": "0.7.8",
+  "build": 237,
+  "method": "du -sk allocated footprint, bytes; not an APFS free-space delta",
+  "beforeBytes": 379133952,
+  "noActiveSwiftBuildOrSmoke": true,
+  "qaAppAndHelperStopped": true,
+  "afterBytes": 4096,
+  "removedAllocatedFootprintBytes": 379129856,
+  "packagedCandidatePreserved": true,
+  "controlledFixtureBytesAndMtimeRestored": true,
+  "ownedMutationBackupRemoved": 303,
+  "preserved": "Preview, installed service, current candidate, meaningful comparison packages, reusable QA app/home, shared Go cache and node_modules"
+}

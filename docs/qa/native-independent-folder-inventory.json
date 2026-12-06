@@ -1,0 +1,35 @@
+{
+  "source": "4c2fc32723a179a3e8df35ea8f7a438cd5fd0ca2",
+  "packaged": false,
+  "userFacingFeatureComplete": false,
+  "tests": {
+    "packages": 7,
+    "topLevel": {
+      "pass": 448,
+      "fail": 0,
+      "skip": 3
+    },
+    "passedIncludingSubtests": 667
+  },
+  "focusedRace": "internal/walk and internal/dupes passed",
+  "benchmark": {
+    "fixtureFiles": 2000,
+    "workers": 4,
+    "GOMAXPROCS": 2,
+    "iterationsPerRun": 10,
+    "runs": 3,
+    "scanNanoseconds": [
+      2010646,
+      2123558,
+      1719612
+    ],
+    "boundedNanoseconds": [
+      1773958,
+      1785062,
+      1940792
+    ],
+    "scope": "warm metadata inventory only; not content hashing, end-to-end UI, RSS or cold disk latency"
+  },
+  "existingAppsChanged": false,
+  "fullGoalComplete": false
+}

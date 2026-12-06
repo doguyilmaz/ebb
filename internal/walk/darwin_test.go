@@ -3,16 +3,88 @@
 package walk
 
 import (
+	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/doguyilmaz/ebb/internal/tree"
 )
+
+func TestDarwinScanReaderCounts(t *testing.T) {
+	root := fixture(t)
+	bulkDefault := min(8, runtime.NumCPU())
+	if runtime.GOARCH == "arm64" {
+		bulkDefault = min(4, runtime.NumCPU())
+	}
+	for _, tc := range []struct {
+		name string
+		opt  Options
+		want int
+	}{
+		{"bulk default", Options{}, bulkDefault},
+		{"generic default", Options{Reader: "generic"}, min(8, runtime.NumCPU())},
+		{"explicit bulk count", Options{Threads: 8}, 8},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.opt.Root = root
+			session, err := Start(context.Background(), tc.opt)
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := session.Wait()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if session.opt.Threads != tc.want || result.Files == 0 || len(result.Problems) != 0 {
+				t.Fatalf("workers = %d (want %d), files = %d, problems = %v", session.opt.Threads, tc.want, result.Files, result.Problems)
+			}
+		})
+	}
+}
+
+func TestDarwinReaderDiskPolicyLeavesOtherThreadsAlone(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	original := currentReaderIOPolicy()
+	if original < 0 {
+		t.Skip("macOS thread disk policy is unavailable")
+	}
+	applied, finished := make(chan struct{}), make(chan struct{})
+	samples := make(chan int)
+	go func() {
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+		samples <- int(currentReaderIOPolicy())
+		<-applied
+		samples <- int(currentReaderIOPolicy())
+		<-finished
+		samples <- int(currentReaderIOPolicy())
+	}()
+	otherPolicy := <-samples
+	restore := beginReaderIOPolicy(true)
+	if actual := currentReaderIOPolicy(); actual != readerThrottlePolicy {
+		t.Errorf("reader policy = %d, want %d", actual, readerThrottlePolicy)
+	}
+	close(applied)
+	if during := <-samples; during != otherPolicy {
+		t.Errorf("another thread's disk policy changed from %d to %d", otherPolicy, during)
+	}
+	restore()
+	if restored := currentReaderIOPolicy(); restored != original {
+		t.Errorf("restored disk policy = %d, want %d", restored, original)
+	}
+	close(finished)
+	if after := <-samples; after != otherPolicy {
+		t.Errorf("another thread's disk policy ended at %d, want %d", after, otherPolicy)
+	}
+}
 
 func TestBulkMatchesGeneric(t *testing.T) {
 	root := fixture(t)
@@ -32,6 +104,54 @@ func TestBulkMatchesGeneric(t *testing.T) {
 		if gn.Alloc != bn.Alloc || gn.Flags != bn.Flags || gn.MaxMtime != bn.MaxMtime || gn.SmallCount != bn.SmallCount {
 			t.Fatalf("%s: generic %+v vs bulk %+v", p, gn, bn)
 		}
+	}
+}
+
+func TestWideInspectionPreservesEveryNameAndItsMetadata(t *testing.T) {
+	root := t.TempDir()
+	// Cross the pool limit, then read several more native batches. Hard
+	// links keep fixture setup small while varying the recorded file sizes.
+	prefix := "潮-" + strings.Repeat("frame-", 12)
+	const count = maxPooledEntries + 3500
+	names := make([]string, count)
+	for i := range names {
+		names[i] = prefix + strconv.Itoa(i)
+		path := filepath.Join(root, names[i])
+		if i < 43 {
+			if err := os.WriteFile(path, make([]byte, i), 0600); err != nil {
+				t.Fatal(err)
+			}
+		} else if err := os.Link(filepath.Join(root, names[i%43]), path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	policy := InspectionPolicy{RetainIndividualFiles: true, MaxEntries: count, MaxNameBytes: count * 255}
+	result, err := InspectWithPolicy(context.Background(), Options{Root: root}, []string{root}, policy, 0, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Files != count || len(result.Problems) != 0 {
+		t.Fatalf("files=%d problems=%v", result.Files, result.Problems)
+	}
+	// Lookup each row in one traversal. A path lookup for every file would
+	// scan the same wide sibling list repeatedly.
+	children := result.Tree.Children(result.Tree.Root())
+	if len(children) != count {
+		t.Fatalf("got %d children, want %d", len(children), count)
+	}
+	seen := make(map[string]uint64, count)
+	for _, id := range children {
+		n := result.Tree.Node(id)
+		seen[n.Name] = n.Logical
+	}
+	for i, name := range names {
+		if size, ok := seen[name]; !ok || size != uint64(i%43) {
+			t.Fatalf("file %q: found=%t logical=%d want=%d", name, ok, size, i%43)
+		}
+	}
+	policy.MaxEntries--
+	if partial, err := InspectWithPolicy(context.Background(), Options{Root: root}, []string{root}, policy, 0, nil); partial != nil || !errors.Is(err, ErrInspectionLimit) {
+		t.Fatalf("over-budget inspection returned a tree=%t, error=%v", partial != nil, err)
 	}
 }
 
@@ -69,8 +189,114 @@ func TestCloneUniqueBytes(t *testing.T) {
 	}
 }
 
+func TestSparseFileUsesAllocatedBlocks(t *testing.T) {
+	root := t.TempDir()
+	f, err := os.Create(filepath.Join(root, "sparse"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const logical = 64 << 20
+	if err := f.Truncate(logical); err != nil {
+		f.Close()
+		t.Fatal(err)
+	}
+	if _, err := f.WriteAt([]byte{1}, logical-1); err != nil {
+		f.Close()
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for _, reader := range []string{"generic", ""} {
+		res := scan(t, root, Options{Reader: reader})
+		n := res.Tree.Node(res.Tree.Root())
+		if n.Logical != logical || n.Alloc >= 1<<20 || n.Files != 1 {
+			t.Fatalf("reader %q: logical=%d allocated=%d files=%d", reader, n.Logical, n.Alloc, n.Files)
+		}
+	}
+}
+
+func TestMountedFAT32Allocation(t *testing.T) {
+	if os.Getenv("EBB_TEST_FAT32") != "1" {
+		t.Skip("set EBB_TEST_FAT32=1 to attach a temporary FAT32 image")
+	}
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	image, mount := filepath.Join(base, "owned.sparseimage"), filepath.Join(base, "volume")
+	hdi := func(args ...string) {
+		t.Helper()
+		if output, err := exec.Command("/usr/bin/hdiutil", args...).CombinedOutput(); err != nil {
+			t.Fatalf("hdiutil %s: %v\n%s", args[0], err, output)
+		}
+	}
+	hdi("create", "-size", "96m", "-fs", "MS-DOS FAT32", "-volname", "EBBFATTEST", "-type", "SPARSE", image)
+	hdi("attach", "-nobrowse", "-mountpoint", mount, image)
+	t.Cleanup(func() { hdi("detach", mount) })
+
+	root := filepath.Join(mount, "Files")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	large, small, empty := "Large file 日本語.bin", "Small.bin", "Empty.bin"
+	files := map[string]int{large: 2<<20 + 9, small: 709, empty: 0}
+	want := make(map[string]fields)
+	for name, size := range files {
+		path := filepath.Join(root, name)
+		mkfile(t, path, size)
+		var st syscall.Stat_t
+		if err := syscall.Lstat(path, &st); err != nil {
+			t.Fatal(err)
+		}
+		want[name] = statFields(&st)
+	}
+	if want[large].alloc <= 2<<20 || want[small].alloc == 0 || want[empty].alloc != 0 {
+		t.Fatalf("unexpected fixture allocation %+v", want)
+	}
+
+	ctx := context.Background()
+	identity, err := CaptureScanRootIdentity(ctx, mount)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := scan(t, mount, Options{ExpectedRootIdentity: identity})
+	path := filepath.Join(root, large)
+	id, ok := result.Tree.Lookup(path)
+	if !ok || len(result.Problems) != 0 {
+		t.Fatalf("missing allocated file %q or scan problems: %v", path, result.Problems)
+	}
+	if node := result.Tree.Node(id); node.Alloc != want[large].alloc || node.Logical != want[large].logical {
+		t.Fatalf("wrong allocation in stored file: %+v, want %+v", node, want[large])
+	}
+	dir, ok := result.Tree.Lookup(root)
+	total := want[large].alloc + want[small].alloc
+	// macOS may create sidecar files alongside the fixtures on this volume.
+	if node := result.Tree.Node(dir); !ok || node.Alloc < total || node.SmallAlloc < want[small].alloc {
+		t.Errorf("directory dropped fixture allocation: found %v, node %+v, want at least %d allocated bytes", ok, node, total)
+	}
+
+	observed := 0
+	err = VisitBoundDirectory(ctx, mount, "Files", identity, func(entry DirectoryEntry) error {
+		if expected, found := want[entry.Name]; found {
+			observed++
+			if entry.Err != nil || entry.Alloc != expected.alloc || entry.Logical != expected.logical {
+				t.Errorf("wrong live metadata: %+v, want %+v", entry, expected)
+			}
+		}
+		return nil
+	})
+	if err != nil || observed != len(want) {
+		t.Fatalf("live read saw %d of %d files: %v", observed, len(want), err)
+	}
+}
+
 func TestDuMatches(t *testing.T) {
-	root := runtime.GOROOT()
+	goroot, err := exec.Command("go", "env", "GOROOT").Output()
+	if err != nil {
+		t.Skip("go unavailable")
+	}
+	root := strings.TrimSpace(string(goroot))
 	out, err := exec.Command("du", "-skx", root).Output()
 	if err != nil {
 		t.Skip("du unavailable")
@@ -147,5 +373,82 @@ func TestOwnTrashLinkIsNotFollowed(t *testing.T) {
 	res := scan(t, root, Options{})
 	if _, ok := res.Tree.Lookup(filepath.Join(trashes, strconv.Itoa(os.Getuid()), "doc")); ok {
 		t.Fatal("followed a link in .Trashes")
+	}
+}
+
+func TestBulkReadHonorsCancellationBeforeTheNextNativeBatch(t *testing.T) {
+	root, err := filepath.EvalSymlinks(fixture(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fd, err := syscall.Open(root, openFlags, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer syscall.Close(fd)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	batch := &batch{}
+	reader := newBulkReader()
+	sc := reader.takeScratch()
+	defer reader.putScratch(sc)
+	hasChildDirectory, err := reader.readContext(ctx, fd, root, batch, sc)
+	if !errors.Is(err, context.Canceled) || len(batch.entries) != 0 || hasChildDirectory {
+		t.Fatalf("canceled read continued: %d entries, child directory %t, %v", len(batch.entries), hasChildDirectory, err)
+	}
+}
+
+func TestBulkScratchSurvivesGCAndSeparatesConcurrentReads(t *testing.T) {
+	reader := newBulkReader()
+	first, second := reader.takeScratch(), reader.takeScratch()
+	if first == second {
+		t.Fatal("active readers share a native buffer")
+	}
+	reader.putScratch(first)
+	reader.putScratch(second)
+	runtime.GC()
+	reused := reader.takeScratch()
+	if reused != second {
+		t.Fatal("native buffers did not survive collection during the scan")
+	}
+	if got := reader.takeScratch(); got != first {
+		t.Fatal("second active reader did not reuse the remaining buffer")
+	}
+}
+
+func TestRefreshAPFSCloneMembership(t *testing.T) {
+	for _, split := range []bool{false, true} {
+		t.Run(strconv.FormatBool(split), func(t *testing.T) {
+			root := t.TempDir()
+			left, right := filepath.Join(root, "a"), filepath.Join(root, "a")
+			if split {
+				right = filepath.Join(root, "b")
+			}
+			src := filepath.Join(left, "source")
+			mkfile(t, src, 256<<10)
+			if err := os.MkdirAll(right, 0700); err != nil {
+				t.Fatal(err)
+			}
+			copyPath := filepath.Join(right, "copy")
+			if err := exec.Command("cp", "-c", src, copyPath).Run(); err != nil {
+				t.Skip("clone unavailable")
+			}
+			old := scan(t, root, Options{}).Tree
+			if old.Node(0).Unique >= old.Node(0).Alloc {
+				t.Skip("volume did not expose shared extents")
+			}
+			if err := os.Remove(src); err != nil {
+				t.Fatal(err)
+			}
+			got, err := Update(context.Background(), old, []string{left}, nil, Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := scan(t, root, Options{}).Tree
+			sameTree(t, got.Tree, want)
+			if got.Tree.Reclaimable(0) != want.Reclaimable(0) {
+				t.Fatal("wrong reclaimable size after removing a clone")
+			}
+		})
 	}
 }

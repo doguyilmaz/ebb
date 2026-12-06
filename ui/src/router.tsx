@@ -1,6 +1,6 @@
 import type { FetchQueryOptions, QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, createRoute, createRouter, lazyRouteComponent } from "@tanstack/react-router";
-import { appsQuery, diffQuery, packagesQuery, sourcesQuery, duplicatesQuery, findingsQuery, historyQuery, latestDiffQuery, opsQuery, settingsQuery, sliceQuery, statusQuery, volumeQuery } from "./api/hooks.ts";
+import { agesQuery, appsQuery, childrenQuery, diffQuery, duplicatesQuery, filesQuery, findingsQuery, historyQuery, latestDiffQuery, opsQuery, packagesQuery, presetsQuery, settingsQuery, sliceQuery, sourcesQuery, statusQuery, volumeQuery } from "./api/hooks.ts";
 import { Root } from "./app/Root.tsx";
 import { readPrefs } from "./lib/prefs.ts";
 import { budgetFor, depthFor } from "./pages/explore/params.ts";
@@ -30,11 +30,22 @@ export const exploreRoute = createRoute({
     color: s.color === "age" || s.color === "folder" ? s.color : undefined,
   }),
   loaderDeps: ({ search }) => ({ path: search.path, view: search.view }),
-  loader: ({ context, deps }) => {
-    const view = deps.view ?? readPrefs().view ?? "sunburst";
-    const qs: FetchQueryOptions<any, any, any, any>[] = [statusQuery, volumeQuery];
-    if (view !== "list" && view !== "files") qs.push(sliceQuery(deps.path, depthFor(view), budgetFor(view)));
-    return preload(...qs)({ context });
+  loader: async ({ context, deps }) => {
+    const prefs = readPrefs();
+    const view = deps.view ?? prefs.view ?? "sunburst";
+    const root = () => deps.path ?? context.queryClient.getQueryData(statusQuery.queryKey)?.last?.root;
+    if (!root()) await preload(statusQuery)({ context });
+    const path = root();
+    const qs: FetchQueryOptions<any, any, any, any>[] = [
+      statusQuery,
+      volumeQuery,
+      sliceQuery(deps.path, depthFor(view), budgetFor(view)),
+      agesQuery(deps.path),
+    ];
+    if (path && path !== deps.path) qs.push(agesQuery(path));
+    if (view === "list") qs.push(childrenQuery(path));
+    if (view === "files") qs.push(filesQuery(path, prefs.filesMin ?? 100 << 20, prefs.filesAge ?? 0));
+    await preload(...qs)({ context });
   },
   component: lazyRouteComponent(() => import("./pages/explore/Explore.tsx")),
 });
@@ -43,7 +54,7 @@ const overviewRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
   loader: async ({ context }) => {
-    await preload(statusQuery, volumeQuery, findingsQuery(), sliceQuery(undefined, 1, 60), latestDiffQuery, historyQuery)({ context });
+    await preload(statusQuery, volumeQuery, findingsQuery(), sliceQuery(undefined, 1, 60), agesQuery(), presetsQuery, latestDiffQuery, historyQuery)({ context });
     // The "What changed" card's comparison too, so it does not arrive after the page.
     const snaps = context.queryClient.getQueryData(historyQuery.queryKey)?.snapshots ?? [];
     const pair = baseline(snaps, readPrefs().since ?? widest(snaps));
@@ -72,7 +83,7 @@ const duplicatesRoute = createRoute({
 const sourcesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/sources",
-  loader: ({ context }) => preload(readPrefs().sourcesTab === "packages" ? packagesQuery : sourcesQuery)({ context }),
+  loader: preload(sourcesQuery, packagesQuery),
   component: lazyRouteComponent(() => import("./pages/sources/Sources.tsx")),
 });
 const historyRoute = createRoute({

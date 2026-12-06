@@ -1,0 +1,261 @@
+{
+  "timestamp": "2026-11-14T13:51:33.983369+00:00",
+  "baseCommit": "7272039",
+  "branch": "feat/native-workspace",
+  "version": "0.8.15",
+  "build": 261,
+  "helperSHA256": "d4de7420a8f0ae00316c46d179665b92cfd816c5d47c2f44134ba05c3c0032b6",
+  "desktopSHA256": "1a98f28cd0fcdaf6188c2bc6c74fdf4be1676a5efa155ef91a1d410a95570a42",
+  "nativeTests": {
+    "xctest": 208,
+    "swiftTestingFunctions": 12,
+    "newOutlineFunctions": 6,
+    "newLayoutFunctions": 3,
+    "componentRenders": 21
+  },
+  "baseline": {
+    "failingOutlineTests": 3,
+    "assertionFailures": 10
+  },
+  "geometryBefore": [
+    {
+      "fixture": "normal",
+      "appearance": "light",
+      "width": 781,
+      "height": 600,
+      "listHeight": 289
+    },
+    {
+      "fixture": "normal",
+      "appearance": "dark",
+      "width": 781,
+      "height": 600,
+      "listHeight": 289
+    },
+    {
+      "fixture": "wide",
+      "appearance": "light",
+      "width": 961,
+      "height": 760,
+      "listHeight": 449
+    },
+    {
+      "fixture": "wide",
+      "appearance": "dark",
+      "width": 961,
+      "height": 760,
+      "listHeight": 449
+    },
+    {
+      "fixture": "stress",
+      "appearance": "light",
+      "width": 610,
+      "height": 540,
+      "listHeight": 229
+    },
+    {
+      "fixture": "stress",
+      "appearance": "dark",
+      "width": 610,
+      "height": 540,
+      "listHeight": 229
+    },
+    {
+      "fixture": "long",
+      "appearance": "light",
+      "width": 781,
+      "height": 600,
+      "listHeight": 289
+    },
+    {
+      "fixture": "long",
+      "appearance": "dark",
+      "width": 781,
+      "height": 600,
+      "listHeight": 289
+    },
+    {
+      "fixture": "running",
+      "appearance": "light",
+      "width": 781,
+      "height": 600,
+      "listHeight": 289
+    },
+    {
+      "fixture": "running",
+      "appearance": "dark",
+      "width": 781,
+      "height": 600,
+      "listHeight": 289
+    },
+    {
+      "fixture": "legacy",
+      "appearance": "light",
+      "width": 781,
+      "height": 600,
+      "listHeight": 217
+    },
+    {
+      "fixture": "legacy",
+      "appearance": "dark",
+      "width": 781,
+      "height": 600,
+      "listHeight": 217
+    },
+    {
+      "fixture": "protected",
+      "appearance": "light",
+      "width": 781,
+      "height": 600,
+      "listHeight": 289
+    },
+    {
+      "fixture": "protected",
+      "appearance": "dark",
+      "width": 781,
+      "height": 600,
+      "listHeight": 289
+    }
+  ],
+  "geometryAfter": [
+    {
+      "fixture": "normal",
+      "appearance": "light",
+      "width": 781,
+      "height": 600,
+      "listHeight": 290
+    },
+    {
+      "fixture": "normal",
+      "appearance": "dark",
+      "width": 781,
+      "height": 600,
+      "listHeight": 290
+    },
+    {
+      "fixture": "wide",
+      "appearance": "light",
+      "width": 961,
+      "height": 760,
+      "listHeight": 450
+    },
+    {
+      "fixture": "wide",
+      "appearance": "dark",
+      "width": 961,
+      "height": 760,
+      "listHeight": 450
+    },
+    {
+      "fixture": "stress",
+      "appearance": "light",
+      "width": 610,
+      "height": 540,
+      "listHeight": 230
+    },
+    {
+      "fixture": "stress",
+      "appearance": "dark",
+      "width": 610,
+      "height": 540,
+      "listHeight": 230
+    },
+    {
+      "fixture": "long",
+      "appearance": "light",
+      "width": 781,
+      "height": 600,
+      "listHeight": 290
+    },
+    {
+      "fixture": "long",
+      "appearance": "dark",
+      "width": 781,
+      "height": 600,
+      "listHeight": 290
+    },
+    {
+      "fixture": "running",
+      "appearance": "light",
+      "width": 781,
+      "height": 600,
+      "listHeight": 290
+    },
+    {
+      "fixture": "running",
+      "appearance": "dark",
+      "width": 781,
+      "height": 600,
+      "listHeight": 290
+    },
+    {
+      "fixture": "legacy",
+      "appearance": "light",
+      "width": 781,
+      "height": 600,
+      "listHeight": 290
+    },
+    {
+      "fixture": "legacy",
+      "appearance": "dark",
+      "width": 781,
+      "height": 600,
+      "listHeight": 290
+    },
+    {
+      "fixture": "protected",
+      "appearance": "light",
+      "width": 781,
+      "height": 600,
+      "listHeight": 290
+    },
+    {
+      "fixture": "protected",
+      "appearance": "dark",
+      "width": 781,
+      "height": 600,
+      "listHeight": 290
+    }
+  ],
+  "minimumContentProfile": {
+    "width": 1112,
+    "height": 704,
+    "detailWidth": 781,
+    "listHeightBefore": 298,
+    "listHeightAfter": 299,
+    "liveWindow": false
+  },
+  "stressWidth610": "Below the current declared workspace minimum; additional component stress only",
+  "packagedIntegration": "passed",
+  "packagedHandoff": "passed",
+  "strictSignatures": {
+    "candidate": "passed",
+    "closedPrivateQACopy": "passed"
+  },
+  "originalQAInstaller": "SHA256 unchanged",
+  "liveGUI": {
+    "status": "pending",
+    "error": "Sky Computer Use native pipe startup failed",
+    "notProven": [
+      "actual focus and button tint",
+      "popover or menu operation",
+      "live quit/reconnect",
+      "global zero leaks",
+      "complete reference parity"
+    ]
+  },
+  "cleanup": {
+    "path": "macos/.build",
+    "allocatedBytesRemoved": 426962944,
+    "logicalBytesRemoved": 419958784,
+    "completed": true
+  },
+  "logs": [
+    "/tmp/ebb-native-261-apps-before.log",
+    "/tmp/ebb-native-261-apps-after.log",
+    "/tmp/ebb-native-261-swift-tests.log",
+    "/tmp/ebb-native-261-package.log",
+    "/tmp/ebb-native-261-smoke.log",
+    "/tmp/ebb-native-261-handoff-smoke.log"
+  ]
+}

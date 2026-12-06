@@ -27,7 +27,7 @@ func editTree() (*Tree, ID, ID, ID) {
 
 func TestClearOwnKeepsSubfolders(t *testing.T) {
 	tr, d, s, _ := editTree()
-	tr.Write(func(w *Writer) { w.ClearOwn(d) })
+	tr.Write(func(w *Writer) { w.ClearOwn(d, 1) })
 	n := tr.Node(d)
 	if n.Alloc != 3<<20 || n.Files != 1 || n.SmallCount != 0 || n.Markers != 0 {
 		t.Fatalf("d after clear %+v", n)
@@ -68,36 +68,13 @@ func TestCompactDropsRemovedNodes(t *testing.T) {
 	if id, _ := tr.Lookup("/r/d"); tr.links[43].first != id {
 		t.Fatal("group must point at the new id")
 	}
-	if err := tr.validate(); err != nil {
+	if _, err := tr.validate(); err != nil {
 		t.Fatal(err)
 	}
 	if root := tr.Node(tr.Root()); root.Alloc != 6<<20 {
 		t.Fatalf("root alloc %d", root.Alloc)
 	}
 	_ = tr.Reclaimable(tr.Root())
-}
-
-func TestRejoinKeepsTheCountedCopy(t *testing.T) {
-	tr, d, _, gone := editTree()
-	var f ID
-	tr.Write(func(w *Writer) {
-		f = ID(tr.first[d])
-		w.Link(7, 2, 2<<20, f)
-		w.Link(7, 2, 2<<20, gone)
-	})
-	own := func(id ID) bool { return id == d || id == f }
-	tr.Write(func(w *Writer) {
-		if w.SharedElsewhere(true, 7, own) {
-			t.Fatal("the copy counted in d is d's own")
-		}
-		w.Rejoin(true, 7, 2, 2<<20, d, own)
-		if g := tr.links[7]; g.first != d || g.seen != 2 {
-			t.Fatalf("group %+v", g)
-		}
-		if !w.SharedElsewhere(true, 7, func(id ID) bool { return id == gone }) {
-			t.Fatal("seen from gone, the copy is counted elsewhere")
-		}
-	})
 }
 
 func TestClearOwnManyFilesIsLinear(t *testing.T) {
@@ -112,7 +89,7 @@ func TestClearOwnManyFilesIsLinear(t *testing.T) {
 	})
 	start := time.Now()
 	tr.Write(func(w *Writer) {
-		if n := len(w.ClearOwn(d)); n != 20000 {
+		if n := len(w.ClearOwn(d, 1)); n != 20000 {
 			t.Fatalf("removed %d", n)
 		}
 	})

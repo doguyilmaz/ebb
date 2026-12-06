@@ -1,0 +1,13 @@
+# Native journal correctness test contract
+
+November 17, 2026. Test-only change; the prepared application remains **0.8.129 /375**. Production journal deadlines, event delivery, removal checks and full-scan fallback are unchanged.
+
+`TestScanAgainListsOnlyWhatChanged` slept 1.5 seconds before invoking Scan, then required an incremental result from the interactive path. The watcher was created inside Scan, so that sleep did not acknowledge its startup/replay. Interactive scans deliberately fall back to a complete scan when native delivery exceeds their short deadline. A correct fallback therefore failed an assertion intended to test incremental correctness. The previously recorded failure was not reproduced in this turn's 10 baseline repetitions; the invalid timing assumption is visible in the test and production contracts.
+
+The renamed `TestNativeJournalUpdateMatchesFullScan` removes the sleep and uses the existing background scan path, bounded by a 10-second test context. That path waits for the actual native delivery boundary. It still requires a real, nonzero advancing event cursor, a changed set, and an **incremental** result; a full fallback does not pass. It now compares every reachable tree node by exact path and all node fields except allocation-order node/parent IDs, in addition to the prior aggregate and finding-count checks. Missing paths or equal-total compensating errors cannot pass through aggregate equality alone.
+
+Interactive freshness, actual native live/replay delivery, cancellation, unacknowledged flush refusal and prompt full fallback remain covered by their separate existing tests. No timeout in production was increased and no native test was replaced with a scripted stream.
+
+Validation: 10 baseline repetitions passed (17.973 seconds); 10 updated repetitions passed (2.841 seconds). This is removal of test sleep, **not an application speedup measurement**. Full `go test -race ./internal/app ./internal/fsevents` passed (29.517 seconds and 7.450 seconds). The linker printed its existing duplicate `-lobjc` warning; no test/race failure occurred. Logs are `/tmp/ebb-native-journal-375-{before,after,race}.log`. Broader native performance, UI drawing and whole-app reliability remain open.
+
+Completed owned Swift and Go scratch/cache directories were checked for open files and removed: 3,636 files /519,196,672 unique allocated bytes in total. This is a file-block measurement, not a physical APFS free-space claim. The rejected diagnostic-only app was closed and removed; current and older comparison bundles and the six fixture files remain intact.

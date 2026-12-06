@@ -1,0 +1,164 @@
+{
+  "baseCommit": "e2d60f2",
+  "branch": "feat/native-workspace",
+  "date": "2026-11-15",
+  "version": "0.8.34",
+  "build": 280,
+  "status": "Final native/Go/web checks and exact-package integration passed; broader goal open",
+  "native": {
+    "configuration": "release",
+    "buildJobs": 1,
+    "xctest": 308,
+    "swiftTesting": 213,
+    "total": 521,
+    "newCoreFunctions": 14,
+    "newResyncFunctions": 2,
+    "focusedCorePrior": "40 XCTest +2 Swift Testing passed",
+    "finalLog": "/tmp/ebb-native-280-swift-final2.log",
+    "postTestChange": "Whitespace-only formatting in new EventResyncTests; statements verified identical"
+  },
+  "go": {
+    "testedPackages": 29,
+    "fullSuite": "passed",
+    "vet": "passed",
+    "focusedRaceFunctions": 4,
+    "race": "passed",
+    "raceCache": "/tmp/ebb-native-280-go-race-cache",
+    "sourceMutationWhileJobsLive": false
+  },
+  "web": {
+    "tests": 80,
+    "expectations": 274,
+    "status": "passed",
+    "typecheck": "passed",
+    "productionBuildVersion": "0.8.34",
+    "newFunctions": 2
+  },
+  "bounds": {
+    "queueCount": 64,
+    "queueNameAndPayloadBytes": 2097152,
+    "additionalSuspendedProducerEvents": 1,
+    "eventNameAndPayloadBytes": 1048576,
+    "wireLineBytes": 1048576,
+    "scope": "Decoded native queue/parser only; not Foundation network buffers, current consumer event or whole-process RSS"
+  },
+  "progressFixture": {
+    "inputEvents": 15000,
+    "pendingLatestStates": 3,
+    "controlBoundaryAndFollowingScanPreserved": true,
+    "names": [
+      "scan.progress",
+      "duplicates.progress",
+      "plan.progress"
+    ]
+  },
+  "requestLifetime": {
+    "transport": "Ephemeral URLSession with held URLProtocol body and observed stopLoading; no real host endpoint",
+    "unconsumedStreamReleased": "passed",
+    "iteratorReleasedWhileStreamRetained": "passed",
+    "waitingConsumerCancelled": "passed",
+    "backpressuredProducerReleased": "passed",
+    "wholeAppLeakFreedomProven": false
+  },
+  "resync": {
+    "optInQuery": "resync=1",
+    "event": "sync.required",
+    "serverSlots": 32,
+    "legacySubscriberBehavior": "preserved",
+    "fastSubscriberUnaffected": "passed over2000 published controls",
+    "concurrentPublishRetirementRace": "passed",
+    "native": [
+      "Authoritative status/review and visible Apps/receipts reads",
+      "Forced duplicate state for missed start/finish",
+      "Retired marker and held response ownership"
+    ],
+    "web": [
+      "Result, receipt and review query invalidation",
+      "Replacement hello refresh",
+      "Old callbacks ignored; duplicate old errors cannot retire replacement"
+    ],
+    "requiresUpdatedHelperForOverflowMarkers": true,
+    "durableEventReplay": false
+  },
+  "package": {
+    "version": "0.8.34",
+    "build": 280,
+    "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.34-280/ebb Refined.app",
+    "normalTarget": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "normalTargetVersion": "0.8.31",
+    "normalTargetUnchanged": true,
+    "normalObservedRunningBeforePackaging": true,
+    "normalObservedRunningAfterQA": true,
+    "normalObservedPIDs": [
+      94172
+    ],
+    "normalRestartedByAgent": false,
+    "normalInMemoryBuildVerified": false,
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "b8614ebf2d71d68a7d3937210d1003048fca36bae8a2fa8b3215fc013866f3c0",
+    "candidateDesktopSHA256": "561830a84bcb9613668a0f7aad0c4cc593d2e3ac54822081fbe746c9239fb967",
+    "isolatedQAHelperSHA256": "b8614ebf2d71d68a7d3937210d1003048fca36bae8a2fa8b3215fc013866f3c0",
+    "isolatedQADesktopSHA256": "8d41093f1c1ac3601149a75014d442adc5d23729e67a42e5b0d643fb76c93389",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "normalTargetStrictDeepSignature": "passed",
+    "isolatedQA": "updated while closed; not launched",
+    "qaIdentityAndEnvironmentPreserved": true,
+    "candidateSourceBytesUnchanged": true,
+    "installedServiceChanged": false,
+    "packagedFrom": "e2d60f2 plus this working-tree wave, before commit",
+    "nativeIntegration": "passed",
+    "engineHandoffSmoke": "passed",
+    "serviceReviewSmoke": "passed in Demo without launchctl"
+  },
+  "rendering": {
+    "newRetainedImages": 0,
+    "scope": "No styling/layout changes; existing full-suite native geometry checks passed; no new live GUI run",
+    "latestLiveToolCheck": "Build279 unavailable: native pipe startup failure and browser access host unavailable"
+  },
+  "hostActions": {
+    "realCleanup": false,
+    "realHomebrew": false,
+    "appQuit": false,
+    "appStoreOpen": false,
+    "installedServiceChanged": false,
+    "deployment": false
+  },
+  "limits": [
+    "No whole-app leak, FPS/cold-start, full security audit, live GUI or App Store readiness claim",
+    "Only received control events are ordered in the native queue; a server overflow explicitly requests refresh instead of replaying stale deltas",
+    "Updated helper required for overflow marker; installed legacy0.1.6 daemon unchanged",
+    "Initial pre-subscription intervals and every intermediate progress/error are not a replay guarantee",
+    "Foundation buffering/current consumer/process memory are outside decoded-queue accounting",
+    "Sparkle/App Store orchestration, wider maintenance/reference parity and existing UI gaps remain open"
+  ],
+  "logs": [
+    "/tmp/ebb-native-280-core-focused.log",
+    "/tmp/ebb-native-280-swift-final.log",
+    "/tmp/ebb-native-280-swift-final2.log",
+    "/tmp/ebb-native-280-go-tests.log",
+    "/tmp/ebb-native-280-go-race.log",
+    "/tmp/ebb-native-280-go-vet.log",
+    "/tmp/ebb-native-280-web-tests.log",
+    "/tmp/ebb-native-280-web-typecheck.log",
+    "/tmp/ebb-native-280-web-build.log",
+    "/tmp/ebb-native-280-package.log",
+    "/tmp/ebb-native-280-smoke.log",
+    "/tmp/ebb-native-280-handoff-smoke.log",
+    "/tmp/ebb-native-280-service-review-smoke.log"
+  ],
+  "cleanup": {
+    "paths": [
+      "~/Developer/FORK/discain/macos/.build",
+      "/tmp/ebb-native-280-go-race-cache"
+    ],
+    "removedAllocatedMiB": 727.24,
+    "removedLogicalMiB": 711.96,
+    "freeBeforeGiB": 32.18,
+    "freeAfterGiB": 32.9,
+    "smokeClientSHA256": "50521749bc208539fb2e3a5e82c63c6b59ea38bb81bbdf79c9400dc840868293",
+    "raceCacheCreationVerifiedAfterOwnedLog": true,
+    "scope": "Completed owned SwiftPM products and this job-specific Go race cache only; current/recent prepared candidates, normal running target, closed QA, installed app/service, comparison Preview, private installer and unrelated untracked folders preserved. No worktree; disk-wide free-space change is not wholly attributed to cleanup."
+  }
+}

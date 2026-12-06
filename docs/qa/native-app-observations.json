@@ -1,0 +1,252 @@
+{
+  "sourceCommit": "3daa6af",
+  "version": "0.8.40",
+  "build": 286,
+  "branch": "feat/native-workspace",
+  "nativeTests": {
+    "xctest": 374,
+    "swiftTesting": 230,
+    "total": 604,
+    "result": "passed",
+    "log": "/tmp/ebb-native-292-swift-tests.log"
+  },
+  "goAndWeb": {
+    "fullGoTests": "passed",
+    "goVet": "passed",
+    "racePackages": [
+      "apps",
+      "app",
+      "clean",
+      "server"
+    ],
+    "raceResult": "passed",
+    "raceFinalLog": "/tmp/ebb-native-292-go-race-final.log",
+    "webTypecheck": "passed",
+    "webTests": 80,
+    "webAssertions": 274,
+    "webProductionVersion": "0.8.40"
+  },
+  "observation": {
+    "bundle": "existing bundle/Contents/Info.plist identities and Info bytes; no extra filesystem reads",
+    "catalogue": "private catalogue fingerprint exposed as a UI hint",
+    "report": "links to its own private catalogue observation",
+    "publicTagsGrantRemovalAuthority": false,
+    "samePathSameVersionReplacement": "passed",
+    "decodedPublicBundleCannotRevalidate": "passed",
+    "otherAppCatalogueChangeExpiresCheck": "passed",
+    "matchingFreshCatalogueRetainsCheck": "passed",
+    "oldHelperFallback": "version/path and selected metadata"
+  },
+  "icons": {
+    "maxEntries": 256,
+    "eviction": "least recently used single entry",
+    "samePathRefreshKeepsImageWhileLoading": true,
+    "lateResultRejected": "passed",
+    "pathChangeClearsImage": "passed",
+    "nativeReader": "NSWorkspace icon and ImageIO thumbnail"
+  },
+  "identity": {
+    "typedReportObservation": true,
+    "previousCheckLabel": "Earlier check",
+    "missingSignatureAfterCheckDistinguished": true
+  },
+  "renders": {
+    "count": 20,
+    "retained": 2,
+    "method": "nonvisible native AppKit/SwiftUI hosts",
+    "size": [
+      450,
+      390
+    ],
+    "appearances": [
+      "light",
+      "dark"
+    ],
+    "states": [
+      "certificate",
+      "groups",
+      "local",
+      "long",
+      "unavailable",
+      "unchecked",
+      "unsigned",
+      "previous",
+      "previous-groups",
+      "checked-missing"
+    ]
+  },
+  "benchmark": {
+    "baseline": [
+      {
+        "milliseconds": 6.147967,
+        "goBytes": 1090907,
+        "goAllocs": 12250
+      },
+      {
+        "milliseconds": 6.564384,
+        "goBytes": 1091009,
+        "goAllocs": 12250
+      },
+      {
+        "milliseconds": 5.547743,
+        "goBytes": 1092165,
+        "goAllocs": 12250
+      }
+    ],
+    "current": [
+      {
+        "milliseconds": 5.68546,
+        "goBytes": 1111035,
+        "goAllocs": 12380
+      },
+      {
+        "milliseconds": 5.477255,
+        "goBytes": 1109694,
+        "goAllocs": 12380
+      },
+      {
+        "milliseconds": 6.014445,
+        "goBytes": 1113812,
+        "goAllocs": 12380
+      }
+    ],
+    "baselineCommit": "35276a4",
+    "bundles": 64,
+    "iterationsPerRun": 100,
+    "method": "alternating baseline compilation overlay and current checkout; no worktree or checkout mutation",
+    "limits": "warm small owned fixtures; excludes native allocation, cold real-app I/O, HTTP/decode, UI latency and FPS"
+  },
+  "package": {
+    "version": "0.8.40",
+    "build": 286,
+    "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.40-286/ebb Refined.app",
+    "normalTarget": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "normalTargetVersion": "0.8.31",
+    "normalTargetUnchanged": true,
+    "normalObservedRunningBeforePackaging": true,
+    "normalObservedRunningAfterQA": true,
+    "normalObservedPIDs": [
+      94172
+    ],
+    "normalRestartedByAgent": false,
+    "normalInMemoryBuildVerified": false,
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "1e79c98984016028b1910353ce10bfff2fa27315c6b1a6ecd86cf47a51f3f924",
+    "candidateDesktopSHA256": "d8cbb7471d3bd416820d0b7c1ca71f0a0611c32d24c24065de5c8561c1dcc595",
+    "isolatedQAHelperSHA256": "1e79c98984016028b1910353ce10bfff2fa27315c6b1a6ecd86cf47a51f3f924",
+    "isolatedQADesktopSHA256": "9fb247f9628d1e7b169c74dc95ad736992a7a6bd56988bbaa0d11b6f75b39231",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "normalTargetStrictDeepSignature": "passed",
+    "isolatedQA": "updated while closed; not launched",
+    "qaIdentityAndEnvironmentPreserved": true,
+    "candidateSourceBytesUnchanged": true,
+    "installedServiceChanged": false,
+    "packagedFrom": "3daa6af, before packaging evidence commit"
+  },
+  "exactHelperProbes": {
+    "native": {
+      "result": "passed",
+      "log": "/tmp/ebb-native-292-native-smoke.log"
+    },
+    "directApp": {
+      "result": "passed",
+      "log": "/tmp/ebb-native-292-direct-app-smoke.log"
+    },
+    "handoff": {
+      "result": "passed",
+      "log": "/tmp/ebb-native-292-handoff-smoke.log"
+    },
+    "serviceReview": {
+      "result": "passed",
+      "log": "/tmp/ebb-native-292-service-review-smoke.log"
+    }
+  },
+  "directProbe": {
+    "helper": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.40-286/ebb Refined.app/Contents/Helpers/ebb",
+    "helperSHA256": "1e79c98984016028b1910353ce10bfff2fa27315c6b1a6ecd86cf47a51f3f924",
+    "checks": [
+      "live catalogue without a disk scan",
+      "catalogue and bundle observation tags match the owned inspection",
+      "native declared signature and kept group locations; group plan refused",
+      "changed reviewed data refused without removal",
+      "changed signing metadata refused and missing containers not created",
+      "data-only reset and exact undo",
+      "app and related files removed to owned Trash and restored",
+      "global disk scan remains absent"
+    ],
+    "globalScanCreated": false,
+    "version": "0.8.40",
+    "fixtureRemovedAfterOwnerExit": true
+  },
+  "liveCUA": {
+    "result": "unavailable",
+    "error": "Sky Computer Use native pipe startup failed",
+    "isolatedQAObservedClosedAfterAttempt": true,
+    "preservedObservedProcesses": [
+      "4392 /Applications/ebb.app/Contents/MacOS/ebb",
+      "25368 ~/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop",
+      "94172 ~/Developer/FORK/discain/dist/native-refined/ebb Refined.app/Contents/MacOS/EbbDesktop"
+    ]
+  },
+  "cleanup": {
+    "items": [
+      {
+        "kind": "build",
+        "path": "~/Developer/FORK/discain/macos/.build",
+        "dev": 16777234,
+        "ino": 434919259,
+        "uid": 501,
+        "allocatedBytes": 958390272,
+        "regularFiles": 8359,
+        "removed": true
+      },
+      {
+        "kind": "render",
+        "path": "/private/tmp/ebb-native-292-renders",
+        "dev": 16777234,
+        "ino": 434919260,
+        "uid": 501,
+        "allocatedBytes": 770048,
+        "regularFiles": 20,
+        "removed": true
+      },
+      {
+        "kind": "race",
+        "path": "/private/tmp/ebb-native-292-race-cache",
+        "dev": 16777234,
+        "ino": 434919261,
+        "uid": 501,
+        "allocatedBytes": 229969920,
+        "regularFiles": 2471,
+        "removed": true
+      },
+      {
+        "kind": "overlay",
+        "path": "/private/tmp/ebb-native-292-benchmark-overlay",
+        "dev": 16777234,
+        "ino": 435064724,
+        "uid": 501,
+        "allocatedBytes": 61440,
+        "regularFiles": 8,
+        "removed": true
+      }
+    ],
+    "freeBefore": 26241130496,
+    "foreignCompilerWorkingDirectoriesPreserved": [
+      "~"
+    ],
+    "allocatedBytesRemoved": 1189191680,
+    "freeAfter": 27436810240
+  },
+  "limits": [
+    "Tags do not cover all executable or resource changes in place",
+    "NSWorkspace owns system icon cache behavior; path/version-only sources retain fallback limits",
+    "No real user app mutation or successful live GUI verification",
+    "Warm fixture timings are not a speedup or cold whole-app latency claim",
+    "No whole-app zero-leak, full security-audit, complete reference-parity or App Store readiness claim",
+    "Trusted absent-bundle review and optional background observation remain required work",
+    "Overall product goal remains active"
+  ]
+}

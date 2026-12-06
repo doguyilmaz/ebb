@@ -1,0 +1,178 @@
+{
+  "sourceCommit": "d86d716",
+  "branch": "feat/native-workspace",
+  "packagedCandidateUnchanged": {
+    "version": "0.8.40",
+    "build": 286,
+    "sourceCommit": "3daa6af",
+    "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.40-286/ebb Refined.app",
+    "helperSHA256": "1e79c98984016028b1910353ce10bfff2fa27315c6b1a6ecd86cf47a51f3f924",
+    "normalFingerprintUnchanged": true,
+    "qaObservedClosed": true
+  },
+  "scope": "Unshipped read-only owned catalogue presence comparison; no API, background task, persistence, native UI or removal authority",
+  "classification": [
+    "updated",
+    "replaced",
+    "moved within checked locations",
+    "other copy with same bundle ID",
+    "missing from checked locations only",
+    "unavailable parent/file/link"
+  ],
+  "checks": {
+    "sameVersionReplacement": "passed",
+    "metadataUpdate": "passed",
+    "sameObjectRename": "passed",
+    "caseInsensitiveBundleIDCopy": "passed",
+    "scopedMissing": "passed",
+    "missingParent": "unavailable",
+    "replacedParent": "unavailable",
+    "retargetedParentAlias": "unavailable",
+    "appShapedFileOrLink": "unavailable",
+    "partialRead": "refused",
+    "changedRecipe": "refused",
+    "zeroOrJSONHistory": "refused",
+    "publicMetadataOrTagChanges": "refused",
+    "callerSliceMutation": "historical snapshot retained",
+    "cancellation": "passed"
+  },
+  "tests": {
+    "fullGoPackages": 29,
+    "fullGoResult": "passed, includes cached unchanged results",
+    "fullGoLog": "/tmp/ebb-native-293-go-tests-final.log",
+    "vet": "passed",
+    "vetLog": "/tmp/ebb-native-293-go-vet-final.log",
+    "racePackages": [
+      "apps",
+      "app",
+      "clean",
+      "server"
+    ],
+    "raceResult": "passed, includes cached unchanged results",
+    "raceLog": "/tmp/ebb-native-293-go-race-final.log",
+    "swiftAndWebRepeated": false,
+    "reason": "No Swift, web, API or public payload change"
+  },
+  "cost": {
+    "catalogueComparison": {
+      "baseline": [
+        {
+          "milliseconds": 7.977244,
+          "goBytes": 1109545,
+          "goAllocs": 12380
+        },
+        {
+          "milliseconds": 6.398111,
+          "goBytes": 1102891,
+          "goAllocs": 12380
+        },
+        {
+          "milliseconds": 5.793815,
+          "goBytes": 1113721,
+          "goAllocs": 12380
+        }
+      ],
+      "current": [
+        {
+          "milliseconds": 5.74238,
+          "goBytes": 1109737,
+          "goAllocs": 12380
+        },
+        {
+          "milliseconds": 7.448829,
+          "goBytes": 1109767,
+          "goAllocs": 12380
+        },
+        {
+          "milliseconds": 5.609298,
+          "goBytes": 1113780,
+          "goAllocs": 12380
+        }
+      ],
+      "comparison": [
+        {
+          "milliseconds": 0.213313,
+          "goBytes": 182493,
+          "goAllocs": 2127
+        },
+        {
+          "milliseconds": 0.388928,
+          "goBytes": 182494,
+          "goAllocs": 2127
+        },
+        {
+          "milliseconds": 0.215745,
+          "goBytes": 183809,
+          "goAllocs": 2127
+        }
+      ],
+      "baselineCommit": "d3baaf1",
+      "bundles": 64,
+      "iterationsPerRun": 100,
+      "method": "alternating baseline compilation overlay and current checkout; no worktree",
+      "limits": "warm small owned fixtures; no cold real apps, native allocations, UI latency or leak inference"
+    },
+    "initialComparison": [
+      {
+        "milliseconds": 0.223846,
+        "goBytes": 233610,
+        "goAllocs": 2256
+      }
+    ],
+    "optimization": "three lookup maps retain integer positions instead of Bundle values",
+    "additionalFilesystemReads": 0,
+    "individualBounds": {
+      "apps": 8192,
+      "metadataStringBudgetBytes": 4194304,
+      "parents": 1024,
+      "enumeratedEntries": 32768
+    },
+    "retainedParents": "Previously collected directory identities now remain with the catalogue; per-catalogue retained memory is larger even when allocation counts are unchanged",
+    "benchmarkConcurrency": "Race checks ran during these microbenchmarks; elapsed time is noisy and does not establish a speedup"
+  },
+  "cleanup": {
+    "items": [
+      {
+        "kind": "race",
+        "path": "/private/tmp/ebb-native-293-race-cache",
+        "dev": 16777234,
+        "ino": 435140884,
+        "uid": 501,
+        "allocatedBytes": 226029568,
+        "regularFiles": 2465,
+        "removed": true
+      },
+      {
+        "kind": "overlay",
+        "path": "/private/tmp/ebb-native-293-benchmark-overlay",
+        "dev": 16777234,
+        "ino": 435140885,
+        "uid": 501,
+        "allocatedBytes": 24576,
+        "regularFiles": 4,
+        "removed": true
+      }
+    ],
+    "freeBefore": 26893238272,
+    "foreignCompilerWorkingDirectoriesPreserved": [
+      "~"
+    ],
+    "allocatedBytesRemoved": 226054144,
+    "freeAfter": 27121262592
+  },
+  "remaining": [
+    "Bounded expiring helper-owned history and pending candidate ownership",
+    "Explicit opt-in and background lifetime",
+    "Global presence/move/reinstall/other-copy checks",
+    "Private absent-bundle discovery, fresh measurement and reviewed execution proof",
+    "Native candidate/review UI and real GUI interaction validation"
+  ],
+  "limits": [
+    "A comparison describes two captured reads, not the current filesystem",
+    "Missing from a bounded catalogue is not an uninstallation claim",
+    "Public tags and historical metadata never grant cleanup authority",
+    "Caller owns snapshot lifetime; no bounded persistent/session history is implemented yet",
+    "No cold app latency, whole-app memory/leak or security-audit claim",
+    "Full product goal remains active"
+  ]
+}

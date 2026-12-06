@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 )
@@ -17,6 +18,15 @@ var ErrNotExist = os.ErrNotExist
 // WriteAtomic writes to a temp file in the same directory and renames it over
 // the target, so readers never observe a partial file.
 func WriteAtomic(path string, data []byte, perm os.FileMode) error {
+	return WriteAtomicFrom(path, perm, func(w io.Writer) error {
+		_, err := w.Write(data)
+		return err
+	})
+}
+
+// WriteAtomicFrom streams to a temporary file in the destination directory.
+// A failed write leaves the previous file available to readers.
+func WriteAtomicFrom(path string, perm os.FileMode, write func(io.Writer) error) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
@@ -25,29 +35,29 @@ func WriteAtomic(path string, data []byte, perm os.FileMode) error {
 		return err
 	}
 	tmpName := tmp.Name()
-	cleanup := func() { _ = os.Remove(tmpName) }
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		cleanup()
+	installed := false
+	defer func() {
+		_ = tmp.Close()
+		if !installed {
+			_ = os.Remove(tmpName)
+		}
+	}()
+	if err := write(tmp); err != nil {
 		return err
 	}
 	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		cleanup()
 		return err
 	}
 	if err := tmp.Close(); err != nil {
-		cleanup()
 		return err
 	}
 	if err := os.Chmod(tmpName, perm); err != nil {
-		cleanup()
 		return err
 	}
 	if err := os.Rename(tmpName, path); err != nil {
-		cleanup()
 		return err
 	}
+	installed = true
 	return nil
 }
 

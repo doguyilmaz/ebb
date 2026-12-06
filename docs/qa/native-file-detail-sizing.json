@@ -1,0 +1,122 @@
+{
+  "source": "14d5110f0d2039b2d106a0c91b3fb0979abe44d2",
+  "preparedVersion": "0.8.110",
+  "preparedBuild": 356,
+  "packageState": "prepared; live UI acceptance pending",
+  "sourceFiles": {
+    "macos/Sources/EbbDesktop/DashboardMapView.swift": "31b7131b4210f8340d381ecc0d0509650b76c2ac19f13d7ea657b57d87928a85",
+    "macos/Sources/EbbDesktop/ExploreFolderList.swift": "ebcceaf3ab9232caace9e9dd4233fbd01f45264280575b1782679c7dcdf301bf",
+    "macos/Sources/EbbDesktop/ExploreState.swift": "cbce39fc457623976dcd8b6db46bb26505eb6d1941c71bdfb9895d646e8e2699",
+    "macos/Sources/EbbDesktop/ExploreView.swift": "7c18183858d38415852303cb9c80461d38969318f92c6d901b415329c7a099a4",
+    "macos/Sources/EbbDesktop/ExplorerChartSurface.swift": "e63bd597f2e2c27820362d956334c085442b8ae5894be1b17517b7bcef55d3b7",
+    "macos/Sources/EbbDesktop/PaletteDestination.swift": "948e20fe8ba0f228c30d93b4cdfb2f0d3c85005f4be4f720d6a86b104ed908d3",
+    "macos/Sources/EbbDesktop/PathDetailLayout.swift": "21984a0306e1e6db50f494f36cd8832dfbeaf3c6f04c6dcb08630d9c4297d0bd",
+    "macos/Sources/EbbDesktop/PathDetailPanel.swift": "c95b4c54b855ef7d1735741464501570d2bae8ab74a76864801cec3fe14943b4",
+    "macos/Sources/EbbDesktop/PathDetailSummary.swift": "1e5b92b7605c72843be405a55274c3166dbc358b933d7ffde39fb6151fdea574",
+    "macos/Sources/EbbDesktop/PathDetailTarget.swift": "4317520569b4131427241dbffba066d81bef0330d9737c7505840fc35be6bb00",
+    "macos/Sources/EbbDesktop/PathDetailView.swift": "eca62e1d2a4acc1a13a060b58581adf0715437821bd061b0b790b3c6bea84328",
+    "macos/Tests/EbbDesktopTests/NativeMapTests.swift": "dfba3530bd35294abf0bf30551adb4996b670ebed58b8ef6dcffd15358468723",
+    "macos/Tests/EbbDesktopTests/PathDetailLayoutTests.swift": "f435cbee34e6abb1fb02245c7a8a2bce60f4263cf0de9868261d100edfd4c55a",
+    "macos/Tests/EbbDesktopTests/PathDetailTargetTests.swift": "24ba441f854c4ea22741b742b450ee8900271eec719015db71231beb4eb90022"
+  },
+  "fileSheetPoints": [
+    660,
+    440
+  ],
+  "folderOrUnknownSheetPoints": [
+    740,
+    560
+  ],
+  "verification": {
+    "xctestPassed": 44,
+    "swiftTestingPassed": 16,
+    "renderStates": 28,
+    "appearances": [
+      "light",
+      "dark"
+    ],
+    "sameHostTransitions": [
+      "loaded",
+      "loading",
+      "failed",
+      "disconnected",
+      "loaded",
+      "cleanup-selected"
+    ],
+    "doneControlPixelRegionIdentical": true,
+    "cleanupPaintedBoundsStable": true,
+    "basicFileAndShortNoteNativeScrollBoundsPassed": true,
+    "liveUI": "pending: cgWindowNotFound when obtaining the existing QA354 app; running QA unchanged"
+  },
+  "runtimeTestScope": [
+    "PathDetailLayoutTests",
+    "PathDetailStateTests",
+    "PathDetailTargetTests",
+    "NativeMapTests",
+    "PaletteCatalogTests",
+    "PaletteNativeControlsTests",
+    "PaletteSearchTests",
+    "CommandConnectionTests"
+  ],
+  "allSevenParentWorkstreamsOpen": true,
+  "earlierPreparedBuild355LiveGateStillPending": true,
+  "renderFiles": {
+    "native-file-details-compact-light.png": "5100d3034e0f31bac55b60ba4e6819f399f8b34d375ae7570a703ae66080daf4",
+    "native-file-details-note-light.png": "626dd17cffcfd15a69d590e55d71443907e713ce3c7a85e1749c69600de5c615",
+    "native-file-details-compact-dark.png": "c047d20b5b4662eddb4a67375bf1374ddbebbf1a9c0f3ec463ab3655bba33566",
+    "native-file-details-note-dark.png": "060ef0286f7a8f1a88da4f60564dc84364329226195cedbe4d4b48cce7ada262"
+  },
+  "openFindings": [
+    "live sheet opening, disclosure, editing and keyboard review",
+    "existing DiskFormat.bytes Int64 clamping for UInt64 values above Int64.max; source-traced from extreme-size fixture, not a real-disk observation"
+  ],
+  "package": "dist/native-refined/Prepared/0.8.110-356/ebb Refined.app",
+  "strictDeepSignature": "passed during publication",
+  "packageFiles": {
+    "Contents/Info.plist": "32ccb24144def2adb5008ed97b903728d569169ad77613c8357da8dbd5c6f4fe",
+    "Contents/_CodeSignature/CodeResources": "52b7cf2f09a906242eb5b5f2b10f6e201195b6195dbe85da0f72c57320c4f345",
+    "Contents/MacOS/EbbDesktop": "480eb134a16829eb3b082ce64665e85dc62128b944207a3f7b07becb7cd8129f",
+    "Contents/Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+    "Contents/Helpers/ebb": "8b7d09212b148b2fdeee66faa43591fd1e0a6fad9a0c37b3af66096c43eaf977"
+  },
+  "priorComparisonBundlesPreserved": 82,
+  "priorComparisonFilesPreserved": 410,
+  "packagedHelperSmoke": {
+    "helper": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.110-356/ebb Refined.app/Contents/Helpers/ebb",
+    "helperSHA256": "8b7d09212b148b2fdeee66faa43591fd1e0a6fad9a0c37b3af66096c43eaf977",
+    "checks": [
+      "live catalogue without a disk scan",
+      "catalogue and bundle observation tags match the owned inspection",
+      "native declared signature and kept group locations; group plan refused",
+      "exact native-host reference, stale rejection, connection-only Trash and byte-for-byte Undo",
+      "changed reviewed data refused without removal",
+      "changed signing metadata refused and missing containers not created",
+      "data-only reset and exact undo",
+      "app and related files removed to owned Trash and restored",
+      "global disk scan remains absent"
+    ],
+    "globalScanCreated": false,
+    "inspectionMilliseconds": [
+      21.833,
+      16.622,
+      16.719,
+      15.366,
+      16.765,
+      17.193
+    ],
+    "version": "0.8.110",
+    "fixtureRemovedAfterOwnerExit": true
+  },
+  "cleanup": {
+    "allocatedBytesRemoved": 1360732160,
+    "filesRemoved": 12785,
+    "ownedScratchDirectories": [
+      "/private/tmp/ebb-path-details-356-build",
+      "/private/tmp/ebb-path-details-356-go-cache",
+      "/private/tmp/ebb-path-details-356-renders"
+    ],
+    "openFilesBeforeRemoval": false,
+    "preservedAppsReverified": 82,
+    "newPackageAndSourceHashesReverified": true
+  }
+}

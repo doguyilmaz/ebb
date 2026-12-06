@@ -18,20 +18,59 @@ import (
 	"github.com/doguyilmaz/ebb/internal/sys"
 	"github.com/doguyilmaz/ebb/internal/tree"
 	"github.com/doguyilmaz/ebb/internal/volume"
+	"github.com/doguyilmaz/ebb/internal/walk"
 )
 
 type App struct {
-	Name          string           `json:"name"`
-	BundleID      string           `json:"bundleId"`
-	Version       string           `json:"version,omitempty"`
-	Path          string           `json:"path"`
-	Bytes         uint64           `json:"bytes"`
-	Alloc         uint64           `json:"alloc"`
-	Apple         bool             `json:"apple"`     // made by Apple: ebb never uninstalls it
-	RootOwned     bool             `json:"rootOwned"` // installed as root (App Store, installers): Finder asks for a password
-	Executable    string           `json:"executable"`
-	Leftovers     []finding.Target `json:"leftovers"`
-	LeftoverBytes uint64           `json:"leftoverBytes"`
+	Name                   string           `json:"name"`
+	BundleID               string           `json:"bundleId"`
+	Version                string           `json:"version,omitempty"`
+	Path                   string           `json:"path"`
+	Bytes                  uint64           `json:"bytes"`
+	Alloc                  uint64           `json:"alloc"`
+	Apple                  bool             `json:"apple"`     // publisher identifier; old saved records retain conservative removal policy
+	RootOwned              bool             `json:"rootOwned"` // installed by root; deletion depends on parent permissions, ACLs and flags
+	RequiresAuthorization  bool             `json:"requiresAuthorization"`
+	Executable             string           `json:"executable"`
+	Protection             string           `json:"protection,omitempty"` // read projection for the saved app bundle
+	Leftovers              []finding.Target `json:"leftovers"`
+	LeftoverBytes          uint64           `json:"leftoverBytes"`
+	SharedPaths            []string         `json:"sharedPaths,omitempty"` // shared or group-container data; never removed automatically
+	liveRemovalAllowed     bool
+	absence                *AbsentApplication
+	installedLaunchAgents  map[string]launchAgentProof
+	inspectedBundle        Bundle
+	historicalLaunchAgents map[string]historicalLaunchAgent
+}
+
+func (a App) AbsentApplication() *AbsentApplication {
+	if a.absence == nil {
+		return nil
+	}
+	copy := *a.absence
+	return &copy
+}
+
+// HistoricalLaunchAgentCheck is available only for an exact file selected
+// from a private inspection. JSON cannot supply a check.
+func (a App) HistoricalLaunchAgentCheck(path string) func(context.Context) error {
+	if proof, ok := a.historicalLaunchAgents[path]; ok {
+		return proof.checkBeforeTrash
+	}
+	return nil
+}
+
+// InstalledLaunchAgentCheck grants service control only for an exact file
+// selected from a private installed-app inspection.
+func (a App) InstalledLaunchAgentCheck(path string, env sys.Env) func(context.Context) (bool, error) {
+	proof, ok := a.installedLaunchAgents[path]
+	if !ok {
+		return nil
+	}
+	bundle, shared := a.inspectedBundle, env.SharedLaunchAgentDirectory()
+	return func(ctx context.Context) (bool, error) {
+		return proof.prepareTrash(ctx, env, bundle, shared)
+	}
 }
 
 func (a App) Total() uint64 { return a.Bytes + a.LeftoverBytes }
@@ -62,6 +101,7 @@ var places = []place{
 	{"WebKit", byID},
 	{"Application Scripts", byID},
 	{"Preferences", withSuffix(".plist")},
+	{byHostPreferences, byHostPreference},
 	{"Cookies", withSuffix(".binarycookies")},
 	{"LaunchAgents", withSuffix(".plist")},
 }
@@ -69,7 +109,8 @@ var places = []place{
 // byID: the bundle ID itself, or one of its own sub-identifiers (helpers,
 // extensions). Two-label IDs only match exactly, so a vendor's other apps stay out.
 func byID(e, id string, _ []string) bool {
-	return e == id || strings.Count(id, ".") >= 2 && strings.HasPrefix(e, id+".")
+	suffix, ok := strings.CutPrefix(e, id)
+	return ok && (suffix == "" || suffix[0] == '.' && strings.Count(id, ".") >= 2)
 }
 
 func byIDOrName(e, id string, names []string) bool {
@@ -98,15 +139,59 @@ func withSuffix(sfx string) func(string, string, []string) bool {
 func (s Source) library(dir string) string { return filepath.Join(s.Env.Home(), "Library", dir) }
 
 // entries lists each place once, for every app to match against.
-func (s Source) entries() map[string][]string {
-	out := map[string][]string{}
+func (s Source) entries(ctx context.Context, installed []info) savedLibraryEntries {
+	out := map[string][]libraryEntry{}
 	for _, p := range places {
-		des, _ := os.ReadDir(s.library(p.dir))
+		dir := s.library(p.dir)
+		id, ok := s.Tree.Lookup(s.Links.Real(dir))
+		if !ok || s.Tree.Node(id).Flags&(tree.FlagDenied|tree.FlagMount) != 0 {
+			continue
+		}
+		if s.Tree.Node(id).Flags&tree.FlagPartial != 0 {
+			for _, child := range s.Tree.Children(id) {
+				if p.dir == byHostPreferences && s.Tree.Node(child).Kind != tree.KindFile {
+					continue
+				}
+				name := s.Tree.Node(child).Name
+				out[p.dir] = append(out[p.dir], libraryEntry{name: name, folded: strings.ToLower(name)})
+			}
+			continue
+		}
+		if p.dir == byHostPreferences {
+			// Enumerate through the bounded home root, never an escaped parent
+			// alias. The ordinary saved inventory has no uncertain-candidate UI.
+			before, err := os.Lstat(dir)
+			if err != nil || !before.IsDir() {
+				continue
+			}
+			home, err := filepath.EvalSymlinks(s.Env.Home())
+			if err != nil {
+				continue
+			}
+			remaining := 32768
+			err = walk.VisitDirectory(ctx, home, filepath.Join("Library", p.dir), func(entry walk.DirectoryEntry) error {
+				remaining--
+				if remaining < 0 {
+					return errRelatedBudget
+				}
+				if entry.Err == nil && entry.Kind == tree.KindFile {
+					out[p.dir] = append(out[p.dir], libraryEntry{name: entry.Name, folded: strings.ToLower(entry.Name)})
+				}
+				return nil
+			})
+			after, afterErr := os.Lstat(dir)
+			if err != nil || afterErr != nil || !os.SameFile(before, after) {
+				delete(out, p.dir)
+			}
+			continue
+		}
+		des, _ := os.ReadDir(dir)
 		for _, de := range des {
-			out[p.dir] = append(out[p.dir], de.Name())
+			name := de.Name()
+			out[p.dir] = append(out[p.dir], libraryEntry{name: name, folded: strings.ToLower(name)})
 		}
 	}
-	return out
+	return indexSavedEntries(out, installed)
 }
 
 // target sizes a path from the tree; a small file the tree only counted in
@@ -114,47 +199,45 @@ func (s Source) entries() map[string][]string {
 func (s Source) target(path string) (finding.Target, bool) {
 	t := finding.Target{Path: s.Links.Display(path)}
 	if id, ok := s.Tree.Lookup(s.Links.Real(path)); ok {
+		if s.Tree.Node(id).Flags&tree.FlagPartial != 0 {
+			return t, false
+		}
 		t.Bytes, t.Alloc = s.Tree.Reclaimable(id), s.Tree.Node(id).Alloc
 		return t, true
 	}
-	// A folder the scan did not see is not vouched for; a small file was only counted in its folder.
+	// Only a scanned, readable directory can vouch for a folded small file.
+	// In particular, scanning Applications alone must not pull unrelated
+	// Library files into the removal UI. Larger or newly created files need
+	// their own scan node, matching the planner's small-file fallback.
+	parent, ok := s.Tree.Lookup(filepath.Dir(s.Links.Real(path)))
+	if !ok {
+		return t, false
+	}
+	n := s.Tree.Node(parent)
+	if n.Kind != tree.KindDir || n.Flags&(tree.FlagDenied|tree.FlagMount|tree.FlagPartial) != 0 {
+		return t, false
+	}
 	fi, err := os.Lstat(path)
 	if err != nil || !fi.Mode().IsRegular() {
 		return t, false
 	}
 	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
+		if st.Blocks*512 >= 1<<20 {
+			return t, false
+		}
 		t.Bytes = uint64(st.Blocks) * 512
 		t.Alloc = t.Bytes
+		return t, true
 	}
-	return t, true
+	return t, false
 }
 
-// Installed lists the apps in /Applications and ~/Applications (and one
-// folder deep, for Setapp and vendor folders) as the scan saw them, biggest
+// Installed lists apps in standard app locations and the chosen scan folder
+// (and one folder deep, for vendor folders) as the scan saw them, biggest
 // first. complete is false when an app could not be identified: then what
 // other apps left behind cannot be told apart from what it uses.
 func (s Source) Installed(ctx context.Context) (out []App, complete bool) {
-	var bundles []string
-	for _, d := range []string{"/Applications", filepath.Join(s.Env.Home(), "Applications")} {
-		id, ok := s.Tree.Lookup(s.Links.Real(d))
-		if !ok {
-			continue
-		}
-		for _, c := range s.Tree.Children(id) {
-			n := s.Tree.Node(c)
-			switch {
-			case n.Kind != tree.KindDir:
-			case strings.HasSuffix(n.Name, ".app"):
-				bundles = append(bundles, s.Tree.Path(c))
-			default:
-				for _, cc := range s.Tree.Children(c) {
-					if nn := s.Tree.Node(cc); nn.Kind == tree.KindDir && strings.HasSuffix(nn.Name, ".app") {
-						bundles = append(bundles, s.Tree.Path(cc))
-					}
-				}
-			}
-		}
-	}
+	bundles := s.scannedBundles()
 	infos := make([]info, len(bundles))
 	errs := make([]error, len(bundles))
 	sem := make(chan struct{}, 4)
@@ -167,8 +250,8 @@ func (s Source) Installed(ctx context.Context) (out []App, complete bool) {
 		})
 	}
 	wg.Wait()
-	complete = len(bundles) > 0
-	entries := s.entries()
+	complete = len(bundles) > 0 && s.Tree.Node(s.Tree.Root()).Flags&tree.FlagInspection == 0
+	entries := s.entries(ctx, infos)
 	for i, b := range bundles {
 		in := infos[i]
 		if errs[i] != nil || in.id == "" {
@@ -177,20 +260,28 @@ func (s Source) Installed(ctx context.Context) (out []App, complete bool) {
 		}
 		a := App{Name: in.name, BundleID: in.id, Version: in.version, Executable: in.exec, Path: s.Links.Display(b),
 			Apple: strings.HasPrefix(strings.ToLower(in.id), "com.apple."), RootOwned: rootOwned(b)}
+		a.RequiresAuthorization = a.RootOwned && !CanTrashBundle(b)
 		if t, ok := s.target(b); ok {
 			a.Bytes, a.Alloc = t.Bytes, t.Alloc
 		}
 		a.Leftovers = s.leftovers(entries, in.id, []string{in.name, strings.TrimSuffix(filepath.Base(b), ".app")})
+		s.addKnownLocations(&a)
+		slices.SortFunc(a.Leftovers, func(x, y finding.Target) int { return cmp.Compare(y.Bytes, x.Bytes) })
 		for _, t := range a.Leftovers {
 			a.LeftoverBytes += t.Bytes
 		}
 		out = append(out, a)
 	}
+	// An exact name/identifier match is evidence of a relationship, not exclusive
+	// ownership. Preserve data claimed by multiple installed bundles, including
+	// duplicate installations. Group containers may also be used by extensions
+	// or apps outside the scanned roots, so they always require separate review.
+	markSharedLocations(out)
 	slices.SortFunc(out, func(x, y App) int { return cmp.Or(cmp.Compare(y.Total(), x.Total()), cmp.Compare(x.Name, y.Name)) })
 	return out, complete
 }
 
-func (s Source) leftovers(entries map[string][]string, id string, names []string) []finding.Target {
+func (s Source) leftovers(entries savedLibraryEntries, id string, names []string) []finding.Target {
 	id = strings.ToLower(id)
 	var ln []string
 	for _, n := range names {
@@ -201,11 +292,25 @@ func (s Source) leftovers(entries map[string][]string, id string, names []string
 	}
 	var out []finding.Target
 	for _, p := range places {
-		for _, e := range entries[p.dir] {
-			if !p.match(strings.ToLower(e), id, ln) {
+		for _, e := range entries.candidates(p.dir, id) {
+			if !p.match(e.folded, id, ln) {
 				continue
 			}
-			if t, ok := s.target(filepath.Join(s.library(p.dir), e)); ok {
+			path := filepath.Join(s.library(p.dir), e.name)
+			if p.dir == byHostPreferences {
+				_, standard, _ := byHostDomain(e.folded)
+				if !standard {
+					continue
+				}
+				info, err := os.Lstat(path)
+				if err != nil || !info.Mode().IsRegular() {
+					continue
+				}
+				if node, found := s.Tree.Lookup(s.Links.Real(path)); found && s.Tree.Node(node).Kind != tree.KindFile {
+					continue
+				}
+			}
+			if t, ok := s.target(path); ok {
 				out = append(out, t)
 			}
 		}
@@ -229,9 +334,11 @@ type cacheKey struct {
 	path  string
 	mtime time.Time
 	size  int64
+	dev   uint64
+	ino   uint64
 }
 
-var infoCache sync.Map
+var infoCache = newBundleInfoCache(1024)
 
 // readInfo reads a bundle's Info.plist (iOS apps keep theirs in WrappedBundle),
 // remembered while the file stays the same.
@@ -248,9 +355,12 @@ func readInfo(ctx context.Context, env sys.Env, bundle string) (info, error) {
 	if p == "" {
 		return info{}, err
 	}
-	key := cacheKey{p, fi.ModTime(), fi.Size()}
-	if v, ok := infoCache.Load(key); ok {
-		return v.(info), nil
+	key := cacheKey{path: p, mtime: fi.ModTime(), size: fi.Size()}
+	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
+		key.dev, key.ino = uint64(st.Dev), st.Ino
+	}
+	if v, ok := infoCache.load(key); ok {
+		return v, nil
 	}
 	m, err := plist.Strings(ctx, env, p, "CFBundleIdentifier", "CFBundleName", "CFBundleDisplayName", "CFBundleShortVersionString", "CFBundleExecutable")
 	if err != nil {
@@ -258,6 +368,6 @@ func readInfo(ctx context.Context, env sys.Env, bundle string) (info, error) {
 	}
 	in := info{id: m["CFBundleIdentifier"], name: cmp.Or(m["CFBundleDisplayName"], m["CFBundleName"], strings.TrimSuffix(filepath.Base(bundle), ".app")),
 		version: m["CFBundleShortVersionString"], exec: m["CFBundleExecutable"]}
-	infoCache.Store(key, in)
+	infoCache.store(key, in)
 	return in, nil
 }

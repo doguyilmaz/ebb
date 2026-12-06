@@ -3,7 +3,6 @@ package sys
 import (
 	"os"
 	"path/filepath"
-	"strings"
 )
 
 // Executable is this program's path as something else should start it: the
@@ -17,9 +16,8 @@ func Executable(env Env) string {
 	return stable(env, exe)
 }
 
-// InAppBundle reports whether exe is an app bundle's own executable, which
-// macOS knows by the bundle rather than by its path.
-func InAppBundle(exe string) bool { return strings.Contains(exe, ".app/Contents/MacOS/") }
+// InAppBundle reports a main executable or helper in the app's code locations.
+func InAppBundle(exe string) bool { return AppBundlePath(exe) != "" }
 
 func stable(env Env, exe string) string {
 	real, err := filepath.EvalSymlinks(exe)

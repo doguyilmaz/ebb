@@ -1,0 +1,142 @@
+{
+  "source": "e6a9b39cb6f93e37e24ff764959d96649b0c5848",
+  "version": "0.8.109",
+  "build": 355,
+  "package": "dist/native-refined/Prepared/0.8.109-355/ebb Refined.app",
+  "packageFiles": {
+    "Contents/Helpers/ebb": "f9615f2ea1aaf8e13770db9b2927708c3e207a0fe38c3d8532880d43fdeefa92",
+    "Contents/Info.plist": "677267258e680fad7acf5b5060828e2d4420e02504190d164ea102f408c90765",
+    "Contents/MacOS/EbbDesktop": "03ae03f18dd8c113d58d5566cba89647298c099dc4f8318d8a6b010632a5fa77",
+    "Contents/Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+    "Contents/_CodeSignature/CodeResources": "b99e6b9a04ec0d3db29cd9df5973f1f03254f57c57ceae61813eee75dee1e02d"
+  },
+  "sourceFiles": {
+    "internal/apps/app_inspection.go": "c5d6d58bad3a7a751888e26a76ce4b79ca59cd266cff8a171ad4fbc8c58d9142",
+    "internal/apps/inspection_proof.go": "882c5fe30a5db72a4f70378ebc75914671487b7cb891943960b22cb5bcc404ef",
+    "internal/apps/native_host_inspection_darwin_test.go": "274ba34b533e21a9cf566512e251afb63f9e2105f39fa81784eb751d49240a3c",
+    "internal/apps/native_host_read.go": "caadac6112e1a75ff08eb3d03e9ea69165b8c2f2e92141d5f16c02a36206b19c",
+    "internal/apps/native_hosts.go": "e5bf7b3de889818d431348e8f15eb2751db5c85cfebb3ac54dba2ed811fddf94",
+    "internal/apps/native_hosts_test.go": "0a480b10e649cc67036856f778df93289805c3446e3c91479fc447ef7aed737d",
+    "internal/apps/related_candidates.go": "323a3b32a9e8e2fa45b56692429a369b4e75758e02ae5a72ac0395843015c2b3",
+    "internal/apps/related_proof.go": "e7ddcb011e266ae872f08fe82f59a09ef46a06a6113c42af2ee57378697418d3",
+    "macos/Sources/EbbCore/ApplicationInspectionLocation.swift": "c780ce450955a89afdde34008e5fcd4f63ff7c2bd2bdfbae2cc55d18f735bad0",
+    "macos/Sources/EbbCore/ApplicationNativeHostReference.swift": "7891b69b27624765b9f991884f09ea8f64d61ab0cd2ed1cc681bc96ae247ec68",
+    "macos/Sources/EbbDesktop/AppFileEvidence.swift": "ce93917f89314b5f71acbc18193510b2f7057e8ce548172f3d201ad833b3d916",
+    "macos/Sources/EbbDesktop/AppFileEvidenceView.swift": "670e0341764c31fb6a7e73e0cc1c885272d96ff113266486c7ad759f450c683d",
+    "macos/Sources/EbbDesktop/AppFileGroup.swift": "64438f9cf38511b4d6900b45d1baa226e00a8e37a427d97a58b6c576a59b3279",
+    "macos/Sources/EbbDesktop/AppFileInventory.swift": "23b275797d9860fb85d61194fa9a9e98bd39ab0efd510aaf4326c2b6684d4423",
+    "macos/Sources/EbbDesktop/AppKeptFilesPresentation.swift": "a73b470dbcede927220afe5384413b946f24c43788774c613562300bc4ab33b0",
+    "macos/Tests/EbbDesktopTests/AppBrowserConnectionTests.swift": "9e4035b9d6d74ecf8d43422b49807f9e0b7681b54e0b18752e65471283b83c0f",
+    "scripts/native-app-inspection-smoke.py": "53d9d04994029a0c20936035461d65bdd30080c0386d902f2a4eb65c366da482",
+    "ui/src/api/types.gen.ts": "14e60dd00d1c74a3b09d0268ab689218cbfd4c61d9c1cbce7d5fc68b73351f9e"
+  },
+  "verification": {
+    "goPackagesPassed": 30,
+    "fullRacePackages": [
+      "internal/apps",
+      "internal/server"
+    ],
+    "focusedNativeHostFunctions": 8,
+    "focusedNativeHostRacePassed": true,
+    "nativeXCTestFunctionsPassed": 16,
+    "nativeRenderedAppearances": [
+      "light",
+      "dark"
+    ],
+    "generatedTypeContractPassed": true,
+    "webTypecheck": "not run to completion: tsc absent; frozen offline install found required dependencies unavailable",
+    "liveUI": "not verified: CUA cgWindowNotFound for existing QA app by both bundle ID and exact path; optional launch_app unavailable; QA354 unchanged"
+  },
+  "packagedHelperSmoke": {
+    "helper": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.109-355/ebb Refined.app/Contents/Helpers/ebb",
+    "helperSHA256": "f9615f2ea1aaf8e13770db9b2927708c3e207a0fe38c3d8532880d43fdeefa92",
+    "checks": [
+      "live catalogue without a disk scan",
+      "catalogue and bundle observation tags match the owned inspection",
+      "native declared signature and kept group locations; group plan refused",
+      "exact native-host reference, stale rejection, connection-only Trash and byte-for-byte Undo",
+      "changed reviewed data refused without removal",
+      "changed signing metadata refused and missing containers not created",
+      "data-only reset and exact undo",
+      "app and related files removed to owned Trash and restored",
+      "global disk scan remains absent"
+    ],
+    "globalScanCreated": false,
+    "inspectionMilliseconds": [
+      25.47,
+      15.782,
+      18.204,
+      17.603,
+      18.905,
+      19.011
+    ],
+    "version": "0.8.109",
+    "fixtureRemovedAfterOwnerExit": true
+  },
+  "priorBundlesPreserved": 81,
+  "priorBundleFilesPreserved": 405,
+  "references": [
+    "https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging",
+    "https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Native_manifests"
+  ],
+  "limits": {
+    "registries": 4,
+    "entriesPerRegistry": 256,
+    "manifestBytes": 65536,
+    "aggregateManifestBytes": 4194304,
+    "retainedNativeProofBytes": 8388608,
+    "cooperativeDeadlineSeconds": 2,
+    "totalLocationsIncludingExistingAdapters": 512
+  },
+  "pending": [
+    "live native selection/recheck/review UI and saved-entry journey",
+    "additional browser/channel/system/custom-profile registries",
+    "post-removal historical registration inventory",
+    "large-library frame and lifetime profiling",
+    "full reference parity and all seven parent workstreams"
+  ],
+  "cleanup": {
+    "openFileCheck": "lsof returned no open files",
+    "ownedJobsTerminal": true,
+    "removed": [
+      {
+        "path": "/private/tmp/ebb-native-hosts-355-build",
+        "device": 16777234,
+        "inode": 441964144,
+        "files": 10938,
+        "allocatedBytes": 1199304704
+      },
+      {
+        "path": "/private/tmp/ebb-native-hosts-355-go-cache",
+        "device": 16777234,
+        "inode": 441959297,
+        "files": 4760,
+        "allocatedBytes": 453681152
+      },
+      {
+        "path": "/private/tmp/ebb-native-hosts-355-renders",
+        "device": 16777234,
+        "inode": 442070055,
+        "files": 12,
+        "allocatedBytes": 536576
+      },
+      {
+        "path": "/private/tmp/ebb-native-hosts-355-helper",
+        "device": 16777234,
+        "inode": 441987079,
+        "files": 1,
+        "allocatedBytes": 18948096
+      },
+      {
+        "path": "~/Developer/FORK/discain/ui/node_modules",
+        "device": 16777234,
+        "inode": 442152722,
+        "files": 58,
+        "allocatedBytes": 385024,
+        "origin": "created by this turn frozen offline install; absent before attempt; lsof returned no open files"
+      }
+    ],
+    "allocatedBytes": 1672855552
+  },
+  "preservationRecheckedAfterCleanup": true
+}

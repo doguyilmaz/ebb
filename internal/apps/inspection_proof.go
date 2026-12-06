@@ -1,0 +1,108 @@
+package apps
+
+import (
+	"context"
+	"errors"
+	"slices"
+
+	"github.com/doguyilmaz/ebb/internal/tree"
+	"github.com/doguyilmaz/ebb/internal/walk"
+)
+
+type inspectionMeasurement struct{ bytes, alloc uint64 }
+
+// InspectionProof retains the selected recipe/provenance, never its arena.
+// Execution refreshes the selected scopes before using the reviewed plan.
+type InspectionProof struct {
+	options      InspectionOptions
+	related      RelatedCandidates
+	paths        []string
+	proofs       []walk.InspectionLocation
+	measurements map[string]inspectionMeasurement
+	valid        bool
+}
+
+func (i *Inspection) ReviewSelection(paths []string) (App, map[string]*tree.Tree, *InspectionProof, error) {
+	p := &InspectionProof{measurements: make(map[string]inspectionMeasurement)}
+	application, scopes, err := i.selection(paths, p)
+	if err != nil {
+		return App{}, nil, nil, err
+	}
+	p.options, p.related, p.paths, p.valid = i.options, i.related, slices.Clone(paths), true
+	return application, scopes, p, nil
+}
+
+func (p *InspectionProof) Paths() []string {
+	if p == nil {
+		return nil
+	}
+	return slices.Clone(p.paths)
+}
+
+func (p *InspectionProof) Refresh(ctx context.Context) (*Inspection, error) {
+	if p == nil || !p.valid {
+		return nil, errors.New("application review has no owned measurement proof")
+	}
+	if err := p.related.Revalidate(ctx); err != nil {
+		return nil, err
+	}
+	for _, proof := range p.proofs {
+		if err := proof.Revalidate(ctx); err != nil {
+			return nil, err
+		}
+	}
+	catalogue, err := p.related.catalogue.source.Read(ctx)
+	if err != nil {
+		return nil, err
+	}
+	selected := map[string]bool{}
+	for _, path := range p.paths {
+		selected[path] = true
+	}
+	var fresh *Inspection
+	if p.related.absent != nil {
+		fresh, err = inspectAbsentApplication(ctx, p.options, *p.related.absent, catalogue, selected, nil)
+	} else {
+		fresh, err = inspectApplication(ctx, p.options, p.related.bundle, catalogue, selected, nil)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if _, _, err := fresh.Selection(p.paths); err != nil {
+		return nil, err
+	}
+	for _, location := range fresh.report.Locations {
+		if expected, ok := p.measurements[location.Path]; ok {
+			if location.Bytes == nil || location.Alloc == nil || *location.Bytes != expected.bytes || *location.Alloc != expected.alloc {
+				return nil, errors.New("application files changed since this review: inspect the app again")
+			}
+		}
+	}
+	return fresh, nil
+}
+
+func (p *InspectionProof) RetainedBytes() uint64 {
+	if p == nil {
+		return 0
+	}
+	bytes := uint64(4 << 20)
+	for _, proof := range p.related.nativeHosts {
+		bytes += proof.manifest.RetainedBytes() + proof.program.RetainedBytes() + 128
+	}
+	for _, proof := range p.related.containers {
+		bytes += proof.container.RetainedBytes() + proof.metadata.RetainedBytes() + 128
+	}
+	for _, proof := range p.related.launchAgents {
+		bytes += proof.retainedBytes()
+	}
+	for _, proof := range p.related.historicalLaunchAgents {
+		bytes += proof.configuration.RetainedBytes() + 128
+	}
+	if p.related.absent != nil {
+		bytes += p.related.absent.RetainedBytes()
+	}
+	for _, proof := range p.proofs {
+		bytes += proof.RetainedBytes() + 128
+	}
+	return bytes
+}

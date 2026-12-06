@@ -1,0 +1,56 @@
+{
+  "version": "0.8.106",
+  "build": 352,
+  "sourceCommit": "25ecdb3",
+  "featureCommits": [
+    "d68fe59",
+    "b9a7890",
+    "25ecdb3"
+  ],
+  "preparedApp": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.106-352/ebb Refined.app",
+  "releaseSwiftBuildSeconds": 60.53,
+  "desktopRebuilt": true,
+  "helperRebuilt": true,
+  "strictAppAndHelperSignaturesVerified": true,
+  "nativeTestFunctionsPassed": 38,
+  "nativeTestLog": "/tmp/ebb-duplicate-metadata-352-final.log",
+  "broadReferenceTransitionCases": 16,
+  "testWidths": [
+    1112,
+    1292
+  ],
+  "testAppearances": [
+    "light",
+    "dark"
+  ],
+  "largeCopyGroupRows": 2001,
+  "liveCompareAndGroupsVerified": true,
+  "nativeAccessibilityFullTimestampVerified": true,
+  "voiceOverAudioSessionRun": false,
+  "explicitKeepActionVerified": true,
+  "packagedBoundScanSmokePassed": true,
+  "priorAppsPreserved": 78,
+  "priorFilesPreserved": 390,
+  "ownedPreviewFilesUnchanged": 6,
+  "qaBuild": "352",
+  "applicationRemovalExecuted": false,
+  "temporaryPackageStageRemoved": true,
+  "removedOwnedScratch": [
+    {
+      "path": "/private/tmp/ebb-duplicate-metadata-351-build",
+      "filesRemoved": 10921,
+      "allocatedBytesReleased": 1190973440
+    },
+    {
+      "path": "/private/tmp/ebb-duplicate-351-go-cache",
+      "filesRemoved": 1794,
+      "allocatedBytesReleased": 164491264
+    }
+  ],
+  "intermediatePackagesRetained": [
+    350,
+    351
+  ],
+  "duplicateFirstFrameAcceptance": "open; live capture observations remain unresolved",
+  "wholeGoalComplete": false
+}

@@ -9,6 +9,11 @@ export function listen(qc: QueryClient): () => void {
   const live = useLive.getState();
   return subscribe((name, data) => {
     switch (name) {
+      case "sync.required":
+        live.setScan(null);
+        resultKeys.forEach((k) => qc.invalidateQueries({ queryKey: k }));
+        ["plans", "ops"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+        break;
       case "scan.progress":
         live.setScan(data as Progress);
         break;
@@ -24,6 +29,10 @@ export function listen(qc: QueryClient): () => void {
         break;
       case "plan.progress":
         live.addPlanEvent(data as PlanEvent);
+        break;
+      case "plan.done":
+        resultKeys.forEach((k) => qc.invalidateQueries({ queryKey: k }));
+        qc.invalidateQueries({ queryKey: ["ops"] });
         break;
       case "duplicates.done":
         qc.invalidateQueries({ queryKey: ["duplicates"] });

@@ -1,0 +1,184 @@
+{
+  "checkpoint": 299,
+  "branch": "feat/native-redesign",
+  "sourceCommit": "b56fb2a",
+  "implementationCommit": "65e98a4",
+  "previousBranchCheckpoint": "66644f7",
+  "scope": "First redesign entry points only; full redesign and reference feature-parity audit remain active",
+  "package": {
+    "version": "0.8.53",
+    "build": 299,
+    "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.53-299/ebb Refined.app",
+    "normalTarget": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "normalTargetVersion": "0.8.31",
+    "normalTargetUnchanged": true,
+    "normalObservedRunningAfterQA": false,
+    "normalObservedPIDs": [],
+    "normalRestartedByAgent": false,
+    "normalInMemoryBuildVerified": false,
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "673c0a5231359755339dde5422cbf047e6583259f12c33825d428381f7564230",
+    "candidateDesktopSHA256": "612566b6aecfba10aa27e4a20b8eebe8c0fac396068d69d1ca5985f074085c93",
+    "isolatedQAHelperSHA256": "673c0a5231359755339dde5422cbf047e6583259f12c33825d428381f7564230",
+    "isolatedQADesktopSHA256": "74135c1cb3629fd6d0aebcaa15b936e72a1f111ce6a2e6abc6b162b91fedc6bd",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "normalTargetStrictDeepSignature": "passed",
+    "isolatedQA": "updated while closed; launched through CUA, exercised and quit; absence verified",
+    "qaIdentityAndEnvironmentPreserved": true,
+    "candidateSourceBytesUnchanged": true,
+    "installedServiceChanged": false,
+    "packagedFrom": "b56fb2a, before verification evidence commit",
+    "previousCandidateUnchanged": true,
+    "postPackagingFingerprint": {
+      "device": 16777234,
+      "inode": 436888040,
+      "files": {
+        "Info.plist": "ada593c8c13497ed48dec60755dbdeb03745f5a6896cd90ef8c4857d449bbc65",
+        "MacOS/EbbDesktop": "612566b6aecfba10aa27e4a20b8eebe8c0fac396068d69d1ca5985f074085c93",
+        "Helpers/ebb": "673c0a5231359755339dde5422cbf047e6583259f12c33825d428381f7564230",
+        "Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+        "_CodeSignature/CodeResources": "113e6b0533ad2a0fd2ee92495ac47926ba128489db965e487e357c205841c4c0"
+      }
+    },
+    "normalBaselinePreviouslyObservedRunning": true,
+    "normalObservedRunningAfterVerification": false
+  },
+  "preservedCandidates": [
+    {
+      "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.51-297/ebb Refined.app",
+      "unchanged": true,
+      "strictDeepSignature": "passed"
+    },
+    {
+      "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.52-298/ebb Refined.app",
+      "unchanged": true,
+      "strictDeepSignature": "passed"
+    }
+  ],
+  "verification": {
+    "fullNativeSuite": {
+      "source": "65e98a4",
+      "xctestDiscovered": 473,
+      "xctestPassed": 471,
+      "xctestSkipped": 2,
+      "swiftTestingPassed": 234,
+      "totalPassed": 705,
+      "failures": 0
+    },
+    "finalFocusedSuite": {
+      "source": "b56fb2a",
+      "passed": 6,
+      "newLifecycleFunctions": 3,
+      "failures": 0,
+      "reason": "Final source changes only label the quick-actions toolbar; focused panel and dismissal tests pass"
+    },
+    "renderedComponents": 46,
+    "retainedImages": [
+      {
+        "path": "docs/qa/images/redesign307-quick-actions-light.png",
+        "sha256": "00219710ddcc5706a4d476203ce77830e37aeeeabce64ef342ac29f81f319d92"
+      },
+      {
+        "path": "docs/qa/images/redesign307-quick-actions-dark.png",
+        "sha256": "d88b7fd4ebd32b7de1d24dc2a8b5e426671b1d611dfc78be4d89d15e53dd62f6"
+      },
+      {
+        "path": "docs/qa/images/redesign307-brew-running-dark-1112.png",
+        "sha256": "9f7f8b8b64bee232da6a9f661b8e83945b9fec9182bc18d2cdb1637217901eff"
+      }
+    ],
+    "layout": {
+      "quickActionsWidth": 660,
+      "quickActionsHeight": 551,
+      "outerScrollView": false,
+      "brewListHeight": 351,
+      "brewStates": 10,
+      "widths": [
+        900,
+        1112
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ]
+    },
+    "cache": "Warm exact-path/revision view recreation synchronously reuses the same NSImage without another read/task; LRU/revision/cancellation checks pass",
+    "lifecycle": "Pending selection waits for native dismissal, ignores another click and duplicate close; retired owner and detached panel cannot perform pending Help; hosted store releases",
+    "live": {
+      "tool": "CUA",
+      "isolatedBuild": "0.8.53 /299",
+      "observed": [
+        "Storage opens without outer scrolling at 1200 x 792",
+        "Toolbar accessibility name is Quick actions, corrected from flash",
+        "Tab moves the task focus from Cleanup to Apps",
+        "Space chooses Apps; navigation is observed after native dismissal completes",
+        "Escape closes the panel without changing Apps",
+        "QA quit and absence confirmed"
+      ],
+      "limitations": [
+        "Main-window capture crops the portion of the native popover beyond the parent window; no screen-edge clipping established",
+        "Popover children were not exposed in the main-window AX tree",
+        "Physical pointer hover, trackpad feel, FPS and whole-app leak profiling not established",
+        "No real Homebrew update, removal, scan or host maintenance performed"
+      ]
+    },
+    "logs": [
+      {
+        "path": "/tmp/ebb-redesign-307-full.log",
+        "sha256": "ada708662be63e86dac99509fa950bb7ae07495b4e30993d0da99f44a1201980"
+      },
+      {
+        "path": "/tmp/ebb-redesign-307-actions.log",
+        "sha256": "32211d04da764059196446967095367d0c15a315bf06fcfaf7a9759424215eb7"
+      },
+      {
+        "path": "/tmp/ebb-redesign-307-package-final.log",
+        "sha256": "64f3e15a4ce4a138e4d54b9babbc5be872769a67e7d0b1b2299b0769ffab49e3"
+      }
+    ]
+  },
+  "cleanup": {
+    "items": [
+      {
+        "kind": "build",
+        "path": "/private/tmp/ebb-redesign-307-build",
+        "dev": 16777234,
+        "ino": 436855529,
+        "uid": 501,
+        "allocatedBytes": 1053261824,
+        "regularFiles": 9682,
+        "removed": true
+      },
+      {
+        "kind": "render",
+        "path": "/private/tmp/ebb-redesign-307-renders",
+        "dev": 16777234,
+        "ino": 436855530,
+        "uid": 501,
+        "allocatedBytes": 5128192,
+        "regularFiles": 46,
+        "removed": true
+      }
+    ],
+    "freeBefore": 15121477632,
+    "foreignCompilerWorkingDirectoriesPreserved": [
+      "~"
+    ],
+    "allocatedBytesRemoved": 1058390016,
+    "freeAfter": 16185004032
+  },
+  "otherAppProcessObservation": [
+    {
+      "pid": 4392,
+      "executable": "/Applications/ebb.app/Contents/MacOS/ebb"
+    },
+    {
+      "pid": 25368,
+      "executable": "~/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop"
+    }
+  ],
+  "otherAppsRestartedByAgent": false,
+  "remaining": "Apps freshness and ownership UX, main screens, full Homebrew inspector/Updates, Settings, duplicate views/comparison/scopes, storage-provider safety, reference parity and broader performance/security/reliability verification"
+}

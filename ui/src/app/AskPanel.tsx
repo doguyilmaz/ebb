@@ -32,7 +32,7 @@ export function AskPanel({ target }: { target: Omit<AskRequest, "question"> }) {
         }}
       >
         <input className="input grow" value={question} placeholder="Ask about this…" onChange={(e) => setQuestion(e.target.value)} aria-label="Question for Claude" />
-        <button className="btn small" disabled={ask.isPending || !question.trim()}>Ask</button>
+        <button className="btn" disabled={ask.isPending || !question.trim()}>Ask</button>
       </form>
       <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
         {quick.map((q) => (

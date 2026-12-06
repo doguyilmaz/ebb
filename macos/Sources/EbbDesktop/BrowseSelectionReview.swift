@@ -1,0 +1,50 @@
+import SwiftUI
+
+struct BrowseSelectionReview: View {
+    @ObservedObject var store: EbbStore
+    let needsLocation: Bool
+    var allowsReview: () -> Bool = { true }
+
+    var body: some View {
+        let paths = store.selectedPaths.count
+        let findings = store.selectedFindings.count
+        let parts = [
+            paths > 0 ? "\(paths.formatted()) from Browse" : nil,
+            findings > 0 ? "\(findings.formatted()) \(findings == 1 ? "suggestion" : "suggestions")" : nil
+        ].compactMap { $0 }
+        let scope = parts.isEmpty ? "Nothing selected" : parts.joined(separator: " · ")
+        let findingsReady = findings == 0 || store.canReviewCleanupFindings
+        VStack(alignment: .trailing, spacing: 1) {
+            Text(scope).font(EbbTheme.caption).monospacedDigit()
+                .foregroundStyle(EbbTheme.secondary).lineLimit(1)
+                .frame(height: 15).help(scope).accessibilityHidden(true)
+            Button(action: openReview) {
+                Text(needsLocation ? "Choose location…" : store.resumableSelectionReview != nil ? "Resume review…" : "Review selection…")
+                    .font(.system(size: 13, weight: .medium)).frame(minWidth: 116)
+            }
+            .buttonStyle(EbbButtonStyle(tone: .primary))
+            .fixedSize()
+            .disabled((!needsLocation && (parts.isEmpty || !findingsReady || !allowsReview())) ||
+                      store.client == nil || store.working || store.reviewPlan != nil)
+            .help(needsLocation ? "Choose the location to use current files again." :
+                  !findingsReady ? "Refresh the selected cleanup suggestions before reviewing." :
+                  allowsReview() ? "See the selected items and each proposed action before confirming." :
+                  "Use the live list to review the selected files.")
+            .accessibilityValue(scope)
+            .accessibilityIdentifier(needsLocation ? "browse.choose-location" : "browse.review-selection")
+        }
+    }
+
+    private func openReview() {
+        if store.currentSavedLocationIssue != nil {
+            store.showStoragePicker = true
+            return
+        }
+        guard store.expandedChart == nil, allowsReview(),
+              let draft = WorkspaceSelectionReview(store: store, section: .explore) else { return }
+        Task {
+            guard allowsReview() else { return }
+            await draft.open(in: store)
+        }
+    }
+}

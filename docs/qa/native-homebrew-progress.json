@@ -1,0 +1,71 @@
+{
+  "source": "1f99e55491bf6c9133968191bff040383fc634ca",
+  "version": "0.8.111",
+  "build": 357,
+  "packageState": "prepared; live GUI acceptance pending",
+  "sourceFiles": {
+    "macos/Sources/EbbDesktop/BrewOperationStatus.swift": "d56e05e835b20a29c55dc0499524dc05e4552d866ab531b34c906c9180d5cb91",
+    "macos/Sources/EbbDesktop/BrewState+status.swift": "fd386a99894fc4de21fc892e03d143620f074820e0601f914307b359f1c1e43c",
+    "macos/Sources/EbbDesktop/BrewState.swift": "6f519082c324f2a9742ffe2e7d030ea47b6730c83eae953e56b36871558d7c92",
+    "macos/Sources/EbbDesktop/BrewView.swift": "5bf047999a6f73040a6ac48171e345de9febb5e7ab923a09694324226ddc9c94",
+    "macos/Sources/EbbDesktop/BrewWork+detail.swift": "f8876f6dfcc068a74c165f001e4ff679fabafb6303b2e446c1b706e65f68e627",
+    "macos/Sources/EbbDesktop/EbbWorkspaceView.swift": "034abae378fb6c616a67ff37b6116deece7214eec4d9282058add95ca45718b5",
+    "macos/Sources/EbbRuntime/BrewExecutionPhase.swift": "693544c3782c870926a6b2ee00a4868a08d591dafe012687810e8f8aca37a3d9",
+    "macos/Sources/EbbRuntime/BrewService.swift": "105386c6fe8b81018bd318ab9ac93c6327f4f86ff3eb1fb735c812f35bda4469",
+    "macos/Tests/EbbDesktopTests/BrewProgressLayoutTests.swift": "5af9271131aafc90f04fe5bda2242dbfd23cf4d4c4b648ba6acf75d1f51a84c3",
+    "macos/Tests/EbbDesktopTests/BrewProgressStateTests.swift": "c95d01646188a3683ea1b551382c8c8f3f50c7b022b4d8922725a78eeb68c500",
+    "macos/Tests/EbbRuntimeTests/BrewPhaseRecorder.swift": "a01b48bcab339242c27ca2dca477e3c5916e12246545a64b9f4ef1010855b6c9",
+    "macos/Tests/EbbRuntimeTests/BrewProgressTests.swift": "b6dee0c37be95f87997156189b99969f8c667650dab058cf3d8a90d4f7a9169c"
+  },
+  "renders": {
+    "native-homebrew-checking-dark.png": "aeea1ecd4044efa74c82a9fca11c4e6066fa22c3d7d56a7d3588945ac5283052",
+    "native-homebrew-follow-up-light.png": "565cfb15368258dc0831cba12d15478d1cb62d9822275fa73be79b0ba70a6c53",
+    "native-homebrew-result-away.png": "9202e57d32911607af52577b15e3b2866cb3fe819dd77c7c109385ad14219e16"
+  },
+  "verification": {
+    "homebrewXCTest": 46,
+    "homebrewSwiftTesting": 26,
+    "sameHostProgressRenderStates": 20,
+    "footerNavigationRender": true,
+    "allBrewRenders": 65,
+    "sameNativeTableIdentityAndFrame": true,
+    "runtimePhaseCommandBoundaries": true,
+    "cancellationDuringProgressDelivery": true,
+    "installationRecheckAfterObserver": true,
+    "liveGUI": "pending: cgWindowNotFound while acquiring existing QA354 window",
+    "hostHomebrewCommandsRun": false,
+    "sharedShellXCTest": 3,
+    "sharedShellSwiftTesting": 10,
+    "totalFocusedFunctions": 85
+  },
+  "allSevenParentWorkstreamsOpen": true,
+  "comparisonBaselineApps": 83,
+  "comparisonBaselineFiles": 415,
+  "limitations": [
+    "Injected service commands and owned fixtures; no real Homebrew upgrade, pin or uninstall",
+    "Progress describes command boundaries, not download/install percentages",
+    "No new live GUI, physical frame-time or whole-app memory claim",
+    "Homebrew broader UI and custom-prefix/reference coverage remain open"
+  ],
+  "package": "dist/native-refined/Prepared/0.8.111-357/ebb Refined.app",
+  "strictDeepSignature": "passed",
+  "packageFiles": {
+    "Contents/Info.plist": "9b859281edd1ae346c873b612e6146a68e365c941fd13b061a670bd72c73de88",
+    "Contents/MacOS/EbbDesktop": "f3a3e6eecb702dff878c857cddbc3e1a649b355a3f492507879a0aab336028ec",
+    "Contents/Helpers/ebb": "ff45e3784a74730cd9a8473d0e2071e04157feda39af6b922baf5037f33c8d5e",
+    "Contents/Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+    "Contents/_CodeSignature/CodeResources": "692a376721c69f6ba1ef7f138ccdd08a738886855ad73558d312769f333e803e"
+  },
+  "priorComparisonHashesVerified": true,
+  "cleanup": {
+    "allocatedBytesRemoved": 1375670272,
+    "filesRemoved": 12853,
+    "ownedScratchDirectories": [
+      "/private/tmp/ebb-brew-progress-357-build",
+      "/private/tmp/ebb-brew-progress-357-go-cache",
+      "/private/tmp/ebb-brew-progress-357-renders"
+    ],
+    "openFilesBeforeRemoval": false,
+    "allSourcePackageRenderAndPriorAppHashesReverified": true
+  }
+}

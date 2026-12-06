@@ -1,0 +1,64 @@
+{
+  "date": "2026-11-17",
+  "productionSource": "c91737c",
+  "productionChanges": false,
+  "preparedVersion": "0.8.139",
+  "preparedBuild": 385,
+  "layersInRetainedRecord": 274,
+  "attachedMasks": 0,
+  "animationKeys": 0,
+  "windowRecords": {
+    "1-broad.json": {
+      "applicationActive": false,
+      "frame": "{{256, 126}, {1000, 772}}",
+      "key": false,
+      "occlusionVisible": false,
+      "screenVisibleFrame": "{{0, 76}, {1512, 872}}",
+      "visible": true
+    },
+    "3-broad.json": {
+      "applicationActive": false,
+      "frame": "{{256, 126}, {1000, 772}}",
+      "key": false,
+      "occlusionVisible": false,
+      "screenVisibleFrame": "{{0, 76}, {1512, 872}}",
+      "visible": true
+    },
+    "2-broad.json": {
+      "applicationActive": false,
+      "frame": "{{256, 126}, {1000, 772}}",
+      "key": false,
+      "occlusionVisible": false,
+      "screenVisibleFrame": "{{0, 76}, {1512, 872}}",
+      "visible": true
+    }
+  },
+  "preservedComparisonApps": 112,
+  "preservedComparisonFiles": 560,
+  "finalFixture": {
+    "/private/tmp/ebb-duplicate-composition-qa/ebb Duplicate Window QA.app/Contents/Info.plist": "b8d469865dcb1e32786295c651d759a43417fcabbf7d8b9a9db01a55126567bd",
+    "/private/tmp/ebb-duplicate-composition-qa/ebb Duplicate Window QA.app/Contents/_CodeSignature/CodeResources": "ec9684dc0388490c19956cd9c46f140df5916be2cda630475e798ebeca2f159e",
+    "/private/tmp/ebb-duplicate-composition-qa/ebb Duplicate Window QA.app/Contents/MacOS/DuplicateInteraction": "20768dd98488f0d695222fd1af3dc8718844c2cd18e2ae37c550c3d254cb76e6",
+    "/private/tmp/ebb-duplicate-composition-qa/ebb Duplicate Window QA.app/Contents/MacOS/DuplicateInteraction.dSYM/Contents/Info.plist": "6ad4c3818d2a9e660eb14787b1840be07c47b3c56fe012030c50d68d22cb7ab0",
+    "/private/tmp/ebb-duplicate-composition-qa/ebb Duplicate Window QA.app/Contents/MacOS/DuplicateInteraction.dSYM/Contents/Resources/DWARF/DuplicateInteraction": "36216f9cf7bafedc34c357087a10d81224175f8ea58004152990c7bbb55d05e9",
+    "/private/tmp/ebb-duplicate-composition-qa/ebb Duplicate Window QA.app/Contents/MacOS/DuplicateInteraction.dSYM/Contents/Resources/Relocations/aarch64/DuplicateInteraction.yml": "34777301e5964d115f6331e02b9929ffae6716efa098369c069e53b08ad512e7"
+  },
+  "removedAfterUse": [
+    {
+      "path": "/private/tmp/ebb-duplicate-composition-build",
+      "allocatedBytes": 403353600,
+      "files": 7348
+    },
+    {
+      "path": "/private/tmp/ebb-duplicate-composition-qa/ebb Duplicate Composition QA.app",
+      "allocatedBytes": 88915968,
+      "files": 6
+    },
+    {
+      "path": "/private/tmp/ebb-duplicate-composition-qa/ebb Homebrew Builder Check.app",
+      "allocatedBytes": 88907776,
+      "files": 6
+    }
+  ],
+  "status": "Visible-window acceptance remains open; missing CUA capture content reproduced while measured window occluded"
+}

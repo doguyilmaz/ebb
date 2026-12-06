@@ -1,0 +1,138 @@
+{
+  "samePackagedHelper": "0.8.188 /434",
+  "columns": [
+    "connectMs",
+    "statusMs"
+  ],
+  "samples": {
+    "baseline": [
+      [
+        136.487,
+        139.437
+      ],
+      [
+        122.563,
+        123.936
+      ],
+      [
+        123.303,
+        124.959
+      ],
+      [
+        123.634,
+        125.164
+      ],
+      [
+        126.101,
+        127.532
+      ],
+      [
+        124.748,
+        126.352
+      ],
+      [
+        121.471,
+        123.079
+      ],
+      [
+        123.074,
+        124.511
+      ],
+      [
+        124.167,
+        125.63
+      ],
+      [
+        121.607,
+        123.099
+      ],
+      [
+        125.119,
+        126.563
+      ],
+      [
+        122.82,
+        124.221
+      ]
+    ],
+    "current": [
+      [
+        44.51,
+        45.964
+      ],
+      [
+        42.854,
+        44.838
+      ],
+      [
+        42.295,
+        44.697
+      ],
+      [
+        39.068,
+        40.691
+      ],
+      [
+        41.914,
+        43.432
+      ],
+      [
+        41.805,
+        43.135
+      ],
+      [
+        41.888,
+        43.647
+      ],
+      [
+        39.281,
+        40.602
+      ],
+      [
+        40.709,
+        42.275
+      ],
+      [
+        42.028,
+        43.841
+      ],
+      [
+        41.452,
+        43.023
+      ],
+      [
+        42.163,
+        43.425
+      ]
+    ]
+  },
+  "medians": {
+    "baseline": [
+      123.469,
+      125.061
+    ],
+    "current": [
+      41.901,
+      43.428
+    ]
+  },
+  "roundsPerVariant": 12,
+  "excludedWarmupPerVariant": 1,
+  "build434HelperSHA256": "dad1935c2563c18b09d73bb19a92fefa4ec41011823d9ac88c7d3ba76cfff031",
+  "fixture": "Each sample creates a fresh temporary home and launches its own helper. One warmup per runtime excluded. OS caches were warm.",
+  "baseline": "Retained pre-change release EbbRuntime objects from the startup profile",
+  "current": "Release EbbRuntime objects used for build 434",
+  "cleanupAllocatedBytes": 8626503680,
+  "preparedBuilds": [
+    "0.8.188 /434",
+    "0.8.189 /435",
+    "0.8.190 /436"
+  ],
+  "verifiedBuild436": {
+    "nativeExecutableSHA256": "db7e155c342dc8aefc62dd6277addbe3b30119f2e0a5db2625d69aae7ff1877f",
+    "helperSHA256": "d2538c6a19d72be321559be3940e7e33f87816ddc5f5105ebe060bae5a5eab53",
+    "liveFixtureHashesUnchanged": 6,
+    "nativeSmokePassed": true,
+    "targetedTestsPassed": 3
+  }
+}

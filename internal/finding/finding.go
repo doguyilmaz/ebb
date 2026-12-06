@@ -33,14 +33,15 @@ type Action struct {
 	Fallback string   `json:"fallback,omitempty" toml:"fallback"`
 	Hint     string   `json:"hint,omitempty" toml:"hint"`
 	Quit     []string `json:"quit,omitempty" toml:"quit"`
-	Unload   bool     `json:"unload,omitempty" toml:"unload"` // a launch agent: stopped before it goes
+	Unload   bool     `json:"unload,omitempty" toml:"unload"` // reviewed LaunchAgent service check required before Trash
 }
 
 type Target struct {
-	Path    string   `json:"path"`
-	Bytes   uint64   `json:"bytes"`
-	Alloc   uint64   `json:"alloc"`
-	Command []string `json:"command,omitempty"`
+	Path       string   `json:"path"`
+	Bytes      uint64   `json:"bytes"`
+	Alloc      uint64   `json:"alloc"`
+	Command    []string `json:"command,omitempty"`
+	Protection string   `json:"protection,omitempty"` // populated only in the read projection
 }
 
 type Finding struct {

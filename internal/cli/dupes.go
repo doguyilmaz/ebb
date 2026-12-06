@@ -17,7 +17,7 @@ func newDupesCmd(g *globals) *cobra.Command {
 		Use:   "dupes [folder]",
 		Short: "Files with the same content, in your own folders (default: home)",
 		Long: "Reads files of the same size from the last scan to find identical ones. Bundles, libraries (Photos, Music),\n" +
-			"~/Library, node_modules and dot-folders are left out. Remove extra copies with ebb clean --path.",
+			"~/Library, node_modules and dot-folders are left out. Review verified extra copies for removal in the app.",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			a, err := g.app()

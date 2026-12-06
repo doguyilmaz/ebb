@@ -1,13 +1,17 @@
 package tree
 
+import "math"
+
 // Edits for incremental rescans: a changed folder is cleared of its own files
 // and listed again, gone folders are removed, and the arena is compacted so
 // nothing removed is found again.
 
 // ClearOwn takes a folder's own files out of the tree (stored files and the
 // small-file total) so a fresh listing can be added back; subfolders stay.
+// directoryMtime is the freshly observed directory timestamp (zero for the
+// synthetic scan root). FinishDirs recomputes subtree ages after the refill.
 // It returns the removed file nodes.
-func (w *Writer) ClearOwn(dir ID) []ID {
+func (w *Writer) ClearOwn(dir ID, directoryMtime int64) []ID {
 	t := w.t
 	// One pass: unlink every file child and keep the subfolders in order;
 	// removing files one by one would rescan the sibling list each time.
@@ -48,44 +52,14 @@ func (w *Writer) ClearOwn(dir ID) []ID {
 		t.files[p] -= min(files, t.files[p])
 	}
 	t.smallCount[dir], t.smallAlloc[dir], t.markers[dir] = 0, 0, 0
-	t.flags[dir] &^= FlagProject
+	t.ownMtime[dir] = directoryMtime
+	t.flags[dir] &^= FlagProject | FlagDenied
 	return removed
 }
 
 // Children and Node read the tree while writing, where the locking readers would deadlock.
-func (w *Writer) Children(id ID) []ID { return w.t.children(id) }
+func (w *Writer) Children(id ID) []ID { return w.t.children(id, math.MaxInt) }
 func (w *Writer) Node(id ID) Node     { return w.t.node(id) }
-
-func (w *Writer) groups(link bool) map[uint64]*group {
-	if link {
-		return w.t.links
-	}
-	return w.t.clones
-}
-
-// SharedElsewhere reports whether a hardlinked inode (link) or clone ID is
-// already counted at a node that own does not claim: then this copy adds no
-// bytes. A copy counted in the folder being listed again is that folder's own.
-func (w *Writer) SharedElsewhere(link bool, key uint64, own func(ID) bool) bool {
-	g, ok := w.groups(link)[key]
-	return ok && !own(g.first)
-}
-
-// Rejoin registers a copy met while listing a folder again. The counted copy
-// moves to its new node; a copy already known elsewhere is not counted twice,
-// so seen never grows past the copies there are (an unknown new copy keeps
-// reclaimable conservative).
-func (w *Writer) Rejoin(link bool, key uint64, n uint32, alloc uint64, at ID, own func(ID) bool) {
-	m := w.groups(link)
-	if g, ok := m[key]; ok {
-		if own(g.first) {
-			g.first = at
-			g.lca = w.t.lca(g.lca, at)
-		}
-		return
-	}
-	m[key] = &group{nlink: n, seen: 1, alloc: alloc, first: at, lca: at}
-}
 
 // Compact rebuilds the arena with only the nodes still reachable from the
 // root, parents before children as on disk. Shared-data groups follow their
@@ -154,6 +128,15 @@ func (t *Tree) Compact() {
 	t.kind, t.flags, t.alloc, t.unique, t.logical, t.smallAlloc = nt.kind, nt.flags, nt.alloc, nt.unique, nt.logical, nt.smallAlloc
 	t.files, t.smallCount, t.maxMtime, t.ownMtime, t.names = nt.files, nt.smallCount, nt.maxMtime, nt.ownMtime, nt.names
 	t.links, t.clones = nt.links, nt.clones
+	if t.sharedDirs != nil {
+		dirs := make(map[ID]bool)
+		for id := range t.sharedDirs {
+			if current := ID(remap[id]); current != None {
+				dirs[current] = true
+			}
+		}
+		t.sharedDirs = dirs
+	}
 	t.keptMu.Lock()
 	t.kept = nil
 	t.keptMu.Unlock()

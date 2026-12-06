@@ -1,0 +1,168 @@
+{
+  "source": "dd7d9dcbd2de214f25f0c1647d35b4c4e06c2eab",
+  "packaged": false,
+  "latestPreparedVersion": "0.8.86",
+  "latestPreparedBuild": 332,
+  "suite": {
+    "packages": [
+      "github.com/doguyilmaz/ebb/internal/dupes",
+      "github.com/doguyilmaz/ebb/internal/api",
+      "github.com/doguyilmaz/ebb/internal/clean",
+      "github.com/doguyilmaz/ebb/internal/server",
+      "github.com/doguyilmaz/ebb/internal/walk",
+      "github.com/doguyilmaz/ebb/internal/tree",
+      "github.com/doguyilmaz/ebb/internal/app"
+    ],
+    "passedTopLevel": 392,
+    "passedIncludingSubtests": 536,
+    "failures": [],
+    "skipped": [
+      "TestNativeAPIComparison",
+      "TestNativeComparison"
+    ]
+  },
+  "additionalChecks": [
+    "Final-source focused race tests in dupes, app and server passed, including the added digest sample-boundary regression.",
+    "Expanded cancellation matrix passed under race after the full suite: before content and after final hash, cancellation and shutdown; completion callback drain retained.",
+    "Final go vet passed for dupes, app, api, clean and server."
+  ],
+  "rawLogs": [
+    {
+      "path": "/tmp/ebb-folder-matches-333-tests-final.jsonl",
+      "sha256": "ba4e389ceb462231a7284e709fc13eb28c9176c00365b6c87eb6e822b32e605a"
+    },
+    {
+      "path": "/tmp/ebb-folder-matches-333-tests-final.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/tmp/ebb-folder-matches-333-race-final.log",
+      "sha256": "1a8fe381126ae80db819e12ebcce29b49bcb1593220ac0e4062006999480d734"
+    },
+    {
+      "path": "/tmp/ebb-folder-matches-333-late-cancellation.log",
+      "sha256": "19116646ee7b6d828da13833fef75bd46c01e11ea52c7198ae712931a827f328"
+    },
+    {
+      "path": "/tmp/ebb-folder-matches-333-vet-final.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/tmp/ebb-folder-matches-333-benchmark.log",
+      "sha256": "c1729628394488de2f78a364ee58d5684be3a6f121d6a3588e67c01d5de58ac2"
+    },
+    {
+      "path": "/tmp/ebb-folder-matches-333-benchmark-final.log",
+      "sha256": "6403d1f79b1d108d4a9156c84601ef79a5f02d06d3c9f54386a7da28aa5b4e23"
+    }
+  ],
+  "benchmark": {
+    "fixture": "16 authored 1 MiB files, 8 exact pairs, warm content and metadata, five iterations per run, three runs",
+    "platform": "darwin arm64, Apple M2 Pro, GOMAXPROCS=2",
+    "discoveryIncluded": false,
+    "measurements": {
+      "before_buffer_change": {
+        "existing-reader-2": [
+          {
+            "ns_per_op": 7739675,
+            "bytes_per_op": 33623281,
+            "allocs_per_op": 687,
+            "retained_bytes_estimate": null
+          },
+          {
+            "ns_per_op": 9546400,
+            "bytes_per_op": 33622152,
+            "allocs_per_op": 685,
+            "retained_bytes_estimate": null
+          },
+          {
+            "ns_per_op": 8966475,
+            "bytes_per_op": 33622532,
+            "allocs_per_op": 687,
+            "retained_bytes_estimate": null
+          }
+        ],
+        "owned-parent-proofs-2": [
+          {
+            "ns_per_op": 18736283,
+            "bytes_per_op": 35763608,
+            "allocs_per_op": 24413,
+            "retained_bytes_estimate": 32495
+          },
+          {
+            "ns_per_op": 18782975,
+            "bytes_per_op": 35821099,
+            "allocs_per_op": 25049,
+            "retained_bytes_estimate": 32495
+          },
+          {
+            "ns_per_op": 17816575,
+            "bytes_per_op": 35789752,
+            "allocs_per_op": 24702,
+            "retained_bytes_estimate": 32495
+          }
+        ]
+      },
+      "after_buffer_change": {
+        "existing-reader-2": [
+          {
+            "ns_per_op": 6898100,
+            "bytes_per_op": 17893940,
+            "allocs_per_op": 686,
+            "retained_bytes_estimate": null
+          },
+          {
+            "ns_per_op": 6150183,
+            "bytes_per_op": 17893492,
+            "allocs_per_op": 684,
+            "retained_bytes_estimate": null
+          },
+          {
+            "ns_per_op": 6323017,
+            "bytes_per_op": 17893972,
+            "allocs_per_op": 685,
+            "retained_bytes_estimate": null
+          }
+        ],
+        "owned-parent-proofs-2": [
+          {
+            "ns_per_op": 15627500,
+            "bytes_per_op": 20035265,
+            "allocs_per_op": 24413,
+            "retained_bytes_estimate": 32495
+          },
+          {
+            "ns_per_op": 15034667,
+            "bytes_per_op": 20019329,
+            "allocs_per_op": 24240,
+            "retained_bytes_estimate": 32495
+          },
+          {
+            "ns_per_op": 28784483,
+            "bytes_per_op": 20058371,
+            "allocs_per_op": 24648,
+            "retained_bytes_estimate": 32495
+          }
+        ]
+      }
+    },
+    "limits": [
+      "Before/after timing is noisy; no cold-storage or whole-app speedup claim.",
+      "Retained bytes are cache-admission estimates, not RSS or a process leak check.",
+      "Native parent proof checks still cost more than the existing reader."
+    ]
+  },
+  "preservation": {
+    "historicalDistributionFilesHashChecked": 350,
+    "changed": 0,
+    "newSwiftBuilds": 0,
+    "newComparisonApps": 0
+  },
+  "open": [
+    "Private review/execution ownership with fresh keeper/target/ancestry checks and approval/Trash/undo",
+    "Native independent folder/file picker, progress, compare, expiry/cancellation and reconnect workflow",
+    "Small files below 1 MiB and reference files outside the chosen folder",
+    "Optional cloud/external-provider policy and disconnection handling",
+    "Perceptual/semantic comparisons and broader premium UI, correctness and physical performance requirements"
+  ]
+}

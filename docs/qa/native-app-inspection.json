@@ -1,0 +1,138 @@
+{
+  "baseCommit": "723c92f",
+  "workBatch": 281,
+  "basePreparedVersion": "0.8.34",
+  "basePreparedBuild": 280,
+  "status": "Private inspection reader/guard groundwork implemented and checked; direct app inspection/plan/native UI bridge remains in progress; no new app package",
+  "nativeReader": "Existing Darwin bulk reader, with generic reader compatibility checks",
+  "newRegressionFunctions": 13,
+  "go": {
+    "testedPackages": 29,
+    "fullSuite": "passed",
+    "vet": "passed",
+    "focusedRacePackages": 4,
+    "focusedRace": "passed"
+  },
+  "selections": {
+    "maximumPaths": 4096,
+    "maximumTotalPathBytes": 1048576,
+    "emptySelection": "rejected",
+    "plainAbsolutePaths": "required",
+    "rootSymlink": "resolved for I/O with original display paths retained",
+    "descendantSymlinks": "not followed",
+    "unselectedDirectories": "not descended; ancestor directory entries may be enumerated"
+  },
+  "guard": {
+    "partialAncestorCannotAuthorizeRemoval": true,
+    "selectedSmallFilesHaveIndividualEvidenceNodes": true,
+    "smallFallbackNeedsReadableDirectory": true,
+    "inspectionsCannotBeSavedOrIncrementallyExpanded": true,
+    "inspectionCannotEstablishCompleteOrphanInventory": true,
+    "sharedOwnershipProof": "Still requires an independent complete installed-app catalogue before direct app plans are wired"
+  },
+  "benchmark": {
+    "machine": "Apple M2 Pro, darwin/arm64",
+    "runs": 3,
+    "iterationsPerRun": 5,
+    "measurements": {
+      "full": {
+        "samples": [
+          {
+            "iterations": 5,
+            "nsPerOp": 4426792,
+            "directories": 209.0,
+            "files": 2049.0,
+            "bytesAllocatedPerOp": 4059315,
+            "allocationsPerOp": 3148
+          },
+          {
+            "iterations": 5,
+            "nsPerOp": 4241117,
+            "directories": 209.0,
+            "files": 2049.0,
+            "bytesAllocatedPerOp": 3832236,
+            "allocationsPerOp": 3135
+          },
+          {
+            "iterations": 5,
+            "nsPerOp": 5099783,
+            "directories": 209.0,
+            "files": 2049.0,
+            "bytesAllocatedPerOp": 4502864,
+            "allocationsPerOp": 3147
+          }
+        ],
+        "medianMs": 4.426792
+      },
+      "selected": {
+        "samples": [
+          {
+            "iterations": 5,
+            "nsPerOp": 377125,
+            "directories": 8.0,
+            "files": 49.0,
+            "bytesAllocatedPerOp": 2476072,
+            "allocationsPerOp": 256
+          },
+          {
+            "iterations": 5,
+            "nsPerOp": 319333,
+            "directories": 8.0,
+            "files": 49.0,
+            "bytesAllocatedPerOp": 2254694,
+            "allocationsPerOp": 259
+          },
+          {
+            "iterations": 5,
+            "nsPerOp": 311292,
+            "directories": 8.0,
+            "files": 49.0,
+            "bytesAllocatedPerOp": 2700030,
+            "allocationsPerOp": 259
+          }
+        ],
+        "medianMs": 0.319333
+      }
+    },
+    "scope": "Warm owned fixture using default Darwin reader; no API/Info.plist/catalogue/plan/UI costs; not a real-disk scan or end-to-end app-speed claim"
+  },
+  "packaging": {
+    "newPackage": false,
+    "currentPrepared": "dist/native-refined/Prepared/0.8.34-280/ebb Refined.app",
+    "ordinaryTarget": "dist/native-refined/ebb Refined.app",
+    "ordinaryTargetChanged": false,
+    "isolatedQAChanged": false,
+    "installedServiceChanged": false
+  },
+  "unchangedSources": {
+    "swift": "No Swift/frontend changes; build280521-function release run remains prior evidence, not a fresh run",
+    "web": "No TypeScript/schema change; build28080 tests/274 expectations and typecheck remain prior evidence"
+  },
+  "remainingBeforeDirectAppFlow": [
+    "Complete read-only installed-app metadata catalogue for collision/shared-data decisions",
+    "Canonical per-volume roots and root/ancestor cloud/mount/alias validation",
+    "Bounded expiring inspection identity and exact allowed-target selection",
+    "App identity/config/target revalidation during trusted plan creation and execution",
+    "Reuse existing work admission, Trash receipts and undo without replacing global scan state",
+    "Native discovery/inspection states, chooser/drop path, unknown-size labels, retained browsing and error/cancel ownership",
+    "End-to-end fake-app removal/undo and live UI validation"
+  ],
+  "logs": [
+    "/tmp/ebb-native-281-inspection-focused.log",
+    "/tmp/ebb-native-281-go-tests.log",
+    "/tmp/ebb-native-281-go-vet.log",
+    "/tmp/ebb-native-281-inspection-race.log",
+    "/tmp/ebb-native-281-inspection-benchmark.log"
+  ],
+  "cleanup": {
+    "paths": [
+      "/tmp/ebb-native-281-go-race-cache"
+    ],
+    "removedAllocatedMiB": 95.62,
+    "removedLogicalMiB": 90.89,
+    "freeBeforeGiB": 32.25,
+    "freeAfterGiB": 32.34,
+    "exclusiveCreationAndIdentityVerified": true,
+    "scope": "Completed job-specific Go race cache only; Go temporary fixtures cleaned by their test owners; no Swift build generated, current packaged apps/QA/service and unrelated directories preserved; no worktree. Global free-space change is not wholly attributable to cleanup."
+  }
+}
