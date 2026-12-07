@@ -841,6 +841,8 @@ Build 926 prevents confirmation when the search leaves only kept items or no row
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 944 lists a generated APFS folder with 32,050 entries and completes 1,500 mixed helper requests without errors or descriptor growth. Wide startup and idle samples are also recorded. Wide Browse navigation and scrolling in the app remain open. [Measurements and limits](qa/native-wide-browse-envelope-944.md).
+
 - [x] Build 931 reconciles changed hard-link and APFS clone groups and falls back to a full scan of the selected root when membership is ambiguous. Verified the 930 double-count reproduction through both packaged helpers and tested independent changed folders, external copies and save/reopen. [Measurements and fallback behavior](qa/native-incremental-shared-files-931.md).
 
 - [x] Build 930 reopens dense hardlink and APFS clone scans written by 929 and cuts shared-record encoding and decoding costs. A physical full-scan control showed similar traversal times. [Package replay and paired measurements](qa/native-folded-shared-scan-930.md).
