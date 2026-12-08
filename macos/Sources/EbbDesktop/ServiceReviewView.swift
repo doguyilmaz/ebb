@@ -1,3 +1,4 @@
+import AppKit
 import EbbCore
 import EbbRuntime
 import SwiftUI
@@ -38,9 +39,10 @@ struct ServiceReviewView: View {
                     HStack(spacing: 12) { ProgressView().controlSize(.small); Text("Checking the app and current setup…") }.font(.system(size: 14))
                 case .result(let review):
                     VStack(alignment: .leading, spacing: 16) {
+                        let olderService = review.reason == "older-service"
                         if review.currentVersion != nil || review.candidateVersion != nil {
                             HStack(spacing: 18) {
-                                version("Current", review.currentVersion)
+                                version("Current", review.currentVersion ?? (olderService ? store.status?.version : nil))
                                 if action != .uninstall { Image(systemName: "arrow.right").foregroundStyle(EbbTheme.muted); version(action == .recover ? "Previous" : "Included with this app", review.candidateVersion) }
                                 Spacer(minLength: 0)
                             }
@@ -50,7 +52,16 @@ struct ServiceReviewView: View {
                             Label("Your files and saved scans stay in place.", systemImage: "checkmark.shield").font(.system(size: 14)).foregroundStyle(EbbTheme.tide)
                             Text("Active work or pending cleanup reviews must finish before the change can start.").font(.system(size: 13)).foregroundStyle(EbbTheme.muted).fixedSize(horizontal: false, vertical: true)
                         }
-                        if let detail = review.detail, !detail.isEmpty {
+                        if olderService, let command = review.detail, !command.isEmpty {
+                            HStack(spacing: 12) {
+                                Text(command).font(.system(size: 13, design: .monospaced)).textSelection(.enabled)
+                                    .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                                Button("Copy") {
+                                    NSPasteboard.general.clearContents()
+                                    NSPasteboard.general.setString(command, forType: .string)
+                                }.help("Copy the command, then paste it in Terminal.")
+                            }.padding(12).background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 8))
+                        } else if let detail = review.detail, !detail.isEmpty {
                             DisclosureGroup("Details", isExpanded: $showingDetails) { Text(detail).font(.system(size: 13)).textSelection(.enabled).padding(.top, 6) }
                         }
                     }

@@ -126,7 +126,7 @@ func TestServiceReviewExplainsLegacyAndRecoveryWithoutOfferingConfirmation(t *te
 	f := transitionSetup(t, true)
 	f.control.inspectError = ErrLegacyChange
 	review := reviewFixture(t, f, "restart")
-	if review.Available || review.Reason != "older-service" || review.Token != "" {
+	if review.Available || review.Reason != "older-service" || review.Token != "" || review.Detail != "launchctl bootout "+f.s.job() {
 		t.Fatalf("%+v", review)
 	}
 	f.control.inspectError = nil

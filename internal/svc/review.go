@@ -85,7 +85,8 @@ func (s Service) review(ctx context.Context, action string, control transitionCo
 	}
 	target, err := control.inspect(ctx)
 	if errors.Is(err, ErrLegacyChange) {
-		review := blockedServiceReview(action, "older-service", "Finish ongoing tasks, then stop the service from the older app before checking again.", nil)
+		review := blockedServiceReview(action, "older-service", "This background service comes from an older ebb that cannot hand over by itself. Let it finish ongoing tasks, run this command in Terminal, then check again. If you stop here, the older service starts again at the next login.", nil)
+		review.Detail = "launchctl bootout " + s.job()
 		review.CurrentVersion = s.recordedVersion()
 		review.CandidateVersion = candidate.Version
 		return review, nil
