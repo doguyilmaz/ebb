@@ -9,6 +9,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -326,6 +327,8 @@ func reviewedTrashChildCheck(guard Guard, displayDir string) func(string) error 
 }
 
 func removeTrashBranch(ctx context.Context, root *os.Root, branch []trashEntry) (removed int, err error) {
+	// Folders this run made writable so their reviewed entries could go.
+	unlocked := map[string]bool{}
 	for i := len(branch) - 1; i >= 0; i-- {
 		if err := ctx.Err(); err != nil {
 			return removed, err
@@ -335,7 +338,7 @@ func removeTrashBranch(ctx context.Context, root *os.Root, branch []trashEntry) 
 		unchanged := err == nil && sameTrashVersion(info, entry.info)
 		if err == nil && entry.info.IsDir() {
 			// Removing reviewed children changes this directory's times.
-			unchanged = os.SameFile(info, entry.info) && info.Mode() == entry.info.Mode()
+			unchanged = os.SameFile(info, entry.info) && (unlocked[entry.name] || info.Mode() == entry.info.Mode())
 		}
 		if !unchanged {
 			return removed, fmt.Errorf("kept %q because it changed", entry.name)
@@ -345,7 +348,14 @@ func removeTrashBranch(ctx context.Context, root *os.Root, branch []trashEntry) 
 		}
 		// Remove one reviewed name at a time. An added descendant keeps its
 		// directory non-empty.
-		if err := root.Remove(entry.name); err != nil {
+		err = root.Remove(entry.name)
+		if folder := path.Dir(entry.name); errors.Is(err, fs.ErrPermission) && folder != "." && !unlocked[folder] {
+			if held, statErr := root.Lstat(folder); statErr == nil && held.IsDir() && root.Chmod(folder, held.Mode().Perm()|0o700) == nil {
+				unlocked[folder] = true
+				err = root.Remove(entry.name)
+			}
+		}
+		if err != nil {
 			return removed, err
 		}
 		removed++

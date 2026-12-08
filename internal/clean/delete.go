@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -62,7 +63,11 @@ func (e *Executor) deleteReviewed(ctx context.Context, parent *os.Root, dir, nam
 		}
 		return refuse("changed while being removed")
 	}
-	if err := parent.RemoveAll(stage); err != nil {
+	err = parent.RemoveAll(stage)
+	if errors.Is(err, fs.ErrPermission) && unlockFolders(parent, stage) == nil {
+		err = parent.RemoveAll(stage)
+	}
+	if err != nil {
 		// The original name may be in use again. Keep the remainder in place
 		// and record its location when it cannot be moved back safely.
 		if info, lookup := parent.Lstat(stage); lookup == nil && same(info, it) {
@@ -77,4 +82,24 @@ func (e *Executor) deleteReviewed(ctx context.Context, parent *os.Root, dir, nam
 		return fmt.Errorf("could not remove all of it: %w", err)
 	}
 	return nil
+}
+
+// unlockFolders gives the owner full access to every folder in the tree at
+// name. Go, dotslash and Hugo keep cache folders read-only, and an entry can
+// only be removed from a folder its owner may write to.
+func unlockFolders(parent *os.Root, name string) error {
+	tree, err := parent.OpenRoot(name)
+	if err != nil {
+		return err
+	}
+	defer tree.Close()
+	return fs.WalkDir(tree.FS(), ".", func(path string, entry fs.DirEntry, _ error) error {
+		if entry == nil || !entry.IsDir() {
+			return nil
+		}
+		if info, err := entry.Info(); err == nil && info.Mode().Perm()&0o700 != 0o700 {
+			return tree.Chmod(path, info.Mode().Perm()|0o700)
+		}
+		return nil
+	})
 }
