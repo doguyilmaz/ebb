@@ -9,7 +9,7 @@ import Testing
 struct ServiceReviewLayoutTests {
     @Test func reviewsKeepTheirActionAreaAndLongDetailsInsideTheSheet() async throws {
         for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
-            for variant in ["checking", "update", "same", "install", "uninstall", "recover", "legacy", "recovery-required", "sample", "long", "failed", "busy", "changed-client"] {
+            for variant in ["checking", "update", "same", "stopped", "install", "uninstall", "recover", "legacy", "recovery-required", "sample", "long", "failed", "busy", "changed-client"] {
                 let review = ServiceReviewFixture.review(variant)
                 let state = ServiceReviewState { _ in if variant == "failed" { throw EbbClientError.http(status: 503, message: "Fixture service could not be checked", code: nil) }; return review }
                 let store = EbbStore()
@@ -29,6 +29,10 @@ struct ServiceReviewLayoutTests {
                 window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
                 let scroll = try #require(OperationHistoryFixture.views(host).compactMap { $0 as? NSScrollView }.first)
                 #expect(scroll.bounds.height >= 180 && scroll.bounds.height <= 270)
+                if variant == "stopped" {
+                    let text = try RenderedViewText.frames(in: host, labels: ["Start background service", "Restart background service", "Not running"])
+                    #expect(text["Start background service"] != nil && text["Not running"] != nil && text["Restart background service"] == nil)
+                }
                 print("SERVICE_REVIEW_LAYOUT \(variant) \(appearance) sheet=\(host.bounds.size) scrollHeight=\(scroll.bounds.height)")
                 try render(host, name: "service-review-\(variant)-\(appearance)")
             }

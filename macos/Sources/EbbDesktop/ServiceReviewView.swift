@@ -14,6 +14,7 @@ struct ServiceReviewView: View {
     }
     private var review: ServiceReview? { if case .result(let value) = state.phase { value } else { nil } }
     private var action: ServiceAction { state.request?.action ?? request.action }
+    private var startsService: Bool { action == .restart && review?.available == true && (review?.currentVersion ?? "").isEmpty }
     private var changesVersion: Bool {
         guard action == .restart, let current = review?.currentVersion, !current.isEmpty, let candidate = review?.candidateVersion, !candidate.isEmpty else { return false }
         return current != candidate
@@ -21,7 +22,7 @@ struct ServiceReviewView: View {
     private var title: String {
         switch action {
         case .install: "Run ebb in the background"
-        case .restart: review?.reason == "older-service" ? "Update background service" : changesVersion ? "Change background service version" : "Restart background service"
+        case .restart: review?.reason == "older-service" ? "Update background service" : startsService ? "Start background service" : changesVersion ? "Change background service version" : "Restart background service"
         case .uninstall: "Turn off background service"
         case .recover: "Restore previous setup"
         }
@@ -81,7 +82,7 @@ struct ServiceReviewView: View {
                     Button("Check again") { state.recheck(client: store.client) }
                 }
                 if review?.available == true {
-                    Button(changesVersion ? "Use version \(review?.candidateVersion ?? "")" : action == .uninstall ? "Turn off" : action == .recover ? "Restore setup" : action == .install ? "Enable service" : "Restart") {
+                    Button(changesVersion ? "Use version \(review?.candidateVersion ?? "")" : action == .uninstall ? "Turn off" : action == .recover ? "Restore setup" : action == .install ? "Enable service" : startsService ? "Start" : "Restart") {
                         guard !store.working, let review = state.confirmation(request.id, client: store.client) else { return }; confirm(review)
                     }.buttonStyle(EbbButtonStyle(tone: .primary)).keyboardShortcut(.defaultAction).disabled(store.working || !state.matches(store.client))
                 }
@@ -93,7 +94,7 @@ struct ServiceReviewView: View {
     private var consequence: String {
         switch action {
         case .install: "ebb will start at login and keep scans fresh in the background. It never cleans files by itself."
-        case .restart: "The background service will restart using the copy included with this app. If activation fails, ebb will try to restore the previous setup."
+        case .restart: startsService ? "The background service will start using the copy included with this app and keep starting at login." : "The background service will restart using the copy included with this app. If activation fails, ebb will try to restore the previous setup."
         case .uninstall: "The background service will stop and will no longer start at login. You can still use ebb while the app is open."
         case .recover: "ebb will restore the service setup saved before the unfinished change."
         }
