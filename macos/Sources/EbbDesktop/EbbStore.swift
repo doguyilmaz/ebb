@@ -227,6 +227,7 @@ final class EbbStore: ObservableObject {
     var pendingPaletteDestination: PaletteDestination?
     @Published var showHelp = false
     @Published var showServiceSettings = false
+    var appVersion = OutdatedEngine.appVersion
     @Published var showStoragePicker = false
     var pendingStorageAction: StoragePickerAction?
     weak var reviewLocationOwner: EbbClient?

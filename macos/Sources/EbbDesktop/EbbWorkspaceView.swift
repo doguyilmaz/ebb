@@ -15,6 +15,9 @@ struct EbbWorkspaceView: View {
         HStack(spacing: 0) {
             WorkspaceNavigation(selection: Binding(get: { store.section }, set: { store.selectSidebarSection($0, browseMode: browseMode) }))
             VStack(spacing: 0) {
+                if let version = OutdatedEngine.version(engine: store.status?.version, app: store.appVersion), store.status?.sandboxed != true {
+                    OutdatedEngineNotice(version: version, canUpdate: store.reviewPlan == nil) { store.showServiceSettings = true }
+                }
                 pane
                 statusBar
             }
