@@ -322,7 +322,17 @@ struct ExploreView: View {
             if let error = state.largeFiles.failure(for: largeFilesQuery) {
                 fileReadFailure(title: "Couldn’t read large files", message: error) { largeFilesRetry &+= 1 }
             } else if fileResultsReady && visible.isEmpty {
-                Text("No matching files in this folder.").foregroundStyle(EbbTheme.secondary)
+                if state.fileFilter(at: path).isEmpty, fileMinimum > 1 || fileAge > 0 {
+                    VStack(spacing: 10) {
+                        Text("No files match the size and age filters.").foregroundStyle(EbbTheme.secondary)
+                        Button("Show all sizes and ages") {
+                            fileMinimum = 1
+                            fileAge = 0
+                        }
+                    }
+                } else {
+                    Text("No matching files in this folder.").foregroundStyle(EbbTheme.secondary)
+                }
             }
         } else if !viewingSavedList && (liveDirectoryIssue != nil || state.directory.sourceChanged(for: directoryQuery)) {
             liveLocationFeedback
