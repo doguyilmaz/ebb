@@ -141,3 +141,28 @@ func TestAnOlderServiceWhoseAppWasReplacedStillNeedsToBeStoppedByHand(t *testing
 		t.Fatalf("a current service with a mismatched program was treated as older: %v", err)
 	}
 }
+
+func TestAServiceWhoseAppWasReplacedOnDiskCanStillBeChanged(t *testing.T) {
+	env, _ := fake(t)
+	program := filepath.Join(t.TempDir(), "ebb.app", "Contents", "Helpers", "ebb")
+	listing := fmt.Sprintf("{\n\t\"Label\" = \"com.doguyilmaz.ebb\";\n\t\"PID\" = %d;\n\t\"Program\" = \"%s\";\n};\n", os.Getpid(), program)
+	env.RunFn = func(_ string, name string, args ...string) ([]byte, error) { return []byte(listing), nil }
+	s := Service{Env: env, StateDir: sys.StateDir(env), UID: os.Getuid()}
+	if _, present := sys.ProcessAt(os.Getpid()); !present {
+		t.Skip("native process identity unavailable")
+	}
+	record := map[string]any{"pid": os.Getpid(), "exe": program, "waiting": true, "capabilities": []string{state.ServiceTransitionCapability}}
+	if err := state.SaveJSON(statusPath(s.StateDir), record); err != nil {
+		t.Fatal(err)
+	}
+	if target, err := (&localTransitionControl{s: s}).inspect(context.Background()); err != nil || target.Process.PID != os.Getpid() {
+		t.Fatalf("a service whose app was replaced could not be inspected: %v", err)
+	}
+	record["exe"] = filepath.Join(t.TempDir(), "other")
+	if err := state.SaveJSON(statusPath(s.StateDir), record); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (&localTransitionControl{s: s}).inspect(context.Background()); err == nil {
+		t.Fatal("a service record naming another program was trusted")
+	}
+}

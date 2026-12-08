@@ -82,6 +82,14 @@ func sameExecutable(a, b string) bool {
 	return err == nil && filepath.Clean(x) == filepath.Clean(y)
 }
 
+// runsProgram also accepts a program replaced on disk after the service
+// started, as copying a new app over the old one does, when the service's own
+// record names that program for this process.
+func runsProgram(process sys.ProcessIdentity, program string, daemon api.Daemon) bool {
+	return sameExecutable(process.Executable, program) ||
+		daemon.PID == process.PID && program != "" && filepath.Clean(daemon.Exe) == filepath.Clean(program)
+}
+
 var candidateVersion = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 
 func (c *localTransitionControl) candidate(ctx context.Context) (serviceCandidate, error) {
@@ -199,7 +207,7 @@ func (c *localTransitionControl) inspect(ctx context.Context) (serviceTarget, er
 	if !present {
 		return target, errors.New("the loaded service changed during inspection; retry")
 	}
-	if process.UID != uint32(c.s.UID) || !sameExecutable(process.Executable, job.Program) {
+	if process.UID != uint32(c.s.UID) || !runsProgram(process, job.Program, daemon) {
 		// Copying an app over an older one moves the running service's program
 		// away; an older service still has to be stopped by hand.
 		if process.UID == uint32(c.s.UID) && !c.allowStarting && !slices.Contains(daemon.Capabilities, state.ServiceTransitionCapability) {
@@ -212,7 +220,7 @@ func (c *localTransitionControl) inspect(ctx context.Context) (serviceTarget, er
 		if digest, err := fileDigest(c.verified.Exe); err != nil || digest != c.verified.Digest {
 			return target, errors.New("replacement executable changed during recovery")
 		}
-	} else if daemon.PID != job.PID || !sameExecutable(daemon.Exe, process.Executable) || !slices.Contains(daemon.Capabilities, state.ServiceTransitionCapability) {
+	} else if daemon.PID != job.PID || !runsProgram(process, daemon.Exe, daemon) || !slices.Contains(daemon.Capabilities, state.ServiceTransitionCapability) {
 		return target, ErrLegacyChange
 	}
 	var record serviceRecord
