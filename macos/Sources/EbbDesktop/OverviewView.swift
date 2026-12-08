@@ -172,7 +172,7 @@ struct OverviewView: View {
                 }.padding(24).frame(width: StorageWorkspaceLayout.inspectorWidth(in: width - 2 * StorageWorkspaceLayout.inset), height: workspaceHeight, alignment: .top)
             }.frame(height: workspaceHeight).modifier(StorageWorkspacePanel())
             HStack {
-                TogglePaneButton(title: "What changed since the last scan", symbol: "chevron.right", focused: detailsFocus == .open) {
+                TogglePaneButton(title: "What changed since the previous scan", symbol: "chevron.right", focused: detailsFocus == .open) {
                     if canOpen() { openDetails() }
                 }
                     .focused($detailsFocus, equals: .open)

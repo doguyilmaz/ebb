@@ -29,7 +29,7 @@ final class OverviewWindowLayoutTests: XCTestCase {
                     XCTAssertGreaterThanOrEqual(row.bounds.width, 200)
                 }
                 try capture(host, name: "storage-\(dense ? "dense" : "default")-\(Int(size.width))-\(appearance)")
-                let labels = ["Scan location", "SampleDisk", "scanned", "Largest items", "Disk details", "free on disk at last scan", "Low at scan", "Cleanup suggestions", "estimated", "See suggestions", "What is taking up space", "How old the data is", "Over 3 years", "What changed since the last scan"]
+                let labels = ["Scan location", "SampleDisk", "scanned", "Largest items", "Disk details", "free on disk at last scan", "Low at scan", "Cleanup suggestions", "estimated", "See suggestions", "What is taking up space", "How old the data is", "Over 3 years", "What changed since the previous scan"]
                 var words = try RenderedViewText.frames(in: host, labels: labels)
                 if words["estimated"] == nil, let cleanup = words["Cleanup suggestions"] {
                     // The small caption shares a baseline with a much larger amount.
@@ -68,7 +68,7 @@ final class OverviewWindowLayoutTests: XCTestCase {
         let store = try OverviewFixture.store(); store.overviewSlice = nil; store.ages = nil; store.findings = []; store.reclaimable = 0
         let (host, window) = AppLibraryFixture.mount(OverviewView(store: store).buttonStyle(EbbButtonStyle()))
         defer { window.contentView = nil }
-        let labels = ["Folder map unavailable", "Browse files", "No suggestions", "No allocated file data", "What changed since the last scan"]
+        let labels = ["Folder map unavailable", "Browse files", "No suggestions", "No allocated file data", "What changed since the previous scan"]
         let frames = try RenderedViewText.frames(in: host, labels: labels)
         for label in labels { XCTAssertNotNil(frames[label], label) }
         XCTAssertFalse(AppLibraryFixture.views(host).contains { $0 is NSProgressIndicator || $0 is NSScrollView })
@@ -194,7 +194,7 @@ final class OverviewWindowLayoutTests: XCTestCase {
         store.liveScan.notice = .locationUnavailable("/Volumes/Travel Vault")
         let (recovery, recoveryWindow) = mount()
         defer { recoveryWindow.contentView = nil }
-        let anchors = ["SampleDisk", "scanned", "Largest items", "Cleanup suggestions", "What changed since the last scan"]
+        let anchors = ["SampleDisk", "scanned", "Largest items", "Cleanup suggestions", "What changed since the previous scan"]
         let before = try RenderedViewText.frames(in: normal, labels: anchors)
         let after = try RenderedViewText.frames(in: recovery, labels: anchors + ["Showing saved scan", "Choose a location", "Browse files", "Browse saved map", "Check connection"])
         for anchor in anchors {
