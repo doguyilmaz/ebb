@@ -510,10 +510,10 @@ func (p *Planner) check(ctx context.Context, it *Item, snapshot *appProcessSnaps
 		}
 		if _, err := p.Env.LookPath(bin); err != nil {
 			if it.Action.Fallback == "" {
-				it.Blocked = bin + " is not installed"
+				it.Blocked = fmt.Sprintf("ebb could not find %s, so this folder was left alone. Run \"%s\" yourself or remove the folder in Browse.", bin, strings.Join(it.Command, " "))
 				return
 			}
-			it.Warnings = append(it.Warnings, fmt.Sprintf("%s is not installed, so ebb will %s the folder instead", bin, it.Action.Fallback))
+			it.Warnings = append(it.Warnings, fmt.Sprintf("ebb could not find %s, so it will %s the folder instead", bin, it.Action.Fallback))
 			it.Action.Kind, it.Command = it.Action.Fallback, nil
 		}
 	}

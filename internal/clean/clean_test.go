@@ -161,6 +161,16 @@ func TestPlanFallbackWhenToolMissing(t *testing.T) {
 	}
 }
 
+func TestPlanKeepsPrunedCacheWhenToolMissing(t *testing.T) {
+	env, home := sandboxEnv(t)
+	mkfile(t, filepath.Join(home, "w", "cache", "f"), 10)
+	f := findingFor(filepath.Join(home, "w", "cache"), finding.Regenerable, finding.Action{Kind: "command", Argv: []string{"uv", "cache", "prune"}, Requires: "uv"})
+	p, _ := planner(env, f).Plan(Request{FindingIDs: []string{f.ID}})
+	if it := p.Items[0]; it.Action.Kind != "command" || !strings.Contains(it.Blocked, "uv cache prune") {
+		t.Fatalf("%+v", it)
+	}
+}
+
 func TestPlanBlockedWhileRunning(t *testing.T) {
 	env, home := sandboxEnv(t)
 	mkfile(t, filepath.Join(home, "w", "dd", "f"), 10)

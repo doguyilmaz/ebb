@@ -42,8 +42,8 @@ category = "package-cache"
 paths = ["~/Library/pnpm/store"]
 safety = "regenerable"
 why = "pnpm keeps one copy of every package version any project used, including projects you deleted."
-impact = "Pruning removes versions no project references; deleting it makes the next install re-download."
-action = { kind = "command", argv = ["pnpm", "store", "prune"], requires = "pnpm", fallback = "delete" }
+impact = "Removes only the package versions no project references. Your projects keep working."
+action = { kind = "command", argv = ["pnpm", "store", "prune"], requires = "pnpm" }
 
 [[rule]]
 id = "yarn.cache"
@@ -264,8 +264,8 @@ category = "package-cache"
 paths = ["~/.cache/uv"]
 safety = "regenerable"
 why = "uv keeps every wheel and source distribution it fetched, shared by all environments."
-impact = "Environments made from the cache keep working; new installs download packages again."
-action = { kind = "command", argv = ["uv", "cache", "clean"], requires = "uv", fallback = "delete" }
+impact = "Removes only the entries uv no longer uses and its centrally stored project environments, which uv recreates. The rest of the cache stays, so less than the full size is freed."
+action = { kind = "command", argv = ["uv", "cache", "prune"], requires = "uv" }
 
 [[rule]]
 id = "browsers.testing"
