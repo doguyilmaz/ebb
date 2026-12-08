@@ -160,7 +160,7 @@ struct PlanActionSummary {
         case ["command"]:
             return "Cleanup tools change files. Their changes cannot be undone."
         case []:
-            return "This review has no actions that ebb can run."
+            return "Nothing here can be removed. The reason is shown under each item."
         default:
             return kinds.count == 1 ? "These actions cannot be undone." : nil
         }

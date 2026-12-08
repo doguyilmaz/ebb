@@ -279,6 +279,22 @@ func (g Guard) protectedLists() (subs, exact, tops []string) {
 	return
 }
 
+// TopFolders holds the locations whose direct child folders are kept whole.
+type TopFolders struct{ parents []string }
+
+func (g Guard) TopFolders() TopFolders {
+	_, _, tops := g.protectedLists()
+	parents := make([]string, len(tops))
+	for i, top := range tops {
+		parents[i] = normalizedGuardPath(top)
+	}
+	return TopFolders{parents: parents}
+}
+
+func (t TopFolders) ContainsFolder(path string) bool {
+	return slices.Contains(t.parents, normalizedGuardPath(filepath.Dir(path)))
+}
+
 type guardNameRules struct {
 	roots, subPaths, subs, exact, tops, keep []string
 	cloud                                    CloudLocations

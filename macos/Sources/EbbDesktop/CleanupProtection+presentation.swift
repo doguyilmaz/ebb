@@ -5,6 +5,7 @@ extension CleanupProtection {
 
     var title: String {
         if case .recordedEntry = self { return reason }
+        if self == .topLevelFolder { return reason }
         return self == .unknown ? "Kept by protection" : "Kept · " + reason
     }
 
@@ -18,6 +19,7 @@ extension CleanupProtection {
         case .containsCloud: "Contains synced items"
         case .folderRule: "Folder rule"
         case .containsRule: "Contains protected items"
+        case .topLevelFolder: "Open to choose what to remove"
         case .readOnlyVolume: "Read-only disk"
         case .unknown: "Protected"
         }
@@ -33,6 +35,7 @@ extension CleanupProtection {
         case .containsCloud: "Removing this folder would also remove synced files."
         case .folderRule: "A rule in Settings → Protection keeps this item in place."
         case .containsRule: "Removing this folder would also remove an item you’ve chosen to keep."
+        case .topLevelFolder: "ebb keeps this folder itself. Open it and tick what you want to remove inside."
         case .readOnlyVolume: "This disk is mounted read-only."
         case .unknown: "Cleanup keeps this item in place."
         }

@@ -73,7 +73,7 @@ func (p *findingProtection) reason(path string) string {
 		}
 		_, containsCloud = p.syncContainers[real]
 	}
-	if rule := p.policy.ruleReason(path); rule != "" {
+	if rule := p.policy.ruleReason(path, false); rule != "" {
 		return rule
 	}
 	if containsCloud {

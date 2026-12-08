@@ -121,7 +121,7 @@ type Item struct {
 	CloudProtected bool     `json:"cloudProtected,omitempty"`
 	RecordedIssue  string   `json:"recordedIssue,omitempty"`  // live listing: missing | unreadable | changed since scan
 	OnlineOnly     bool     `json:"onlineOnly,omitempty"`     // observed live; alloc may be from the scan
-	RuleProtection string   `json:"ruleProtection,omitempty"` // rule | contains-rule
+	RuleProtection string   `json:"ruleProtection,omitempty"` // rule | contains-rule | contains-cloud | top-level
 	ReadOnlyVolume bool     `json:"readOnlyVolume,omitempty"`
 }
 
