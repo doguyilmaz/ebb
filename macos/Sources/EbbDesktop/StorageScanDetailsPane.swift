@@ -44,6 +44,7 @@ struct StorageScanDetailsPane<Back: View>: View {
             Text([read, cloud].compactMap { $0 }.joined(separator: "  ·  "))
                 .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).monospacedDigit()
         }.lineLimit(1).layoutPriority(1).accessibilityElement(children: .combine)
+            .help(summary.readIssues?.explanation ?? summary.onlineOnly?.explanation ?? "")
     }
 
     private var matchingComparison: DiffResponse? {

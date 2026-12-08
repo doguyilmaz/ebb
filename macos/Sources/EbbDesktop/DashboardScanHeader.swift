@@ -18,8 +18,12 @@ struct DashboardScanHeader: View {
                 Text(showsSavedScan ? "Showing saved scan" : "Scan location")
                     .foregroundStyle(EbbTheme.secondary)
                 if snapshot.hasLimitedCoverage && chooseLocation == nil && retry == nil {
-                    Label("Limited coverage", systemImage: "exclamationmark.circle")
-                        .foregroundStyle(EbbTheme.orange).lineLimit(1)
+                    let summary = ScanSummary(snapshot)
+                    let explanation = summary.readIssues?.explanation ?? summary.onlineOnly?.explanation ?? ""
+                    let label = Label("Limited coverage", systemImage: "exclamationmark.circle")
+                    Group {
+                        if let openChanges { Button(action: openChanges) { label }.buttonStyle(.borderless) } else { label }
+                    }.foregroundStyle(EbbTheme.orange).lineLimit(1).fixedSize().help(explanation)
                 }
                 if let rescanRemountedLocation {
                     Button("Rescan this location", action: rescanRemountedLocation)
