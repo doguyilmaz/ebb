@@ -21,7 +21,7 @@ struct ServiceReviewView: View {
     private var title: String {
         switch action {
         case .install: "Run ebb in the background"
-        case .restart: changesVersion ? "Change background service version" : "Restart background service"
+        case .restart: review?.reason == "older-service" ? "Update background service" : changesVersion ? "Change background service version" : "Restart background service"
         case .uninstall: "Turn off background service"
         case .recover: "Restore previous setup"
         }
