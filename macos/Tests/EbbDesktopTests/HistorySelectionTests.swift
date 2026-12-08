@@ -39,6 +39,20 @@ final class HistorySelectionTests: XCTestCase {
         XCTAssertEqual(state.snapshots(in: all).map(\.id), ["legacy"])
     }
 
+    func testPreviousScanIsTheNextOlderScanOfTheSameSource() {
+        let other = Meta(id: "b1", time: "2026-11-12T12:00:00Z", root: "/B", scanned: 900)
+        let third = Meta(id: "a3", time: "2026-11-12T11:30:00Z", root: "/A", scanned: 130)
+        let second = Meta(id: "a2", time: "2026-11-12T11:00:00Z", root: "/A", scanned: 110)
+        let first = Meta(id: "a1", time: "2026-11-12T10:00:00Z", root: "/A", scanned: 100)
+        let store = EbbStore()
+        store.history = [other, third, second, first]
+        XCTAssertEqual(store.previousScan(before: third)?.id, "a2")
+        XCTAssertEqual(store.previousScan(before: second)?.id, "a1")
+        XCTAssertNil(store.previousScan(before: first))
+        XCTAssertNil(store.previousScan(before: other))
+        XCTAssertNil(store.previousScan(before: Meta(id: "a4", time: "2026-11-12T12:30:00Z", root: "/A", scanned: 140)))
+    }
+
     func testSecondScanArrivingAfterTheFirstKeepsOlderAsFromAndNewerAsTo() {
         let first = Meta(id: "s1", time: "2026-11-12T10:00:00Z", root: "/A", scanned: 100)
         let second = Meta(id: "s2", time: "2026-11-12T11:00:00Z", root: "/A", scanned: 110)

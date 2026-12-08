@@ -8,6 +8,8 @@ struct DashboardScanHeader: View {
     var chooseLocation: (() -> Void)?
     var retry: SavedLocationRetryButton? = nil
     var rescanRemountedLocation: (() -> Void)? = nil
+    var previous: Meta? = nil
+    var openChanges: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -41,8 +43,23 @@ struct DashboardScanHeader: View {
                     .monospacedDigit().fixedSize()
                 Circle().fill(EbbTheme.line).frame(width: 3, height: 3).accessibilityHidden(true)
                 Text(DiskFormat.scanTime(snapshot.time)).lineLimit(1).help(DiskFormat.dateWithSeconds(snapshot.time))
+                if let previous, let openChanges, previous.scanned != snapshot.scanned {
+                    Circle().fill(EbbTheme.line).frame(width: 3, height: 3).accessibilityHidden(true)
+                    sizeChange(since: previous, open: openChanges)
+                }
             }.font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
-                .accessibilityElement(children: .combine)
         }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func sizeChange(since previous: Meta, open: @escaping () -> Void) -> some View {
+        let grew = snapshot.scanned > previous.scanned
+        let amount = grew ? snapshot.scanned - previous.scanned : previous.scanned - snapshot.scanned
+        return Button(action: open) {
+            Label("\(DiskFormat.bytes(amount)) \(grew ? "more" : "less") than the previous scan",
+                  systemImage: grew ? "arrow.up.right" : "arrow.down.right")
+                .monospacedDigit().lineLimit(1)
+        }.buttonStyle(.borderless).foregroundStyle(grew ? EbbTheme.warning : EbbTheme.tide).fixedSize()
+            .help("Compared with the scan from \(DiskFormat.dateWithSeconds(previous.time)). Open to see which folders changed.")
+            .accessibilityIdentifier("storage.size-change")
     }
 }

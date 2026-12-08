@@ -26,6 +26,20 @@ extension EbbStore {
         overviewComparisonAttempt = UUID()
     }
 
+    func previousScan(before snapshot: Meta) -> Meta? {
+        let matching = history.filter(HistoryScanSource(snapshot).contains)
+        guard let index = matching.firstIndex(where: { $0.id == snapshot.id }), index + 1 < matching.count else { return nil }
+        return matching[index + 1]
+    }
+
+    func loadPreviousScan() async {
+        guard section == .overview, isOverviewInitialReady, let client, let last = status?.last,
+              !history.contains(where: { $0.id == last.id }) else { return }
+        guard let response: HistoryResponse = try? await client.get("/history"),
+              !Task.isCancelled, self.client === client, status?.last == last else { return }
+        history = response.snapshots
+    }
+
     func loadOverviewComparison() async {
         guard !Task.isCancelled, section == .overview, overviewPhase(.comparison) != .ready else { return }
         let source = SavedScanSource(store: self)

@@ -12,6 +12,11 @@ struct OverviewView: View {
         let attempt: UUID
     }
 
+    private struct PreviousScanLoad: Equatable {
+        let scan: String?
+        let ready: Bool
+    }
+
     private struct DashboardLoad: Equatable {
         let snapshot: Meta?
         let revision: Int
@@ -116,6 +121,9 @@ struct OverviewView: View {
                 store.previousDashboard = nil
             }
         }
+        .task(id: PreviousScanLoad(scan: store.status?.last?.id, ready: store.isOverviewInitialReady)) {
+            await store.loadPreviousScan()
+        }
         .task(id: comparisonLoad) {
             if comparisonLoad != nil { await store.loadOverviewComparison() }
         }
@@ -151,7 +159,9 @@ struct OverviewView: View {
                                     chooseLocation: needsLocationChoice ? { store.showStoragePicker = true } : nil,
                                     retry: canCheckConnection ? SavedLocationRetryButton(live: store.liveScan, recheck: store.recheckSavedLocation) : nil,
                                     rescanRemountedLocation: current && locationRemounted
-                                        ? { Task { await store.rescanRemountedLocation() } } : nil)
+                                        ? { Task { await store.rescanRemountedLocation() } } : nil,
+                                    previous: current ? store.previousScan(before: snapshot) : nil,
+                                    openChanges: { if canOpen() { openDetails() } })
                 StorageCapacitySummary(disk: reading.disk, snapshot: snapshot, readPhase: reading.capacityPhase, state: store.capacityState) {
                     if canOpen() { store.expandedChart = .capacity }
                 }
