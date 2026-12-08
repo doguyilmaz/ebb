@@ -6,6 +6,11 @@ import XCTest
 
 @MainActor
 final class DuplicateRefreshLayoutTests: XCTestCase {
+    override class func setUp() {
+        super.setUp()
+        UserDefaults.standard.register(defaults: ["duplicates.comparison": true])
+    }
+
     func testRefreshPreservesExpandedComparisonAndKeepsBothCaptionsInsideThePane() async throws {
         for width in [1112.0, 1292.0] {
             for dark in [false, true] {

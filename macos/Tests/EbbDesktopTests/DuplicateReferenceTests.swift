@@ -6,6 +6,11 @@ import XCTest
 
 @MainActor
 final class DuplicateReferenceTests: XCTestCase {
+    override class func setUp() {
+        super.setUp()
+        UserDefaults.standard.register(defaults: ["duplicates.comparison": true])
+    }
+
     func testReferenceRequestRequiresCapabilityAndDoesNotSendSizeThreshold() async throws {
         await DesktopTransport.shared.reset()
         let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [DesktopURLProtocol.self]

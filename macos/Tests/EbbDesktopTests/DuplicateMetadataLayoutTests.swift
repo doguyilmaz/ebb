@@ -6,6 +6,11 @@ import XCTest
 
 @MainActor
 final class DuplicateMetadataLayoutTests: XCTestCase {
+    override class func setUp() {
+        super.setUp()
+        UserDefaults.standard.register(defaults: ["duplicates.comparison": true])
+    }
+
     func testComparisonOffersOnlyUsablePreviewsAndRetainsTheReviewDraft() throws {
         for (name, logicalBytes, peerName) in [("large", 40 * 1_048_576, "Map.pdf"), ("mixed", 4096, "Map.bin")] {
             func copy(_ path: String, inode: UInt64, modified: Int64) -> DuplicateCopy {

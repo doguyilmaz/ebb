@@ -7,6 +7,11 @@ import XCTest
 
 @MainActor
 final class DuplicateSearchActionsTests: XCTestCase {
+    override class func setUp() {
+        super.setUp()
+        UserDefaults.standard.register(defaults: ["duplicates.comparison": true])
+    }
+
     func testRepeatSendsExactSavedFolderAndBytesWhileApplyUsesCurrentOptions() async throws {
         let store = try await makeStore()
         let result = DuplicateResult(root: "/SampleDisk/Photos", time: "saved", minSize: 1_234_567)

@@ -4,7 +4,7 @@ import SwiftUI
 struct ExactDuplicatesView: View {
     @ObservedObject var store: EbbStore
     @AppStorage("duplicates.minimum") private var minimum = 10
-    @AppStorage("duplicates.comparison") private var comparison = true
+    @AppStorage("duplicates.comparison") private var comparison = false
     @ObservedObject private var choices: DuplicateChoices
     @ObservedObject private var live: LiveScanState
     @ObservedObject private var projection: DuplicateResultProjectionCache
@@ -50,7 +50,7 @@ struct ExactDuplicatesView: View {
             DuplicateSearchControls(store: store, choices: choices, minimum: $minimum, search: search)
             HStack(spacing: 14) {
                 HStack(spacing: 2) {
-                    ForEach([(true, "Compare"), (false, "Groups")], id: \.0) { value, label in
+                    ForEach([(false, "List"), (true, "Compare")], id: \.0) { value, label in
                         Button {
                             if comparison && !value {
                                 let ready = ownsProjection(presentation.reviewRequest) ? visible : []

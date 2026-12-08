@@ -6,6 +6,11 @@ import XCTest
 
 @MainActor
 final class DuplicateResultContinuityTests: XCTestCase {
+    override class func setUp() {
+        super.setUp()
+        UserDefaults.standard.register(defaults: ["duplicates.comparison": true])
+    }
+
     func testChangedPreviewLocksOnlyItsMatchAndReportsItWithoutMovingTheViewport() async throws {
         let store = try OverviewFixture.store()
         store.section = .duplicates

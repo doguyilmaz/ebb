@@ -6,6 +6,11 @@ import XCTest
 
 @MainActor
 final class DuplicateCopyMetadataTests: XCTestCase {
+    override class func setUp() {
+        super.setUp()
+        UserDefaults.standard.register(defaults: ["duplicates.comparison": true])
+    }
+
     func testCopyMetadataFitsAlongsideKeepActionsWithoutChoosingByDateOrSize() throws {
         let copies = [
             DuplicateCopy(path: "/SampleDisk/Originals/Long project report — İstanbul 東京.pdf", mtime: 1_700_000_000, bytes: 1_000_000),

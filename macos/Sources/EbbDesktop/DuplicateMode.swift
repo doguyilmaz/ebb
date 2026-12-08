@@ -11,7 +11,7 @@ enum DuplicateMode: CaseIterable {
 
     var detail: String {
         switch self {
-        case .exact: "Identical content. Compare the copies, then choose what stays."
+        case .exact: "Identical content. Choose the copy to keep, then remove the rest."
         case .images: "Start with a photo. Explore the images that look closest to it."
         case .pdfs: "Compare the pages of local PDFs side by side."
         }

@@ -7,6 +7,11 @@ import XCTest
 
 @MainActor
 final class DuplicateComparisonTests: XCTestCase {
+    override class func setUp() {
+        super.setUp()
+        UserDefaults.standard.register(defaults: ["duplicates.comparison": true])
+    }
+
     private func group(_ index: Int, count: Int = 3, stamped: Bool = false) -> DuplicateGroup {
         .init(size: 4_000_000, copies: (0..<count).map { copy in
             let stamp = stamped ? DuplicateFileStamp(dev: 1, ino: UInt64(1 + index * count + copy), size: 4_000_000,
