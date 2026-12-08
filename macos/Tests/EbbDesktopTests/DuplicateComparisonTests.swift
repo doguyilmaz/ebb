@@ -550,6 +550,8 @@ final class DuplicateComparisonTests: XCTestCase {
         XCTAssertEqual(priorKeeper.scroll.accessibilityLabel(), "Image preview · Comparison copy")
         XCTAssertEqual(selected.scroll.magnification, magnification, accuracy: 0.0001)
         XCTAssertFalse(selected.scroll.isFitted)
+        choices.showingExpandedCopies = true
+        host.layoutSubtreeIfNeeded()
         let outline = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
         let compared = try XCTUnwrap(outline.view(atColumn: 0, row: 1, makeIfNecessary: false) as? DuplicateCopyRowCell)
         let kept = try XCTUnwrap(outline.view(atColumn: 0, row: 2, makeIfNecessary: false) as? DuplicateCopyRowCell)
@@ -653,20 +655,15 @@ final class DuplicateComparisonTests: XCTestCase {
                 }
                 let (host, window) = AppLibraryFixture.mount(DuplicatesView(store: store).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper), size: size)
                 defer { window.contentView = nil }; window.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua); host.layoutSubtreeIfNeeded()
-                var words = try RenderedViewText.frames(in: host, labels: ["Duplicates", "Matching files", "Kept copy", "Compare with", "To remove", "Compared"])
+                var words = try RenderedViewText.frames(in: host, labels: ["Duplicates", "Matching files", "Kept copy", "Compare with", "Show all copies"])
                 // The disabled native button is visible but whole-window OCR can
                 // drop its last glyph. Recognize the unchanged label in its footer.
                 let footer = CGRect(x: 0, y: host.bounds.height - 80, width: host.bounds.width, height: 80)
                 words.merge(try RenderedViewText.frames(in: host, labels: ["Remove extras in 30 matches"], region: footer)) { _, new in new }
                 let heading = CGRect(x: 335, y: 178, width: size.width - 359, height: 48)
                 words.merge(try RenderedViewText.frames(in: host, labels: ["Remove 2 extra copies"], region: heading)) { _, new in new }
-                for label in ["Duplicates", "Matching files", "Kept copy", "Compare with", "To remove", "Compared", "Remove 2 extra copies", "Remove extras in 30 matches"] { XCTAssertNotNil(words[label], label) }
-                let outline = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
-                XCTAssertGreaterThanOrEqual(outline.enclosingScrollView?.contentSize.height ?? 0, 120, "At least two copies must fit at the supported minimum size")
-                let lastRequiredRow = size.height > 704 ? 2 : 1
-                let row = outline.rect(ofRow: lastRequiredRow)
-                XCTAssertGreaterThan(row.height, 0)
-                XCTAssertGreaterThanOrEqual(outline.visibleRect.maxY, row.maxY, "The actual last required copy row must fit without scrolling")
+                for label in ["Duplicates", "Matching files", "Kept copy", "Compare with", "Show all copies", "Remove 2 extra copies", "Remove extras in 30 matches"] { XCTAssertNotNil(words[label], label) }
+                XCTAssertFalse(AppLibraryFixture.views(host).contains { $0 is DuplicateOutlineView })
                 let keptHeading = try XCTUnwrap(words["Kept copy"])
                 let media = AppLibraryFixture.views(host).compactMap { $0 as? DuplicateImageInspectionView }
                 XCTAssertEqual(media.count, 2)

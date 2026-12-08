@@ -78,20 +78,16 @@ struct DuplicateComparisonWorkspace: View {
                 let restrictions = [keptPreview.restriction, comparedPreview.restriction]
                 let hasPreview = restrictions.contains(nil)
                 let showLocations = enlarged && !hasPreview
-                let showsOutline = (!enlarged || !hasPreview) && (group.copies.count > 2 || !hasPreview)
-                let canOpenExpandedCopies = enlarged && hasPreview
+                let showsOutline = !hasPreview
+                let canOpenExpandedCopies = hasPreview && (enlarged || group.copies.count > 2)
                 let showsExpandedCopies = canOpenExpandedCopies && choices.showingExpandedCopies
                 let compactTools = contentWidth < 680
                 let stackedTools = showsOutline && contentWidth < 570
                 let toolbarHeight: CGFloat = stackedTools ? 46 : 20
                 let identityHeight: CGFloat = showLocations ? 158 : 99
                 let fixedHeight = 2 * inset + headingHeight + spacing + identityHeight + spacing + toolbarHeight + (showsOutline ? 8 : 0)
-                let rowHeight = DuplicateFilesOutline.comparisonRowHeight
-                let readingHeight = min(3 * rowHeight, max(2 * rowHeight, geometry.size.height / 3))
-                let minimumRowsHeight = showsOutline ? readingHeight + DuplicateFilesOutline.comparisonBottomInset : 0
-                let usablePreviewHeight = geometry.size.height - fixedHeight - spacing - minimumRowsHeight
-                let previewHeight: CGFloat = enlarged ? max(72, usablePreviewHeight) : min(320, max(72, usablePreviewHeight))
-                let availableRowsHeight = max(0, geometry.size.height - fixedHeight - (hasPreview ? spacing + previewHeight : 0))
+                let previewHeight = max(72, geometry.size.height - fixedHeight - spacing)
+                let availableRowsHeight = max(0, geometry.size.height - fixedHeight)
                 let matchTitle = "\(group.copies.count.formatted()) \(needsSearch ? "recorded" : "identical") copies"
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {

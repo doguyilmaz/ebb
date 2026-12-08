@@ -11,7 +11,7 @@ final class DuplicateResultContinuityTests: XCTestCase {
         UserDefaults.standard.register(defaults: ["duplicates.comparison": true])
     }
 
-    func testChangedPreviewLocksOnlyItsMatchAndReportsItWithoutMovingTheViewport() async throws {
+    func testChangedPreviewLocksOnlyItsMatchAndReportsIt() async throws {
         let store = try OverviewFixture.store()
         store.section = .duplicates
         store.supportsVerifiedDuplicateRemoval = true
@@ -32,8 +32,6 @@ final class DuplicateResultContinuityTests: XCTestCase {
                 .defaultAppStorage(defaults).environment(\.colorScheme, scheme).background(EbbTheme.paper), size: CGSize(width: 1112, height: 704),
                 appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
             defer { window.contentView = nil }
-            let viewport = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineScrollView }.first)
-            let bounds = viewport.convert(viewport.bounds, to: host)
             choices.markPreviewChanged(in: affected, revision: revision)
             choices.include(true, group: affected, revision: revision)
             choices.keep(affected.copies[1].path, in: affected)
@@ -42,10 +40,12 @@ final class DuplicateResultContinuityTests: XCTestCase {
             let labels = ["3 recorded copies", "Search again to review", "Remove extras in 1 included match"]
             let frames = try RenderedViewText.frames(in: host, labels: labels)
             for label in labels { XCTAssertNotNil(frames[label], label) }
-            XCTAssertEqual(viewport.convert(viewport.bounds, to: host), bounds)
             XCTAssertEqual(choices.reviewDraft.skippedGroups, [affected.id])
             XCTAssertNil(choices.kept[affected.id])
             XCTAssertEqual(choices.comparison(in: affected)?.path, affected.copies[1].path)
+            choices.showingExpandedCopies = true
+            await Task.yield()
+            host.layoutSubtreeIfNeeded()
             let row = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateCopyRowCell }
                 .first(where: { $0.nameCell.toolTip == affected.copies[1].path }))
             XCTAssertFalse(row.keepCell.button.isEnabled)

@@ -356,15 +356,14 @@ final class DuplicateComparisonDeckTests: XCTestCase {
         }
     }
 
-    func testSwitchingToMediaKeepsTheNativeListTopAndRestoresEachMatchPosition() async throws {
+    func testSwitchingToMediaReplacesTheListWithPreviewsAndRestoresTheFileMatchPosition() async throws {
         let file = group("Session tracking and invoices — İstanbul 東京", extension: "dat")
         let media = group("Travel photos from København", extension: "png", stamped: true)
         let choices = DuplicateChoices()
         let (host, window) = mount([file, media], choices: choices, width: 1064, height: 454, dark: true)
         defer { window.contentView = nil }
-        let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
-        let scroll = try XCTUnwrap(table.enclosingScrollView)
-        let before = scroll.convert(scroll.bounds, to: host)
+        func outline() -> DuplicateOutlineView? { AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first }
+        let scroll = try XCTUnwrap(outline()?.enclosingScrollView)
         scroll.contentView.scroll(to: NSPoint(x: 0, y: 240))
         scroll.reflectScrolledClipView(scroll.contentView)
         let filePosition = scroll.contentView.bounds.minY
@@ -372,23 +371,13 @@ final class DuplicateComparisonDeckTests: XCTestCase {
         choices.selectedGroupID = media.id
         await Task.yield()
         host.layoutSubtreeIfNeeded()
-        XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === table })
-        let after = scroll.convert(scroll.bounds, to: host)
-        XCTAssertEqual(host.isFlipped ? after.minY : after.maxY, host.isFlipped ? before.minY : before.maxY, accuracy: 1)
-        XCTAssertGreaterThan(before.height - after.height, 30, "Media should use the bottom of the inspector")
-        XCTAssertEqual(scroll.contentView.bounds.minY, 0, accuracy: 1)
-        scroll.contentView.scroll(to: NSPoint(x: 0, y: 120))
-        scroll.reflectScrolledClipView(scroll.contentView)
-        let mediaPosition = scroll.contentView.bounds.minY
-        XCTAssertGreaterThan(mediaPosition, 90)
+        XCTAssertNil(outline())
+        XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: ["Show all copies"])["Show all copies"])
         choices.selectedGroupID = file.id
         await Task.yield()
         host.layoutSubtreeIfNeeded()
-        XCTAssertEqual(scroll.contentView.bounds.minY, filePosition, accuracy: 1)
-        choices.selectedGroupID = media.id
-        await Task.yield()
-        host.layoutSubtreeIfNeeded()
-        XCTAssertEqual(scroll.contentView.bounds.minY, mediaPosition, accuracy: 1)
+        let restored = try XCTUnwrap(outline()?.enclosingScrollView)
+        XCTAssertEqual(restored.contentView.bounds.minY, filePosition, accuracy: 1)
     }
 
     func testBothPhotoLocationsStayVisibleInTheCompactComparisonAndAfterSwappingKeeper() async throws {
