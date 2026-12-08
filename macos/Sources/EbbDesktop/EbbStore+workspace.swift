@@ -21,6 +21,8 @@ extension EbbStore {
         let folder = status?.last?.root ?? path
         UserDefaults.standard.set(ExplorerMode.files.rawValue, forKey: "explore.mode")
         UserDefaults.standard.set(0, forKey: "explore.fileAge")
+        exploreState.tableSortColumn = "size"
+        exploreState.tableSortAscending = false
         exploreState.setFileFilter("", at: folder)
         Task { await openFolder(folder) }
     }
