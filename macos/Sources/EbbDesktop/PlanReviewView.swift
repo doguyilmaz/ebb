@@ -406,7 +406,7 @@ struct PlanReviewView: View {
                         .disabled(busy || !canDiscard)
                         .help("Forget this review. Files and your selections stay unchanged.")
                 } else if !finished {
-                    Button("Later") { dismiss() }
+                    Button("Keep for later") { dismiss() }
                         .buttonStyle(EbbButtonStyle(tone: .quiet)).disabled(busy)
                         .help("Close without changing anything. The prepared review stays in Saved reviews until it expires.")
                 }
