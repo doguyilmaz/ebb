@@ -55,10 +55,24 @@ struct DashboardScanHeader: View {
     private func sizeChange(since previous: Meta, open: @escaping () -> Void) -> some View {
         let grew = snapshot.scanned > previous.scanned
         let amount = grew ? snapshot.scanned - previous.scanned : previous.scanned - snapshot.scanned
+        let change = "\(DiskFormat.bytes(amount)) \(grew ? "more" : "less")"
+        let compared = change + " than the previous scan"
+        let place = mainChange.map { ", mostly in \($0)" }
+        let symbol = grew ? "arrow.up.right" : "arrow.down.right"
         return Button(action: open) {
-            Label("\(DiskFormat.bytes(amount)) \(grew ? "more" : "less") than the previous scan" + (mainChange.map { ", mostly in \($0)" } ?? ""),
-                  systemImage: grew ? "arrow.up.right" : "arrow.down.right")
-                .monospacedDigit().lineLimit(1).truncationMode(.middle)
+            Group {
+                if #available(macOS 13.0, *) {
+                    ViewThatFits(in: .horizontal) {
+                        if let place {
+                            Label(compared + place, systemImage: symbol).fixedSize()
+                            Label(change + place, systemImage: symbol).fixedSize()
+                        }
+                        Label(compared, systemImage: symbol)
+                    }
+                } else {
+                    Label(compared + (place ?? ""), systemImage: symbol)
+                }
+            }.monospacedDigit().lineLimit(1)
         }.buttonStyle(.borderless).foregroundStyle(grew ? EbbTheme.warning : EbbTheme.tide)
             .help("Compared with the scan from \(DiskFormat.dateWithSeconds(previous.time)). Open to see which folders changed.")
             .accessibilityIdentifier("storage.size-change")

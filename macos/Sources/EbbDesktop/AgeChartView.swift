@@ -27,7 +27,7 @@ struct AgeChartView: View {
                 Spacer()
                 if let showRecentFiles, readPhase == .ready, total > 0 {
                     Button("Newest large files", action: showRecentFiles)
-                        .buttonStyle(.plain).foregroundStyle(EbbTheme.tide).font(EbbTheme.caption).fixedSize()
+                        .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).font(EbbTheme.caption).fixedSize()
                         .help("Open the largest files in Browse, most recently changed first.")
                 }
                 if let expand { ChartExpandButton(chart: .ages, expand: expand).disabled(readPhase != .ready) }
