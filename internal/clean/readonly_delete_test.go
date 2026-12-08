@@ -59,3 +59,25 @@ func TestEmptyTrashRemovesItemsWithReadOnlyFolders(t *testing.T) {
 		t.Fatalf("%+v %v", res, err)
 	}
 }
+
+func TestALeftoverWithReadOnlyFoldersGoesToTheTrash(t *testing.T) {
+	env, home := sandboxEnv(t)
+	leftover := filepath.Join(home, "Library", "Caches", deleteStagePrefix+newID())
+	lockedTree(t, leftover, false)
+	plan := planFor(t, env, leftover, finding.Regenerable)
+	if item := plan.Items[0]; item.Action.Kind != "trash" || item.Blocked != "" {
+		t.Fatalf("the leftover was not planned for the Trash: %+v", item)
+	}
+	res, err := executor(env).Execute(context.Background(), plan, nil)
+	if err != nil || res.Done != 1 || exists(leftover) {
+		t.Fatalf("%+v %v", res, err)
+	}
+	t.Cleanup(func() {
+		filepath.WalkDir(filepath.Join(home, ".Trash"), func(path string, d os.DirEntry, err error) error {
+			if d != nil && d.IsDir() {
+				os.Chmod(path, 0o755)
+			}
+			return nil
+		})
+	})
+}

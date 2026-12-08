@@ -12,7 +12,8 @@ import (
 )
 
 const deleteStagePrefix = ".ebb-delete-"
-const stagedDeleteExplanation = "This location is named like a cleanup remainder. Inspect it in a separate Trash review."
+const stagedDeleteExplanation = "This is inside a folder an earlier cleanup could not finish removing. Select that whole folder instead."
+const remainderTrashNote = "An earlier cleanup could not finish removing this, so it goes to the Trash. Empty the Trash to free the space."
 
 func isDeleteStageName(name string) bool {
 	id, ok := strings.CutPrefix(strings.ToLower(name), deleteStagePrefix)
@@ -21,6 +22,10 @@ func isDeleteStageName(name string) bool {
 	}
 	_, err := hex.DecodeString(id)
 	return err == nil
+}
+
+func isDeleteRemainder(path string) bool {
+	return isDeleteStageName(filepath.Base(path)) && !isDeleteStagePath(filepath.Dir(path))
 }
 
 func isDeleteStagePath(path string) bool {

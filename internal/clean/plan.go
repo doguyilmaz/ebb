@@ -519,8 +519,12 @@ func (p *Planner) check(ctx context.Context, it *Item, snapshot *appProcessSnaps
 	}
 	real := p.Links.Real(it.Path)
 	if it.Action.Kind == "delete" && isDeleteStagePath(real) {
-		it.Blocked = stagedDeleteExplanation
-		return
+		if !isDeleteRemainder(real) {
+			it.Blocked = stagedDeleteExplanation
+			return
+		}
+		it.Action = finding.Action{Kind: "trash"}
+		it.Warnings = append(it.Warnings, remainderTrashNote)
 	}
 	fi, err := os.Lstat(real)
 	if err != nil {

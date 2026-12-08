@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/doguyilmaz/ebb/internal/finding"
@@ -89,11 +90,13 @@ func TestLegacyDeletionReceiptsAndSeparateTrashReview(t *testing.T) {
 		ops[0].RetainedPath != "" || page.Ops[0].RetainedPath != "" || ops[1].RetainedPath != stage || page.Ops[1].RetainedPath != stage {
 		t.Fatalf("history decoded an unexpected path: %+v (%v) / %+v (%v)", ops, err, page, pageErr)
 	}
-	for _, path := range []string{stage, contents} {
-		plan := planFor(t, env, path, finding.Regenerable)
-		if plan.Items[0].Blocked != stagedDeleteExplanation || plan.Bytes != 0 {
-			t.Fatalf("the earlier remainder appeared ready for permanent deletion: %+v", plan)
-		}
+	inside := planFor(t, env, contents, finding.Regenerable)
+	if inside.Items[0].Blocked != stagedDeleteExplanation || inside.Bytes != 0 {
+		t.Fatalf("part of the earlier remainder appeared ready for permanent deletion: %+v", inside)
+	}
+	whole := planFor(t, env, stage, finding.Regenerable)
+	if item := whole.Items[0]; item.Action.Kind != "trash" || item.Blocked != "" || !slices.Contains(item.Warnings, remainderTrashNote) {
+		t.Fatalf("the earlier remainder was not offered for the Trash: %+v", whole)
 	}
 	plan, err := planner(env).Plan(Request{Paths: []string{stage}, Source: "cli"})
 	if err != nil || len(plan.Items) != 1 || plan.Items[0].Action.Kind != "trash" || plan.Items[0].Blocked != "" || !plan.NeedsApproval {
