@@ -40,7 +40,7 @@ struct PlanResultRow: View {
                 if let summary = presentation.appSummary {
                     Text(summary).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(2).help(summary)
                 }
-                Text(operation.path).font(.system(size: 13)).foregroundStyle(EbbTheme.muted).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                Text(operation.path).font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(2).truncationMode(.middle).textSelection(.enabled).help(operation.path)
                 if let error = operation.error, !error.isEmpty, seeTrashResults == nil {
                     Text(error).font(.system(size: 13)).foregroundStyle(EbbTheme.orange)
                 }
