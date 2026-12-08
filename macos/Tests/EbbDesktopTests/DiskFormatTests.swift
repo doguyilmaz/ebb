@@ -65,4 +65,13 @@ final class DiskFormatTests: XCTestCase {
             XCTAssertGreaterThan(bitmap.pixelsWide, 0)
         }
     }
+
+    func testADateInTheFutureIsNotShown() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertNotEqual(DiskFormat.fileDate(1_800_000_000 - 3_600, now: now), "—")
+        XCTAssertNotEqual(DiskFormat.fileDate(1_800_000_000 + 3_600, now: now), "—")
+        XCTAssertEqual(DiskFormat.fileDate(1_800_000_000 + 2 * 86_400, now: now), "—")
+        XCTAssertEqual(DiskFormat.fileDate(Int64.max / 1_000_000_000, now: now), "—")
+        XCTAssertEqual(DiskFormat.fileDate(0, now: now), "—")
+    }
 }

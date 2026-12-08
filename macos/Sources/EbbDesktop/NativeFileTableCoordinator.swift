@@ -228,7 +228,10 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         switch id.rawValue {
         case "size": field.stringValue = item.usesRecordedDetails ? "—" : DiskFormat.bytes(item.alloc)
         case "files": field.stringValue = item.usesRecordedDetails ? "—" : item.files.formatted()
-        default: field.stringValue = DiskFormat.fileDate(item.modified)
+        default:
+            field.stringValue = DiskFormat.fileDate(item.modified)
+            field.toolTip = item.modified > 0 && !DiskFormat.hasFileDate(item.modified)
+                ? "The recorded date is in the future, so ebb does not show it." : nil
         }
         return cell
     }

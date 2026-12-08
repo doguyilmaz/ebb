@@ -166,8 +166,12 @@ enum DiskFormat {
         return (branch + separator + String(last), branch)
     }
 
-    static func fileDate(_ value: Int64) -> String {
-        value > 0 ? fileDisplay.string(from: Date(timeIntervalSince1970: Double(value))) : "—"
+    static func hasFileDate(_ value: Int64, now: Date = Date()) -> Bool {
+        value > 0 && Double(value) <= now.timeIntervalSince1970 + 86_400
+    }
+
+    static func fileDate(_ value: Int64, now: Date = Date()) -> String {
+        hasFileDate(value, now: now) ? fileDisplay.string(from: Date(timeIntervalSince1970: Double(value))) : "—"
     }
 
     nonisolated static func query(_ path: String, _ values: [String: String]) -> String {

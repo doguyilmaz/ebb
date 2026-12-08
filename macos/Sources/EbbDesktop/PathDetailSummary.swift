@@ -31,7 +31,7 @@ struct PathDetailSummary: View {
     @ViewBuilder private var metadata: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text("Last modified").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
-            Text(item.modified > 0 ? DiskFormat.fileDate(item.modified) : "Not available").font(.system(size: 14, weight: .medium))
+            Text(DiskFormat.hasFileDate(item.modified) ? DiskFormat.fileDate(item.modified) : "Not available").font(.system(size: 14, weight: .medium))
         }
         if !item.usesRecordedDetails, item.bytes != item.alloc {
             VStack(alignment: .leading, spacing: 5) {
