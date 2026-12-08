@@ -200,6 +200,11 @@ func (c *localTransitionControl) inspect(ctx context.Context) (serviceTarget, er
 		return target, errors.New("the loaded service changed during inspection; retry")
 	}
 	if process.UID != uint32(c.s.UID) || !sameExecutable(process.Executable, job.Program) {
+		// Copying an app over an older one moves the running service's program
+		// away; an older service still has to be stopped by hand.
+		if process.UID == uint32(c.s.UID) && !c.allowStarting && !slices.Contains(daemon.Capabilities, state.ServiceTransitionCapability) {
+			return target, ErrLegacyChange
+		}
 		return target, errors.New("the loaded service process does not match its program")
 	}
 	target.Process = process

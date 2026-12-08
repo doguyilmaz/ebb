@@ -3,6 +3,7 @@ package svc
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -116,5 +117,27 @@ func TestServiceControlDoesNotFollowRedirectsWithTheMasterToken(t *testing.T) {
 	})
 	if err := control.commit(context.Background(), target, "fixture-ticket"); err == nil || forwarded.Load() {
 		t.Fatal("handoff followed a redirect")
+	}
+}
+
+func TestAnOlderServiceWhoseAppWasReplacedStillNeedsToBeStoppedByHand(t *testing.T) {
+	env, _ := fake(t)
+	listing := fmt.Sprintf("{\n\t\"Label\" = \"com.doguyilmaz.ebb\";\n\t\"PID\" = %d;\n\t\"Program\" = \"%s\";\n};\n", os.Getpid(), filepath.Join(t.TempDir(), "ebb.app", "Contents", "MacOS", "ebb"))
+	env.RunFn = func(_ string, name string, args ...string) ([]byte, error) { return []byte(listing), nil }
+	s := Service{Env: env, StateDir: sys.StateDir(env), UID: os.Getuid()}
+	if _, present := sys.ProcessAt(os.Getpid()); !present {
+		t.Skip("native process identity unavailable")
+	}
+	if err := state.SaveJSON(statusPath(s.StateDir), map[string]any{"pid": os.Getpid(), "running": true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (&localTransitionControl{s: s}).inspect(context.Background()); !errors.Is(err, ErrLegacyChange) {
+		t.Fatalf("an older service with a replaced app was not recognised: %v", err)
+	}
+	if err := state.SaveJSON(statusPath(s.StateDir), map[string]any{"pid": os.Getpid(), "capabilities": []string{state.ServiceTransitionCapability}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (&localTransitionControl{s: s}).inspect(context.Background()); err == nil || errors.Is(err, ErrLegacyChange) {
+		t.Fatalf("a current service with a mismatched program was treated as older: %v", err)
 	}
 }
