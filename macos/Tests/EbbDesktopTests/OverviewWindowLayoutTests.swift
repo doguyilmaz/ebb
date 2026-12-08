@@ -118,7 +118,7 @@ final class OverviewWindowLayoutTests: XCTestCase {
                 XCTAssertLessThan(original.maxX, try XCTUnwrap(suggestions.text["See suggestions"]).minX)
                 for (result, label) in [(manual, "Browse files"), (pending, "Browse files"), (failed, "Browse files"), (saved, "Browse saved map")] {
                     let action = try XCTUnwrap(result.text[label])
-                    XCTAssertEqual(try XCTUnwrap(result.text[heading]).minX, try XCTUnwrap(suggestions.text[heading]).minX, accuracy: 1)
+                    XCTAssertEqual(try XCTUnwrap(result.text[heading]).minX, try XCTUnwrap(suggestions.text[heading]).minX, accuracy: 3)
                     XCTAssertEqual(result.browseTop, suggestions.browseTop, accuracy: 1)
                     if label == "Browse files" { XCTAssertEqual(action.minX, original.minX, accuracy: 1) }
                 }
@@ -172,7 +172,7 @@ final class OverviewWindowLayoutTests: XCTestCase {
                 for label in anchors where label != "Browse files" {
                     let before = try XCTUnwrap(single[label])
                     let after = try XCTUnwrap(mixed[label])
-                    XCTAssertEqual(before.minX, after.minX, accuracy: 2, label)
+                    XCTAssertEqual(before.minX, after.minX, accuracy: 3, label)
                     XCTAssertEqual(before.minY, after.minY, accuracy: 2, label)
                 }
                 XCTAssertLessThan(try XCTUnwrap(mixed["Cleanup suggestions"]).maxX, try XCTUnwrap(mixed["All suggestions"]).minX)

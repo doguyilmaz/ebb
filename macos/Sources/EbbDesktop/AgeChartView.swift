@@ -6,6 +6,7 @@ struct AgeChartView: View {
     var readPhase: OverviewReadPhase = .ready
     var expanded = false
     var expand: (() -> Void)? = nil
+    var showRecentFiles: (() -> Void)? = nil
     var overviewHeight: CGFloat = 368
     var embedded = false
     private var total: UInt64 { buckets.reduce(0) { $0 + $1.bytes } }
@@ -24,6 +25,11 @@ struct AgeChartView: View {
                 Text("How old the data is").font(EbbTheme.heading)
                     .help("Age reflects each file’s last recorded modification, not when you last opened it.")
                 Spacer()
+                if let showRecentFiles, readPhase == .ready, total > 0 {
+                    Button("Newest large files", action: showRecentFiles)
+                        .buttonStyle(.plain).foregroundStyle(EbbTheme.tide).font(EbbTheme.caption).fixedSize()
+                        .help("Open the largest files in Browse, most recently changed first.")
+                }
                 if let expand { ChartExpandButton(chart: .ages, expand: expand).disabled(readPhase != .ready) }
             }
             if readPhase == .pending {

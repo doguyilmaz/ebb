@@ -55,6 +55,19 @@ extension EbbStore {
         await openFolder(folder)
     }
 
+    func showNewestLargeFiles(defaults: UserDefaults = .standard) async {
+        guard let root = status?.last?.root else { return }
+        exploreState.tableSortColumn = "modified"
+        exploreState.tableSortAscending = false
+        exploreState.requestedDirectory = nil
+        exploreState.setFileFilter("", at: root)
+        defaults.set(ExplorerMode.files.rawValue, forKey: "explore.mode")
+        defaults.set(0, forKey: "explore.fileAge")
+        expandedChart = nil
+        exploreState.mapFocusRequest = nil
+        await openFolder(root)
+    }
+
     func showSavedFolderMap(_ path: String) async {
         UserDefaults.standard.set(ExplorerMode.sunburst.rawValue, forKey: "explore.mode")
         await openFolder(path)

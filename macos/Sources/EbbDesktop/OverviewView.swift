@@ -180,7 +180,8 @@ struct OverviewView: View {
                     WorkspaceDivider().frame(height: 40)
                     AgeChartView(buckets: reading.ageBuckets, readPhase: reading.agesPhase, expand: {
                         if canOpen() { store.expandedChart = .ages }
-                    }, overviewHeight: workspaceHeight - 272, embedded: true)
+                    }, showRecentFiles: { if canOpen() { Task { await store.showNewestLargeFiles() } } },
+                                 overviewHeight: workspaceHeight - 272, embedded: true)
                         .disabled(!current)
                 }.padding(24).frame(width: StorageWorkspaceLayout.inspectorWidth(in: width - 2 * StorageWorkspaceLayout.inset), height: workspaceHeight, alignment: .top)
             }.frame(height: workspaceHeight).modifier(StorageWorkspacePanel())
