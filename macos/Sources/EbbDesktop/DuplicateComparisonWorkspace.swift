@@ -114,18 +114,18 @@ struct DuplicateComparisonWorkspace: View {
                         let recoverable = reviewCount > 0 ? choices.comparisonSavings(in: group) : nil
                         DuplicateMatchReadout(fileBytes: group.size, recoverable: recoverable)
                             .frame(width: DuplicateMatchReadoutView.width, height: headingHeight)
-                        let reviewTitle = reviewCount == 0 ? "No copies to review"
-                            : "Review \(reviewCount.formatted()) \(reviewCount == 1 ? "extra copy" : "extra copies")…"
-                        let reviewButtonTitle = stackedTools && reviewCount > 1 ? "Review \(reviewCount.formatted()) copies…" : reviewTitle
+                        let reviewTitle = reviewCount == 0 ? "No copies selected"
+                            : "Remove \(reviewCount.formatted()) \(reviewCount == 1 ? "extra copy" : "extra copies")…"
+                        let reviewButtonTitle = stackedTools && reviewCount > 1 ? "Remove \(reviewCount.formatted()) copies…" : reviewTitle
                         Button { reviewMatch(group) } label: {
                             Text(reviewButtonTitle).monospacedDigit().lineLimit(1).fixedSize(horizontal: true, vertical: false)
                                 .frame(minWidth: stackedTools ? 132 : 150)
                         }
                             .accessibilityLabel(reviewTitle)
                             .disabled(!canReview || reviewCount == 0)
-                            .help(needsSearch ? "Search again to verify this match before review."
-                                  : matchSkipped ? "Include this match first to review its extra copies."
-                                  : "Review the selected extra copies in this match, including selections outside the comparison.")
+                            .help(needsSearch ? "Search again to verify this match first."
+                                  : matchSkipped ? "Include this match first to remove its extra copies."
+                                  : "See what happens to the selected extra copies in this match. Nothing changes until you confirm.")
                         comparisonSizeButton(closesCopiesFirst: showsExpandedCopies)
                     }.frame(width: contentWidth, height: headingHeight)
                     HStack(alignment: .top, spacing: 41) {

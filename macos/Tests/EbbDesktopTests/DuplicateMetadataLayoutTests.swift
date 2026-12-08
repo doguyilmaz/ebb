@@ -26,14 +26,14 @@ final class DuplicateMetadataLayoutTests: XCTestCase {
                     .buttonStyle(EbbButtonStyle()).background(EbbTheme.paper)
                 let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 1112, height: 600))
                 defer { window.contentView = nil }
-                let labels = ["Preview limit", "Load preview", "No preview for this file type", "Review copy",
-                              "Review 1 extra copy", "Search again for previews"]
+                let labels = ["Preview limit", "Load preview", "No preview for this file type", "Remove copy",
+                              "Remove 1 extra copy", "Search again for previews"]
                 let rendered = try RenderedViewText.frames(in: host, labels: labels, retryMissing: true)
                 XCTAssertEqual(rendered["Preview limit"] != nil, name == "large")
                 XCTAssertEqual(rendered["Load preview"] != nil, name == "mixed")
                 XCTAssertEqual(rendered["No preview for this file type"] != nil, name == "mixed")
-                XCTAssertNotNil(rendered["Review copy"])
-                XCTAssertNotNil(rendered["Review 1 extra copy"])
+                XCTAssertNotNil(rendered["Remove copy"])
+                XCTAssertNotNil(rendered["Remove 1 extra copy"])
                 XCTAssertNil(rendered["Search again for previews"])
                 let captions = AppLibraryFixture.views(host).compactMap { $0 as? DuplicateCaptionView }
                 XCTAssertEqual(Set(captions.map(\.path)), [kept.path, other.path])
@@ -78,17 +78,17 @@ final class DuplicateMetadataLayoutTests: XCTestCase {
             let left = CGRect(origin: .zero, size: CGSize(width: size.width / 2, height: size.height))
             let right = left.offsetBy(dx: left.width, dy: 0)
             let lhs = try RenderedViewText.frames(in: host, labels: ["Kept copy", keptTime, "Final deliverables", "Copy location"], region: left)
-            let rhs = try RenderedViewText.frames(in: host, labels: ["Stays in place", comparedTime, "Backup", "Copy location", "Keep this copy", "Review this copy"], region: right)
+            let rhs = try RenderedViewText.frames(in: host, labels: ["Stays in place", comparedTime, "Backup", "Copy location", "Keep this copy", "Remove this copy"], region: right)
             for label in ["Kept copy", keptTime, "Final deliverables", "Copy location"] {
                 XCTAssertTrue(left.contains(try XCTUnwrap(lhs[label], label)))
             }
-            for label in ["Stays in place", comparedTime, "Backup", "Copy location", "Keep this copy", "Review this copy"] {
+            for label in ["Stays in place", comparedTime, "Backup", "Copy location", "Keep this copy", "Remove this copy"] {
                 XCTAssertTrue(right.contains(try XCTUnwrap(rhs[label], label)))
             }
             XCTAssertEqual(try XCTUnwrap(lhs[keptTime]).midY, try XCTUnwrap(rhs[comparedTime]).midY, accuracy: 3)
             selection.keep(compared, in: choices)
             host.layoutSubtreeIfNeeded()
-            let updatedLeft = try RenderedViewText.frames(in: host, labels: [keptTime, "Selected for review", "Keep this copy"], region: left)
+            let updatedLeft = try RenderedViewText.frames(in: host, labels: [keptTime, "Selected for removal", "Keep this copy"], region: left)
             let updatedRight = try RenderedViewText.frames(in: host, labels: [comparedTime, "Kept copy", "Keep this copy"], region: right)
             for (before, after) in [(lhs[keptTime], updatedLeft[keptTime]), (rhs[comparedTime], updatedRight[comparedTime])] {
                 let original = try XCTUnwrap(before)
@@ -97,7 +97,7 @@ final class DuplicateMetadataLayoutTests: XCTestCase {
                 XCTAssertEqual(original.minX, updated.minX, accuracy: 2)
                 XCTAssertEqual(original.midY, updated.midY, accuracy: 3)
             }
-            XCTAssertNotNil(updatedLeft["Selected for review"])
+            XCTAssertNotNil(updatedLeft["Selected for removal"])
             XCTAssertNotNil(updatedLeft["Keep this copy"])
             XCTAssertNotNil(updatedRight["Kept copy"])
             XCTAssertNil(updatedRight["Keep this copy"])

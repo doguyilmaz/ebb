@@ -611,7 +611,7 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         let scroll = try XCTUnwrap(table.enclosingScrollView)
         let frame = scroll.convert(scroll.bounds, to: host)
         let footer = CGRect(x: 0, y: host.isFlipped ? 452 : 0, width: 610, height: 88)
-        let labels = ["1 selected", "2 kept", "Partial check", "Review app data"]
+        let labels = ["1 selected", "2 kept", "Partial check", "Remove app data"]
         let visible = try RenderedViewText.frames(in: host, labels: labels, region: footer)
         for label in labels { XCTAssertNotNil(visible[label], label) }
 
@@ -949,7 +949,7 @@ final class AppInspectionWorkspaceTests: XCTestCase {
                                         "stopping": "Stopping check", "stopped": "Check stopped"]
                         let heading = try XCTUnwrap(headings[state])
                         let action = ["refreshing", "stopping"].contains(state) ? "Stop" : "Check again"
-                        var labels = [action, "App details", "Review removal"]
+                        var labels = [action, "App details", "Remove app"]
                         if state == "stopping" {
                             // The changing spinner frame can affect recognition of an unchanged title in the full render.
                             let title = CGRect(x: 44, y: host.isFlipped ? 119 : host.bounds.height - 144, width: 240, height: 25)

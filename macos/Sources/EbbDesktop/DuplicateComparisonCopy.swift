@@ -75,7 +75,7 @@ struct DuplicateComparisonCopy: View {
 
     @ViewBuilder private var reviewStatus: some View {
         if let review {
-            Toggle("Review copy", isOn: review)
+            Toggle("Remove copy", isOn: review)
                 .toggleStyle(.checkbox).font(EbbTheme.caption)
                 .disabled(!canChangeReview)
                 .help("Clear to leave this copy in place. Changes apply to the review draft.")

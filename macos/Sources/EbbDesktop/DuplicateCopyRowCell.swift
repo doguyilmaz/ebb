@@ -22,8 +22,8 @@ final class DuplicateCopyRowCell: NSTableCellView {
         let review = reviewCell.button
         review.setButtonType(.switch)
         review.font = .systemFont(ofSize: 12)
-        review.title = "Review"
-        review.toolTip = "Clear to leave this copy in place. Changes apply to the review draft."
+        review.title = "Remove"
+        review.toolTip = "Clear to leave this copy in place. Nothing changes until you confirm."
 
         let finder = finderCell.button
         finder.isBordered = false

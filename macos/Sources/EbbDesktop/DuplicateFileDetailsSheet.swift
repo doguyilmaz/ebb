@@ -124,7 +124,7 @@ struct DuplicateFileDetailsSheet: View {
         let location = DiskFormat.comparisonFolder(for: copy.path, comparedWith: other.path)?.branch ?? (parent as NSString).lastPathComponent
         let kept = isCurrent && copy.path.utf8.elementsEqual(draft.keeper.utf8)
         let included = draft.contains(copy.path)
-        let role = !isCurrent ? "Recorded copy" : kept ? "Kept copy" : draft.matchSkipped ? "Match skipped" : included ? "Selected for review" : "Stays in place"
+        let role = !isCurrent ? "Recorded copy" : kept ? "Kept copy" : draft.matchSkipped ? "Match skipped" : included ? "Selected for removal" : "Stays in place"
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 7) {
                 Image(systemName: kept ? "checkmark.circle.fill" : "doc.on.doc")
@@ -149,12 +149,12 @@ struct DuplicateFileDetailsSheet: View {
                 .accessibilityLabel("Keep this copy, \(copy.path)")
                 .accessibilityIdentifier("duplicates.details.keep-\(side)")
                 if supportsCopyReview && !draft.matchSkipped {
-                    Toggle("Review this copy", isOn: Binding(get: { draft.contains(copy.path) }, set: { checked in
+                    Toggle("Remove this copy", isOn: Binding(get: { draft.contains(copy.path) }, set: { checked in
                         if canEditDraft { selection.include(copy, checked, in: choices) }
                     }))
                     .toggleStyle(.checkbox).font(EbbTheme.caption)
                     .disabled(!canEditDraft)
-                    .accessibilityLabel("Review this copy, \(copy.path)")
+                    .accessibilityLabel("Remove this copy, \(copy.path)")
                     .accessibilityIdentifier("duplicates.details.review-\(side)")
                 }
             }

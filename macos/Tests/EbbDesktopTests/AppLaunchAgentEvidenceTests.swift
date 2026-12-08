@@ -70,15 +70,15 @@ final class AppLaunchAgentEvidenceTests: XCTestCase {
 
         for (name, scheme) in [("light", ColorScheme.light), ("dark", .dark)] {
             let workspace = AppInspectionDetailSurface(keptReport: report, isCurrent: true, onClose: {}) {
-                Text("Review selected files").frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text("Remove selected files").frame(maxWidth: .infinity, maxHeight: .infinity)
             }.environment(\.colorScheme, scheme)
             let (host, window) = AppLibraryFixture.mount(workspace, size: CGSize(width: 569, height: 540),
                                                          appearance: NSAppearance(named: name == "light" ? .aqua : .darkAqua))
             defer { window.contentView = nil }
-            let labels = ["App files", "Kept on your Mac", "Verified before removal", "App watch", "Review selected files"]
+            let labels = ["App files", "Kept on your Mac", "Verified before removal", "App watch", "Remove selected files"]
             let visible = try RenderedViewText.frames(in: host, labels: labels)
             for label in labels.dropLast() { XCTAssertNotNil(visible[label], label) }
-            XCTAssertNil(visible["Review selected files"])
+            XCTAssertNil(visible["Remove selected files"])
             if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                 let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                 host.cacheDisplay(in: host.bounds, to: bitmap)

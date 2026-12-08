@@ -37,10 +37,10 @@ struct AppLibraryLayoutTests {
         defer { window.contentView = nil }
         host.layoutSubtreeIfNeeded()
 
-        let frames = try RenderedViewText.frames(in: host, labels: ["Reviewed installation unavailable", path, "Review removal…"])
+        let frames = try RenderedViewText.frames(in: host, labels: ["Reviewed installation unavailable", path, "Remove app…"])
         #expect(frames["Reviewed installation unavailable"] != nil)
         #expect(frames[path] != nil)
-        #expect(frames["Review removal…"] == nil)
+        #expect(frames["Remove app…"] == nil)
         #expect(state.selectedPath == nil)
     }
 

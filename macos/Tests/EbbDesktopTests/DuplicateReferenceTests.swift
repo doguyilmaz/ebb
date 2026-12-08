@@ -63,8 +63,8 @@ final class DuplicateReferenceTests: XCTestCase {
             let frame = try XCTUnwrap(outline.enclosingScrollView).convert(outline.enclosingScrollView!.bounds, to: host)
             XCTAssertTrue(host.bounds.contains(frame))
             XCTAssertLessThanOrEqual(outline.rect(ofColumn: outline.numberOfColumns - 1).maxX, outline.visibleRect.maxX + 1, "Finder and keep columns must stay inside the native viewport")
-            let words = try RenderedViewText.frames(in: host, labels: ["Review 1 extra copy", "Keep this"])
-            for label in ["Review 1 extra copy", "Keep this"] {
+            let words = try RenderedViewText.frames(in: host, labels: ["Remove 1 extra copy", "Keep this"])
+            for label in ["Remove 1 extra copy", "Keep this"] {
                 let bounds = try XCTUnwrap(words[label], "Right-hand action must be painted after switching result mode")
                 XCTAssertGreaterThan(bounds.width, 20); XCTAssertLessThanOrEqual(bounds.maxX, host.bounds.width)
             }

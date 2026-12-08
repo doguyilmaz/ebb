@@ -133,7 +133,7 @@ final class RemovedAppHelperTests: XCTestCase {
             defer { window.contentView = nil }
             let regions: [(CGFloat, CGFloat, [String])] = [
                 (218, 68, ["Trash review", "Review helper file"]),
-                (452, 88, ["selected", "Review selected files"])
+                (452, 88, ["selected", "Remove selected files"])
             ]
             for (top, height, labels) in regions {
                 let region = CGRect(x: 0, y: host.isFlipped ? top : host.bounds.height - top - height, width: host.bounds.width, height: height)

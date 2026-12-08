@@ -20,7 +20,7 @@ struct DuplicateSearchOutcome {
                 message = "No matches were confirmed. \(result.skipped.formatted()) \(result.skipped == 1 ? "file was" : "files were") unavailable; check the location and search again."
             } else {
                 title = result.referencePath == nil ? "No duplicates found" : "No identical copies found"
-                message = result.referencePath == nil ? "No identical files were found in the last search." : "No checked file in this folder matched the selected file."
+                message = result.referencePath == nil ? "No identical files were found at this minimum size. Choose a smaller size to check more files." : "No checked file in this folder matched the selected file."
             }
         } else {
             title = "Find identical files"

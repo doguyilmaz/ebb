@@ -259,7 +259,7 @@ final class RemovedAppsLayoutTests: XCTestCase {
             XCTAssertEqual(removed.selected?.id, open.id)
             XCTAssertTrue(outline(in: host) === files)
             XCTAssertEqual(files.convert(files.bounds, to: host), fileBounds)
-            let labels = ["Open app outside search", "Show open app", "Motion Mixer", "Review selected files"]
+            let labels = ["Open app outside search", "Show open app", "Motion Mixer", "Remove selected files"]
             let words = try RenderedViewText.frames(in: host, labels: labels)
             for label in labels { XCTAssertNotNil(words[label], label) }
             XCTAssertEqual(store.appInspection.phase.ready?.id, ready.id)
@@ -372,9 +372,9 @@ final class RemovedAppsLayoutTests: XCTestCase {
         await store.removedApps.refresh().value
         XCTAssertNil(store.removedApps.selected)
         try render(RemovedAppsView(store: store), width: 900, height: 540, dark: false, name: "earlier-bundle-unavailable") { host in
-            let labels = try RenderedViewText.frames(in: host, labels: ["Reviewed app unavailable", "Review selected files"])
+            let labels = try RenderedViewText.frames(in: host, labels: ["Reviewed app unavailable", "Remove selected files"])
             XCTAssertNotNil(labels["Reviewed app unavailable"])
-            XCTAssertNil(labels["Review selected files"])
+            XCTAssertNil(labels["Remove selected files"])
         }
 
         store.removedApps.select(current)

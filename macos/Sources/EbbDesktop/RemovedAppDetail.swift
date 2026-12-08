@@ -228,7 +228,7 @@ struct RemovedAppDetail: View {
                     AppInspectionReviewEvidence(result: result, focus: $evidenceFocus) { showEvidence($0) }
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
-            Button("Review selected files…") { review() }
+            Button("Remove selected files…") { review() }
                 .buttonStyle(.borderedProminent).controlSize(.large).tint(EbbTheme.tideFill)
                 .disabled(selection.isEmpty || !canChooseFiles)
         }.padding(.horizontal, 20).frame(height: 88).background(EbbTheme.panel)

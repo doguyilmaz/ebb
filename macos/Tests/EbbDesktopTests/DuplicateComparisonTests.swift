@@ -654,8 +654,8 @@ final class DuplicateComparisonTests: XCTestCase {
                 let footer = CGRect(x: 0, y: host.bounds.height - 80, width: host.bounds.width, height: 80)
                 words.merge(try RenderedViewText.frames(in: host, labels: ["Review 30 matches"], region: footer)) { _, new in new }
                 let heading = CGRect(x: 335, y: 178, width: size.width - 359, height: 48)
-                words.merge(try RenderedViewText.frames(in: host, labels: ["Review 2 extra copies"], region: heading)) { _, new in new }
-                for label in ["Duplicates", "Matching files", "Kept copy", "Compare with", "In review", "Compared", "Review 2 extra copies", "Review 30 matches"] { XCTAssertNotNil(words[label], label) }
+                words.merge(try RenderedViewText.frames(in: host, labels: ["Remove 2 extra copies"], region: heading)) { _, new in new }
+                for label in ["Duplicates", "Matching files", "Kept copy", "Compare with", "In review", "Compared", "Remove 2 extra copies", "Review 30 matches"] { XCTAssertNotNil(words[label], label) }
                 let outline = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
                 XCTAssertGreaterThanOrEqual(outline.enclosingScrollView?.contentSize.height ?? 0, 120, "At least two copies must fit at the supported minimum size")
                 let lastRequiredRow = size.height > 704 ? 2 : 1
