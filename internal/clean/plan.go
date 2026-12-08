@@ -566,6 +566,12 @@ func (p *Planner) check(ctx context.Context, it *Item, snapshot *appProcessSnaps
 		it.Blocked = why
 		return
 	}
+	if it.Action.Unowned && it.Action.Kind == "delete" {
+		if why := gitRefusal(ctx, real, fi); why != "" {
+			it.Blocked = why
+			return
+		}
+	}
 	if it.Action.Kind == "empty-trash" {
 		review, contents, err := prepareTrashReview(ctx, it.Path, real, fi, g)
 		if err != nil {

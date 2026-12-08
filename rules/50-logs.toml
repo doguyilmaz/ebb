@@ -8,7 +8,7 @@ why = "Apps and simulators write logs and crash reports here; macOS does not rot
 impact = "Old logs and crash reports are gone; apps start new ones."
 min_size = "50MB"
 min_target = "1MB"
-action = { kind = "delete" }
+action = { kind = "delete", unowned = true }
 
 [[rule]]
 id = "trash"

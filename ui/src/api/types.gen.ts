@@ -176,6 +176,7 @@ export interface Action {
   hint?: string;
   quit?: string[] | null;
   unload?: boolean;
+  unowned?: boolean;
 }
 
 export interface FindingProtection {

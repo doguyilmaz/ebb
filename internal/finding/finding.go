@@ -33,7 +33,8 @@ type Action struct {
 	Fallback string   `json:"fallback,omitempty" toml:"fallback"`
 	Hint     string   `json:"hint,omitempty" toml:"hint"`
 	Quit     []string `json:"quit,omitempty" toml:"quit"`
-	Unload   bool     `json:"unload,omitempty" toml:"unload"` // reviewed LaunchAgent service check required before Trash
+	Unload   bool     `json:"unload,omitempty" toml:"unload"`   // reviewed LaunchAgent service check required before Trash
+	Unowned  bool     `json:"unowned,omitempty" toml:"unowned"` // no known tool keeps this folder, so a delete checks what it holds first
 }
 
 type Target struct {

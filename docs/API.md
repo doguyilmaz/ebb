@@ -68,7 +68,7 @@ callers must be on the allowed origins list and paired (see Pairing).
 Plans expire after 10 minutes and run once. A plan needs approval unless every runnable item is `regenerable` and
 `[mcp] auto_execute = "regenerable"` (the default). Execute re-checks every item: it must still be the same file
 system object (device and inode) the plan saw, regular-file metadata must still match the review, it must pass the guard (protected locations, scanned root, your protect
-list, case and symlink variants included) and its owner app must not be running. `GET /findings?ignored=1` also
+list, case and symlink variants included) and its owner app must not be running. A permanent delete of a folder no known tool keeps (`action.unowned`, the catch-all cache and log rules) is refused when the folder holds a `.git` entry at any depth or cannot be read to rule that out. `GET /findings?ignored=1` also
 returns ignored findings, flagged.
 
 An app inspection's review items and operation records may include `appContext`. A verified

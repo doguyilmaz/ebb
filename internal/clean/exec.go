@@ -315,6 +315,11 @@ func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot
 			return "", refuse("%v", err)
 		}
 	}
+	if it.Action.Unowned && it.Action.Kind == "delete" {
+		if why := gitRefusal(ctx, filepath.Join(dir, name), fi); why != "" {
+			return "", refuse("%s", why)
+		}
+	}
 	switch it.Action.Kind {
 	case "delete":
 		return "", e.deleteReviewed(ctx, parent, dir, name, it, op)

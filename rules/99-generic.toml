@@ -9,4 +9,4 @@ safety = "regenerable"
 why = "Apps keep downloaded and computed data in ~/Library/Caches; macOS only trims it under severe pressure."
 impact = "Apps rebuild their caches as needed and may be slower the first time."
 min_target = "50MB"
-action = { kind = "delete" }
+action = { kind = "delete", unowned = true }
