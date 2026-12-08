@@ -103,9 +103,10 @@ struct CleanupWorkspaceLayoutTests {
             #expect(locations.numberOfRows == 1 && state.locations.phase.rows == [mixed.targets[0]])
             #expect(state.locations.phase.rows.first?.cleanupProtection != nil)
             #expect(store.selectedFindings == ["installers"])
-            let labels = ["Matching items", "with matching paths", "Remove whole item", "Select whole item", "1 outside filter"]
-            let text = try RenderedViewText.frames(in: host, labels: labels)
+            let labels = ["Matching items", "with matching paths", "Select whole item", "1 outside filter"]
+            let text = try RenderedViewText.frames(in: host, labels: labels + ["Remove whole item"])
             for label in labels { #expect(text[label] != nil, "\(label)") }
+            #expect(text["Remove whole item"] == nil, "The selection footer is the only remove action while items are selected")
             if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                 let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                 host.cacheDisplay(in: host.bounds, to: bitmap)
@@ -458,9 +459,8 @@ struct CleanupWorkspaceLayoutTests {
                 }
                 if fixture == "selected" {
                     let labels = try RenderedViewText.frames(in: host, labels: ["Remove all 2", "Remove whole item", "outside filter", "Show selected", "Clear"])
-                    let selectedAction = try #require(labels["Remove all 2"])
-                    let itemAction = try #require(labels["Remove whole item"])
-                    #expect(abs(selectedAction.midY - itemAction.midY) <= 2, "Related review actions must share the same visual baseline")
+                    #expect(labels["Remove all 2"] != nil)
+                    #expect(labels["Remove whole item"] == nil, "Only one remove action shows while items are selected")
                     #expect(labels["outside filter"] != nil)
                     #expect(labels["Show selected"] != nil)
                     #expect(labels["Clear"] != nil)

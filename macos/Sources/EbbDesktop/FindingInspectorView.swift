@@ -126,10 +126,12 @@ struct FindingInspectorView: View {
                         NoteEditor(client: store.client, key: "finding:\(finding.id)", initial: finding.userNote ?? "").padding(22).frame(width: 420)
                     }
                 if finding.canReview {
-                    CleanupReviewButton(store: store, selection: CleanupReviewSelection([finding]), scope: scope,
-                                        title: showsWholeItemScope ? "Remove whole item…" : "Remove this item…",
-                                        inspectionKey: inspectionKey)
-                        .buttonStyle(EbbButtonStyle(tone: store.selectedFindings.isEmpty ? .primary : .secondary)).disabled(ignoring)
+                    if store.selectedFindings.isEmpty {
+                        CleanupReviewButton(store: store, selection: CleanupReviewSelection([finding]), scope: scope,
+                                            title: showsWholeItemScope ? "Remove whole item…" : "Remove this item…",
+                                            inspectionKey: inspectionKey)
+                            .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(ignoring)
+                    }
                 } else {
                     Text(finding.cleanupActionTitle).font(.system(size: 14, weight: .medium)).foregroundStyle(EbbTheme.muted)
                         .frame(width: 142, height: 30)
