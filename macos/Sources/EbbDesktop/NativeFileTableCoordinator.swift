@@ -143,7 +143,8 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
                 : !basePrefix.isEmpty && parent.utf8.starts(with: basePrefix.utf8) ? String(decoding: parent.utf8.dropFirst(basePrefix.utf8.count), as: UTF8.self)
                 : (parent as NSString).abbreviatingWithTildeInPath
         }
-        return item.cleanupProtection.map { location.isEmpty ? $0.title : $0.title + " · " + location } ?? location
+        guard let protection = item.cleanupProtection, protection != .topLevelFolder else { return location }
+        return location.isEmpty ? protection.title : protection.title + " · " + location
     }
     func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { NativeFileRowView() }
