@@ -59,7 +59,9 @@ struct OverviewView: View {
     }
 
     private var comparisonLoad: ComparisonLoad? {
-        guard showDetails, store.section == .overview, store.status?.last != nil else { return nil }
+        guard store.section == .overview, let last = store.status?.last else { return nil }
+        let sizeChanged = store.isOverviewInitialReady && store.previousScan(before: last).map { $0.scanned != last.scanned } == true
+        guard showDetails || sizeChanged else { return nil }
         return ComparisonLoad(source: SavedScanSource(store: store), revision: store.resultsRevision,
                               attempt: store.overviewComparisonAttempt)
     }
@@ -161,6 +163,7 @@ struct OverviewView: View {
                                     rescanRemountedLocation: current && locationRemounted
                                         ? { Task { await store.rescanRemountedLocation() } } : nil,
                                     previous: current ? store.previousScan(before: snapshot) : nil,
+                                    mainChange: current ? mainChange(in: snapshot) : nil,
                                     openChanges: { if canOpen() { openDetails() } })
                 StorageCapacitySummary(disk: reading.disk, snapshot: snapshot, readPhase: reading.capacityPhase, state: store.capacityState) {
                     if canOpen() { store.expandedChart = .capacity }
@@ -192,6 +195,13 @@ struct OverviewView: View {
                 if current { retryDetails }
             }.frame(height: StorageWorkspaceLayout.footerHeight)
         }.padding(.horizontal, StorageWorkspaceLayout.inset).padding(.bottom, StorageWorkspaceLayout.bottomInset)
+    }
+
+    private func mainChange(in snapshot: Meta) -> String? {
+        guard let previous = store.previousScan(before: snapshot), let diff = store.latestDiff,
+              diff.to.id == snapshot.id, diff.from?.id == previous.id else { return nil }
+        let rows = HistoryChangeListing.rows(in: diff, filter: snapshot.scanned > previous.scanned ? .grew : .shrank)
+        return rows.max { $0.delta.magnitude < $1.delta.magnitude }.map { URL(fileURLWithPath: $0.path).lastPathComponent }
     }
 
     private func openDetails() {
