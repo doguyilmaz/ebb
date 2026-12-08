@@ -19,8 +19,8 @@ final class BrowseSelectionReviewTests: XCTestCase {
 
         store.selectedPaths = ["/Owned/file"]
         host.layoutSubtreeIfNeeded()
-        let selected = try RenderedViewText.frames(in: host, labels: ["1 from Browse", labels[1]], retryMissing: true)
-        let caption = try XCTUnwrap(selected["1 from Browse"])
+        let selected = try RenderedViewText.frames(in: host, labels: ["1 item selected", labels[1]], retryMissing: true)
+        let caption = try XCTUnwrap(selected["1 item selected"])
         let button = try XCTUnwrap(selected[labels[1]])
         XCTAssertEqual(caption.midY, button.midY, accuracy: 3)
         XCTAssertLessThan(caption.maxX, button.minX)

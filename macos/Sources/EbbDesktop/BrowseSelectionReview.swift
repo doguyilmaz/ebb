@@ -9,7 +9,7 @@ struct BrowseSelectionReview: View {
         let paths = store.selectedPaths.count
         let findings = store.selectedFindings.count
         let parts = [
-            paths > 0 ? "\(paths.formatted()) from Browse" : nil,
+            paths > 0 ? "\(paths.formatted()) \(paths == 1 ? "item" : "items") selected" : nil,
             findings > 0 ? "\(findings.formatted()) \(findings == 1 ? "suggestion" : "suggestions")" : nil
         ].compactMap { $0 }
         let scope = parts.isEmpty ? "Nothing selected" : parts.joined(separator: " · ")
