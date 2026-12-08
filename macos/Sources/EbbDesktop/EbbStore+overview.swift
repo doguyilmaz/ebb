@@ -32,6 +32,12 @@ extension EbbStore {
         return matching[index + 1]
     }
 
+    func comparablePreviousScan(before snapshot: Meta) -> Meta? {
+        guard let previous = previousScan(before: snapshot), ScanComparisonCoverage(from: previous, to: snapshot) == nil else { return nil }
+        let change = snapshot.scanned > previous.scanned ? snapshot.scanned - previous.scanned : previous.scanned - snapshot.scanned
+        return change >= 10_000_000 ? previous : nil
+    }
+
     func loadPreviousScan() async {
         guard section == .overview, isOverviewInitialReady, let client, let last = status?.last,
               !history.contains(where: { $0.id == last.id }) else { return }

@@ -51,6 +51,10 @@ final class HistorySelectionTests: XCTestCase {
         XCTAssertNil(store.previousScan(before: first))
         XCTAssertNil(store.previousScan(before: other))
         XCTAssertNil(store.previousScan(before: Meta(id: "a4", time: "2026-11-12T12:30:00Z", root: "/A", scanned: 140)))
+        XCTAssertNil(store.comparablePreviousScan(before: third), "A change under 10 MB is not reported")
+        let grown = Meta(id: "a5", time: "2026-11-12T13:00:00Z", root: "/A", scanned: 30_000_130)
+        store.history = [grown, third]
+        XCTAssertEqual(store.comparablePreviousScan(before: grown)?.id, "a3")
     }
 
     func testSecondScanArrivingAfterTheFirstKeepsOlderAsFromAndNewerAsTo() {
