@@ -189,4 +189,16 @@ final class PlanActionSummaryTests: XCTestCase {
         let older = Data(#"{"planId":"fixture","freed":57,"done":1,"refused":0,"failed":0,"manual":0,"ops":[]}"#.utf8)
         XCTAssertNil(try JSONDecoder().decode(PlanResult.self, from: older).space)
     }
+
+    func testAnItemTheReviewListedAsKeptDoesNotNeedAttentionAfterwards() {
+        func operation(_ name: String, _ result: String) -> EbbCore.Operation {
+            Operation(id: name, planId: "fixture", path: "/owned/" + name, action: "delete", time: "", bytes: 10, result: result, error: result == "done" ? nil : "kept")
+        }
+        func item(_ name: String, blocked: String? = nil) -> PlanItem {
+            PlanItem(path: "/owned/" + name, safety: "regenerable", action: .init(kind: "delete"), blocked: blocked)
+        }
+        let result = PlanResult(planId: "fixture", done: 1, refused: 2, ops: [operation("cache", "done"), operation("repo", "refused"), operation("changed", "refused")])
+        let results = PlanReviewResults(result: result, items: [item("cache"), item("repo", blocked: "This folder holds a Git repository."), item("changed")])
+        XCTAssertEqual(results.attentionIndices, [2])
+    }
 }

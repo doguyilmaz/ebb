@@ -60,9 +60,14 @@ struct PlanReviewResults: Sendable {
         let unprocessed = tailStart..<(tailStart + items.count - processed)
         var attention: [Int] = []
         var outcomes: [PlanReviewOutcome: [Int]] = [:]
+        let reviewed = (0..<processed).lazy.map { items[$0] }.filter { $0.action.kind != "manual" }
+        var reviewedItem = reviewed.makeIterator()
         for (index, operation) in result.ops.enumerated() {
             let row = Row.receipt(operation)
-            if row.needsAttention { attention.append(index) }
+            // An item the review already listed as kept stayed as the person confirmed.
+            let item = reviewedItem.next()
+            let keptAsReviewed = operation.result == "refused" && item?.path == operation.path && item?.blocked?.isEmpty == false
+            if row.needsAttention && !keptAsReviewed { attention.append(index) }
             if let outcome = row.outcome { outcomes[outcome, default: []].append(index) }
         }
         if !manual.isEmpty { outcomes[.kept, default: []].append(contentsOf: result.ops.count..<tailStart) }
