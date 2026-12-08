@@ -43,7 +43,7 @@ struct PlanItemPresentation {
         if item.blocked != nil { return "Left in place" }
         switch item.action.kind {
         case "trash": return item.action.unload ? "Restores the file only" : "Uses space in Trash"
-        case "delete", "command": return "No Undo in ebb"
+        case "delete", "command": return "Cannot be undone"
         case "empty-trash":
             guard !item.trashContents.isEmpty else { return "Permanent · No Undo" }
             let kept = item.trashContents.lazy.filter { $0.keptReason != nil }.count

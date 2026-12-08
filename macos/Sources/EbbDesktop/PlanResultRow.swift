@@ -13,7 +13,7 @@ struct PlanResultRow: View {
         guard operation.result == "done" else { return nil }
         switch operation.action {
         case "trash": return OperationReceipt(operation: operation, restored: false).trashLocation == nil ? "Trash location unavailable" : nil
-        case "delete", "empty-trash", "command": return "No Undo in ebb"
+        case "delete", "empty-trash", "command": return "Cannot be undone"
         default: return nil
         }
     }

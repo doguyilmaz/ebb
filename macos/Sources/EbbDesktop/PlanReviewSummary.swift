@@ -22,8 +22,8 @@ struct PlanReviewSummary: View {
 
     private var sizeTitle: String {
         if bytes == nil { return "Size unavailable" }
-        if trashSize { return completed ? "Trashed item size" : "Size going to Trash" }
-        return completed ? "Completed item size" : "Planned item size"
+        if trashSize { return completed ? "Moved to Trash" : "Size going to Trash" }
+        return completed ? "Removed" : "Total size"
     }
 
     var body: some View {

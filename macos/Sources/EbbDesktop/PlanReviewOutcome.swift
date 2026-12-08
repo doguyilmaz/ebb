@@ -19,7 +19,7 @@ enum PlanReviewOutcome: String, Sendable {
     var title: String {
         switch self {
         case .trashed: "In Trash"
-        case .completed: "Completed"
+        case .completed: "Deleted"
         case .kept: "Kept"
         case .partial: "Partial"
         case .failed: "Failed"

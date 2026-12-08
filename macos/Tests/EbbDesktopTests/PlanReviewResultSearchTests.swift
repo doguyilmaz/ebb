@@ -114,7 +114,7 @@ final class PlanReviewResultSearchTests: XCTestCase {
         await status.waitUntilHeld()
 
         host.layoutSubtreeIfNeeded()
-        let labels = ["Cleanup result", "In Trash", "Trashed item size", "Open Removed files", "Close", "Preparing cleanup"]
+        let labels = ["Cleanup finished", "In Trash", "Moved to Trash", "Open Removed files", "Close", "Preparing cleanup"]
         let frames = try RenderedViewText.frames(in: host, labels: labels)
         for label in labels.dropLast() { XCTAssertNotNil(frames[label], label) }
         XCTAssertNil(frames["Preparing cleanup"])
@@ -229,7 +229,7 @@ final class PlanReviewResultSearchTests: XCTestCase {
                                   selectedOutcome: .unprocessed, availableOutcomes: Set(outcomes)).environment(\.colorScheme, scheme),
                 size: CGSize(width: 772, height: 66), appearance: NSAppearance(named: appearance))
             defer { window.contentView = nil }
-            let labels = outcomes.map(\.title) + ["Completed item size"]
+            let labels = outcomes.map(\.title) + ["Removed"]
             let frames = try RenderedViewText.frames(in: host, labels: labels, exact: true)
             let row = try labels.map { try XCTUnwrap(frames[$0], $0) }
             XCTAssertTrue(row.allSatisfy(host.bounds.contains))

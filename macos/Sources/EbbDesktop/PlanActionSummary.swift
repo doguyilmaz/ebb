@@ -138,7 +138,10 @@ struct PlanActionSummary {
             return hasRecordedTrashScope ? "Delete \(trashToDelete.formatted()) Trash \(trashToDelete == 1 ? "item" : "items")" : "Empty Trash"
         case ["command"]: return "Run cleanup tools"
         case []: return "No actions to run"
-        default: return "Run \(runnableCount.formatted()) \(runnableCount == 1 ? "action" : "actions")"
+        case ["delete", "trash"]:
+            let trash = itemIndices[.trash]?.count ?? 0
+            return "Delete \(deleteCount.formatted()) and move \(trash.formatted()) to Trash"
+        default: return "Clean up \(items)"
         }
     }
 
@@ -155,11 +158,11 @@ struct PlanActionSummary {
             }
             return "Emptying Trash permanently deletes the items included in this review."
         case ["command"]:
-            return "Cleanup tools change files. Ebb cannot undo their changes."
+            return "Cleanup tools change files. Their changes cannot be undone."
         case []:
             return "This review has no actions that ebb can run."
         default:
-            return kinds.count == 1 ? "Other actions have no Undo in ebb." : nil
+            return kinds.count == 1 ? "These actions cannot be undone." : nil
         }
     }
 
@@ -195,22 +198,38 @@ struct PlanActionSummary {
         switch kinds.subtracting(["delete", "empty-trash", "trash"]) {
         case []: break
         case ["command"]:
-            effects.append(.init(message: "Cleanup tools have no Undo in ebb.", symbol: "wrench.and.screwdriver"))
+            effects.append(.init(message: "Cleanup tools cannot be undone.", symbol: "wrench.and.screwdriver"))
         case let remaining where remaining.contains("command"):
-            effects.append(.init(message: "Cleanup tools and other actions have no Undo in ebb.", symbol: "wrench.and.screwdriver"))
+            effects.append(.init(message: "Cleanup tools and other actions cannot be undone.", symbol: "wrench.and.screwdriver"))
         default:
-            effects.append(.init(message: "Other actions have no Undo in ebb.", symbol: "exclamationmark.circle"))
+            effects.append(.init(message: "Other actions cannot be undone.", symbol: "exclamationmark.circle"))
         }
         return effects
     }
 
     var acknowledgement: String {
         if deleteCount > 0 || kinds.contains("empty-trash") {
-            return "I understand that ebb cannot undo permanent deletion."
+            return "I understand that permanent deletion cannot be undone."
         }
         if movesToTrash && helperStops > 0 { return "I reviewed the background helper changes." }
-        if needsCaution { return "I reviewed the actions that ebb cannot undo." }
+        if needsCaution { return "I reviewed the actions that cannot be undone." }
         return "I reviewed these items and understand the proposed actions."
+    }
+
+    @MainActor static func outcomeHeadline(for result: PlanResult) -> String? {
+        var deleted: UInt64 = 0, trashed: UInt64 = 0
+        for operation in result.ops where operation.result == "done" {
+            if operation.trashOutcome?.sizeUnestimated == true { return nil }
+            if operation.action == "trash" { trashed = trashed.addingBytes(operation.bytes) }
+            else { deleted = deleted.addingBytes(operation.bytes) }
+        }
+        switch (deleted > 0, trashed > 0) {
+        case (true, true):
+            return "\(DiskFormat.bytes(deleted)) deleted. \(DiskFormat.bytes(trashed)) is in Trash until you empty it."
+        case (true, false): return "\(DiskFormat.bytes(deleted)) deleted."
+        case (false, true): return "\(DiskFormat.bytes(trashed)) moved to Trash. Empty Trash to free the space."
+        case (false, false): return nil
+        }
     }
 
     static func completionNote(for result: PlanResult) -> String {
@@ -232,7 +251,7 @@ struct PlanActionSummary {
             return "Reviewed Trash items were deleted. Protected items stayed in Trash."
         }
         if result.done == 0 { return "No changes were completed." }
-        return "Completed actions are listed above. Permanent actions cannot be undone in ebb."
+        return "Permanent deletions cannot be undone."
     }
 
     static func hasRestorableItems(in result: PlanResult) -> Bool {

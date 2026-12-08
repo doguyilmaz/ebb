@@ -55,13 +55,13 @@ final class PlanActionSummaryTests: XCTestCase {
         ])
         XCTAssertEqual(PlanReviewTally.completed(result), [
             .init(title: "In Trash", count: 1, outcome: .trashed),
-            .init(title: "Completed", count: 1, outcome: .completed),
+            .init(title: "Deleted", count: 1, outcome: .completed),
             .init(title: "Kept", count: 2, tone: .kept, outcome: .kept),
             .init(title: "Failed", count: 1, tone: .caution, outcome: .failed),
             .init(title: "Unprocessed", count: 1, tone: .caution, outcome: .unprocessed)
         ])
         XCTAssertEqual(PlanReviewTally.completed(.init(planId: "legacy", done: 1)),
-                       [.init(title: "Completed", count: 1, outcome: .completed)])
+                       [.init(title: "Deleted", count: 1, outcome: .completed)])
         XCTAssertTrue(PlanReviewTally.completed(.init(planId: "empty")).isEmpty)
     }
 
@@ -80,8 +80,8 @@ final class PlanActionSummaryTests: XCTestCase {
         for (kind, consequence) in [
             ("delete", "1 item will be permanently deleted."),
             ("empty-trash", "Reviewed Trash items are permanently deleted first."),
-            ("command", "Cleanup tools have no Undo in ebb."),
-            ("unknown", "Other actions have no Undo in ebb.")
+            ("command", "Cleanup tools cannot be undone."),
+            ("unknown", "Other actions cannot be undone.")
         ] {
             let mixed = summary([trash, PlanItem(path: "/dummy/other", safety: "caution", action: FindingAction(kind: kind))])
             XCTAssertFalse(mixed.movesToTrash)
@@ -89,7 +89,7 @@ final class PlanActionSummaryTests: XCTestCase {
             XCTAssertNil(mixed.recoveryNote)
             XCTAssertEqual(Set(mixed.mixedRecoveryEffects.map(\.message)),
                            Set([consequence, "1 item moves to Trash and still uses space."]))
-            XCTAssertEqual(mixed.actionTitle, "Run 2 actions")
+            XCTAssertEqual(mixed.actionTitle, kind == "delete" ? "Delete 1 and move 1 to Trash" : "Clean up 2 items")
         }
         let kept = summary([manual, blocked])
         XCTAssertFalse(kept.movesToTrash)
@@ -99,10 +99,10 @@ final class PlanActionSummaryTests: XCTestCase {
         let deleted = PlanItem(path: "/dummy/previews", safety: "regenerable", action: FindingAction(kind: "delete"))
         let mixedWithKept = summary([trash, deleted, deleted, blocked, manual])
         XCTAssertEqual(mixedWithKept.mixedRecoveryEffects.first?.message, "2 items will be permanently deleted.")
-        XCTAssertEqual(mixedWithKept.acknowledgement, "I understand that ebb cannot undo permanent deletion.")
+        XCTAssertEqual(mixedWithKept.acknowledgement, "I understand that permanent deletion cannot be undone.")
         let unknown = summary([PlanItem(path: "/dummy/other", safety: "caution", action: .init(kind: "unknown"))])
-        XCTAssertEqual(unknown.recoveryNote, "Other actions have no Undo in ebb.")
-        XCTAssertEqual(unknown.actionTitle, "Run 1 action")
+        XCTAssertEqual(unknown.recoveryNote, "These actions cannot be undone.")
+        XCTAssertEqual(unknown.actionTitle, "Clean up 1 item")
     }
 
     func testMixedTrashEffectsCountReviewedContentsAndNewMovesSeparately() {
@@ -135,7 +135,7 @@ final class PlanActionSummaryTests: XCTestCase {
         XCTAssertTrue(summary(mixed).contains("Removed files"))
         XCTAssertTrue(PlanActionSummary.hasRestorableItems(in: mixed))
         XCTAssertNil(PlanResultRow.recovery(for: mixed.ops[1]))
-        XCTAssertEqual(PlanResultRow.recovery(for: mixed.ops[0]), "No Undo in ebb")
+        XCTAssertEqual(PlanResultRow.recovery(for: mixed.ops[0]), "Cannot be undone")
         XCTAssertNil(PlanResultRow.recovery(for: trash(identity: "identity", logError: "History unavailable")))
         XCTAssertNil(PlanResultRow.recovery(for: trash(result: "refused")))
         let unknownTrash = Operation(id: "unknown", planId: "fixture", path: "/owned/file", action: "trash", time: "",
@@ -153,7 +153,7 @@ final class PlanActionSummaryTests: XCTestCase {
         for (kind, title, warning) in [
             ("delete", "Permanently delete 1 item", "cannot be restored"),
             ("empty-trash", "Empty Trash", "permanently deletes"),
-            ("command", "Run cleanup tools", "cannot undo"),
+            ("command", "Run cleanup tools", "cannot be undone"),
         ] {
             let item = PlanItem(path: "/dummy/item", safety: "caution", action: .init(kind: kind))
             let plan = Plan(id: "fixture", created: "", expires: "", source: "ui", items: [item])

@@ -393,7 +393,7 @@ final class AppReviewPresentationTests: XCTestCase {
                 PlanReviewView(store: store, plan: plan, approveOnly: false).environment(\.colorScheme, scheme),
                 size: CGSize(width: 820, height: 640), appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
             defer { window.contentView = nil }
-            let stableLabels = ["Review the removal", "The app moves to Trash", "Review later", "Move 17 items to Trash"]
+            let stableLabels = ["Review the removal", "The app moves to Trash", "Cancel", "Move 17 items to Trash"]
             let before = try RenderedViewText.frames(in: host, labels: stableLabels)
             XCTAssertEqual(before.count, stableLabels.count)
             let identityRegion = CGRect(x: 24, y: host.isFlipped ? 18 : host.bounds.height - 121, width: 420, height: 103)
@@ -711,7 +711,7 @@ final class AppReviewPresentationTests: XCTestCase {
             ("trash", "Move 1 item to Trash", "Files in Trash still use disk space"),
             ("delete", "Permanently delete 1 item", "cannot be restored from Removed files"),
             ("empty-trash", "Empty Trash", "permanently deletes the items included"),
-            ("command", "Run cleanup tools", "cannot undo their changes"),
+            ("command", "Run cleanup tools", "changes cannot be undone"),
         ]
         for scheme in [ColorScheme.light, .dark] {
             var footerBaseline: CGFloat?
@@ -727,10 +727,10 @@ final class AppReviewPresentationTests: XCTestCase {
                 let height: CGFloat = 157
                 let footer = CGRect(x: 0, y: host.isFlipped ? size.height - height : 0,
                                     width: size.width, height: height)
-                let labels = try RenderedViewText.frames(in: host, labels: [action, recovery, "Review later"], region: footer)
+                let labels = try RenderedViewText.frames(in: host, labels: [action, recovery, "Cancel"], region: footer)
                 let button = try XCTUnwrap(labels[action], kind)
                 let explanation = try XCTUnwrap(labels[recovery], kind)
-                let later = try XCTUnwrap(labels["Review later"], kind)
+                let later = try XCTUnwrap(labels["Cancel"], kind)
                 XCTAssertLessThan(later.maxX, button.minX, kind)
                 XCTAssertTrue(host.isFlipped ? explanation.maxY < button.minY : explanation.minY > button.maxY, kind)
                 if let footerBaseline { XCTAssertEqual(button.midY, footerBaseline, accuracy: 2, kind) }
@@ -787,7 +787,7 @@ final class AppReviewPresentationTests: XCTestCase {
 
             let existing = "First delete 2 from Trash permanently. Keep 1"
             let newlyTrashed = "1 item moves to Trash and still uses space"
-            let buttonText = "Run 2 actions"
+            let buttonText = "Clean up 2 items"
             let labels = try RenderedViewText.frames(in: host,
                 labels: [existing, newlyTrashed, buttonText, "Trash on Studio", "Review contents"])
             XCTAssertNotNil(labels["Trash on Studio"])
@@ -810,8 +810,8 @@ final class AppReviewPresentationTests: XCTestCase {
         ]
         let size = CGSize(width: 820, height: 640)
         let effects = ["Reviewed Trash items are permanently deleted first", "1 item will be permanently deleted",
-                       "1 item moves to Trash and still uses space", "Cleanup tools and other actions have no Undo in ebb"]
-        let action = "Run 5 actions"
+                       "1 item moves to Trash and still uses space", "Cleanup tools and other actions cannot be undone"]
+        let action = "Clean up 5 items"
         for scheme in [ColorScheme.light, .dark] {
             var confirmationY: CGFloat?
             var listHeight: CGFloat?
@@ -956,7 +956,7 @@ final class AppReviewPresentationTests: XCTestCase {
             defer { window.contentView = nil }
             let aboveList: CGFloat = 214
             let header = CGRect(x: 0, y: host.isFlipped ? 0 : size.height - aboveList, width: size.width, height: aboveList)
-            let labels = ["To Trash", "Permanent deletion", "Cleanup tools", "Other actions", "Kept", "Planned item size", "File and location"]
+            let labels = ["To Trash", "Permanent deletion", "Cleanup tools", "Other actions", "Kept", "Total size", "File and location"]
             let tops = try RenderedViewText.frames(in: host, labels: labels, region: header)
             for label in labels { XCTAssertNotNil(tops[label], label) }
             let tallyYs = try labels.prefix(5).map { try XCTUnwrap(tops[$0], $0).midY }
@@ -965,7 +965,7 @@ final class AppReviewPresentationTests: XCTestCase {
                 .map { try XCTUnwrap(tops[$0], $0).minX }
             XCTAssertEqual(ordered, ordered.sorted())
             let consequences = ["1 item will be permanently deleted", "1 item moves to Trash and still uses space",
-                                "ebb cannot undo permanent deletion", "Run 4 actions"]
+                                "permanent deletion cannot be undone", "Clean up 4 items"]
             let rows = try RenderedViewText.frames(in: host, labels: ["Delete permanently"] + consequences)
             let action = try XCTUnwrap(rows["Delete permanently"])
             let titleRegion = CGRect(x: 0, y: action.midY - 11, width: action.minX - 16, height: 22)
@@ -975,8 +975,8 @@ final class AppReviewPresentationTests: XCTestCase {
             XCTAssertLessThan(filename.maxX, action.minX)
             let detailY = host.isFlipped ? action.maxY : action.minY - 26
             let detailsRegion = CGRect(x: 0, y: detailY, width: size.width, height: 26)
-            let details = try RenderedViewText.frames(in: host, labels: ["Project South", "No Undo in ebb"], region: detailsRegion)
-            XCTAssertLessThan(try XCTUnwrap(details["Project South"]).maxX, try XCTUnwrap(details["No Undo in ebb"]).minX)
+            let details = try RenderedViewText.frames(in: host, labels: ["Project South", "Cannot be undone"], region: detailsRegion)
+            XCTAssertLessThan(try XCTUnwrap(details["Project South"]).maxX, try XCTUnwrap(details["Cannot be undone"]).minX)
             for label in consequences { XCTAssertNotNil(rows[label], label) }
             if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                 let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
@@ -1031,7 +1031,7 @@ final class AppReviewPresentationTests: XCTestCase {
         let (host, window) = AppLibraryFixture.mount(PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false),
                                                        size: CGSize(width: 820, height: 450))
         defer { window.contentView = nil }
-        let labels = ["No planned actions", "No files in this review", "Review later"]
+        let labels = ["No planned actions", "No files in this review", "Cancel"]
         let frames = try RenderedViewText.frames(in: host, labels: labels)
         for label in labels { XCTAssertNotNil(frames[label], label) }
     }

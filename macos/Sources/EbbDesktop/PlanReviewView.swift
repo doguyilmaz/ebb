@@ -107,8 +107,9 @@ struct PlanReviewView: View {
             !searchIsPending && actions.runnableCount > 0
     }
     private func canConfirm(filter: PlanReviewFilter?) -> Bool {
-        canOfferConfirmation && actions.actionsOutsideSearch(filter)?.blocksConfirmation != true && (!plan.needsApproval || confirmed)
+        canOfferConfirmation && actions.actionsOutsideSearch(filter)?.blocksConfirmation != true && (!needsAcknowledgement || confirmed)
     }
+    private var needsAcknowledgement: Bool { plan.needsApproval && (actions.needsCaution || approveOnly) }
     private var showsDuplicateScopes: Bool {
         !plan.duplicateKeepPaths.isEmpty && ((!finished && !approvedElsewhere) || result != nil)
     }
@@ -150,7 +151,7 @@ struct PlanReviewView: View {
             if execution?.requiresAttention == true || resultRows?.attentionIndices.isEmpty == false {
                 return "Cleanup needs attention"
             }
-            return "Cleanup result"
+            return "Cleanup finished"
         }
         if approvedElsewhere {
             if reviewExpired { return "Review expired" }
@@ -165,7 +166,7 @@ struct PlanReviewView: View {
             if approveOnly { return "The requesting client can now run this approved review." }
             if (result?.unprocessed ?? 0) > 0 { return "Cleanup stopped. Completed actions and unprocessed files are in the results." }
             if resultScope == .attention { return "These items need a closer look. Turn off Needs attention to see every result." }
-            return "The result for each selected item is shown below."
+            return result.flatMap(PlanActionSummary.outcomeHeadline) ?? "The result for each selected item is shown below."
         }
         if approvedElsewhere && !reviewExpired {
             return locationIssue == nil ? "This review is approved. The requesting client can run it until it expires." :
@@ -388,7 +389,7 @@ struct PlanReviewView: View {
             }.font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                 .lineLimit(2).frame(height: 36, alignment: .leading)
 
-            if plan.needsApproval && actions.runnableCount > 0 && !finished && !approvedElsewhere {
+            if needsAcknowledgement && actions.runnableCount > 0 && !finished && !approvedElsewhere {
                 HStack(spacing: 10) {
                     Toggle(actions.acknowledgement, isOn: $confirmed)
                         .toggleStyle(.checkbox).lineLimit(2)
@@ -400,10 +401,16 @@ struct PlanReviewView: View {
             }
 
             HStack(spacing: 10) {
-                if !finished {
+                let closes = finished || invalidReview || reviewExpired || appReviewRejection != nil || finderRemoval != nil
+                let canDiscard = !invalidReview && store.supportsReviewLifecycle
+                if !finished && closes {
                     Button("Discard review") { Task { await discard() } }
-                        .disabled(busy || invalidReview || !store.supportsReviewLifecycle)
+                        .disabled(busy || !canDiscard)
                         .help("Forget this review. Files and your selections stay unchanged.")
+                } else if !finished {
+                    Button("Later") { dismiss() }
+                        .buttonStyle(EbbButtonStyle(tone: .quiet)).disabled(busy)
+                        .help("Close without changing anything. The prepared review stays in Saved reviews until it expires.")
                 }
                 if !finished && locationIssue == nil && searchIsPending && !readingKeptLocations {
                     Text("Checking hidden actions…").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1)
@@ -414,7 +421,9 @@ struct PlanReviewView: View {
                     clearItemSearch(requiredForConfirmation: hidden.blocksConfirmation)
                 }
                 Spacer()
-                Button(finished || invalidReview || reviewExpired || appReviewRejection != nil || finderRemoval != nil ? "Close" : "Review later") { dismiss() }.disabled(busy)
+                Button(closes ? "Close" : "Cancel") {
+                    if closes || !canDiscard { dismiss() } else { Task { await discard() } }
+                }.disabled(busy).help(closes ? "" : "Nothing changes. Your selection stays as it is.")
                 if let scope = plan.appReview, appReviewRejection != nil {
                     Button(scope.applicationMissing ? "Back to Left behind" : "Back to Apps") {
                         store.showApplicationFromReview(scope, earlierBundleId: applicationItem?.appContext?.identifier)
