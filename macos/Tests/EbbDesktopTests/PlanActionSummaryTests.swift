@@ -163,4 +163,30 @@ final class PlanActionSummaryTests: XCTestCase {
             XCTAssertEqual(summary.recoveryNote?.contains(warning), true)
         }
     }
+
+    @MainActor func testOutcomeHeadlineReportsTheMeasuredFreeSpaceChange() throws {
+        func operation(_ action: String, bytes: UInt64) -> EbbCore.Operation {
+            Operation(id: action, planId: "fixture", path: "/owned/" + action, action: action, time: "", bytes: bytes, result: "done")
+        }
+        func headline(_ operations: [EbbCore.Operation], gained: Int64?) -> String? {
+            let space = gained.map { PlanResult.SpaceChange(freeBefore: 1_000_000_000, freeAfter: UInt64(1_000_000_000 + $0), gained: $0) }
+            return PlanActionSummary.outcomeHeadline(for: PlanResult(planId: "fixture", done: operations.count, ops: operations, space: space))
+        }
+        let deletion = operation("delete", bytes: 57_000_000), tool = operation("command", bytes: 900_000_000)
+        let deleted = "\(DiskFormat.bytes(UInt64(57_000_000))) deleted."
+
+        XCTAssertEqual(headline([deletion], gained: nil), deleted)
+        XCTAssertEqual(headline([deletion], gained: 55_000_000), deleted)
+        XCTAssertEqual(headline([deletion], gained: 90_000_000), deleted)
+        XCTAssertEqual(headline([deletion], gained: 20_000_000), deleted + " Free space grew by \(DiskFormat.bytes(Int64(20_000_000))).")
+        XCTAssertEqual(headline([deletion], gained: -4096), deleted + " Free space has not grown yet. macOS can release it later.")
+        XCTAssertNil(headline([tool], gained: nil))
+        XCTAssertEqual(headline([tool], gained: 120_000_000), "Free space grew by \(DiskFormat.bytes(Int64(120_000_000))).")
+        XCTAssertEqual(headline([tool], gained: 0), "Free space did not grow. The tool may have had nothing to remove.")
+
+        let payload = Data(#"{"planId":"fixture","freed":57,"done":1,"refused":0,"failed":0,"manual":0,"ops":[],"space":{"freeBefore":10,"freeAfter":4,"gained":-6}}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(PlanResult.self, from: payload).space, .init(freeBefore: 10, freeAfter: 4, gained: -6))
+        let older = Data(#"{"planId":"fixture","freed":57,"done":1,"refused":0,"failed":0,"manual":0,"ops":[]}"#.utf8)
+        XCTAssertNil(try JSONDecoder().decode(PlanResult.self, from: older).space)
+    }
 }

@@ -217,19 +217,32 @@ struct PlanActionSummary {
     }
 
     @MainActor static func outcomeHeadline(for result: PlanResult) -> String? {
-        var deleted: UInt64 = 0, trashed: UInt64 = 0
+        var deleted: UInt64 = 0, trashed: UInt64 = 0, estimated = true
         for operation in result.ops where operation.result == "done" {
-            if operation.trashOutcome?.sizeUnestimated == true || operation.action == "command" { return nil }
-            if operation.action == "trash" { trashed = trashed.addingBytes(operation.bytes) }
+            if operation.trashOutcome?.sizeUnestimated == true || operation.action == "command" { estimated = false }
+            else if operation.action == "trash" { trashed = trashed.addingBytes(operation.bytes) }
             else { deleted = deleted.addingBytes(operation.bytes) }
         }
-        switch (deleted > 0, trashed > 0) {
-        case (true, true):
-            return "\(DiskFormat.bytes(deleted)) deleted. \(DiskFormat.bytes(trashed)) is in Trash until you empty it."
-        case (true, false): return "\(DiskFormat.bytes(deleted)) deleted."
-        case (false, true): return "\(DiskFormat.bytes(trashed)) moved to Trash. Empty Trash to free the space."
-        case (false, false): return nil
+        var parts: [String] = []
+        if estimated {
+            switch (deleted > 0, trashed > 0) {
+            case (true, true):
+                parts = ["\(DiskFormat.bytes(deleted)) deleted. \(DiskFormat.bytes(trashed)) is in Trash until you empty it."]
+            case (true, false): parts = ["\(DiskFormat.bytes(deleted)) deleted."]
+            case (false, true): parts = ["\(DiskFormat.bytes(trashed)) moved to Trash. Empty Trash to free the space."]
+            case (false, false): break
+            }
         }
+        if let space = result.space {
+            let ranTool = result.ops.contains { $0.result == "done" && $0.action == "command" }
+            if space.gained <= 0 {
+                parts.append(ranTool ? "Free space did not grow. The tool may have had nothing to remove." :
+                    "Free space has not grown yet. macOS can release it later.")
+            } else if !estimated || Double(space.gained) < Double(deleted) * 0.9 {
+                parts.append("Free space grew by \(DiskFormat.bytes(space.gained)).")
+            }
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 
     static func completionNote(for result: PlanResult) -> String {

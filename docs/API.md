@@ -48,7 +48,7 @@ callers must be on the allowed origins list and paired (see Pairing).
 | GET | `/plans` | none | `PendingPlans {plans}` (made by an agent or the CLI, waiting for the person's approval, oldest first) | none |
 | GET | `/plans/{id}` | none | `Plan` | 404 `no-plan` |
 | POST | `/plans/{id}/approve` | none | `Plan` (approval only; whoever made the plan runs it) | 404 `no-plan` |
-| POST | `/plans/{id}/execute` | none | `PlanResult` (events `plan.progress` per item, `plan.done`) | 404, 409 `needs-approval`, 409 `scan-running`, 409 `cleaning`, 409 `searching`, 410 `plan-expired` |
+| POST | `/plans/{id}/execute` | none | `PlanResult` (events `plan.progress` per item, `plan.done`; `freed` is the estimate, `space {freeBefore, freeAfter, gained}` is the free space the volumes reported around the run) | 404, 409 `needs-approval`, 409 `scan-running`, 409 `cleaning`, 409 `searching`, 410 `plan-expired` |
 | GET | `/ops?limit` | none | `OpsResponse` | none |
 | POST | `/ops/{id}/undo` | none | 204 | 400 |
 | GET/POST | `/notes` | `NoteRequest {key, text}` (empty text removes) | `{key: text}` | 400 |
@@ -62,6 +62,8 @@ callers must be on the allowed origins list and paired (see Pairing).
 | POST | `/web/deny` | `{origin}` | `WebAccess` | 400, 401, 403 `local-only` |
 
 `directory-list-v1` advertises the additive directory endpoint. `q` is a case-insensitive name substring applied across the complete folder before limiting results. `total` and `matched` count eligible entries; `truncated` means more matches exist. `unreadable` counts failed entry metadata; `changed` counts newly found folders, links or larger files needing a rescan. Stored children retain scan-time metadata; regular files below 1 MiB of allocated space are read live through root-confined descriptors. No file contents are read. `alloc` remains allocated bytes; `bytes` conservatively estimates reclaimable space, excluding known shared/hard-linked blocks. `/explain` also accepts these small files. The older `/children` contract stays compatible.
+
+`cleanup-space-change-v1` advertises `space` on `PlanResult`. It is present only when the run deleted something for good (a delete, a tool command or emptying Trash) and every affected volume could be read before and after. `gained` is `freeAfter - freeBefore` in bytes, summed over those volumes. It can be zero or negative: other writers and local snapshots move free space too, and items moved to Trash never change it.
 
 Plans expire after 10 minutes and run once. A plan needs approval unless every runnable item is `regenerable` and
 `[mcp] auto_execute = "regenerable"` (the default). Execute re-checks every item: it must still be the same file

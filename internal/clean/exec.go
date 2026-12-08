@@ -43,6 +43,9 @@ type Result struct {
 	Manual      int    `json:"manual"`
 	Unprocessed int    `json:"unprocessed,omitempty"`
 	Ops         []Op   `json:"ops"`
+	// Space is set when the batch removed something permanently and the
+	// volumes it touched could be read before and after.
+	Space *SpaceChange `json:"space,omitempty"`
 }
 
 type Executor struct {
@@ -55,6 +58,7 @@ type Executor struct {
 	// CheckLocation can stop a batch before an item if its source or target is no longer current.
 	CheckLocation func(context.Context, Item) error
 	euid          func() int
+	space         func(string) (volumeSpace, error)
 }
 
 // Execute carries out an approved plan. Every item is checked again right
@@ -62,6 +66,13 @@ type Executor struct {
 // plan saw, regular-file metadata must match the review, it must pass the
 // guard, and its owner app must not be running.
 func (e *Executor) Execute(ctx context.Context, p *Plan, fn func(Event)) (Result, error) {
+	space := e.trackSpace(p)
+	res, err := e.execute(ctx, p, fn)
+	res.Space = space.change(res.Ops)
+	return res, err
+}
+
+func (e *Executor) execute(ctx context.Context, p *Plan, fn func(Event)) (Result, error) {
 	res := Result{PlanID: p.ID, Unprocessed: len(p.Items), Ops: []Op{}}
 	euid := e.euid
 	if euid == nil {

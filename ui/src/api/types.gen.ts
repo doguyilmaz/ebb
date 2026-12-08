@@ -924,6 +924,12 @@ export interface Op {
   duplicateReview?: DuplicateReviewReceipt | null;
 }
 
+export interface SpaceChange {
+  freeBefore: number;
+  freeAfter: number;
+  gained: number;
+}
+
 export interface PlanResult {
   planId: string;
   freed: number;
@@ -933,6 +939,7 @@ export interface PlanResult {
   manual: number;
   unprocessed?: number;
   ops: Op[] | null;
+  space?: SpaceChange | null;
 }
 
 export interface NoteRequest {
