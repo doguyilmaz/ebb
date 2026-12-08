@@ -34,13 +34,13 @@ func TestUnownedFolderInUseIsLeftAlone(t *testing.T) {
 		reads  int
 		file   bool
 	}{
-		"open file inside": {action: unowned, reads: 2, want: "Tool Helper is using this folder", lsof: func(target string) ([]byte, error) {
+		"open file inside": {action: unowned, reads: 2, want: "Tool Helper has files open in this folder", lsof: func(target string) ([]byte, error) {
 			return []byte("p41\ncTool Helper\nf7\nn" + target + "/db/index\n"), nil
 		}},
-		"reading that also reports an error": {action: unowned, reads: 2, want: "A running process is using this folder", lsof: func(target string) ([]byte, error) {
+		"reading that also reports an error": {action: unowned, reads: 2, want: "A running process has files open in this folder", lsof: func(target string) ([]byte, error) {
 			return []byte("p41\nf7\nn" + target + "\n"), errors.New("exit status 1")
 		}},
-		"open log file": {action: unowned, reads: 2, want: "Tool is using this file", file: true, lsof: func(target string) ([]byte, error) {
+		"open log file": {action: unowned, reads: 2, want: "Tool has this file open", file: true, lsof: func(target string) ([]byte, error) {
 			return []byte("p41\ncTool\nf7\nn" + target + "\n"), nil
 		}},
 		"neighbour with the same prefix": {action: unowned, reads: 2, lsof: func(target string) ([]byte, error) {

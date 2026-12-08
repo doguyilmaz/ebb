@@ -28,11 +28,10 @@ func unownedRefusal(ctx context.Context, env sys.Env, links volume.Firmlinks, pa
 	case command == "":
 		command = "A running process"
 	}
-	kind := "folder"
-	if !info.IsDir() {
-		kind = "file"
+	if info.IsDir() {
+		return command + " has files open in this folder, so ebb leaves it alone. It can be cleaned once that process is no longer running."
 	}
-	return fmt.Sprintf("%s is using this %s, so ebb leaves it alone. Quit it and prepare the cleanup again.", command, kind)
+	return command + " has this file open, so ebb leaves it alone. It can be cleaned once that process is no longer running."
 }
 
 // gitRefusal refuses a .git entry of any type at any depth and a folder that
