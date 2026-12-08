@@ -41,6 +41,7 @@ type appProcessSnapshot struct {
 	directories map[string]fileID
 	absences    map[*apps.AbsentApplication]error
 	execution   bool
+	open        openFiles
 }
 
 func (p *appProcessProof) check(ctx context.Context, env sys.Env, snapshot *appProcessSnapshot) error {

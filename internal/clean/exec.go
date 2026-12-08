@@ -316,7 +316,10 @@ func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot
 		}
 	}
 	if it.Action.Unowned && it.Action.Kind == "delete" {
-		if why := gitRefusal(ctx, filepath.Join(dir, name), fi); why != "" {
+		if appSnapshot == nil {
+			appSnapshot = &appProcessSnapshot{execution: true}
+		}
+		if why := unownedRefusal(ctx, e.Env, e.Links, filepath.Join(dir, name), fi, &appSnapshot.open); why != "" {
 			return "", refuse("%s", why)
 		}
 	}

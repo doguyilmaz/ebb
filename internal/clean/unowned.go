@@ -9,12 +9,34 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/doguyilmaz/ebb/internal/sys"
+	"github.com/doguyilmaz/ebb/internal/volume"
 	"github.com/doguyilmaz/ebb/internal/walk"
 )
 
-// gitRefusal says why a folder nobody is known to own must not be deleted for
-// good: it holds a .git entry of any type at any depth, or it could not be
-// read to rule that out. Bare mirrors have no .git entry and pass.
+// unownedRefusal says why a folder no known tool keeps must not be deleted
+// for good. path has no symlink in it; lsof names the same folder by its
+// firmlink spelling, so both are matched.
+func unownedRefusal(ctx context.Context, env sys.Env, links volume.Firmlinks, path string, info fs.FileInfo, open *openFiles) string {
+	if why := gitRefusal(ctx, path, info); why != "" {
+		return why
+	}
+	command, used := open.userOf(ctx, env, path, links.Display(path))
+	switch {
+	case !used:
+		return ""
+	case command == "":
+		command = "A running process"
+	}
+	kind := "folder"
+	if !info.IsDir() {
+		kind = "file"
+	}
+	return fmt.Sprintf("%s is using this %s, so ebb leaves it alone. Quit it and prepare the cleanup again.", command, kind)
+}
+
+// gitRefusal refuses a .git entry of any type at any depth and a folder that
+// could not be read to rule one out. Bare mirrors have no .git entry and pass.
 func gitRefusal(ctx context.Context, path string, info fs.FileInfo) string {
 	if !info.IsDir() {
 		return ""
