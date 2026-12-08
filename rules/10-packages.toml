@@ -184,11 +184,11 @@ id = "deno.cache"
 title = "Deno cache"
 owner = "Deno"
 category = "package-cache"
-paths = ["~/Library/Caches/deno"]
+paths = ["~/Library/Caches/deno/deps", "~/Library/Caches/deno/remote", "~/Library/Caches/deno/npm", "~/Library/Caches/deno/gen"]
 safety = "regenerable"
 why = "Deno keeps downloaded modules, npm packages and compiled code for every version a script imported."
-impact = "Scripts download and compile their imports again on the next run."
-action = { kind = "command", argv = ["deno", "clean"], requires = "deno", fallback = "delete" }
+impact = "Scripts download and compile their imports again on the next run. Saved local storage and REPL history stay."
+action = { kind = "delete" }
 
 [[rule]]
 id = "composer.cache"
