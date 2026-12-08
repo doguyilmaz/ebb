@@ -15,8 +15,13 @@ struct EbbWorkspaceView: View {
         HStack(spacing: 0) {
             WorkspaceNavigation(selection: Binding(get: { store.section }, set: { store.selectSidebarSection($0, browseMode: browseMode) }))
             VStack(spacing: 0) {
-                if let version = OutdatedEngine.version(engine: store.status?.version, app: store.appVersion), store.status?.sandboxed != true {
-                    OutdatedEngineNotice(version: version, canUpdate: store.reviewPlan == nil) { store.showServiceSettings = true }
+                if let warning = store.eventWarning {
+                    WorkspaceNotice(message: warning, actionTitle: "Reconnect", actionHelp: "Connect to ebb again. The app starts its own engine when none is running.",
+                                    enabled: store.canReconnect) { Task { await store.reconnect() } }
+                } else if let version = OutdatedEngine.version(engine: store.status?.version, app: store.appVersion), store.status?.sandboxed != true {
+                    WorkspaceNotice(message: OutdatedEngine.message(version: version), actionTitle: "Update service…",
+                                    actionHelp: "Review the change before the background service is replaced with this app's version",
+                                    enabled: store.reviewPlan == nil) { store.showServiceSettings = true }
                 }
                 pane
                 statusBar
@@ -119,10 +124,6 @@ struct EbbWorkspaceView: View {
                         }, done: { store.showRestoreNotice = false; store.restoreNotice = nil }, canScan: !store.working)
                         .buttonStyle(EbbButtonStyle()).foregroundStyle(EbbTheme.ink)
                     }
-            }
-            if let warning = store.eventWarning {
-                Button("Reconnect") { Task { await store.reconnect() } }.help(warning)
-                    .disabled(!store.canReconnect)
             }
             ReviewQueueButton(store: store).fixedSize()
             let paths = store.selectedPaths.count
