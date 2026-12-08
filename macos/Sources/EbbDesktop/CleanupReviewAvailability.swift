@@ -37,7 +37,7 @@ enum CleanupReviewAvailability: Equatable {
 
     var waitingTitle: String? {
         switch self {
-        case .busy: "Review paused"
+        case .busy: "Paused"
         case .reading: "Reading items…"
         case .checkingLocation: "Checking location…"
         default: nil
@@ -46,9 +46,9 @@ enum CleanupReviewAvailability: Equatable {
 
     var summaryLabel: String {
         switch self {
-        case .available: "Available to review"
-        case .preparing: "Reviewable items"
-        case .busy: "Review is paused"
+        case .available: "Ready to clean up"
+        case .preparing: "Preparing"
+        case .busy: "Paused"
         case .reading, .needsRead: "Previous suggestions"
         case .unconnected, .locationUnavailable: "Saved suggestions"
         case .checkingLocation: "Checking the scan location"
@@ -57,8 +57,8 @@ enum CleanupReviewAvailability: Equatable {
 
     var summaryHint: String {
         switch self {
-        case .available: "A review lists the affected files and each proposed change."
-        case .preparing: "The review will show each location and its action."
+        case .available: "You see every affected file and confirm before anything is removed."
+        case .preparing: "The next step shows each location and what happens to it."
         case .busy: "You can inspect items while the current operation finishes."
         case .reading, .needsRead: "Ebb needs the current list before it can check the affected files."
         case .unconnected: "Connect to check the affected files."

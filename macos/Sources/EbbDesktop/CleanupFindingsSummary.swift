@@ -18,9 +18,9 @@ struct CleanupFindingsSummary: View {
         let inset = CleanupWorkspaceMetrics.inspectorInset
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(showsSelection ? "Review selection" : "Cleanup summary").font(EbbTheme.title).accessibilityAddTraits(.isHeader)
-                Text(showsSelection ? "Estimates for the checked items. Open an action to see its items."
-                     : "Choose an action to find its items in the list.")
+                Text(showsSelection ? "Your selection" : "Cleanup summary").font(EbbTheme.title).accessibilityAddTraits(.isHeader)
+                Text(showsSelection ? "What happens to the items you ticked. Pick an action to list its items."
+                     : "Pick an action to list only its items.")
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -40,7 +40,7 @@ struct CleanupFindingsSummary: View {
                                 .accessibilityAddTraits(.isHeader)
                                 .padding(.horizontal, 8)
                         } else {
-                            group("Proposed actions", outcomes: reviewable)
+                            group("What happens", outcomes: reviewable)
                         }
                         if !remaining.isEmpty {
                             WorkspaceDivider()
@@ -51,7 +51,7 @@ struct CleanupFindingsSummary: View {
                 }.padding(.horizontal, inset).padding(.vertical, 16)
             }
             WorkspaceDivider()
-            Label(availability.locationIssue == nil ? availability.summaryHint : "Review checks current files before proposing a change.",
+            Label(availability.locationIssue == nil ? availability.summaryHint : "Current files are checked again before anything is removed.",
                   systemImage: "lock.shield")
                 .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                 .frame(maxWidth: .infinity, minHeight: CleanupWorkspaceMetrics.footerHeight,
@@ -76,7 +76,7 @@ struct CleanupFindingsSummary: View {
             VStack(spacing: 3) {
                 if showsSelection {
                     Text(DiskFormat.bytes(counts.reviewBytes)).font(EbbTheme.number)
-                    Text("Estimated size for review").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                    Text("Estimated total").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                 } else {
                     Text(counts.reviewable.formatted()).font(EbbTheme.heading).monospacedDigit()
                     Text(availability.summaryLabel).font(EbbTheme.caption.weight(.medium)).foregroundStyle(EbbTheme.secondary)
@@ -101,7 +101,7 @@ struct CleanupFindingsSummary: View {
     }
 
     private func ring(_ outcomes: [Outcome]) -> some View {
-        let unit = showsSelection ? (findings.count == 1 ? "item" : "items") : (findings.count == 1 ? "finding" : "findings")
+        let unit = findings.count == 1 ? "suggestion" : "suggestions"
         return ZStack {
             Circle().strokeBorder(EbbTheme.line.opacity(0.55), lineWidth: 10)
             ForEach(outcomes) { outcome in
@@ -134,7 +134,7 @@ struct CleanupFindingsSummary: View {
                 if showsSelection {
                     VStack(alignment: .trailing, spacing: 1) {
                         Text(DiskFormat.bytes(outcome.reviewBytes)).font(EbbTheme.body.weight(.semibold)).monospacedDigit()
-                        Text("\(outcome.count.formatted()) \(outcome.count == 1 ? "item" : "items")")
+                        Text("\(outcome.count.formatted()) \(outcome.count == 1 ? "suggestion" : "suggestions")")
                             .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                     }.fixedSize()
                 } else {

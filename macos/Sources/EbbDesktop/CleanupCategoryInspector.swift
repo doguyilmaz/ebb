@@ -41,15 +41,15 @@ struct CleanupCategoryInspector: View {
             WorkspaceDivider()
             HStack(spacing: 16) {
                 if group.eligibleIDs.count < group.findings.count {
-                    Text("\(group.eligibleIDs.count) available to review").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                    Text("\(group.eligibleIDs.count) can be removed").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                 }
                 Spacer(minLength: 0)
                 if group.eligibleIDs.isEmpty {
-                    Text("No items to review").font(.system(size: 14, weight: .medium)).foregroundStyle(EbbTheme.muted)
+                    Text("Nothing to remove here").font(.system(size: 14, weight: .medium)).foregroundStyle(EbbTheme.muted)
                 } else {
                     let count = group.eligibleIDs.count
                     CleanupReviewButton(store: store, selection: CleanupReviewSelection(group.findings), scope: scope,
-                        title: count == 1 ? "Review 1 item…" : "Review all \(count.formatted()) items…",
+                        title: count == 1 ? "Remove 1 item…" : "Remove all \(count.formatted()) items…",
                         inspectionKey: "category:" + group.category)
                         .buttonStyle(EbbButtonStyle(tone: store.selectedFindings.isEmpty ? .primary : .secondary))
                 }

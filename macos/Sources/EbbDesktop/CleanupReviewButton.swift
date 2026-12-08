@@ -23,7 +23,7 @@ struct CleanupReviewButton: View {
                   sourceIssue?.cleanupRecoveryAdvice ?? (
                   store.loading ? "Ebb is reading the current cleanup list." :
                   store.working ? "Wait for the current operation to finish before preparing a review." :
-                  store.canReviewCleanupFindings ? "Review exactly these cleanup items before anything changes." :
+                  store.canReviewCleanupFindings ? "See exactly what will be removed. Nothing changes until you confirm." :
                   "Load the current cleanup list before preparing a review."))
             .onReceive(store.liveScan.$savedLocationIssue) { locationIssue = $0 }
             .onReceive(store.liveScan.$checkingSavedLocation.removeDuplicates()) { checkingSavedLocation = $0 }

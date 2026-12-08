@@ -43,15 +43,15 @@ struct CleanupWorkspaceLayoutTests {
                 let action = switch phase {
                 case "failed": "Read again"
                 case "reading": "Reading items"
-                case "busy": "Review paused"
-                default: "Review all 2"
+                case "busy": "Paused"
+                default: "Remove all 2"
                 }
                 let footerText = try RenderedViewText.frames(in: host, labels: [action, "1 outside filter"], region: footer)
                 #expect(footerText[action] != nil, "\(phase) · \(appearance) · \(action)")
                 #expect(footerText["1 outside filter"] != nil)
                 let isAvailable = phase == "ready" || phase == "recovered"
-                let availability = try RenderedViewText.frames(in: host, labels: ["Available to review"])
-                #expect((availability["Available to review"] != nil) == isAvailable, "\(phase) · \(appearance)")
+                let availability = try RenderedViewText.frames(in: host, labels: ["Your selection"])
+                #expect((availability["Your selection"] != nil) == isAvailable, "\(phase) · \(appearance)")
                 let checkbox = try #require(nativeViews(in: outline).compactMap { $0 as? CleanupNameCell }.first?.check)
                 #expect(checkbox.isEnabled == isAvailable, "\(phase) · \(appearance)")
                 if phase == "failed", let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
@@ -103,7 +103,7 @@ struct CleanupWorkspaceLayoutTests {
             #expect(locations.numberOfRows == 1 && state.locations.phase.rows == [mixed.targets[0]])
             #expect(state.locations.phase.rows.first?.cleanupProtection != nil)
             #expect(store.selectedFindings == ["installers"])
-            let labels = ["Matching items", "with matching paths", "Review whole item", "Select whole item", "1 outside filter"]
+            let labels = ["Matching items", "with matching paths", "Remove whole item", "Select whole item", "1 outside filter"]
             let text = try RenderedViewText.frames(in: host, labels: labels)
             for label in labels { #expect(text[label] != nil, "\(label)") }
             if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
@@ -148,10 +148,10 @@ struct CleanupWorkspaceLayoutTests {
                                       width: host.bounds.width, height: 36)
             store.liveScan.savedLocationIssue = .unmounted(root)
             host.layoutSubtreeIfNeeded()
-            let labels = ["Scan location disconnected", "Choose location", "1 selected", "Saved suggestions", "Review selected"]
+            let labels = ["Scan location disconnected", "Choose location", "1 selected", "Saved suggestions", "Remove selected"]
             let frames = try RenderedViewText.frames(in: host, labels: labels)
             for label in labels.dropLast() { #expect(frames[label] != nil, "\(label)") }
-            #expect(frames["Review selected"] == nil)
+            #expect(frames["Remove selected"] == nil)
             let footer = try RenderedViewText.frames(in: host, labels: ["Review", "Saved scan"], region: footerRegion)
             #expect(footer["Review"] == nil && footer["Saved scan"] != nil)
             #expect(table.convert(table.bounds, to: host) == originalFrame)
@@ -196,19 +196,19 @@ struct CleanupWorkspaceLayoutTests {
                 }
                 store.liveScan.checkingSavedLocation = phase == "checking"
                 host.layoutSubtreeIfNeeded()
-                let labels = ["Check connection", "Checking", "Rescan location", "Choose location", "Review selected", "1 selected"]
+                let labels = ["Check connection", "Checking", "Rescan location", "Choose location", "Remove selected", "1 selected"]
                 let text = try RenderedViewText.frames(in: host, labels: labels, region: footer)
                 let primary = switch phase {
                 case "denied": "Check connection"
                 case "checking": "Checking"
                 case "remounted": "Rescan location"
                 case "changed": "Choose location"
-                default: "Review selected"
+                default: "Remove selected"
                 }
                 let button = try #require(text[primary], "\(phase) · \(appearance)")
                 let count = try #require(text["1 selected"])
                 #expect(footer.contains(button) && !count.intersects(button))
-                #expect((text["Review selected"] != nil) == (phase == "recovered"))
+                #expect((text["Remove selected"] != nil) == (phase == "recovered"))
                 #expect((text["Choose location"] != nil) == (phase != "recovered"))
                 #expect(store.canReviewCleanupFindings == (phase == "recovered"))
                 #expect(store.findingsState.inspectedKey == "finding:cache-previews")
@@ -283,8 +283,8 @@ struct CleanupWorkspaceLayoutTests {
 
             let outline = try #require(nativeViews(in: host).compactMap { $0 as? CleanupOutlineView }.first)
             let area = CGRect(x: 435, y: 112, width: 670, height: 582)
-            let labels = ["Cleanup summary", "Available to review", "Guidance only", "Ignored", "Review this item"]
-            let actionLabels = ["Proposed actions", "Delete permanently", "Cannot be undone", "Move to Trash",
+            let labels = ["Cleanup summary", "Ready to clean up", "Guidance only", "Ignored", "Remove this item"]
+            let actionLabels = ["What happens", "Delete permanently", "Cannot be undone", "Move to Trash",
                                 "Still uses disk space", "Use an app cleanup tool", "Action explained in review",
                                 "Stays in place", "Kept in place", "Excluded from review"]
             let initial = try RenderedViewText.frames(in: host, labels: labels + ["1 protected location"], region: area)
@@ -297,14 +297,14 @@ struct CleanupWorkspaceLayoutTests {
             for label in actionLabels { #expect(actions[label] != nil, "\(label) · \(appearance)") }
             let permanent = try #require(actions["Delete permanently"])
             let trash = try #require(actions["Move to Trash"])
-            let proposed = try #require(actions["Proposed actions"])
+            let proposed = try #require(actions["What happens"])
             let unchanged = try #require(actions["Stays in place"])
             let keptLocation = try #require(actions["Kept in place"])
             #expect(proposed.maxY < permanent.minY)
             #expect(permanent.maxY < trash.minY)
             #expect(trash.maxY < unchanged.minY && unchanged.maxY < keptLocation.minY)
             #expect(area.contains(permanent) && area.contains(trash))
-            #expect(initial["Review this item"] == nil)
+            #expect(initial["Remove this item"] == nil)
             if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                 let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                 host.cacheDisplay(in: host.bounds, to: bitmap)
@@ -323,8 +323,8 @@ struct CleanupWorkspaceLayoutTests {
             host.layoutSubtreeIfNeeded()
             let inspected = try RenderedViewText.frames(in: host, labels: labels + ["Delete permanently"], region: area)
             #expect(inspected["Delete permanently"] != nil)
-            #expect(inspected["Review this item"] != nil)
-            #expect(inspected["Available to review"] == nil)
+            #expect(inspected["Remove this item"] != nil)
+            #expect(inspected["Ready to clean up"] == nil)
             #expect(outlineScroll.frame == before)
 
             store.selectedFindings = [build.id]
@@ -337,9 +337,9 @@ struct CleanupWorkspaceLayoutTests {
             #expect(store.selectedFindings == [build.id])
             #expect(outlineScroll.frame == before)
             let footer = CGRect(x: 24, y: host.bounds.height - 93, width: 420, height: 80)
-            let after = try RenderedViewText.frames(in: host, labels: ["Includes permanent deletion", "Review selected"], region: footer)
+            let after = try RenderedViewText.frames(in: host, labels: ["Includes permanent deletion", "Remove selected"], region: footer)
             let warning = try #require(after["Includes permanent deletion"])
-            let review = try #require(after["Review selected"])
+            let review = try #require(after["Remove selected"])
             #expect(footer.contains(warning))
             #expect(warning.maxX < review.minX)
 
@@ -355,7 +355,7 @@ struct CleanupWorkspaceLayoutTests {
             for label in ["Delete permanently", "App-generated", "Old build output"] {
                 #expect(inRow[label] != nil, "Complete \(label) must fit within the \(appearance) outline row")
             }
-            let filteredLabels = ["All actions", "Review all 2", "1 outside filter", "Includes permanent deletion"]
+            let filteredLabels = ["All actions", "Remove all 2", "1 outside filter", "Includes permanent deletion"]
             let filtered = try RenderedViewText.frames(in: host, labels: filteredLabels)
             for label in filteredLabels { #expect(filtered[label] != nil, "\(label) · \(appearance)") }
             #expect(store.selectedFindings == [build.id, "cache-previews"])
@@ -374,7 +374,7 @@ struct CleanupWorkspaceLayoutTests {
             let actionSizes = [build.reviewBytes, tool.reviewBytes, mixed.reviewBytes].map { DiskFormat.bytes($0) }
             let sizeFrames = try RenderedViewText.frames(in: host, labels: actionSizes, region: actionArea)
             for size in actionSizes { #expect(sizeFrames[size] != nil, "\(size) · \(appearance)") }
-            let cards = try RenderedViewText.frames(in: host, labels: ["Estimated size for review", "1 protected location"], region: area)
+            let cards = try RenderedViewText.frames(in: host, labels: ["Estimated total", "1 protected location"], region: area)
             #expect(cards.count == 2)
             #expect(outline.numberOfRows == 3)
             if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
@@ -457,9 +457,9 @@ struct CleanupWorkspaceLayoutTests {
                     print("CLEANUP_LAYOUT \(fixture) \(appearance) master=\(master.visibleRect.height) locations=\(targets.visibleRect.height) rows=\(targets.numberOfRows)")
                 }
                 if fixture == "selected" {
-                    let labels = try RenderedViewText.frames(in: host, labels: ["Review all 2", "Review whole item", "outside filter", "Show selected", "Clear"])
-                    let selectedAction = try #require(labels["Review all 2"])
-                    let itemAction = try #require(labels["Review whole item"])
+                    let labels = try RenderedViewText.frames(in: host, labels: ["Remove all 2", "Remove whole item", "outside filter", "Show selected", "Clear"])
+                    let selectedAction = try #require(labels["Remove all 2"])
+                    let itemAction = try #require(labels["Remove whole item"])
                     #expect(abs(selectedAction.midY - itemAction.midY) <= 2, "Related review actions must share the same visual baseline")
                     #expect(labels["outside filter"] != nil)
                     #expect(labels["Show selected"] != nil)
@@ -467,7 +467,7 @@ struct CleanupWorkspaceLayoutTests {
                 }
                 if fixture == "checked" {
                     #expect(master.numberOfRows == 2)
-                    let labels = ["Selected for review", "Archive Studio previews", "Downloaded installers", "Back to filters", "Review selected", "Review selection", "Proposed actions"]
+                    let labels = ["Your selection", "Archive Studio previews", "Downloaded installers", "Back to filters", "Remove selected", "What happens"]
                     let frames = try RenderedViewText.frames(in: host, labels: labels + ["Guidance only"])
                     for label in labels { #expect(frames[label] != nil, "\(label) · \(appearance)") }
                     #expect(frames["Guidance only"] == nil)

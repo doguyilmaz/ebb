@@ -41,7 +41,7 @@ struct CleanupOutline: NSViewRepresentable {
         table.toggleCurrent = { [weak coordinator] in coordinator?.toggleCurrent() }
         table.contextMenuProvider = { [weak coordinator] row in coordinator?.menu(row: row) }
         table.setAccessibilityLabel("Cleanup categories and items")
-        table.setAccessibilityHelp("Select a row for details. Space toggles its review checkbox. Double-click an item for its locations.")
+        table.setAccessibilityHelp("Select a row for details. Space ticks or unticks it. Double-click an item for its locations.")
         let scroll = NativeFileScrollView()
         scroll.borderType = .noBorder; scroll.drawsBackground = false
         scroll.automaticallyAdjustsContentInsets = false

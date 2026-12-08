@@ -35,18 +35,18 @@ struct CleanupOutlineTests {
     @Test func categorySummaryStaysConciseWhileTheItemRetainsItsFullTitle() throws {
         let finding = try #require(CleanupWorkspaceFixture.findings(long: true).first)
         let category = CleanupOutlineNode(group: CleanupGroup(category: finding.category, findings: [finding]))
-        #expect(category.subtitle().text == "Trash · 1 item")
+        #expect(category.subtitle().text == "Trash · 1 suggestion")
         #expect(category.loadChildren().first?.title == finding.title)
         #expect(category.loadChildren().first?.subtitle().text == "Trash · App-generated")
         let ignored = try #require(CleanupWorkspaceFixture.findings().first { $0.ignored })
-        #expect(CleanupOutlineNode(group: CleanupGroup(category: ignored.category, findings: [ignored])).subtitle().text == "Ignored · 1 item")
+        #expect(CleanupOutlineNode(group: CleanupGroup(category: ignored.category, findings: [ignored])).subtitle().text == "Ignored · 1 suggestion")
         let manual = try #require(CleanupWorkspaceFixture.findings().first { $0.id == "system" })
-        #expect(CleanupOutlineNode(group: CleanupGroup(category: manual.category, findings: [manual])).subtitle().text == "Guidance only · 1 item")
+        #expect(CleanupOutlineNode(group: CleanupGroup(category: manual.category, findings: [manual])).subtitle().text == "Guidance only · 1 suggestion")
         let system = FindingView(id: "system-delete", ruleId: "system", title: "System cache", category: manual.category,
             safety: "system", bytes: 4096, alloc: 4096, why: "Managed by macOS", impact: "Use system controls", actions: [.init(kind: "delete")])
         let managed = CleanupOutlineNode(group: CleanupGroup(category: manual.category, findings: [manual, system]))
         #expect(managed.eligibleIDs.isEmpty)
-        #expect(managed.subtitle().text == "2 items · 0 to review")
+        #expect(managed.subtitle().text == "2 suggestions · 0 removable")
         #expect(managed.loadChildren().allSatisfy { $0.subtitle().text == "Guidance only" && !$0.subtitle().warns })
     }
 
@@ -162,7 +162,7 @@ struct CleanupOutlineTests {
         let finding = try #require(CleanupWorkspaceFixture.findings().first)
         owner.update(CleanupGroup.grouped([finding]), highlightedKey: nil)
         let include = try #require(owner.menu(row: 0))
-        #expect(include.items.first?.title == "Select for review")
+        #expect(include.items.first?.title == "Add to selection")
         selection.insert(finding.id)
         include.performActionForItem(at: 0)
         #expect(selection == ["unrelated", finding.id])

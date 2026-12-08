@@ -46,11 +46,11 @@ final class CleanupOutlineNode {
         switch content {
         case .category(let group):
             if group.findings.count == 1, let finding = group.findings.first {
-                return Subtitle(action: finding.cleanupActionTitle, context: "1 item",
+                return Subtitle(action: finding.cleanupActionTitle, context: "1 suggestion",
                                 warns: CleanupFindingOutcome(finding: finding) == .permanent)
             }
-            let count = "\(group.findings.count.formatted()) items"
-            return Subtitle(action: count, context: eligibleIDs.count < group.findings.count ? "\(eligibleIDs.count.formatted()) to review" : nil)
+            let count = "\(group.findings.count.formatted()) suggestions"
+            return Subtitle(action: count, context: eligibleIDs.count < group.findings.count ? "\(eligibleIDs.count.formatted()) removable" : nil)
         case .finding(let finding):
             let context: String?
             if finding.canReview && finding.keptLocations > 0 { context = "\(finding.keptLocations.formatted()) kept" }

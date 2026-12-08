@@ -37,20 +37,20 @@ final class CleanupReviewScopeLayoutTests: XCTestCase {
                 let viewport = scroll.convert(scroll.bounds, to: host)
                 let status = CGRect(x: 0, y: host.isFlipped ? size.height - 36 : 0, width: size.width, height: 36)
                 let stamp = "\(dark ? "dark" : "light")-\(Int(size.width))"
-                let initial = try RenderedViewText.frames(in: host, labels: ["Review all 2", "1 outside filter", "Review 2 selected"])
-                XCTAssertNotNil(initial["Review all 2"])
+                let initial = try RenderedViewText.frames(in: host, labels: ["Remove all 2", "1 outside filter", "Remove 2 selected"])
+                XCTAssertNotNil(initial["Remove all 2"])
                 XCTAssertNotNil(initial["1 outside filter"])
-                XCTAssertNil(initial["Review 2 selected"], "The status bar should not repeat the same review scope.")
+                XCTAssertNil(initial["Remove 2 selected"], "The status bar should not repeat the same review scope.")
                 try render(host, name: stamp + "-cleanup")
 
                 store.selectedPaths = selectedPaths
                 host.layoutSubtreeIfNeeded()
-                let mixed = try RenderedViewText.frames(in: host, labels: ["Review 2 cleanup items", "Review 4 selected"])
+                let mixed = try RenderedViewText.frames(in: host, labels: ["Remove 2 cleanup items", "Remove 4 selected"])
                 let global = try RenderedViewText.frames(in: host,
-                    labels: ["Review all 4 selected", "2 Browse items", "2 cleanup items"], region: status)
-                XCTAssertNotNil(mixed["Review 2 cleanup items"])
-                XCTAssertNil(mixed["Review 4 selected"])
-                let sharedButton = try XCTUnwrap(global["Review all 4 selected"])
+                    labels: ["Remove all 4 selected", "2 Browse items", "2 cleanup items"], region: status)
+                XCTAssertNotNil(mixed["Remove 2 cleanup items"])
+                XCTAssertNil(mixed["Remove 4 selected"])
+                let sharedButton = try XCTUnwrap(global["Remove all 4 selected"])
                 let browseScope = try XCTUnwrap(global["2 Browse items"])
                 let cleanupScope = try XCTUnwrap(global["2 cleanup items"])
                 XCTAssertLessThan(browseScope.maxX, cleanupScope.minX)
@@ -66,9 +66,9 @@ final class CleanupReviewScopeLayoutTests: XCTestCase {
 
                 store.selectedFindings.removeAll()
                 host.layoutSubtreeIfNeeded()
-                let browseOnly = try RenderedViewText.frames(in: host, labels: ["Review 2 Browse items", "Review all 4 selected"], region: status)
-                XCTAssertNotNil(browseOnly["Review 2 Browse items"])
-                XCTAssertNil(browseOnly["Review all 4 selected"])
+                let browseOnly = try RenderedViewText.frames(in: host, labels: ["Remove 2 Browse items", "Remove all 4 selected"], region: status)
+                XCTAssertNotNil(browseOnly["Remove 2 Browse items"])
+                XCTAssertNil(browseOnly["Remove all 4 selected"])
                 XCTAssertEqual(store.selectedPaths, selectedPaths)
                 store.selectedFindings = ["cache-previews", "installers"]
             }

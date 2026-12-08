@@ -3,7 +3,7 @@ import SwiftUI
 
 struct NativeSafetyPicker: NSViewRepresentable {
     static let values = ["all", "regenerable", "caution", "user-data"]
-    static let titles = ["All files", "App-generated", "Review first", "Personal files"]
+    static let titles = ["All files", "App-generated", "Check first", "Personal files"]
     static let tooltips = [
         "Show every cleanup item from this scan.",
         "Caches, logs and build files that apps recreate automatically.",

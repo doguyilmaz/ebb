@@ -23,21 +23,21 @@ final class CleanupDecisionLayoutTests: XCTestCase {
                     size: CGSize(width: 524, height: 490), appearance: NSAppearance(named: appearance))
                 defer { window.contentView = nil }
                 try render(host, name: "decision-selection-\(finding.id)-\(appearance.rawValue)")
-                let labels = ["Select for review", "Ignore this item", "Note", "Review this item", "Kept in place"]
+                let labels = ["Add to selection", "Ignore this item", "Note", "Remove this item", "Kept in place"]
                 let y = host.isFlipped ? host.bounds.height - 80 : 0
                 let footer = CGRect(x: 0, y: y, width: host.bounds.width, height: 80)
                 let frames = try RenderedViewText.frames(in: host, labels: labels, region: footer)
                 XCTAssertNotNil(frames["Ignore this item"])
                 XCTAssertNotNil(frames["Note"])
                 if finding.canReview {
-                    let check = try XCTUnwrap(frames["Select for review"])
-                    let review = try XCTUnwrap(frames["Review this item"])
+                    let check = try XCTUnwrap(frames["Add to selection"])
+                    let review = try XCTUnwrap(frames["Remove this item"])
                     XCTAssertTrue(footer.contains(check))
                     XCTAssertTrue(footer.contains(review))
                     XCTAssertLessThan(check.maxX, review.minX)
                 } else {
-                    XCTAssertNil(frames["Select for review"])
-                    XCTAssertNil(frames["Review this item"])
+                    XCTAssertNil(frames["Add to selection"])
+                    XCTAssertNil(frames["Remove this item"])
                     XCTAssertNotNil(frames["Kept in place"])
                 }
             }
@@ -79,7 +79,7 @@ final class CleanupDecisionLayoutTests: XCTestCase {
             let bounds = viewport.convert(viewport.bounds, to: host)
             try render(host, name: "whole-item-locations-\(Int(width))")
             let footer = CGRect(x: 0, y: host.isFlipped ? host.bounds.height - 80 : 0, width: width, height: 80)
-            let labels = ["Select whole item", "Review whole item", "1 for review", "1 protected", "Note", "Ignore this item"]
+            let labels = ["Select whole item", "Remove whole item", "1 for review", "1 protected", "Note", "Ignore this item"]
             let initial = try RenderedViewText.frames(in: host, labels: labels, region: footer)
             for label in labels { XCTAssertNotNil(initial[label], label) }
 
@@ -104,7 +104,7 @@ final class CleanupDecisionLayoutTests: XCTestCase {
                         .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper),
                     size: .init(width: 524, height: 490), appearance: NSAppearance(named: appearance))
                 defer { window.contentView = nil }
-                let labels = ["protected location stays in place", "Move to Trash", "Delete permanently", "Review this item", "Kept in place"]
+                let labels = ["protected location stays in place", "Move to Trash", "Delete permanently", "Remove this item", "Kept in place"]
                 let frames = try RenderedViewText.frames(in: host, labels: labels)
                 let explanation = try XCTUnwrap(frames[labels[0]])
                 XCTAssertTrue(host.bounds.contains(explanation))
@@ -136,7 +136,7 @@ final class CleanupDecisionLayoutTests: XCTestCase {
                     .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper),
                 size: .init(width: 524, height: 490), appearance: NSAppearance(named: .aqua))
             defer { window.contentView = nil }
-            let labels = ["include this suggestion", "Recorded size", "Delete permanently", "Suggested when included", "Stop ignoring", "Review this item"]
+            let labels = ["include this suggestion", "Recorded size", "Delete permanently", "Suggested when included", "Stop ignoring", "Remove this item"]
             let frames = try RenderedViewText.frames(in: host, labels: labels)
             for label in [labels[0], labels[1], labels[4]] { XCTAssertNotNil(frames[label], label) }
             XCTAssertNil(frames[labels[5]])
@@ -163,8 +163,8 @@ final class CleanupDecisionLayoutTests: XCTestCase {
             size: .init(width: 690, height: 547), appearance: NSAppearance(named: .aqua))
         defer { window.contentView = nil }
         try render(host, name: "decision-long-default")
-        let frames = try RenderedViewText.frames(in: host, labels: ["Move to Trash", "Recorded location", "thumbnail.data", "Review this item"])
-        for label in ["Move to Trash", "Recorded location", "thumbnail.data", "Review this item"] {
+        let frames = try RenderedViewText.frames(in: host, labels: ["Move to Trash", "Recorded location", "thumbnail.data", "Remove this item"])
+        for label in ["Move to Trash", "Recorded location", "thumbnail.data", "Remove this item"] {
             XCTAssertNotNil(frames[label], "\(label) must fit in the first screen of the inspector.")
         }
     }
@@ -262,7 +262,7 @@ final class CleanupDecisionLayoutTests: XCTestCase {
                 window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
                 host.layoutSubtreeIfNeeded()
                 try render(host, name: "decision-\(Int(width))-\(dark ? "dark" : "light")")
-                let required = ["Why it’s here", "Move to Trash", "Recorded location", "Archive Studio.dmg", "/Users/sample/Downloads", "Open list", "Review this item"]
+                let required = ["Why it’s here", "Move to Trash", "Recorded location", "Archive Studio.dmg", "/Users/sample/Downloads", "Open list", "Remove this item"]
                 var frames = try RenderedViewText.frames(in: host, labels: required + ["Why it's here"])
                 // OCR may transcribe the same painted apostrophe as ASCII.
                 frames["Why it’s here"] = frames["Why it’s here"] ?? frames["Why it's here"]
@@ -272,7 +272,7 @@ final class CleanupDecisionLayoutTests: XCTestCase {
                     XCTAssertLessThanOrEqual(rect.maxX, width + 1)
                 }
                 let location = try XCTUnwrap(frames["/Users/sample/Downloads"])
-                let footer = try XCTUnwrap(frames["Review this item"])
+                let footer = try XCTUnwrap(frames["Remove this item"])
                 XCTAssertLessThan(location.maxY, footer.minY, "The recorded file must appear above the fixed review footer")
             }
         }
@@ -285,7 +285,7 @@ final class CleanupDecisionLayoutTests: XCTestCase {
                 .buttonStyle(EbbButtonStyle()).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper),
             size: .init(width: 690, height: 780), appearance: NSAppearance(named: .aqua))
         defer { window.contentView = nil }
-        let labels = ["before removing its previews", "slower first open", "Generated preview evidence 9", "Review this item"]
+        let labels = ["before removing its previews", "slower first open", "Generated preview evidence 9", "Remove this item"]
         let frames = try RenderedViewText.frames(in: host, labels: labels)
         for label in labels { XCTAssertNotNil(frames[label], label) }
         try render(host, name: "decision-full-details")

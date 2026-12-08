@@ -88,7 +88,7 @@ struct FindingInspectorView: View {
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
                     if finding.canReview, let inspectionKey {
-                        Toggle(showsWholeItemScope ? "Select whole item" : "Select for review", isOn: Binding(
+                        Toggle(showsWholeItemScope ? "Select whole item" : "Add to selection", isOn: Binding(
                             get: { store.selectedFindings.contains(finding.id) },
                             set: { selected in
                                 guard let client, !sourceUnavailable, !ignoring else { return }
@@ -127,7 +127,7 @@ struct FindingInspectorView: View {
                     }
                 if finding.canReview {
                     CleanupReviewButton(store: store, selection: CleanupReviewSelection([finding]), scope: scope,
-                                        title: showsWholeItemScope ? "Review whole item…" : "Review this item…",
+                                        title: showsWholeItemScope ? "Remove whole item…" : "Remove this item…",
                                         inspectionKey: inspectionKey)
                         .buttonStyle(EbbButtonStyle(tone: store.selectedFindings.isEmpty ? .primary : .secondary)).disabled(ignoring)
                 } else {

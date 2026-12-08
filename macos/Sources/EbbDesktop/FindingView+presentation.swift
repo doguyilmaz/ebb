@@ -6,7 +6,7 @@ extension FindingView {
         selection == "all" || safety == selection || (selection == "user-data" && ["userdata", "system"].contains(safety))
     }
     var cleanupSafetyTitle: String {
-        ["regenerable": "App-generated", "caution": "Review first", "user-data": "Personal files", "userdata": "Personal files", "system": "Managed by macOS"][safety] ?? safety
+        ["regenerable": "App-generated", "caution": "Check first", "user-data": "Personal files", "userdata": "Personal files", "system": "Managed by macOS"][safety] ?? safety
     }
     var keptLocations: Int { min(targets.count, max(0, protection?.keptLocations ?? 0)) }
     var isKept: Bool { keptLocations > 0 && keptLocations == targets.count }

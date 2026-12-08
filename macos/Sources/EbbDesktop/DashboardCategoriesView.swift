@@ -16,7 +16,7 @@ struct DashboardCategoriesView: View {
             HStack {
                 Text(expanded ? "Reviewable findings by category" : "Cleanup by kind").font(.system(size: 14, weight: .semibold))
                 Spacer()
-                if phase == .ready { Text("\(store.findings.filter(\.canReview).count) findings").font(.system(size: 13)).foregroundStyle(EbbTheme.muted) }
+                if phase == .ready { Text("\(store.findings.filter(\.canReview).count) suggestions").font(.system(size: 13)).foregroundStyle(EbbTheme.muted) }
                 if !expanded { ChartExpandButton(chart: .categories) { store.expandedChart = .categories }.disabled(phase != .ready) }
             }
             ForEach(Array(categories.prefix(expanded ? categories.count : 6).enumerated()), id: \.element.name) { index, category in

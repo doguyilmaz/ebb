@@ -49,14 +49,14 @@ struct FindingsView: View {
                         VStack(alignment: .trailing, spacing: 4) {
                             if state.showsSelection {
                                 Text(selected.count.formatted()).font(EbbTheme.number)
-                                Text("Checked for review").font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
+                                Text("Selected").font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
                             } else if pathRequest != nil {
                                 Text(findingLocations ? "—" : listed.count.formatted()).font(EbbTheme.number)
                                 Text("Matching items").font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
                             } else {
                                 Text(listed.isEmpty && (!store.cleanupFindingsAreCurrent || state.read.error != nil) ? "—" :
                                     DiskFormat.bytes(groups.reduce(UInt64.zero) { $0.addingBytes($1.bytes) })).font(EbbTheme.number)
-                                Text("Recorded size shown").font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
+                                Text("Suggested cleanup").font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
                             }
                         }.fixedSize().accessibilityElement(children: .combine)
                     }
@@ -64,7 +64,7 @@ struct FindingsView: View {
             }.frame(height: 56).padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 14)
             HStack(spacing: 16) {
                 if state.showsSelection {
-                    Label("Selected for review", systemImage: "checkmark.square")
+                    Label("Your selection", systemImage: "checkmark.square")
                         .font(EbbTheme.heading).foregroundStyle(EbbTheme.tide).accessibilityAddTraits(.isHeader)
                     Text("Checked items across all filters").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                     Spacer(minLength: 0)
@@ -118,7 +118,8 @@ struct FindingsView: View {
                         }
                     }
                 } else if !summary.isEmpty {
-                    CleanupFindingsSummary(findings: summary, showsSelection: state.showsSelection, availability: availability,
+                    let showsChecked = state.showsSelection || (!selected.isEmpty && availability == .available)
+                    CleanupFindingsSummary(findings: showsChecked ? selected : summary, showsSelection: showsChecked, availability: availability,
                         selectedOutcome: scope.outcome) { outcome in
                         guard scope == store.cleanupReviewScope else { return }
                         state.outcome = scope.outcome == outcome ? nil : outcome
@@ -142,7 +143,7 @@ struct FindingsView: View {
     }
 
     private func listHeading(itemCount: Int, categoryCount: Int, scope: CleanupReviewScope, findingLocations: Bool) -> some View {
-        let items = "\(itemCount.formatted()) \(itemCount == 1 ? "item" : "items")"
+        let items = "\(itemCount.formatted()) \(itemCount == 1 ? "suggestion" : "suggestions")"
         return HStack(spacing: 8) {
             if let outcome = state.outcome {
                 Label(outcome.title, systemImage: outcome.symbol)
@@ -225,7 +226,7 @@ struct FindingsView: View {
         if let sourceIssue { return sourceIssue.title + ". " + sourceIssue.cleanupRecoveryAdvice }
         if hasRows, state.read.error != nil { return "Couldn’t refresh cleanup items. Showing the previous list." }
         if hasRows, !store.cleanupFindingsAreCurrent { return "Showing the previous list while cleanup items refresh." }
-        return "Choose what to review. Your files stay in place until you confirm."
+        return "Tick what you want to remove. Your files stay in place until you confirm."
     }
 
     @ViewBuilder private func emptyPanel(hasItems: Bool) -> some View {
@@ -259,7 +260,7 @@ struct FindingsView: View {
                 }
             }
         } else if state.showsSelection {
-            EmptyState(title: "Nothing selected for review", message: "Return to your filters to check cleanup items.", symbol: "checkmark.square") { EmptyView() }
+            EmptyState(title: "Nothing selected", message: "Return to your filters to check cleanup items.", symbol: "checkmark.square") { EmptyView() }
         } else if hasItems {
             let searchesLocations = store.cleanupReviewScope.locationQuery != nil
             EmptyState(title: searchesLocations ? "No matching locations" : "No matching cleanup items", message: "Clear the search and filters to see the full list.", symbol: "magnifyingglass") {

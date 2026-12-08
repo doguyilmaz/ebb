@@ -146,7 +146,7 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
         button.isHidden = node.isKept
         button.isEnabled = !node.eligibleIDs.isEmpty && interactive
         button.state = selected.isEmpty ? .off : selected == node.eligibleIDs ? .on : .mixed
-        button.setAccessibilityLabel("Select \(node.title) for review")
+        button.setAccessibilityLabel("Select \(node.title) for removal")
         let help = node.eligibleIDs.isEmpty ? "This row contains items kept out of cleanup or guidance." :
             interactive ? (reviewScope.locationQuery == nil ? nil : "Checks the whole item, including its other reviewable locations.") : sourceUnavailable ? "Live review is paused until the scan location is available." :
                 "Load the current cleanup list before changing selections."
@@ -177,7 +177,7 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
         guard !isDetached, canChangeSelection(), let node = table?.item(atRow: row) as? CleanupOutlineNode, !node.eligibleIDs.isEmpty else { return nil }
         let keep = node.eligibleIDs.isSubset(of: selection.wrappedValue)
         let menu = NSMenu()
-        let item = NSMenuItem(title: keep ? "Keep these items" : "Select for review", action: #selector(applyMenu(_:)), keyEquivalent: "")
+        let item = NSMenuItem(title: keep ? "Keep these items" : "Add to selection", action: #selector(applyMenu(_:)), keyEquivalent: "")
         item.representedObject = MenuCommand(revision: menuRevision, key: node.key, keep: keep)
         item.target = self
         menu.addItem(item)
