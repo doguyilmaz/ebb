@@ -21,7 +21,7 @@ struct EbbWorkspaceView: View {
                 } else if let version = OutdatedEngine.version(engine: store.status?.version, app: store.appVersion), store.status?.sandboxed != true {
                     WorkspaceNotice(message: OutdatedEngine.message(version: version), actionTitle: "Update service…",
                                     actionHelp: "Review the change before the background service is replaced with this app's version",
-                                    enabled: store.reviewPlan == nil) { store.showServiceSettings = true }
+                                    enabled: store.reviewPlan == nil) { store.serviceUpdateRequested = true; store.showServiceSettings = true }
                 }
                 pane
                 statusBar

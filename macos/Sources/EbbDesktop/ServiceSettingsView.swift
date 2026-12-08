@@ -88,6 +88,10 @@ struct ServiceSettingsView: View {
             web = nil; ignored = []; ignoredLoaded = false
             if action == "web" { webRequest = nil; action = nil }
             await load()
+            if serviceOnly, store.serviceUpdateRequested {
+                store.serviceUpdateRequested = false
+                if !Task.isCancelled, daemon?.installed == true { perform("restart") }
+            }
         }
             .task(id: DiskReadKey(client: clientID, refresh: diskRefresh, visible: showsDiskInventory)) {
                 if !serviceOnly { await diskList.load(from: store.client, visible: showsDiskInventory) }

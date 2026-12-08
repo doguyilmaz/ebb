@@ -227,6 +227,7 @@ final class EbbStore: ObservableObject {
     var pendingPaletteDestination: PaletteDestination?
     @Published var showHelp = false
     @Published var showServiceSettings = false
+    var serviceUpdateRequested = false
     var appVersion = OutdatedEngine.appVersion
     @Published var showStoragePicker = false
     var pendingStorageAction: StoragePickerAction?
@@ -391,6 +392,7 @@ final class EbbStore: ObservableObject {
         liveScan.stopRequested = false
         liveScan.firstScanLocation = nil
         showServiceSettings = false
+        serviceUpdateRequested = false
         pendingStorageAction = nil
         reviewLocationOwner = nil
         showStoragePicker = false
