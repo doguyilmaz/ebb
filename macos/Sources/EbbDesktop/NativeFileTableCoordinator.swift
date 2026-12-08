@@ -220,7 +220,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         cell.identifier = id
         cell.leadingInset = id.rawValue == "modified" ? NativeFileColumnLayout.modifiedLeading : 4
         cell.reservesSecondaryLine = hasNameDetail(item)
-        cell.setSizeShare(id.rawValue == "size" && !item.usesRecordedDetails && rows.listedBytes > 0 ? Double(item.alloc) / rows.listedBytes : nil)
+        cell.setSizeShare(id.rawValue == "size" && !item.usesRecordedDetails && rows.count > 1 && rows.listedBytes > 0 ? Double(item.alloc) / rows.listedBytes : nil)
         let field = cell.value
         field.font = ["size", "files"].contains(id.rawValue) ? .monospacedDigitSystemFont(ofSize: 14, weight: id.rawValue == "size" ? .medium : .regular) : .systemFont(ofSize: 14)
         field.textColor = id.rawValue == "size" ? .labelColor : .secondaryLabelColor
