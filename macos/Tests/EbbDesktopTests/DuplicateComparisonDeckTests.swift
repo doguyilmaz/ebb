@@ -420,8 +420,8 @@ final class DuplicateComparisonDeckTests: XCTestCase {
             XCTAssertEqual(try firstDetailsPixel(XCTUnwrap(left["Details"])),
                            try firstDetailsPixel(XCTUnwrap(right["Details"])))
 
-            let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
-            let frame = table.convert(table.visibleRect, to: host)
+            XCTAssertTrue(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.isEmpty,
+                          "Two previewed copies are already compared side by side")
             choices.keep(copies[1].path, in: match)
             await Task.yield()
             host.layoutSubtreeIfNeeded()
@@ -429,7 +429,6 @@ final class DuplicateComparisonDeckTests: XCTestCase {
             XCTAssertEqual(Set(captions.map(\.path)), Set(copies.map(\.path)))
             XCTAssertTrue(captions.first { $0.size.isHidden }?.location.stringValue.hasPrefix("Approved B") == true)
             XCTAssertTrue(captions.first { !$0.size.isHidden }?.location.stringValue.hasPrefix("Approved A") == true)
-            XCTAssertEqual(table.convert(table.visibleRect, to: host), frame)
         }
     }
 

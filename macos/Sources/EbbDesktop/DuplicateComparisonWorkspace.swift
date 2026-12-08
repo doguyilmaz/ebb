@@ -78,7 +78,7 @@ struct DuplicateComparisonWorkspace: View {
                 let restrictions = [keptPreview.restriction, comparedPreview.restriction]
                 let hasPreview = restrictions.contains(nil)
                 let showLocations = enlarged && !hasPreview
-                let showsOutline = !enlarged || !hasPreview
+                let showsOutline = (!enlarged || !hasPreview) && (group.copies.count > 2 || !hasPreview)
                 let canOpenExpandedCopies = enlarged && hasPreview
                 let showsExpandedCopies = canOpenExpandedCopies && choices.showingExpandedCopies
                 let compactTools = contentWidth < 680
