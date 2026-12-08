@@ -19,8 +19,8 @@ struct CleanupFindingsSummary: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(showsSelection ? "Your selection" : "Cleanup summary").font(EbbTheme.title).accessibilityAddTraits(.isHeader)
-                Text(showsSelection ? "What happens to the items you ticked. Pick an action to list its items."
-                     : "Pick an action to list only its items.")
+                Text(showsSelection ? "What happens to the items you ticked. Click an action to list only its items."
+                     : "What removing these suggestions would do. Click an action to list only its items.")
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -30,9 +30,8 @@ struct CleanupFindingsSummary: View {
             WorkspaceDivider()
 
             WorkspaceScrollView {
-                HStack(alignment: .top, spacing: 22) {
-                    ringSummary(counts, outcomes: outcomes)
-                        .frame(width: 156)
+                VStack(alignment: .leading, spacing: 18) {
+                    total(counts)
                     VStack(alignment: .leading, spacing: 12) {
                         if reviewable.isEmpty {
                             Text("No proposed changes")
@@ -47,8 +46,13 @@ struct CleanupFindingsSummary: View {
                             group("Stays in place", outcomes: remaining)
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }.padding(.horizontal, inset).padding(.vertical, 16)
+                    if !showsSelection, availability == .available, !reviewable.isEmpty {
+                        WorkspaceDivider()
+                        steps
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, inset).padding(.vertical, 16)
             }
             WorkspaceDivider()
             Label(availability.locationIssue == nil ? availability.summaryHint : "Current files are checked again before anything is removed.",
@@ -70,52 +74,49 @@ struct CleanupFindingsSummary: View {
         }
     }
 
-    private func ringSummary(_ counts: Counts, outcomes: [Outcome]) -> some View {
-        return VStack(spacing: 10) {
-            ring(outcomes).padding(.bottom, 2)
-            VStack(spacing: 3) {
-                if showsSelection {
-                    Text(DiskFormat.bytes(counts.reviewBytes)).font(EbbTheme.number)
-                    Text("Estimated total").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
-                } else {
-                    Text(counts.reviewable.formatted()).font(EbbTheme.heading).monospacedDigit()
-                    Text(availability.summaryLabel).font(EbbTheme.caption.weight(.medium)).foregroundStyle(EbbTheme.secondary)
-                }
-            }
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityElement(children: .combine)
+    private func total(_ counts: Counts) -> some View {
+        let count = counts.reviewable
+        return VStack(alignment: .leading, spacing: 3) {
+            Text(DiskFormat.bytes(counts.reviewBytes)).font(EbbTheme.number).monospacedDigit()
+            Text("\(showsSelection ? "Estimated total" : availability.summaryLabel) · \(count.formatted()) \(count == 1 ? "suggestion" : "suggestions")")
+                .font(EbbTheme.caption.weight(.medium)).foregroundStyle(EbbTheme.secondary)
             if counts.keptWithinReview > 0 {
-                let count = counts.keptWithinReview
+                let kept = counts.keptWithinReview
                 Label {
-                    Text(count == 1 ? "1 protected location stays in place within these items."
-                         : "\(count.formatted()) protected locations stay in place within these items.")
+                    Text(kept == 1 ? "1 protected location stays in place within these items."
+                         : "\(kept.formatted()) protected locations stay in place within these items.")
                         .fixedSize(horizontal: false, vertical: true)
                 } icon: {
                     Image(systemName: "lock.shield").accessibilityHidden(true)
                 }
                 .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
-                .padding(.top, 4)
+                .padding(.top, 6)
             }
         }
+        .padding(.horizontal, 8)
+        .accessibilityElement(children: .combine)
     }
 
-    private func ring(_ outcomes: [Outcome]) -> some View {
-        let unit = findings.count == 1 ? "suggestion" : "suggestions"
-        return ZStack {
-            Circle().strokeBorder(EbbTheme.line.opacity(0.55), lineWidth: 10)
-            ForEach(outcomes) { outcome in
-                let inset = outcomes.count > 1 ? min(0.003, (outcome.end - outcome.start) / 8) : 0
-                Circle().trim(from: outcome.start + inset, to: outcome.end - inset)
-                    .stroke(outcome.kind.tint, lineWidth: 10).rotationEffect(.degrees(-90)).padding(5)
-            }
-            VStack(spacing: 2) {
-                Text(findings.count.formatted()).font(EbbTheme.display).monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
-                Text(unit).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
-            }.padding(20)
-        }.frame(width: 124, height: 124)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(findings.count.formatted()) \(unit) in this summary")
+    private var steps: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("How removing works").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
+            step(1, "Tick items", "in the list. Open one to see its files.")
+            step(2, "Remove selected…", "lists every affected file first.")
+            step(3, "Confirm.", "Trash items can be put back, permanent deletes cannot.")
+        }
+        .padding(.horizontal, 8)
+    }
+
+    private func step(_ number: Int, _ title: String, _ detail: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(number.formatted()).font(EbbTheme.caption.weight(.semibold)).monospacedDigit()
+                .foregroundStyle(EbbTheme.secondary).frame(width: 18, height: 18)
+                .background(Circle().fill(EbbTheme.line.opacity(0.55)))
+                .accessibilityHidden(true)
+            (Text(title).font(EbbTheme.body.weight(.medium)).foregroundColor(EbbTheme.ink)
+                + Text(" " + detail).font(EbbTheme.body).foregroundColor(EbbTheme.secondary))
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private func row(_ outcome: Outcome) -> some View {
@@ -131,15 +132,13 @@ struct CleanupFindingsSummary: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if showsSelection {
-                    VStack(alignment: .trailing, spacing: 1) {
+                VStack(alignment: .trailing, spacing: 1) {
+                    if outcome.kind.isReviewable {
                         Text(DiskFormat.bytes(outcome.reviewBytes)).font(EbbTheme.body.weight(.semibold)).monospacedDigit()
-                        Text("\(outcome.count.formatted()) \(outcome.count == 1 ? "suggestion" : "suggestions")")
-                            .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
-                    }.fixedSize()
-                } else {
-                    Text(outcome.count.formatted()).font(EbbTheme.heading).monospacedDigit().fixedSize()
-                }
+                    }
+                    Text("\(outcome.count.formatted()) \(outcome.count == 1 ? "suggestion" : "suggestions")")
+                        .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                }.fixedSize()
                 Image(systemName: selected ? "checkmark" : "line.3.horizontal.decrease")
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(selected ? outcome.kind.tint : EbbTheme.muted)
@@ -153,9 +152,7 @@ struct CleanupFindingsSummary: View {
                                            focused: input.usesKeyboard && focusedOutcome == outcome.kind))
         .focused($focusedOutcome, equals: outcome.kind).modifier(QuietFocusStyle())
         .accessibilityLabel(outcome.kind.title)
-        .accessibilityValue(showsSelection
-            ? "\(outcome.count.formatted()) checked · \(DiskFormat.bytes(outcome.reviewBytes)) estimated · \(outcome.kind.detail)"
-            : "\(outcome.count.formatted()) · \(outcome.kind.detail)")
+        .accessibilityValue("\(outcome.count.formatted()) \(showsSelection ? "checked" : "suggested") · \(DiskFormat.bytes(outcome.reviewBytes)) estimated · \(outcome.kind.detail)")
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityHint(selected ? "Show all items in this list." : "Show only items with this outcome.")
         .accessibilityIdentifier("cleanup.summary.\(outcome.kind.rawValue)")
@@ -165,8 +162,6 @@ struct CleanupFindingsSummary: View {
         let kind: CleanupFindingOutcome
         let count: Int
         let reviewBytes: UInt64
-        let start: Double
-        let end: Double
         var id: CleanupFindingOutcome { kind }
     }
 
@@ -178,14 +173,8 @@ struct CleanupFindingsSummary: View {
         var reviewable: Int { values.reduce(0) { $0 + ($1.key.isReviewable ? $1.value : 0) } }
 
         var outcomes: [Outcome] {
-            let total = Double(max(1, values.values.reduce(0, +)))
-            var consumed = 0
-            return CleanupFindingOutcome.allCases.compactMap { kind in
-                guard let count = values[kind] else { return nil }
-                let start = Double(consumed) / total
-                consumed += count
-                return Outcome(kind: kind, count: count, reviewBytes: bytesByAction[kind, default: 0],
-                               start: start, end: Double(consumed) / total)
+            CleanupFindingOutcome.allCases.compactMap { kind in
+                values[kind].map { Outcome(kind: kind, count: $0, reviewBytes: bytesByAction[kind, default: 0]) }
             }
         }
 

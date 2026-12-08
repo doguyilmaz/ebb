@@ -286,24 +286,32 @@ struct CleanupWorkspaceLayoutTests {
             let area = CGRect(x: 435, y: 112, width: 670, height: 582)
             let labels = ["Cleanup summary", "Ready to clean up", "Guidance only", "Ignored", "Remove this item"]
             let actionLabels = ["What happens", "Delete permanently", "Cannot be undone", "Move to Trash",
-                                "Still uses disk space", "Use an app cleanup tool", "Action explained in review",
-                                "Stays in place", "Kept in place", "Excluded from review"]
+                                "Still uses disk space", "Use an app cleanup tool", "Action explained in review"]
+            let keptLabels = ["Stays in place", "Kept in place", "Excluded from review", "Guidance only", "Ignored"]
             let initial = try RenderedViewText.frames(in: host, labels: labels + ["1 protected location"], region: area)
-            let actionArea = CGRect(x: 640, y: area.minY, width: 440, height: 489)
+            let actionArea = CGRect(x: area.minX, y: area.minY, width: area.width, height: 489)
             let actions = try RenderedViewText.frames(in: host, labels: actionLabels, region: actionArea)
             #expect(outline.selectedRow == -1)
             #expect(store.selectedFindings.isEmpty)
-            for label in labels.prefix(4) { #expect(initial[label] != nil, "\(label) · \(appearance)") }
+            for label in labels.prefix(2) { #expect(initial[label] != nil, "\(label) · \(appearance)") }
             #expect(initial["1 protected location"] != nil)
             for label in actionLabels { #expect(actions[label] != nil, "\(label) · \(appearance)") }
             let permanent = try #require(actions["Delete permanently"])
             let trash = try #require(actions["Move to Trash"])
             let proposed = try #require(actions["What happens"])
-            let unchanged = try #require(actions["Stays in place"])
-            let keptLocation = try #require(actions["Kept in place"])
             #expect(proposed.maxY < permanent.minY)
             #expect(permanent.maxY < trash.minY)
-            #expect(trash.maxY < unchanged.minY && unchanged.maxY < keptLocation.minY)
+            let summaryScroll = try #require(nativeViews(in: host).compactMap { $0 as? NSScrollView }
+                .first { $0 !== outline.enclosingScrollView && area.contains(CGPoint(x: $0.convert($0.bounds, to: host).midX, y: $0.convert($0.bounds, to: host).midY)) })
+            summaryScroll.contentView.scroll(to: CGPoint(x: 0, y: (summaryScroll.documentView?.frame.height ?? 0) - summaryScroll.contentSize.height)); summaryScroll.reflectScrolledClipView(summaryScroll.contentView)
+            host.layoutSubtreeIfNeeded()
+            let keptFrames = try RenderedViewText.frames(in: host, labels: keptLabels, region: area)
+            for label in keptLabels { #expect(keptFrames[label] != nil, "\(label) · \(appearance)") }
+            let unchanged = try #require(keptFrames["Stays in place"])
+            let keptLocation = try #require(keptFrames["Kept in place"])
+            #expect(unchanged.maxY < keptLocation.minY)
+            summaryScroll.contentView.scroll(to: .zero); summaryScroll.reflectScrolledClipView(summaryScroll.contentView)
+            host.layoutSubtreeIfNeeded()
             #expect(area.contains(permanent) && area.contains(trash))
             #expect(initial["Remove this item"] == nil)
             if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
