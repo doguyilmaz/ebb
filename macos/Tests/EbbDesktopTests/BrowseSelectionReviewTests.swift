@@ -11,7 +11,7 @@ final class BrowseSelectionReviewTests: XCTestCase {
             .frame(width: 360, height: 44, alignment: .trailing).padding(20).background(EbbTheme.panel)
         let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 400, height: 84), appearance: NSAppearance(named: .aqua))
         defer { window.contentView = nil }
-        let labels = ["Nothing selected", "Remove selection"]
+        let labels = ["Nothing selected", "Remove selected"]
         let empty = try RenderedViewText.frames(in: host, labels: labels, retryMissing: true)
         XCTAssertNil(empty[labels[0]])
         let alone = try XCTUnwrap(empty[labels[1]], labels[1])

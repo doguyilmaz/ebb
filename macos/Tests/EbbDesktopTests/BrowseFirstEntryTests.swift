@@ -482,7 +482,7 @@ final class BrowseFirstEntryTests: XCTestCase {
             await DesktopTransport.shared.release()
             await waitForLayout(in: host) { self.table(in: host)?.numberOfRows == 1 }
             XCTAssertGreaterThan(try XCTUnwrap(pending.get()[label]).minY, host.bounds.height * 0.85)
-            XCTAssertNil(try RenderedViewText.frames(in: host, labels: [label, "Remove selection"])[label])
+            XCTAssertNil(try RenderedViewText.frames(in: host, labels: [label, "Remove selected"])[label])
             XCTAssertEqual(table(in: host)?.enclosingScrollView.map { $0.convert($0.bounds, to: host) }, bounds)
             await store.stop()
         }
@@ -900,7 +900,7 @@ final class BrowseFirstEntryTests: XCTestCase {
     }
 
     func testBrowseKeepsTheReviewActionBesideTheResultsAndShowsItsScope() async throws {
-        let labels = ["Remove selection", "Tick files to remove them", "2 from Browse", "1 suggestion",
+        let labels = ["Remove selected", "Tick files to remove them", "2 from Browse", "1 suggestion",
                       "Folder details", "Review 3 selected", "1 outside this list"]
         for dark in [false, true] {
             for width in [1112.0, 1292.0] {
@@ -921,7 +921,7 @@ final class BrowseFirstEntryTests: XCTestCase {
                 let table = try XCTUnwrap(table(in: host))
                 let cell = try XCTUnwrap(table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? NativeFileCell)
                 let initial = try RenderedViewText.frames(in: host, labels: labels)
-                let actionBefore = try XCTUnwrap(initial["Remove selection"])
+                let actionBefore = try XCTUnwrap(initial["Remove selected"])
                 XCTAssertNotNil(initial["Tick files to remove them"])
                 XCTAssertNil(initial["1 outside this list"])
                 let bounds = table.convert(table.bounds, to: host)
@@ -934,7 +934,7 @@ final class BrowseFirstEntryTests: XCTestCase {
                 store.selectedFindings.insert("cache")
                 host.layoutSubtreeIfNeeded()
                 let checked = try RenderedViewText.frames(in: host, labels: labels)
-                let action = try XCTUnwrap(checked["Remove selection"])
+                let action = try XCTUnwrap(checked["Remove selected"])
                 XCTAssertNil(checked["Review 3 selected"], "Browse should have one review action")
                 XCTAssertNotNil(checked["2 from Browse"])
                 XCTAssertNotNil(checked["1 suggestion"])
@@ -951,7 +951,7 @@ final class BrowseFirstEntryTests: XCTestCase {
                 defaults.set(ExplorerMode.sunburst.rawValue, forKey: "explore.mode")
                 await waitForLayout(in: host) { self.table(in: host) == nil }
                 let chart = try RenderedViewText.frames(in: host, labels: labels)
-                let chartAction = try XCTUnwrap(chart["Remove selection"])
+                let chartAction = try XCTUnwrap(chart["Remove selected"])
                 let details = try XCTUnwrap(chart["Folder details"])
                 XCTAssertNotNil(chart["2 from Browse"])
                 XCTAssertNotNil(chart["1 suggestion"])
@@ -985,12 +985,12 @@ final class BrowseFirstEntryTests: XCTestCase {
         let mounted = try XCTUnwrap(map())
         let bounds = mounted.convert(mounted.bounds, to: host)
         let builds = mounted.geometryBuilds
-        let labels = ["Remove selection", "Choose location", "Saved scan"]
+        let labels = ["Remove selected", "Choose location", "Saved scan"]
         let selected = root + "/previous.mov"
         store.selectedPaths = [selected]
         host.layoutSubtreeIfNeeded()
         let initial = try RenderedViewText.frames(in: host, labels: labels)
-        let review = try XCTUnwrap(initial["Remove selection"])
+        let review = try XCTUnwrap(initial["Remove selected"])
 
         store.liveScan.savedLocationIssue = .unmounted(root)
         await waitForLayout(in: host) {
@@ -999,7 +999,7 @@ final class BrowseFirstEntryTests: XCTestCase {
         let saved = try RenderedViewText.frames(in: host, labels: labels)
         let choose = try XCTUnwrap(saved["Choose location"])
         XCTAssertNotNil(saved["Saved scan"])
-        XCTAssertNil(saved["Remove selection"])
+        XCTAssertNil(saved["Remove selected"])
         XCTAssertEqual(review.midX, choose.midX, accuracy: 3)
         XCTAssertEqual(review.midY, choose.midY, accuracy: 2)
         XCTAssertTrue(map() === mounted)

@@ -21,7 +21,7 @@ struct BrowseSelectionReview: View {
                     .help(scope).accessibilityHidden(true)
             }
             Button(action: openReview) {
-                Text(needsLocation ? "Choose location…" : store.resumableSelectionReview != nil ? "Resume review…" : "Remove selection…")
+                Text(needsLocation ? "Choose location…" : store.resumableSelectionReview != nil ? "Resume review…" : "Remove selected…")
                     .font(.system(size: 13, weight: .medium)).frame(minWidth: 126)
             }
             .buttonStyle(EbbButtonStyle(tone: .primary))

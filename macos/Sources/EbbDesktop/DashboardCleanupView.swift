@@ -79,7 +79,7 @@ struct DashboardCleanupView: View {
                 }.buttonStyle(EbbButtonStyle(tone: hasDraft || hasSuggestions ? .secondary : .primary)).fixedSize()
                 Spacer(minLength: 0)
                 if hasDraft {
-                    Button(locationRemounted ? "Rescan location" : locationUnavailable ? "Choose location…" : store.resumableSelectionReview != nil ? "Resume review…" : "Remove selection…") {
+                    Button(locationRemounted ? "Rescan location" : locationUnavailable ? "Choose location…" : store.resumableSelectionReview != nil ? "Resume review…" : "Remove selected…") {
                         guard isCurrent(), !store.working else { return }
                         if locationRemounted {
                             Task { await store.rescanRemountedLocation() }

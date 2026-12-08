@@ -148,14 +148,14 @@ final class OverviewWindowLayoutTests: XCTestCase {
                     .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).environment(\.colorScheme, scheme),
                     size: size, appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
                 defer { window.contentView = nil }
-                let anchors = ["Cleanup suggestions", "How old the data is", "Browse files", "Remove selection"]
+                let anchors = ["Cleanup suggestions", "How old the data is", "Browse files", "Remove selected"]
                 let single = try RenderedViewText.frames(in: host, labels: anchors + ["1 item selected", "1 from Browse", "No suggestions"])
                 let browseRect = try XCTUnwrap(single["Browse files"]).insetBy(dx: -1, dy: -1)
                 let browsePixels = try RenderedViewPixels.bytes(in: host, region: browseRect)
                 XCTAssertNotNil(single["1 item selected"])
                 XCTAssertNotNil(single["1 from Browse"])
                 XCTAssertNil(single["No suggestions"])
-                XCTAssertLessThan(try XCTUnwrap(single["Browse files"]).maxX, try XCTUnwrap(single["Remove selection"]).minX)
+                XCTAssertLessThan(try XCTUnwrap(single["Browse files"]).maxX, try XCTUnwrap(single["Remove selected"]).minX)
 
                 store.acceptCleanupFindings(.init(findings: suggestions, scanId: scan.id), includesIgnored: false)
                 store.selectedFindings = [try XCTUnwrap(suggestions.first(where: \.canReview)).id]
@@ -177,7 +177,7 @@ final class OverviewWindowLayoutTests: XCTestCase {
                 }
                 XCTAssertLessThan(try XCTUnwrap(mixed["Cleanup suggestions"]).maxX, try XCTUnwrap(mixed["All suggestions"]).minX)
                 XCTAssertLessThan(try XCTUnwrap(mixed["All suggestions"]).maxY, try XCTUnwrap(mixed["1 suggestion"]).minY)
-                XCTAssertLessThan(try XCTUnwrap(mixed["1 suggestion"]).maxY, try XCTUnwrap(mixed["Remove selection"]).minY)
+                XCTAssertLessThan(try XCTUnwrap(mixed["1 suggestion"]).maxY, try XCTUnwrap(mixed["Remove selected"]).minY)
                 XCTAssertFalse(SourcesFixture.views(host).contains { $0 is NSScrollView })
             }
         }
