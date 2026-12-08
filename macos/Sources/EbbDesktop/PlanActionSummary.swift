@@ -219,7 +219,7 @@ struct PlanActionSummary {
     @MainActor static func outcomeHeadline(for result: PlanResult) -> String? {
         var deleted: UInt64 = 0, trashed: UInt64 = 0
         for operation in result.ops where operation.result == "done" {
-            if operation.trashOutcome?.sizeUnestimated == true { return nil }
+            if operation.trashOutcome?.sizeUnestimated == true || operation.action == "command" { return nil }
             if operation.action == "trash" { trashed = trashed.addingBytes(operation.bytes) }
             else { deleted = deleted.addingBytes(operation.bytes) }
         }

@@ -201,7 +201,7 @@ struct PlanReviewView: View {
                 else if readingDetails { closeDetails() }
                 else if showingKeptCopies { selectDuplicateScope(false) }
                 else if readingAppLocations { selectAppReviewPage(.items) }
-                else if !busy { dismiss() }
+                else if !busy { cancel() }
             }
     }
 
@@ -401,8 +401,6 @@ struct PlanReviewView: View {
             }
 
             HStack(spacing: 10) {
-                let closes = finished || invalidReview || reviewExpired || appReviewRejection != nil || finderRemoval != nil
-                let canDiscard = !invalidReview && store.supportsReviewLifecycle
                 if !finished && closes {
                     Button("Discard review") { Task { await discard() } }
                         .disabled(busy || !canDiscard)
@@ -421,9 +419,7 @@ struct PlanReviewView: View {
                     clearItemSearch(requiredForConfirmation: hidden.blocksConfirmation)
                 }
                 Spacer()
-                Button(closes ? "Close" : "Cancel") {
-                    if closes || !canDiscard { dismiss() } else { Task { await discard() } }
-                }.disabled(busy).help(closes ? "" : "Nothing changes. Your selection stays as it is.")
+                Button(closes ? "Close" : "Cancel", action: cancel).disabled(busy).help(closes ? "" : "Nothing changes. Your selection stays as it is.")
                 if let scope = plan.appReview, appReviewRejection != nil {
                     Button(scope.applicationMissing ? "Back to Left behind" : "Back to Apps") {
                         store.showApplicationFromReview(scope, earlierBundleId: applicationItem?.appContext?.identifier)
@@ -772,6 +768,13 @@ struct PlanReviewView: View {
         resultClient = client
         finished = true
         running = false
+    }
+
+    private var closes: Bool { finished || invalidReview || reviewExpired || appReviewRejection != nil || finderRemoval != nil }
+    private var canDiscard: Bool { !invalidReview && store.supportsReviewLifecycle }
+
+    private func cancel() {
+        if closes || !canDiscard { dismiss() } else { Task { await discard() } }
     }
 
     private func discard() async {
