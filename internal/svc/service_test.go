@@ -269,7 +269,7 @@ func TestPlistNamesTheAppItRunsFrom(t *testing.T) {
 	if _, content := bare.Definition(); strings.Contains(content, "AssociatedBundleIdentifiers") {
 		t.Fatal("a bare binary has no app to name")
 	}
-	app := Service{Env: env, StateDir: "/state", Exe: "/Applications/ebb.app/Contents/MacOS/ebb", UID: 501}
+	app := Service{Env: env, StateDir: "/state", Exe: filepath.Join(t.TempDir(), "ebb.app", "Contents", "MacOS", "ebb"), UID: 501}
 	_, content := app.Definition()
 	if !strings.Contains(content, "<key>AssociatedBundleIdentifiers</key><array><string>com.doguyilmaz.ebb</string></array>") {
 		t.Fatalf("Login Items would show the signer's name instead of ebb:\n%s", content)
