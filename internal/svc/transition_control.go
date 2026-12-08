@@ -157,14 +157,12 @@ func (c *localTransitionControl) job(ctx context.Context) (launchJob, bool, erro
 		}
 		return launchJob{}, false, fmt.Errorf("read loaded service: %w", err)
 	}
-	// The legacy list command's property-list representation is documented as
-	// preserving its format. Do not parse launchctl print's diagnostic text.
-	data, err = plist.JSON(ctx, c.s.Env, data)
-	if err != nil {
+	listing, ok := sys.ParseLaunchAgentListing(string(data))
+	if !ok {
 		return launchJob{}, false, errors.New("loaded service description could not be decoded")
 	}
-	var job launchJob
-	if json.Unmarshal(data, &job) != nil || job.Label != Label {
+	job := launchJob{Label: listing.Label, PID: listing.PID, Program: listing.Program, Arguments: listing.Arguments}
+	if job.Label != Label {
 		return job, false, errors.New("loaded service identity could not be verified")
 	}
 	if job.Program == "" && len(job.Arguments) != 0 {
