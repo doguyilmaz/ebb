@@ -14,10 +14,12 @@ struct BrowseSelectionReview: View {
         ].compactMap { $0 }
         let scope = parts.isEmpty ? "Nothing selected" : parts.joined(separator: " · ")
         let findingsReady = findings == 0 || store.canReviewCleanupFindings
-        VStack(alignment: .trailing, spacing: 1) {
-            Text(scope).font(EbbTheme.caption).monospacedDigit()
-                .foregroundStyle(EbbTheme.secondary).lineLimit(1)
-                .frame(height: 15).help(scope).accessibilityHidden(true)
+        HStack(spacing: 10) {
+            if !parts.isEmpty {
+                Text(scope).font(.system(size: 13)).monospacedDigit()
+                    .foregroundStyle(EbbTheme.secondary).lineLimit(1).truncationMode(.middle)
+                    .help(scope).accessibilityHidden(true)
+            }
             Button(action: openReview) {
                 Text(needsLocation ? "Choose location…" : store.resumableSelectionReview != nil ? "Resume review…" : "Remove selection…")
                     .font(.system(size: 13, weight: .medium)).frame(minWidth: 126)

@@ -243,24 +243,26 @@ struct ExploreView: View {
     }
 
     private func workspaceFooter(inspectorWidth: CGFloat) -> some View {
-        let reviewWidth: CGFloat = 224
-        return HStack(spacing: 0) {
+        HStack(spacing: 0) {
             if graphMode {
                 ExplorerChartFooter(root: root, path: path, mode: mode, unique: unique, age: age, now: scanTime,
                     parent: store.browseParentPath, hover: state.mapHover, open: open)
                     .padding(.trailing, 16)
-                Button { state.detailTarget = PathDetailTarget(path: path) } label: {
-                    Label("Folder details", systemImage: "info.circle").font(.system(size: 13, weight: .medium))
-                }.buttonStyle(.borderless).foregroundStyle(root == nil ? EbbTheme.muted : EbbTheme.tide)
-                    .disabled(root == nil || store.browseChartIsStale)
-                    .frame(width: inspectorWidth - reviewWidth - 16, alignment: .leading)
             } else {
                 fileFooterStatus
             }
-            BrowseSelectionReview(store: store, needsLocation: sourceIssue != nil, allowsReview: {
-                !viewingSavedList && (mode != .list || !supportsDirectory || fileResultsReady)
-            })
-                .frame(width: reviewWidth, alignment: .trailing)
+            HStack(spacing: 12) {
+                if graphMode {
+                    Button { state.detailTarget = PathDetailTarget(path: path) } label: {
+                        Label("Folder details", systemImage: "info.circle").font(.system(size: 13, weight: .medium))
+                    }.buttonStyle(.borderless).foregroundStyle(root == nil ? EbbTheme.muted : EbbTheme.tide)
+                        .disabled(root == nil || store.browseChartIsStale).fixedSize()
+                    Spacer(minLength: 0)
+                }
+                BrowseSelectionReview(store: store, needsLocation: sourceIssue != nil, allowsReview: {
+                    !viewingSavedList && (mode != .list || !supportsDirectory || fileResultsReady)
+                })
+            }.frame(minWidth: graphMode ? inspectorWidth - 16 : nil, alignment: .trailing).fixedSize(horizontal: true, vertical: false)
         }.padding(.horizontal, 8).frame(height: StorageWorkspaceLayout.footerHeight)
     }
 
