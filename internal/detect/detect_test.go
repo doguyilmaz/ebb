@@ -95,6 +95,18 @@ func TestRulesDetectorClaimsOnce(t *testing.T) {
 	}
 }
 
+func TestCatchAllCachesSkipAFolderThatHoldsAGitRepository(t *testing.T) {
+	tr := home(t, "Library/Caches/tool/checkout/.git/objects/pack=300", "Library/Caches/other/b=200", "Library/Caches/go-build/.git/a=300")
+	fs, _ := rulesDetector{}.Detect(context.Background(), ctxFor(t, tr))
+	gen := byRule(fs, "app.caches")
+	if gen == nil || len(gen.Targets) != 1 || gen.Targets[0].Path != "/h/Library/Caches/other" {
+		t.Fatalf("a cache holding a repository was suggested: %+v", gen)
+	}
+	if byRule(fs, "go.build") == nil {
+		t.Fatal("a cache its own tool cleans is suggested whatever it holds")
+	}
+}
+
 func TestRulesDetectorMinSize(t *testing.T) {
 	tr := home(t, "Library/Caches/go-build/a=50")
 	fs, _ := rulesDetector{}.Detect(context.Background(), ctxFor(t, tr))

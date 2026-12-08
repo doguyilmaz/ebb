@@ -1,0 +1,439 @@
+{
+  "machine": "Mac14,9",
+  "macOS": "26.7.1",
+  "launch": "fresh app and helper processes with warm OS caches",
+  "accessibilityPolling": true,
+  "sourceFingerprintChecked": true,
+  "helperExitedAfterEachQuit": true,
+  "idleSampling": null,
+  "navigationCycles": 2,
+  "navigationRoute": "duplicates",
+  "builds": [
+    {
+      "version": "0.8.488",
+      "build": "734",
+      "scenarios": {
+        "small": {
+          "files": 32,
+          "historySnapshots": 2,
+          "samples": [
+            {
+              "navigation": [
+                {
+                  "windowAfter": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ],
+                  "pressReturnedMS": 67.23229166666667,
+                  "destination": "Duplicates",
+                  "changedFrameIntervalsMS": [
+                    168.055,
+                    31.40758333333333
+                  ],
+                  "foregroundBefore": true,
+                  "windowBefore": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ],
+                  "lastContentChangeMS": 290.10675,
+                  "inputToContentMS": 90.64416666666666,
+                  "completeFrames": 29,
+                  "foregroundAfter": true
+                },
+                {
+                  "windowAfter": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ],
+                  "pressReturnedMS": 29.419999999999998,
+                  "destination": "Compare copy",
+                  "changedFrameIntervalsMS": [],
+                  "foregroundBefore": true,
+                  "windowBefore": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ],
+                  "lastContentChangeMS": 48.41254166666666,
+                  "inputToContentMS": 48.41254166666666,
+                  "completeFrames": 14,
+                  "foregroundAfter": true
+                },
+                {
+                  "windowAfter": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ],
+                  "pressReturnedMS": 62.41595833333333,
+                  "destination": "Storage",
+                  "changedFrameIntervalsMS": [],
+                  "foregroundBefore": true,
+                  "windowBefore": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ],
+                  "lastContentChangeMS": 90.10741666666667,
+                  "inputToContentMS": 90.10741666666667,
+                  "completeFrames": 19,
+                  "foregroundAfter": true
+                },
+                {
+                  "windowAfter": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ],
+                  "pressReturnedMS": 114.42958333333333,
+                  "destination": "Duplicates",
+                  "changedFrameIntervalsMS": [
+                    19.617583333333332
+                  ],
+                  "foregroundBefore": true,
+                  "windowBefore": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ],
+                  "lastContentChangeMS": 201.77587499999998,
+                  "inputToContentMS": 182.15829166666666,
+                  "completeFrames": 23,
+                  "foregroundAfter": true
+                },
+                {
+                  "windowAfter": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ],
+                  "pressReturnedMS": 38.566916666666664,
+                  "destination": "Compare copy",
+                  "changedFrameIntervalsMS": [],
+                  "foregroundBefore": true,
+                  "windowBefore": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ],
+                  "lastContentChangeMS": 56.464666666666666,
+                  "inputToContentMS": 56.464666666666666,
+                  "completeFrames": 14,
+                  "foregroundAfter": true
+                },
+                {
+                  "windowAfter": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ],
+                  "pressReturnedMS": 94.9495,
+                  "destination": "Storage",
+                  "changedFrameIntervalsMS": [],
+                  "foregroundBefore": true,
+                  "windowBefore": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ],
+                  "lastContentChangeMS": 132.11145833333333,
+                  "inputToContentMS": 132.11145833333333,
+                  "completeFrames": 18,
+                  "foregroundAfter": true
+                }
+              ],
+              "helperRecordMS": 377.3642500018468,
+              "accessibilityReads": 2,
+              "windowFrames": [
+                {
+                  "bounds": [
+                    1043,
+                    256,
+                    1354,
+                    884
+                  ],
+                  "ms": 345.16629167774227
+                },
+                {
+                  "bounds": [
+                    1037,
+                    253,
+                    1366,
+                    890
+                  ],
+                  "ms": 362.9884166730335
+                },
+                {
+                  "bounds": [
+                    1035,
+                    251,
+                    1370,
+                    894
+                  ],
+                  "ms": 385.8828750089742
+                },
+                {
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ],
+                  "ms": 598.0823749996489
+                }
+              ],
+              "windowMS": 345.16629167774227,
+              "folderMapAccessibilityMS": 714.7202916676179,
+              "workspaceAccessibilityMS": 714.7202916676179,
+              "longestAccessibilityReadMS": 192.8287916671252
+            }
+          ],
+          "warmup": {
+            "openingAccessibilityMS": 442.03808333259076,
+            "longestAccessibilityReadMS": 127.28179166151676,
+            "navigation": [
+              {
+                "windowBefore": [
+                  1030,
+                  248,
+                  1380,
+                  900
+                ],
+                "lastContentChangeMS": 288.5770416666667,
+                "changedFrameIntervalsMS": [
+                  151.39891666666665
+                ],
+                "windowAfter": [
+                  1030,
+                  248,
+                  1380,
+                  900
+                ],
+                "completeFrames": 29,
+                "foregroundBefore": true,
+                "foregroundAfter": true,
+                "inputToContentMS": 137.178125,
+                "pressReturnedMS": 95.61266666666667,
+                "destination": "Duplicates"
+              },
+              {
+                "windowBefore": [
+                  1030,
+                  248,
+                  1380,
+                  900
+                ],
+                "lastContentChangeMS": 62.831916666666665,
+                "changedFrameIntervalsMS": [],
+                "windowAfter": [
+                  1030,
+                  248,
+                  1380,
+                  900
+                ],
+                "completeFrames": 15,
+                "foregroundBefore": true,
+                "foregroundAfter": true,
+                "inputToContentMS": 62.831916666666665,
+                "pressReturnedMS": 32.77104166666667,
+                "destination": "Compare copy"
+              },
+              {
+                "windowBefore": [
+                  1030,
+                  248,
+                  1380,
+                  900
+                ],
+                "lastContentChangeMS": 91.35487499999999,
+                "changedFrameIntervalsMS": [],
+                "windowAfter": [
+                  1030,
+                  248,
+                  1380,
+                  900
+                ],
+                "completeFrames": 12,
+                "foregroundBefore": true,
+                "foregroundAfter": true,
+                "inputToContentMS": 91.35487499999999,
+                "pressReturnedMS": 65.233875,
+                "destination": "Storage"
+              },
+              {
+                "windowBefore": [
+                  1030,
+                  248,
+                  1380,
+                  900
+                ],
+                "lastContentChangeMS": 223.725125,
+                "changedFrameIntervalsMS": [
+                  59.005916666666664
+                ],
+                "windowAfter": [
+                  1030,
+                  248,
+                  1380,
+                  900
+                ],
+                "completeFrames": 18,
+                "foregroundBefore": true,
+                "foregroundAfter": true,
+                "inputToContentMS": 164.71920833333334,
+                "pressReturnedMS": 97.37062499999999,
+                "destination": "Duplicates"
+              },
+              {
+                "windowBefore": [
+                  1030,
+                  248,
+                  1380,
+                  900
+                ],
+                "lastContentChangeMS": 63.4725,
+                "changedFrameIntervalsMS": [],
+                "windowAfter": [
+                  1030,
+                  248,
+                  1380,
+                  900
+                ],
+                "completeFrames": 20,
+                "foregroundBefore": true,
+                "foregroundAfter": true,
+                "inputToContentMS": 63.4725,
+                "pressReturnedMS": 31.598458333333333,
+                "destination": "Compare copy"
+              },
+              {
+                "windowBefore": [
+                  1030,
+                  248,
+                  1380,
+                  900
+                ],
+                "lastContentChangeMS": 93.823,
+                "changedFrameIntervalsMS": [],
+                "windowAfter": [
+                  1030,
+                  248,
+                  1380,
+                  900
+                ],
+                "completeFrames": 33,
+                "foregroundBefore": true,
+                "foregroundAfter": true,
+                "inputToContentMS": 93.823,
+                "pressReturnedMS": 70.59216666666667,
+                "destination": "Storage"
+              }
+            ],
+            "windowFrames": [
+              {
+                "ms": 367.40450000797864,
+                "bounds": [
+                  1044,
+                  257,
+                  1352,
+                  882
+                ]
+              },
+              {
+                "ms": 384.75095832836814,
+                "bounds": [
+                  1042,
+                  256,
+                  1356,
+                  884
+                ]
+              },
+              {
+                "ms": 400.698375000502,
+                "bounds": [
+                  1039,
+                  254,
+                  1362,
+                  888
+                ]
+              },
+              {
+                "ms": 456.06358333316166,
+                "bounds": [
+                  1032,
+                  249,
+                  1376,
+                  898
+                ]
+              },
+              {
+                "bounds": [
+                  1031,
+                  249,
+                  1378,
+                  898
+                ],
+                "ms": 472.8130416624481
+              },
+              {
+                "bounds": [
+                  1030,
+                  248,
+                  1380,
+                  900
+                ],
+                "ms": 492.0470000070054
+              }
+            ],
+            "helperRecordMS": 399.71300000615884,
+            "windowMS": 367.40450000797864,
+            "folderMapAccessibilityMS": 739.0952499990817,
+            "workspaceAccessibilityMS": 739.0952499990817,
+            "accessibilityReads": 3
+          },
+          "summary": {
+            "windowMS": {
+              "observed": 1,
+              "median": 345.16629167774227,
+              "min": 345.16629167774227,
+              "max": 345.16629167774227
+            },
+            "helperRecordMS": {
+              "observed": 1,
+              "median": 377.3642500018468,
+              "min": 377.3642500018468,
+              "max": 377.3642500018468
+            },
+            "workspaceAccessibilityMS": {
+              "observed": 1,
+              "median": 714.7202916676179,
+              "min": 714.7202916676179,
+              "max": 714.7202916676179
+            },
+            "folderMapAccessibilityMS": {
+              "observed": 1,
+              "median": 714.7202916676179,
+              "min": 714.7202916676179,
+              "max": 714.7202916676179
+            }
+          }
+        }
+      }
+    }
+  ]
+}

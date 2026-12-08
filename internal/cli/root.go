@@ -3,6 +3,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/doguyilmaz/ebb/internal/appkit"
+	"github.com/doguyilmaz/ebb/internal/server"
 	"github.com/doguyilmaz/ebb/internal/sys"
 )
 
@@ -32,6 +34,9 @@ func Main(args []string, stdout, stderr io.Writer) int {
 	root.SetArgs(args)
 	if err := root.Execute(); err != nil {
 		fmt.Fprintln(stderr, "error:", err)
+		if errors.Is(err, server.ErrEngineOwned) {
+			return 75 // Temporary startup contention; native launchers reconnect to the owner.
+		}
 		return 1
 	}
 	return 0

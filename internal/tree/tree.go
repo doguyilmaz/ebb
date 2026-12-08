@@ -7,6 +7,7 @@ package tree
 import (
 	"bytes"
 	"cmp"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -26,15 +27,24 @@ const (
 	KindSmall // virtual node in slices only
 )
 
+// MatchesListing compares the evidence kept in a saved scan with a current
+// directory entry. Folder timestamps describe their contents and can change
+// independently of the folder itself. This is not an inode identity check.
+func (kind Kind) MatchesListing(savedMtime int64, current Kind, currentMtime int64) bool {
+	return kind == current && (kind != KindFile || savedMtime == 0 || currentMtime == savedMtime)
+}
+
 type Flag uint8
 
 const (
-	FlagShared   Flag = 1 << iota // hardlink counted at another location
-	FlagClone                     // may share blocks with another file (APFS clone)
-	FlagMount                     // mount point, not descended
-	FlagDenied                    // directory could not be read
-	FlagSyncRoot                  // iCloud sync root
-	FlagProject                   // directory contains a project marker file
+	FlagShared     Flag = 1 << iota // hardlink counted at another location
+	FlagClone                       // may share blocks with another file (APFS clone)
+	FlagMount                       // mount point, not descended
+	FlagDenied                      // directory or some of its entries could not be read
+	FlagSyncRoot                    // iCloud sync root
+	FlagProject                     // directory contains a project marker file
+	FlagPartial                     // only selected descendants inspected; not a complete removable folder
+	FlagInspection                  // volatile inspection context; never a published disk snapshot
 )
 
 type Node struct {
@@ -79,6 +89,9 @@ type Tree struct {
 
 	links  map[uint64]*group // hardlinked inodes
 	clones map[uint64]*group // APFS clone groups by clone ID
+
+	// Directories containing observed hardlinks or clones. Saved v3 trees do not store this index.
+	sharedDirs map[ID]bool
 
 	keptMu sync.Mutex
 	kept   []uint64 // per node: shared bytes a copy outside keeps alive; nil = stale
@@ -197,6 +210,14 @@ func (w *Writer) Clone(cloneID uint64, refs uint32, alloc uint64, dir ID) bool {
 }
 
 func (t *Tree) register(m map[uint64]*group, key uint64, n uint32, alloc uint64, dir ID) bool {
+	folder := dir
+	if t.kind[folder] != KindDir {
+		folder = ID(t.parent[folder])
+	}
+	if t.sharedDirs == nil {
+		t.sharedDirs = make(map[ID]bool)
+	}
+	t.sharedDirs[folder] = true
 	if g, ok := m[key]; ok {
 		g.seen++
 		g.lca = t.lca(g.lca, dir)
@@ -231,33 +252,101 @@ func (t *Tree) Finish() {
 
 // FinishDirs orders the children of dirs and of every folder above them,
 // whose order their new sizes may have changed; the rest stays as it was.
+// Recompute ages from children before parents so deleted/replaced newest files
+// cannot leave stale maximum timestamps in any ancestor.
 func (t *Tree) FinishDirs(dirs []ID) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	done := map[ID]bool{}
+	var affected []ID
 	var kids []ID
 	for _, d := range dirs {
 		for p := d; p != None && !done[p]; p = ID(t.parent[p]) {
 			done[p] = true
-			kids = t.sortChildren(p, kids)
+			affected = append(affected, p)
 		}
+	}
+	slices.SortFunc(affected, func(a, b ID) int { return cmp.Compare(t.depth[b], t.depth[a]) })
+	for _, p := range affected {
+		mtime := t.ownMtime[p]
+		for child := ID(t.first[p]); child != None; child = ID(t.next[child]) {
+			mtime = max(mtime, t.maxMtime[child])
+		}
+		t.maxMtime[p] = mtime
+		kids = t.sortChildren(p, kids)
 	}
 }
 
 func (t *Tree) sortChildren(p ID, kids []ID) []ID {
-	if t.first[p] == uint32(None) || t.next[t.first[p]] == uint32(None) {
+	first := ID(t.first[p])
+	if first == None || ID(t.next[first]) == None {
 		return kids
 	}
-	kids = kids[:0]
-	for c := ID(t.first[p]); c != None; c = ID(t.next[c]) {
-		kids = append(kids, c)
-	}
-	slices.SortStableFunc(kids, func(a, b ID) int {
+	compare := func(a, b ID) int {
 		if c := cmp.Compare(t.alloc[b], t.alloc[a]); c != 0 {
 			return c
 		}
 		return bytes.Compare(t.name(a), t.name(b))
-	})
+	}
+	// New entries are prepended. A name-ordered directory of equal-size
+	// items therefore arrives in reverse order; a revisit may already be sorted.
+	descents, split := 0, None
+	descending := true
+	count := 1
+	for prev, c := first, ID(t.next[first]); c != None; prev, c = c, ID(t.next[c]) {
+		count++
+		if descents > 1 && !descending {
+			continue // mixed order: only the buffer size remains to be determined
+		}
+		if compare(prev, c) > 0 {
+			descents++
+			split = prev
+		} else {
+			descending = false // never reverse equal items
+		}
+	}
+	if descents == 0 {
+		return kids
+	}
+	if descending {
+		prev := None
+		for c := first; c != None; {
+			next := ID(t.next[c])
+			t.next[c] = uint32(prev)
+			prev, c = c, next
+		}
+		t.first[p] = uint32(prev)
+		return kids
+	}
+	if descents == 1 {
+		// One changed size or a newly prepended child can leave two sorted
+		// runs. Merge their links without copying the rest of a wide folder.
+		right := ID(t.next[split])
+		t.next[split] = uint32(None)
+		tail := &t.first[p]
+		for first != None && right != None {
+			var pick ID
+			if compare(first, right) <= 0 {
+				pick, first = first, ID(t.next[first])
+			} else {
+				pick, right = right, ID(t.next[right])
+			}
+			*tail = uint32(pick)
+			tail = &t.next[pick]
+		}
+		if first == None {
+			first = right
+		}
+		*tail = uint32(first)
+		return kids
+	}
+	kids = slices.Grow(kids[:0], count)[:count]
+	c := first
+	for i := range kids {
+		kids[i] = c
+		c = ID(t.next[c])
+	}
+	slices.SortStableFunc(kids, compare)
 	t.first[p] = uint32(kids[0])
 	for i := range kids {
 		nx := None
@@ -299,14 +388,19 @@ func (t *Tree) node(id ID) Node {
 }
 
 func (t *Tree) Children(id ID) []ID {
-	t.mu.RLock()
-	defer t.mu.RUnlock()
-	return t.children(id)
+	return t.FirstChildren(id, math.MaxInt)
 }
 
-func (t *Tree) children(id ID) []ID {
+// FirstChildren reads at most limit entries in the tree's stored child order.
+func (t *Tree) FirstChildren(id ID, limit int) []ID {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	return t.children(id, limit)
+}
+
+func (t *Tree) children(id ID, limit int) []ID {
 	var out []ID
-	for c := ID(t.first[id]); c != None; c = ID(t.next[c]) {
+	for c := ID(t.first[id]); c != None && len(out) < limit; c = ID(t.next[c]) {
 		out = append(out, c)
 	}
 	return out
@@ -322,15 +416,20 @@ func (t *Tree) path(id ID) string {
 	if id == 0 {
 		return t.rootPath
 	}
-	var parts [][]byte
+	root := strings.TrimSuffix(t.rootPath, "/")
+	length := len(root)
+	var commonDepth [24]ID
+	parts := commonDepth[:0]
 	for ; id != 0; id = ID(t.parent[id]) {
-		parts = append(parts, t.name(id))
+		parts = append(parts, id)
+		length += 1 + int(t.nameLen[id])
 	}
 	var b strings.Builder
-	b.WriteString(strings.TrimSuffix(t.rootPath, "/"))
+	b.Grow(length)
+	b.WriteString(root)
 	for i := len(parts) - 1; i >= 0; i-- {
 		b.WriteByte('/')
-		b.Write(parts[i])
+		b.Write(t.name(parts[i]))
 	}
 	return b.String()
 }
@@ -390,6 +489,9 @@ func (t *Tree) isAncestor(a, b ID) bool {
 func (t *Tree) Reclaimable(id ID) uint64 {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
+	if len(t.links) == 0 && len(t.clones) == 0 {
+		return t.unique[id]
+	}
 	t.keptMu.Lock()
 	if t.kept == nil {
 		t.kept = t.computeKept()

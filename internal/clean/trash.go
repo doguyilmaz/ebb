@@ -20,13 +20,13 @@ func (t folderTrash) Trash(path string) (string, error) {
 	base := filepath.Base(path)
 	dst := filepath.Join(t.dir, base)
 	for i := 2; ; i++ {
-		if _, err := os.Lstat(dst); os.IsNotExist(err) {
-			break
+		err := renameNoReplace(path, dst)
+		if !os.IsExist(err) {
+			return dst, err
 		}
 		ext := filepath.Ext(base)
 		dst = filepath.Join(t.dir, fmt.Sprintf("%s %d%s", strings.TrimSuffix(base, ext), i, ext))
 	}
-	return dst, os.Rename(path, dst)
 }
 
 func newTrasher(env sys.Env) Trasher {

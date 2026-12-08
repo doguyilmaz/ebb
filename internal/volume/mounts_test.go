@@ -19,3 +19,12 @@ func TestDisksStartWithTheStartupDisk(t *testing.T) {
 		}
 	}
 }
+
+func TestProviderLocationUsesDeepestLocalMount(t *testing.T) {
+	table := []mount{{on: "/", local: true}, {on: "/Volumes/Work", local: true}, {on: "/Volumes/Work/Shared", local: false}, {on: "/net", local: true, fs: "autofs"}}
+	for path, want := range map[string]bool{"/Users/Shared/Sync": true, "/Volumes/Work/File": true, "/Volumes/Work/Shared/a": false, "/Volumes/Work copy/a": false, "/Volumes/Missing": false, "/net/host": false, "relative": false} {
+		if got := onLocalMount(path, table); got != want {
+			t.Errorf("%s: local=%v", path, got)
+		}
+	}
+}

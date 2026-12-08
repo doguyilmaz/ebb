@@ -1,0 +1,81 @@
+{
+  "date": "2026-11-14",
+  "version": "0.8.4",
+  "build": 249,
+  "branch": "feat/native-workspace",
+  "helperSHA256": "69a8a87c5afde77ece752e20c109c698359ecea0c707b858e7f6db2af5d33eba",
+  "reproducedBefore": [
+    "Two independent App instances accepted overlapping scans of the same generated home before the shared lease",
+    "Replaying plans.go from 05f09c6 through a Go build overlay in the current harness resurrected an already removed cache path after a second cleanup",
+    "Native build 248 showed a generic Could not finish alert for HTTP 409 operation-busy while a separate fixture process held the QA lease"
+  ],
+  "implementation": {
+    "capability": "shared-heavy-operations-v1",
+    "busyHTTPStatus": 409,
+    "busyCode": "operation-busy",
+    "scope": [
+      "scan",
+      "background scan",
+      "duplicate search",
+      "background duplicate search",
+      "cleanup",
+      "restore"
+    ],
+    "lease": "Nonblocking advisory file lock shared by cooperating processes; retained through completion callbacks; OS releases ownership on process exit",
+    "lockFile": "Private, user-owned, singly linked regular file; no symlink following; lock file retained after Close",
+    "snapshot": "Work owners refresh the saved snapshot before incremental work, duplicate search, cleanup or restore; failed reads retain the coherent in-memory result",
+    "native": "Expected busy refusal appears in the existing fixed location/status control; details on request; results and selection preserved; explicit retry remains usable"
+  },
+  "checks": {
+    "fullGo": {
+      "passedRootTests": 402,
+      "testedPackages": 29,
+      "noTestPackages": 4,
+      "skippedOptInRootTests": 3
+    },
+    "focusedRace": {
+      "passedRootTests": 147,
+      "testedPackages": 6,
+      "skippedOptInRootTests": 1
+    },
+    "goVet": "pass",
+    "swiftRelease": {
+      "passedTests": 153,
+      "failures": 0,
+      "newTests": 3
+    },
+    "newGoRootTests": 8,
+    "packagedNativeSmoke": "pass",
+    "strictCandidateAndQASignatures": "pass",
+    "gitDiffCheck": "pass",
+    "webSourcesChanged": false,
+    "webSuiteRepeated": false
+  },
+  "gui": {
+    "isolatedQA": true,
+    "engineReported": "0.8.4",
+    "heldLeaseRefusal": "Inline busy summary, no generic alert, existing 318-file result retained",
+    "details": "Busy reason and retry guidance visible on request",
+    "activeLightAndDark": "Readable one-line header, unchanged workspace layout",
+    "releasedLeaseRetry": "Full scan completed at 10:15:26, 320 fixture files; busy notice cleared; completion acknowledgement displayed",
+    "appearanceRestored": "light",
+    "normalQuit": "pass",
+    "qaProcessesRemaining": 0,
+    "previewPreserved": true,
+    "hostScanCleanupOrServiceChange": false
+  },
+  "limits": [
+    "Only updated cooperating heavy writers use this lease; legacy engines do not",
+    "Not a shared reader transaction for the last.json and last.tree pair",
+    "No universal serialization of configuration, notes, history, or plan metadata",
+    "Atomic engine handoff, service definition swap/rollback, pending-plan ownership and native update workflow remain unfinished",
+    "Actual installed 0.1.6 service unchanged; no force kill or automatic migration",
+    "No scan speed, frame-rate, zero-memory-leak or complete-security claim"
+  ],
+  "cleanup": {
+    "path": "macos/.build",
+    "allocatedBytesBefore": 387018752,
+    "method": "du -sk blocks before removing owned SwiftPM intermediates",
+    "meaningfulPackagesPreserved": true
+  }
+}

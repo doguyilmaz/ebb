@@ -1,0 +1,193 @@
+import EbbCore
+import SwiftUI
+
+struct CleanupFindingsSummary: View {
+    let findings: [FindingView]
+    var showsSelection = false
+    let availability: CleanupReviewAvailability
+    let selectedOutcome: CleanupFindingOutcome?
+    let toggleOutcome: (CleanupFindingOutcome) -> Void
+    @StateObject private var input = WindowKeyboardInput.State()
+    @FocusState private var focusedOutcome: CleanupFindingOutcome?
+
+    var body: some View {
+        let counts = Counts(findings)
+        let outcomes = counts.outcomes
+        let reviewable = outcomes.filter { $0.kind.isReviewable }
+        let remaining = outcomes.filter { !$0.kind.isReviewable }
+        let inset = CleanupWorkspaceMetrics.inspectorInset
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(showsSelection ? "Your selection" : "Cleanup summary").font(EbbTheme.title).accessibilityAddTraits(.isHeader)
+                Text(showsSelection ? "What happens to the items you ticked. Click an action to list only its items."
+                     : "What removing these suggestions would do. Click an action to list only its items.")
+                    .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, inset)
+            .padding(.vertical, 18)
+            WorkspaceDivider()
+
+            WorkspaceScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    total(counts)
+                    VStack(alignment: .leading, spacing: 12) {
+                        if reviewable.isEmpty {
+                            Text("No proposed changes")
+                                .font(EbbTheme.heading).foregroundStyle(EbbTheme.secondary)
+                                .accessibilityAddTraits(.isHeader)
+                                .padding(.horizontal, 8)
+                        } else {
+                            group("What happens", outcomes: reviewable)
+                        }
+                        if !remaining.isEmpty {
+                            WorkspaceDivider()
+                            group("Stays in place", outcomes: remaining)
+                        }
+                    }
+                    if !showsSelection, availability == .available, !reviewable.isEmpty {
+                        WorkspaceDivider()
+                        steps
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, inset).padding(.vertical, 16)
+            }
+            WorkspaceDivider()
+            Label(availability.locationIssue == nil ? availability.summaryHint : "Current files are checked again before anything is removed.",
+                  systemImage: "lock.shield")
+                .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                .frame(maxWidth: .infinity, minHeight: CleanupWorkspaceMetrics.footerHeight,
+                       maxHeight: CleanupWorkspaceMetrics.footerHeight, alignment: .leading)
+                .padding(.horizontal, inset)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(WindowKeyboardInput(state: input).frame(width: 0, height: 0).accessibilityHidden(true))
+    }
+
+    private func group(_ title: String, outcomes: [Outcome]) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
+                .padding(.horizontal, 8)
+            ForEach(outcomes, content: row)
+        }
+    }
+
+    private func total(_ counts: Counts) -> some View {
+        let count = counts.reviewable
+        return VStack(alignment: .leading, spacing: 3) {
+            Text(DiskFormat.bytes(counts.reviewBytes)).font(EbbTheme.number).monospacedDigit()
+            Text("\(showsSelection ? "Estimated total" : availability.summaryLabel) · \(count.formatted()) \(count == 1 ? "suggestion" : "suggestions")")
+                .font(EbbTheme.caption.weight(.medium)).foregroundStyle(EbbTheme.secondary)
+            if counts.keptWithinReview > 0 {
+                let kept = counts.keptWithinReview
+                Label {
+                    Text(kept == 1 ? "1 protected location stays in place within these items."
+                         : "\(kept.formatted()) protected locations stay in place within these items.")
+                        .fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "lock.shield").accessibilityHidden(true)
+                }
+                .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                .padding(.top, 6)
+            }
+        }
+        .padding(.horizontal, 8)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var steps: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("How removing works").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
+            step(1, "Tick items", "in the list. Open one to see its files.")
+            step(2, "Remove selected…", "lists every affected file first.")
+            step(3, "Confirm.", "Trash items can be put back, permanent deletes cannot.")
+        }
+        .padding(.horizontal, 8)
+    }
+
+    private func step(_ number: Int, _ title: String, _ detail: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(number.formatted()).font(EbbTheme.caption.weight(.semibold)).monospacedDigit()
+                .foregroundStyle(EbbTheme.secondary).frame(width: 18, height: 18)
+                .background(Circle().fill(EbbTheme.line.opacity(0.55)))
+                .accessibilityHidden(true)
+            (Text(title).font(EbbTheme.body.weight(.medium)).foregroundColor(EbbTheme.ink)
+                + Text(" " + detail).font(EbbTheme.body).foregroundColor(EbbTheme.secondary))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func row(_ outcome: Outcome) -> some View {
+        let selected = selectedOutcome == outcome.kind
+        return Button { toggleOutcome(outcome.kind) } label: {
+            HStack(spacing: 9) {
+                Image(systemName: outcome.kind.symbol).font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(outcome.kind.tint).frame(width: 20).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(outcome.kind.title).font(EbbTheme.body.weight(.medium))
+                        .foregroundStyle(outcome.kind == .permanent ? EbbTheme.warning : EbbTheme.ink)
+                    Text(outcome.kind.detail).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .trailing, spacing: 1) {
+                    if outcome.kind.isReviewable {
+                        Text(DiskFormat.bytes(outcome.reviewBytes)).font(EbbTheme.body.weight(.semibold)).monospacedDigit()
+                    }
+                    Text("\(outcome.count.formatted()) \(outcome.count == 1 ? "suggestion" : "suggestions")")
+                        .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                }.fixedSize()
+                Image(systemName: selected ? "checkmark" : "line.3.horizontal.decrease")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(selected ? outcome.kind.tint : EbbTheme.muted)
+                    .frame(width: 12).accessibilityHidden(true)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .frame(minHeight: 36)
+        }
+        .buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 6, selected: selected, tint: outcome.kind.tint,
+                                           focused: input.usesKeyboard && focusedOutcome == outcome.kind))
+        .focused($focusedOutcome, equals: outcome.kind).modifier(QuietFocusStyle())
+        .accessibilityLabel(outcome.kind.title)
+        .accessibilityValue("\(outcome.count.formatted()) \(showsSelection ? "checked" : "suggested") · \(DiskFormat.bytes(outcome.reviewBytes)) estimated · \(outcome.kind.detail)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityHint(selected ? "Show all items in this list." : "Show only items with this outcome.")
+        .accessibilityIdentifier("cleanup.summary.\(outcome.kind.rawValue)")
+    }
+
+    private struct Outcome: Identifiable {
+        let kind: CleanupFindingOutcome
+        let count: Int
+        let reviewBytes: UInt64
+        var id: CleanupFindingOutcome { kind }
+    }
+
+    private struct Counts {
+        var values: [CleanupFindingOutcome: Int] = [:]
+        var bytesByAction: [CleanupFindingOutcome: UInt64] = [:]
+        var keptWithinReview = 0
+        var reviewBytes: UInt64 = 0
+        var reviewable: Int { values.reduce(0) { $0 + ($1.key.isReviewable ? $1.value : 0) } }
+
+        var outcomes: [Outcome] {
+            CleanupFindingOutcome.allCases.compactMap { kind in
+                values[kind].map { Outcome(kind: kind, count: $0, reviewBytes: bytesByAction[kind, default: 0]) }
+            }
+        }
+
+        init(_ findings: [FindingView]) {
+            for finding in findings {
+                let kind = CleanupFindingOutcome(finding: finding)
+                if kind.isReviewable {
+                    keptWithinReview += finding.keptLocations
+                    reviewBytes = reviewBytes.addingBytes(finding.reviewBytes)
+                    bytesByAction[kind] = bytesByAction[kind, default: 0].addingBytes(finding.reviewBytes)
+                }
+                values[kind, default: 0] += 1
+            }
+        }
+    }
+}

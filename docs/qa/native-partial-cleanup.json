@@ -1,0 +1,82 @@
+{
+  "date": "2026-11-14",
+  "version": "0.8.9",
+  "build": 255,
+  "branch": "feat/native-workspace",
+  "helperSHA256": "539844bdb7a7c16cd9469cdb6ef66d9845dc9bd6e7cb09a3cfaabbad79605a20",
+  "reproducedBefore": [
+    "Completed file action omitted from Result.Ops when history Append failed",
+    "HTTP error wrapper discarded a nonempty execution result",
+    "Native error UI retained the old execution action despite the engine already refusing replay",
+    "Native issue popover inherited a two-line ancestor limit in first QA"
+  ],
+  "checks": {
+    "fullGoRootTests": 454,
+    "fullGoPackages": 29,
+    "fullGoOptInSkips": 3,
+    "focusedRaceRootTests": 200,
+    "focusedRacePackages": 3,
+    "focusedRaceOptInSkips": 1,
+    "goVet": "pass",
+    "xctest": 164,
+    "swiftTestingFunctions": 12,
+    "swiftParameterizedArgumentsAcrossTwoFunctions": 6,
+    "webTests": 73,
+    "webTypecheck": "pass",
+    "webProductionBuild": "pass",
+    "packagedNativeSmoke": "pass including real forced history failure",
+    "packagedHandoffSmoke": "pass",
+    "finalSwiftAfterPopoverFix": "pass: 164 XCTest and 12 Swift Testing functions",
+    "finalSignatures": "pass: strict verification of candidate and final QA copy",
+    "finalEmbeddedWebAssets": "pass: server and asset suites after final web build"
+  },
+  "contract": {
+    "capability": "cleanup-results-v1",
+    "httpFailureStatus": 500,
+    "code": "cleanup-incomplete",
+    "result": "same plan ID, completed operation receipts and unprocessed count",
+    "preflight": "approval/expiry/missing-plan failures keep existing non-2xx status/code and have no execution receipt",
+    "genericClients": "generic POST still throws on non-2xx; native executePlan accepts only a matching, decoded execution failure",
+    "historyFailure": "action receipt kept in memory, marked logError, executor stops before next item",
+    "replay": "engine already refused replay; native/web now show terminal results without the misleading old action",
+    "selection": "completed paths leave selection; unprocessed and unrelated paths/findings stay selected",
+    "snapshot": "completed removed path leaves the working tree even if its history record could not be written"
+  },
+  "native": {
+    "initialPartialQA": "1 done, 1 unprocessed, 0 failed; fixed 820x560 sheet; no replay button",
+    "finder": "Show in Trash selected exact disposable item; native Finder Move Item Here restored it",
+    "originalAndPendingFilesHashMatched": true,
+    "fullIssueTextFinal": "pass: full selectable error and path visible without ellipsis in final dark native popover",
+    "finalDarkPartial": "pass: 1 completed and 1 unprocessed, selection retained, no replay action, fixed sheet and Escape closes only Details",
+    "normalCleanupAndUndoFinal": "pass: native Trash then Removed files Put back, exact original 7,340,032 bytes and SHA-256",
+    "lightRestored": true,
+    "qaClosed": true,
+    "originalHistoryPreservedAsPrefix": true,
+    "controlledHistoryFaultRemoved": true,
+    "generatedExtraFixtureRemoved": true,
+    "pendingReviewsAtEnd": 0
+  },
+  "cleanup": {
+    "removed": "macos/.build",
+    "allocatedBytesRemoved": 425119744,
+    "allocatedMiBRemoved": 405.4,
+    "allBuildAndSmokeJobsFinished": true,
+    "freeBytesBefore": 11293839360,
+    "freeBytesAfter": 11721146368,
+    "preserved": "final and comparison packages, user data, existing QA fixture, .agents and semantic-review"
+  },
+  "preserved": {
+    "worktreesCreated": false,
+    "installedLegacyService": "0.1.6 unchanged",
+    "preview": "0.3.1 /197 unchanged",
+    "realUserDataOrAppRemoval": false,
+    "untrackedAgentsAndSemanticReview": true
+  },
+  "limits": [
+    "A failed history write cannot provide history-based automatic Undo; exact Trash location survives for Finder recovery",
+    "A lost/disconnected HTTP reply still needs a separate durable receipt/reconciliation design",
+    "Cancellation preservation is verified at executor level; no claim that a disconnected client receives its final response",
+    "Failure injected with an isolated non-writable history target; no physical full-disk or power-loss test",
+    "No zero-leak, whole-product completion or frame-rate claim"
+  ]
+}

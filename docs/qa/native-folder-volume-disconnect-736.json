@@ -1,0 +1,14 @@
+{
+  "mountedFolderKind": "APFS disk image",
+  "separateVolumeIdentities": true,
+  "objectNumbersReused": true,
+  "approveWhileDetached": 409,
+  "approveAfterReplacement": 409,
+  "executeAfterReplacement": 409,
+  "approveAfterOwnerRetirement": 410,
+  "freshApproval": true,
+  "originalAndReplacementBytesMatch": true,
+  "globalScanCreated": false,
+  "build": 736,
+  "helperSHA256": "84e849f852d46ebf1c5425995e154bd3d459ea9351a0ce12df83ef7107b7b5ff"
+}

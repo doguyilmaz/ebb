@@ -1,0 +1,99 @@
+{
+  "testCommit": "9ff5a87",
+  "productSourceCommit": "c94b500",
+  "baseHead": "eedab9b",
+  "branch": "feat/native-workspace",
+  "productSourceChanged": false,
+  "newPackageBuilt": false,
+  "nativeSuite": {
+    "xctestDiscovered": 427,
+    "xctestSkipped": 1,
+    "xctestPassed": 426,
+    "swiftTestingPassed": 230,
+    "ordinaryTotalPassed": 656,
+    "status": "passed",
+    "finalLogSHA256": "e2a72b19b908d38c01cbb3504657b0356626f900bc58cd4b6e4bd366fef570c8"
+  },
+  "focusedMountedViewCases": {
+    "count": 2,
+    "status": "passed",
+    "readiness": [
+      "real InstalledAppsView observation task",
+      "held URLSession catalogue response",
+      "foreground guard defers publication",
+      "40 unrelated published updates and requested layout passes while busy",
+      "one resume from idle",
+      "40 unrelated published updates and requested layout passes while idle",
+      "one read for a new native invalidation"
+    ],
+    "readinessHTTPWrites": [
+      "catalogue",
+      "catalogue",
+      "catalogue"
+    ],
+    "negativeObservationMillisecondsEach": 150,
+    "renderEvaluationCountMeasured": false,
+    "pageLifetime": [
+      "held retired native stop",
+      "Library to Left behind to Library to Left behind to Library",
+      "cancelled intermediate preparation never opens a source",
+      "two total sources opened",
+      "catalogue snapshot/listing identity retained",
+      "retired diagnostics cleared",
+      "retired feed rejects invalidations",
+      "final native change updates catalogue"
+    ],
+    "lifetimeHTTPWrites": [
+      "catalogue"
+    ],
+    "focusedLogSHA256": "5a583855a951dc63a098f2b55c0689774bb2b5bc8ec84bd1a716cf407e0411ba"
+  },
+  "finding": "No retry-loop defect reproduced in the tested real foreground/idle view sequence; readiness publisher unchanged",
+  "packagePreservation": {
+    "candidateVersion": "0.8.45",
+    "candidateBuild": 291,
+    "candidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.45-291/ebb Refined.app",
+    "candidateFingerprintUnchanged": true,
+    "candidateHelperSHA256": "4ee9bc74333bd1fa2c1f95c84bd2228c1be9820ecc7049eadb178b3f0a08ba20",
+    "candidateDesktopSHA256": "6bc2ba7ebdc4b665f97a98584eae139d598ce178125bdcf247180fc3fc40ab38",
+    "candidateStrictDeepSignature": "passed",
+    "qaClosed": true,
+    "qaBytesUnchanged": true,
+    "qaStrictDeepSignature": "passed",
+    "normalTargetFingerprintUnchanged": true,
+    "normalStrictDeepSignature": "passed",
+    "originalNormalPreviewInstalledServicePIDsPreserved": [
+      94172,
+      25368,
+      4392
+    ],
+    "fixtureInstallerBytesUnchanged": true
+  },
+  "cleanup": {
+    "items": [
+      {
+        "kind": "build",
+        "path": "/private/tmp/ebb-native-301-build",
+        "dev": 16777234,
+        "ino": 436142168,
+        "uid": 501,
+        "allocatedBytes": 793169920,
+        "regularFiles": 8345,
+        "removed": true
+      }
+    ],
+    "freeBefore": 25402847232,
+    "allocatedBytesRemoved": 793169920,
+    "freeAfter": 26205728768,
+    "foreignCompilerWorkingDirectoriesPreservedCount": 2
+  },
+  "verificationLimits": [
+    "Offscreen NSHostingView/NSWindow, not live pointer, keyboard, scrolling or frame-delivery QA",
+    "Layout updates may coalesce; no exact SwiftUI body-evaluation or frame count claimed",
+    "150 ms inverted observations are bounded, not proof against every future retry sequence",
+    "Real helper/Go/web/race checks not repeated because product source is unchanged; exact-helper evidence remains in native-app-watch-lifetime.json",
+    "Known native computer-use pipe failure not retried without an external-state change",
+    "Earlier unexplained 0.8.41 execution refusal remains open",
+    "No new memory-allocation, RSS, CPU or FPS claim"
+  ]
+}

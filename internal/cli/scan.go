@@ -67,7 +67,7 @@ func newScanCmd(g *globals) *cobra.Command {
 		},
 	}
 	f := cmd.Flags()
-	f.IntVar(&opt.Threads, "threads", 0, "parallel readers (default: min(8, CPUs))")
+	f.IntVar(&opt.Threads, "threads", 0, "parallel readers (0 uses the platform default)")
 	f.BoolVar(&opt.Gentle, "gentle", false, "throttle disk I/O so other work stays fast")
 	f.BoolVar(&opt.Full, "full", false, "read every folder, even when ebb knows which changed since the last scan")
 	f.StringVar(&profile, "profile", "", "write a CPU profile to FILE")

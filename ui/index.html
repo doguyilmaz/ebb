@@ -8,9 +8,40 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preload" href="/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- The splash's name, also the sidebar's and the headings': fetched with the stylesheet instead of only once a
+         layout asks for it, so the name changes font sooner. -->
+    <link rel="preload" href="/fonts/ibm-plex-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
     <script src="/theme.js"></script>
+    <style>
+      /* Paint the saved or system theme while the application stylesheet loads. Keep in step with canvas.css. */
+      :root { --font: "Plex", ui-sans-serif, system-ui, -apple-system, sans-serif; --bg: #f3f3f2; --text: #17171a; --text-3: #6a6a72; color-scheme: light; }
+      @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0c0c0e; --text: #ededef; --text-3: #8c8c94; color-scheme: dark; } }
+      :root[data-theme="dark"] { --bg: #0c0c0e; --text: #ededef; --text-3: #8c8c94; color-scheme: dark; }
+      html, body { background: var(--bg); color: var(--text); }
+      .splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: var(--bg); color: var(--text); font-family: var(--font); }
+      .splash[hidden] { display: none; }
+      .splash img { display: block; }
+      .splash-name { font-size: 22px; font-weight: 600; line-height: 1; letter-spacing: -0.01em; }
+      /* A start that takes a while says so; a quick one is over before this appears. Reduced motion shows it at once
+         (app.css). */
+      .splash-note { font-size: 12.5px; line-height: 1.5; color: var(--text-3); opacity: 0; animation: splash-note 400ms ease-out 900ms forwards; }
+      .splash-recovery { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 0 24px; text-align: center; font-size: 13px; color: var(--text-3); }
+      .splash-recovery[hidden] { display: none; }
+      @keyframes splash-note { to { opacity: 1; } }
+    </style>
   </head>
   <body>
+    <!-- Outside #app, whose content React replaces: this very node stays on screen until the window ends it
+         (src/app/splash.ts), so it never blinks. -->
+    <div id="splash" class="splash" role="status" aria-busy="true">
+      <img src="/favicon.svg" width="64" height="64" alt="" />
+      <span class="splash-name" aria-hidden="true">ebb</span>
+      <span class="splash-note">Opening ebb…</span>
+      <div id="splash-recovery" class="splash-recovery" hidden>
+        <span>ebb is taking longer than usual. You can reload this window.</span>
+        <button id="splash-reload" class="btn small" type="button">Reload window</button>
+      </div>
+    </div>
     <div id="app"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

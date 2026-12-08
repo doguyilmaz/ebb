@@ -60,3 +60,31 @@ func TestStableKeepsTheAppBundlePath(t *testing.T) {
 		t.Fatal("InAppBundle")
 	}
 }
+
+func TestNativeHelperKeepsItsBundlePathRatherThanAPATHLink(t *testing.T) {
+	dir := t.TempDir()
+	helper := filepath.Join(dir, "ebb Refined.app", "Contents", "Helpers", "ebb")
+	link := filepath.Join(dir, "bin", "ebb")
+	for _, path := range []string{filepath.Dir(helper), filepath.Dir(link)} {
+		if err := os.MkdirAll(path, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(helper, []byte("x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(helper, link); err != nil {
+		t.Fatal(err)
+	}
+	real, err := filepath.EvalSymlinks(helper)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := &Fake{Bins: map[string]string{"ebb": link}}
+	if got := stable(env, link); got != real {
+		t.Fatalf("native helper must keep its bundle location: %s", got)
+	}
+	if !InAppBundle(helper) {
+		t.Fatal("native helper not recognized as bundle executable")
+	}
+}

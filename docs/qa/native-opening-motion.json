@@ -1,0 +1,28 @@
+{
+  "source": "54a4771",
+  "version": "0.8.128",
+  "build": 374,
+  "focusedFunctionsPassed": 2,
+  "openingCapturePixels": [
+    2760,
+    1752
+  ],
+  "workspaceCapturePixels": [
+    2760,
+    1752
+  ],
+  "liveBandMotionObserved": true,
+  "qaStartupDelaySeconds": 6,
+  "qaDelayRemoved": true,
+  "originalHelperRestored": true,
+  "productionArtificialDelay": false,
+  "naturalStartupReachedStorage": true,
+  "systemReduceMotionToggleVerified": false,
+  "physicalFrameTimingMeasured": false,
+  "cleanup": {
+    "allocatedBytesRemoved": 1375678464,
+    "filesRemoved": 12901,
+    "priorAppsVerified": 100,
+    "fixtureFilesVerified": 13
+  }
+}

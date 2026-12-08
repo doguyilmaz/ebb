@@ -1,0 +1,52 @@
+{
+  "version": "0.8.108",
+  "build": 354,
+  "sourceCommit": "c8a0248",
+  "featureCommits": [
+    "1fed36b",
+    "c8a0248"
+  ],
+  "preparedApp": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.108-354/ebb Refined.app",
+  "releaseSwiftBuildSeconds": 59.91,
+  "desktopRebuilt": true,
+  "helperRebuilt": true,
+  "strictAppAndHelperSignaturesVerified": true,
+  "nativeXCTestFunctionsPassed": 38,
+  "nativeSwiftTestingFunctionsPassed": 16,
+  "nativeTestLog": "/tmp/ebb-search-354-final-tests.log",
+  "sameHostScopeTransitions": 10,
+  "testAppearances": [
+    "light",
+    "dark"
+  ],
+  "liveScopeAndQueryPreservationVerified": true,
+  "liveTaskAndFileKeyboardSelectionVerified": true,
+  "liveQuickActionsSearchHandoffVerified": true,
+  "liveWorkspaceAppearanceVerified": "light",
+  "packagedBoundScanSmokePassed": true,
+  "priorAppsPreserved": 80,
+  "priorFilesPreserved": 400,
+  "fixtureFilesUnchanged": 6,
+  "qaBuild": "354",
+  "qaExecutableCodeMatchesPackage": true,
+  "qaHelperMatchesPackage": true,
+  "qaSignatureDifferenceExpected": "QA re-signing changes the signature and its two recorded lengths only",
+  "applicationRemovalExecuted": false,
+  "temporaryPackageStageRemoved": true,
+  "removedOwnedScratch": [
+    {
+      "path": "/private/tmp/ebb-search-353-build",
+      "filesRemoved": 10932,
+      "allocatedBytesReleased": 1198931968
+    },
+    {
+      "path": "/private/tmp/ebb-search-353-go-cache",
+      "filesRemoved": 1794,
+      "allocatedBytesReleased": 164491264
+    }
+  ],
+  "intermediatePackagesRetained": [
+    353
+  ],
+  "wholeGoalComplete": false
+}

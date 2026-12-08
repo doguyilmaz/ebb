@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useAges, useFindings, useNotes, useReveal, useSetNote } from "#/api/hooks.ts";
 import type { SliceNode } from "#/api/types.gen.ts";
 import { ageColor, oldShare } from "#/lib/ages.ts";
-import { ago, bytes, count, percent } from "#/lib/format.ts";
+import { ago, bytes, count, diskName, percent } from "#/lib/format.ts";
 import { useSelection } from "#/lib/selection.ts";
 import { AskPanel } from "#/app/AskPanel.tsx";
 import { Safety } from "#/ui/Safety.tsx";
@@ -30,6 +30,7 @@ interface Props {
 
 const within = (p: string, root: string) => p === root || p.startsWith(root.replace(/\/$/, "") + "/");
 const slotColor = (n: SliceNode, i: number) => (n.kind >= 3 || n.other || i >= 8 ? "var(--other)" : `var(--s${i + 1})`);
+const titleOf = (n: SliceNode) => (n.other ? `${n.other} smaller items` : n.name.startsWith("/") ? diskName(n.name) : n.name);
 
 /** The folder on screen, what is biggest inside it, and the item picked from it. */
 export function SidePanel({ root, base, metric, picked, hoverKey, onHover, onOpen, onPick, onPrefetch }: Props) {
@@ -38,7 +39,7 @@ export function SidePanel({ root, base, metric, picked, hoverKey, onHover, onOpe
     <aside className="sidepanel" aria-label="Details">
       {picked && (
         <button className="btn ghost small back" onClick={() => onPick(null)}>
-          <ArrowLeft size={14} aria-hidden /> {root.name}
+          <ArrowLeft size={14} aria-hidden /> {titleOf(root)}
         </button>
       )}
       <Head focus={focus} metric={metric} />
@@ -56,11 +57,12 @@ function Head({ focus, metric }: { focus: Focus; metric: Metric }) {
   const n = focus.node;
   const shared = n.alloc - n.unique;
   const Icon = n.kind === 0 ? Folder : File;
+  const title = titleOf(n);
   return (
     <div className="stack" style={{ gap: 10 }}>
       <div className="side-head">
         <Icon size={18} aria-hidden className="faint" />
-        <h2 className="ellipsis" title={n.name}>{n.other ? `${n.other} smaller items` : n.name}</h2>
+        <h2 className="ellipsis" title={title}>{title}</h2>
       </div>
       <div className="side-size">
         <span className="num">{bytes(n[metric])}</span>

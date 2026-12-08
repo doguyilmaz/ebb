@@ -43,7 +43,7 @@ func (rulesDetector) Detect(_ context.Context, c *Context) ([]finding.Finding, e
 			claimed = append(claimed, path)
 			c.claimed = append(c.claimed, c.Links.Display(path))
 			n := c.Tree.Node(id)
-			if n.Alloc < uint64(r.MinTarget) {
+			if n.Alloc < uint64(r.MinTarget) || r.Action.Unowned && holdsGitRepository(c.Tree, id) {
 				continue
 			}
 			targets = append(targets, finding.Target{Path: c.Links.Display(path), Bytes: c.Tree.Reclaimable(id), Alloc: n.Alloc})
@@ -66,6 +66,17 @@ func (rulesDetector) Detect(_ context.Context, c *Context) ([]finding.Finding, e
 		out = append(out, f)
 	}
 	return out, nil
+}
+
+// A cleanup refuses a folder no known tool keeps when it holds a repository,
+// so the suggestion would only ever be kept.
+func holdsGitRepository(t *tree.Tree, id tree.ID) bool {
+	found := false
+	t.WalkDirs(id, func(n tree.Node) bool {
+		found = found || strings.EqualFold(n.Name, ".git")
+		return !found
+	})
+	return found
 }
 
 func evidence(c *Context, targets []finding.Target) []string {

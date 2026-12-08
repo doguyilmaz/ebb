@@ -54,10 +54,10 @@ func newUninstallCmd(g *globals) *cobra.Command {
 	var dry bool
 	cmd := &cobra.Command{
 		Use:   "uninstall <name|bundle-id>",
-		Short: "Move an app and everything it keeps in your Library to the Trash",
-		Long: "Plans the app bundle and its Library data (containers, caches, preferences, saved state, launch agents)\n" +
-			"for the Trash, shows the plan and asks first. The app must not be running; launch agents are stopped\n" +
-			"before they go. Apple's apps are never uninstalled.",
+		Short: "Review an app and its private Library data for Trash",
+		Long: "Reviews the app bundle and its Library data (containers, caches, preferences and saved state)\n" +
+			"before moving reviewed items to Trash. Quit the app first. Review listed background helpers in Apps.\n" +
+			"Apple's apps are never uninstalled.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			a, err := g.app()

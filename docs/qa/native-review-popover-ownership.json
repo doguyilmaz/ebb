@@ -1,0 +1,53 @@
+{
+  "timestamp": "2026-11-14T13:12:15.940756+00:00",
+  "baseCommit": "51b8393",
+  "branch": "feat/native-workspace",
+  "version": "0.8.14",
+  "build": 260,
+  "helperSHA256": "ead90926e52864cdda9c6910a3ddc7ebb301b93076866ca46c36c538038a810c",
+  "desktopSHA256": "bd16864ef72a2ba563f86e88fd2278fa292df174da8c986faf502fce3355446a",
+  "nativeTests": {
+    "xctest": 199,
+    "swiftTestingFunctions": 12,
+    "coordinatorFunctions": 7,
+    "requestOwnershipFunctions": 5
+  },
+  "controlledBefore": {
+    "coordinatorFailingTests": 4,
+    "coordinatorAssertionFailures": 10,
+    "matchingAutoreleasePool": true,
+    "closeRefreshFailingTests": 1,
+    "closeRefreshAssertionFailures": 1
+  },
+  "packagedIntegration": "passed",
+  "packagedHandoff": "passed",
+  "strictSignatures": {
+    "candidate": "passed",
+    "closedPrivateQACopy": "passed"
+  },
+  "originalQAInstaller": "SHA256 unchanged",
+  "liveGUI": {
+    "status": "pending",
+    "error": "Sky Computer Use native pipe startup failed",
+    "notProven": [
+      "actual native animation timing",
+      "live rapid reopen",
+      "whole-app multiwindow sheet behavior",
+      "global zero leaks"
+    ]
+  },
+  "cleanup": {
+    "path": "macos/.build",
+    "allocatedBytesRemoved": 425889792,
+    "logicalBytesRemoved": 418912676,
+    "completed": true
+  },
+  "logs": [
+    "/tmp/ebb-native-260-review-before.log",
+    "/tmp/ebb-native-260-close-refresh-before.log",
+    "/tmp/ebb-native-260-swift-tests.log",
+    "/tmp/ebb-native-260-package.log",
+    "/tmp/ebb-native-260-smoke.log",
+    "/tmp/ebb-native-260-handoff-smoke.log"
+  ]
+}

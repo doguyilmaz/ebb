@@ -1,0 +1,124 @@
+{
+  "baseCommit": "61f416411e488478cb14aa20cb993d65607dbf61",
+  "branch": "feat/native-workspace",
+  "version": "0.8.20",
+  "build": 266,
+  "platform": {
+    "architecture": "arm64",
+    "macOS": "26.7.1",
+    "swift": "6.3.3"
+  },
+  "nativeTests": {
+    "xctest": 208,
+    "swiftTestingFunctions": 94,
+    "newHistoryRestoreFunctions": 17,
+    "historyComponentRenders": 26,
+    "retainedComponentImages": 9
+  },
+  "baseline": {
+    "failingFunctions": 5,
+    "assertionsFailed": 8,
+    "behaviorPreservingExtraction": true,
+    "changesProvided": 120,
+    "changesShown": 40,
+    "lastChangeShown": "Folder-39",
+    "defects": [
+      "full comparison limited to 40",
+      "old comparison success replaces a newer result",
+      "old comparison failure clears new loading and sets error",
+      "old restore success invalidates/reads the new client",
+      "old restore failure overwrites the current message"
+    ]
+  },
+  "scaleObservations": [
+    "HISTORY_CHANGE_SCALE rows=10000 cells=6 retainedY=5000.0"
+  ],
+  "geometry": [
+    "HISTORY_WORKSPACE_LAYOUT normal light listHeight=253.0 rows=120",
+    "HISTORY_WORKSPACE_LAYOUT loading light listHeight=253.0 rows=0",
+    "HISTORY_WORKSPACE_LAYOUT error light listHeight=253.0 rows=0",
+    "HISTORY_WORKSPACE_LAYOUT empty light listHeight=253.0 rows=0",
+    "HISTORY_WORKSPACE_LAYOUT no-matches light listHeight=253.0 rows=0",
+    "HISTORY_WORKSPACE_LAYOUT grew light listHeight=253.0 rows=60",
+    "HISTORY_WORKSPACE_LAYOUT shrank light listHeight=253.0 rows=60",
+    "HISTORY_WORKSPACE_LAYOUT long light listHeight=253.0 rows=120",
+    "HISTORY_WORKSPACE_LAYOUT disconnected light listHeight=253.0 rows=0",
+    "HISTORY_WORKSPACE_LAYOUT normal dark listHeight=253.0 rows=120",
+    "HISTORY_WORKSPACE_LAYOUT loading dark listHeight=253.0 rows=0",
+    "HISTORY_WORKSPACE_LAYOUT error dark listHeight=253.0 rows=0",
+    "HISTORY_WORKSPACE_LAYOUT empty dark listHeight=253.0 rows=0",
+    "HISTORY_WORKSPACE_LAYOUT no-matches dark listHeight=253.0 rows=0",
+    "HISTORY_WORKSPACE_LAYOUT grew dark listHeight=253.0 rows=60",
+    "HISTORY_WORKSPACE_LAYOUT shrank dark listHeight=253.0 rows=60",
+    "HISTORY_WORKSPACE_LAYOUT long dark listHeight=253.0 rows=120",
+    "HISTORY_WORKSPACE_LAYOUT disconnected dark listHeight=253.0 rows=0"
+  ],
+  "mountedClientChange": "A mounted HistoryView with unchanged From/To IDs restarts its held comparison on client replacement and receives the new client result",
+  "visualFollowup": "After reviewing renders, added the missing single-scan date and removed its empty expanded From picker. Final tests/renders and package were repeated after those changes.",
+  "scope": "Native history and UI restore ownership only. Current-scan navigation, existing engine restore identity/no-overwrite semantics, 10 MB explanatory changes and overview preview are preserved.",
+  "pendingRestoreWork": [
+    "Removed-files receipt presentation and operation pagination",
+    "Outcome validation/handling after a file is restored but receipt append or scan refresh fails"
+  ],
+  "verificationRecovery": [
+    "Explicit Foundation import needed for UUID/CGFloat in the first implementation compile",
+    "Positive restore fixture now declares modern review lifecycle capability instead of expecting its unmodeled legacy review endpoint",
+    "Existing overview HistoryChanges caller preserved and its 40-row preview disclosed"
+  ],
+  "liveGUI": {
+    "status": "pending",
+    "errors": [
+      "Sky Computer Use native pipe startup failed",
+      "The browser access host is unavailable"
+    ],
+    "notProven": [
+      "live chart pointer behavior",
+      "real menus and keyboard focus traversal",
+      "trackpad inertia",
+      "motion or FPS",
+      "actual screen-reader traversal",
+      "whole-app zero leaks",
+      "reference parity",
+      "App Store readiness"
+    ]
+  },
+  "logs": [
+    "/tmp/ebb-native-266-before.log",
+    "/tmp/ebb-native-266-after-first.log",
+    "/tmp/ebb-native-266-focused.log",
+    "/tmp/ebb-native-266-history-final-focused.log",
+    "/tmp/ebb-native-266-swift-tests.log",
+    "/tmp/ebb-native-266-swift-tests-final.log",
+    "/tmp/ebb-native-266-package-final.log",
+    "/tmp/ebb-native-266-smoke.log",
+    "/tmp/ebb-native-266-handoff-smoke.log"
+  ],
+  "helperSHA256": "6b9692956fa56dc1898b561006d25a3dcb38991fbb5183bb7b022f286ff272ac",
+  "desktopSHA256": "ec7f3f4a3936e94b754d5ce7f5cc2cec58ffedb54273d85b7d9ccc4fe84e302f",
+  "packagedIntegration": "passed",
+  "packagedHandoff": "passed",
+  "signatureAndFixtureCheck": {
+    "candidateStrictSignature": "passed",
+    "closedPrivateQACopyStrictSignature": "passed",
+    "privateQAVersion": "0.8.20",
+    "privateQABuild": 266,
+    "helperSHA256": "6b9692956fa56dc1898b561006d25a3dcb38991fbb5183bb7b022f286ff272ac",
+    "installerSHA256Unchanged": true,
+    "launched": false
+  },
+  "timestamp": "2026-11-14T17:00:55.248407+00:00",
+  "cleanup": {
+    "path": "macos/.build",
+    "allocatedTreeBytesRemoved": 501014528,
+    "logicalBytesRemoved": 493803798,
+    "completed": true,
+    "temporaryArtifactsRemoved": [
+      "/tmp/ebb-native-266-history-renders",
+      "/tmp/ebb-native-266-final",
+      "/tmp/ebb-native-266-verified"
+    ],
+    "freeBytesBefore": 8851193856,
+    "freeBytesAfter": 9384214528,
+    "comparisonAppsAndUserDataPreserved": true
+  }
+}

@@ -1,0 +1,17 @@
+# APFS journal path spellings
+
+Build **0.8.467 /713** translates visible, APFS Data and short macOS system paths into the spelling recorded in the scan. An event must match the recorded or resolved directory on a component boundary. The helper resolves the source once when starting the watcher. An event does not need to name an existing live file, so deleted and renamed items still produce changes.
+
+The negative control ran the new regression against build 712 source. The scripted feedback acknowledged delivery of a real fixture folder's event in its physical spelling. Build 712 advanced the saved event ID and published an incremental result with zero folders relisted. Its file count was stale. With the fix, exactly one folder is relisted and the new result matches a full scan at every reachable path and node. The explicit sibling controls remain outside the recorded scan.
+
+An explicit virtual-root scan of `/` uses the complete scan route. That root can span both macOS volumes, while the current journal checks use one cursor and one delivery marker. The standard Mac option uses the Data volume and retains incremental scans. Selected roots still have to pass the existing bound identity and storage-boundary checks.
+
+The `TMPDIR=/private/tmp/…` investigation also found test fixtures that substituted display paths into recorded trees or provided synthetic journal events in a different namespace from their watcher. The affected assertions now resolve fixture paths against the specific result being inspected, including retained results before cleanup or Undo. Journal fixtures use the recorded root and the production event mapper. Their file counts, operation outcomes and unchanged-tree checks remain in place.
+
+## Signed helper verification
+
+Two signed helpers scanned the same 1,441-file temporary APFS workspace through a short `/tmp` root while the fixture edit used its physical path. After the initial replay, all four edit pairs relisted one folder on both builds. For each changed result, the short, visible and physical paths returned the same file entry. Each published tree matched an independent full scan, and the edited file retained its expected contents. Native delivery supplied a usable spelling for both builds in this trial. The scripted negative control establishes the failing spelling combination.
+
+Four additional selected-folder pairs used independently bound roots and a physical APFS spelling for each helper’s home. Each edit relisted one folder and preserved the selected identity and exact file allocation. The first request in each pair took 81–139 ms and the second took 37–53 ms. The observed walk stayed below 1.3 ms. This reproduces the existing request-order effect. The first replay can legitimately include the initial fixture creation, so scoped-walk gating begins after the warm-up. Exact result and identity checks still run during warm-up. [Raw observations](native-journal-paths-713.json).
+
+All 30 Go packages passed with the explicitly configured `/private/tmp` directory. App and FSEvents also passed the race detector with the default temporary directory. Strict bundle verification and six packaged bound-scan and duplicate checks passed, including replacement refusal, preserved results and deliberate reselection. The virtual-root decision was exercised in the route test without scanning the host. Provider volumes and foreground app rendering remain outside these fixture checks.

@@ -1,0 +1,307 @@
+{
+  "ebbSource": "f0bc65c22cc99dea9fbcc54df7ee158aa12e6f11",
+  "mode": "focused read-only source and feature comparison",
+  "referenceCodeExecuted": false,
+  "ebbCodeExecutedDuringReview": false,
+  "userConfigurationContentsRead": false,
+  "securityVulnerabilityClaimed": false,
+  "runtimeTestsRun": false,
+  "referenceParityComplete": false,
+  "references": {
+    "pearcleaner": {
+      "repo": "alienator88/Pearcleaner",
+      "sha": "7724df7111bff82ae243301cf701992ef05ecf19"
+    },
+    "mole": {
+      "repo": "tw93/Mole",
+      "sha": "ee7be609c70a568d7bc386b1442963f47c6a33ed"
+    }
+  },
+  "referenceFiles": [
+    {
+      "reference": "pearcleaner",
+      "path": "Pearcleaner/Logic/Locations.swift",
+      "url": "https://raw.githubusercontent.com/alienator88/Pearcleaner/7724df7111bff82ae243301cf701992ef05ecf19/Pearcleaner/Logic/Locations.swift",
+      "sha256": "299de5c0a9a3a7ec4d3fa3a2409bf43637fba081e0c917ab1d24b0905ebc9002",
+      "bytes": 9581,
+      "reviewedLineRanges": [
+        [
+          1,
+          277
+        ]
+      ],
+      "reviewStatus": "selected source ranges reviewed",
+      "lineCount": 277
+    },
+    {
+      "reference": "pearcleaner",
+      "path": "Pearcleaner/Logic/AppPathsFetch.swift",
+      "url": "https://raw.githubusercontent.com/alienator88/Pearcleaner/7724df7111bff82ae243301cf701992ef05ecf19/Pearcleaner/Logic/AppPathsFetch.swift",
+      "sha256": "902952dd216791702ae57d494ffc04e4aafb0674eb7eec4995c4139a911672d5",
+      "bytes": 42553,
+      "reviewedLineRanges": [
+        [
+          300,
+          365
+        ]
+      ],
+      "reviewStatus": "selected source ranges reviewed",
+      "lineCount": 909
+    },
+    {
+      "reference": "pearcleaner",
+      "path": "Pearcleaner/Views/PluginsView.swift",
+      "url": "https://raw.githubusercontent.com/alienator88/Pearcleaner/7724df7111bff82ae243301cf701992ef05ecf19/Pearcleaner/Views/PluginsView.swift",
+      "sha256": "034b81e9bda8bc99d376978e3163d7d798ecdd762fa3c6f4a47d1fdfd8ff3a12",
+      "bytes": 62938,
+      "reviewedLineRanges": [],
+      "reviewStatus": "retrieved only; not counted as reviewed",
+      "lineCount": 1536
+    },
+    {
+      "reference": "pearcleaner",
+      "path": "PearcleanerSentinel/FileWatcher.swift",
+      "url": "https://raw.githubusercontent.com/alienator88/Pearcleaner/7724df7111bff82ae243301cf701992ef05ecf19/PearcleanerSentinel/FileWatcher.swift",
+      "sha256": "f3890079d517f4c67fc4dcf8ef62e8c982d6461162eefb2682a3d2f18c2c7b58",
+      "bytes": 7122,
+      "reviewedLineRanges": [],
+      "reviewStatus": "retrieved only; not counted as reviewed",
+      "lineCount": 184
+    },
+    {
+      "reference": "mole",
+      "path": "lib/uninstall/batch.sh",
+      "url": "https://raw.githubusercontent.com/tw93/Mole/ee7be609c70a568d7bc386b1442963f47c6a33ed/lib/uninstall/batch.sh",
+      "sha256": "97692b6cf14e0014096f091af14b9b7708637950d57822512ac70d8062384a7f",
+      "bytes": 172031,
+      "reviewedLineRanges": [
+        [
+          340,
+          425
+        ]
+      ],
+      "reviewStatus": "selected source ranges reviewed",
+      "lineCount": 3638
+    },
+    {
+      "reference": "mole",
+      "path": "lib/uninstall/config_refs.sh",
+      "url": "https://raw.githubusercontent.com/tw93/Mole/ee7be609c70a568d7bc386b1442963f47c6a33ed/lib/uninstall/config_refs.sh",
+      "sha256": "a1996b6b57bc9428012abc083c9cc7074581bc3fbad659b11d4a4744fe8ced1a",
+      "bytes": 3459,
+      "reviewedLineRanges": [
+        [
+          1,
+          76
+        ]
+      ],
+      "reviewStatus": "selected source ranges reviewed",
+      "lineCount": 84
+    },
+    {
+      "reference": "mole",
+      "path": "lib/uninstall/review.sh",
+      "url": "https://raw.githubusercontent.com/tw93/Mole/ee7be609c70a568d7bc386b1442963f47c6a33ed/lib/uninstall/review.sh",
+      "sha256": "d533b8f16c97141ea3ce8663dd3fa69f8e40382578a1045a145b634dc480574c",
+      "bytes": 8459,
+      "reviewedLineRanges": [],
+      "reviewStatus": "retrieved only; not counted as reviewed",
+      "lineCount": 181
+    },
+    {
+      "reference": "mole",
+      "path": "lib/uninstall/steam.sh",
+      "url": "https://raw.githubusercontent.com/tw93/Mole/ee7be609c70a568d7bc386b1442963f47c6a33ed/lib/uninstall/steam.sh",
+      "sha256": "97218bbb9b266bce90113645781cc78ca5235ac7215b927f6ed74661e8a0618a",
+      "bytes": 3755,
+      "reviewedLineRanges": [
+        [
+          1,
+          103
+        ]
+      ],
+      "reviewStatus": "selected source ranges reviewed",
+      "lineCount": 103
+    },
+    {
+      "reference": "mole",
+      "path": "lib/core/pkg_receipts.sh",
+      "url": "https://raw.githubusercontent.com/tw93/Mole/ee7be609c70a568d7bc386b1442963f47c6a33ed/lib/core/pkg_receipts.sh",
+      "sha256": "cb27c84c75d536750e1a00be9cc5cf4d806f35afb86cf038cbc7780a24a65650",
+      "bytes": 9969,
+      "reviewedLineRanges": [
+        [
+          1,
+          234
+        ]
+      ],
+      "reviewStatus": "selected source ranges reviewed",
+      "lineCount": 234
+    },
+    {
+      "reference": "mole",
+      "path": "lib/core/app_protection.sh",
+      "url": "https://raw.githubusercontent.com/tw93/Mole/ee7be609c70a568d7bc386b1442963f47c6a33ed/lib/core/app_protection.sh",
+      "sha256": "7b8d85298e2558b98f759182e4ddb188b099cc2000d9186f19de0bbec9b11a28",
+      "bytes": 138705,
+      "reviewedLineRanges": [
+        [
+          557,
+          577
+        ],
+        [
+          820,
+          925
+        ],
+        [
+          1090,
+          1280
+        ],
+        [
+          1720,
+          1795
+        ],
+        [
+          1860,
+          1885
+        ]
+      ],
+      "reviewStatus": "selected source ranges reviewed",
+      "lineCount": 2949
+    },
+    {
+      "reference": "mole",
+      "path": "lib/core/app_protection_data.sh",
+      "url": "https://raw.githubusercontent.com/tw93/Mole/ee7be609c70a568d7bc386b1442963f47c6a33ed/lib/core/app_protection_data.sh",
+      "sha256": "69b1fdb17c9f010f63af2c3d5e3eb13c3aafefa81100cc2caf3caa1c8fd614e7",
+      "bytes": 18033,
+      "reviewedLineRanges": [],
+      "reviewStatus": "retrieved only; not counted as reviewed",
+      "lineCount": 650
+    },
+    {
+      "reference": "mole",
+      "path": "bin/uninstall.sh",
+      "url": "https://raw.githubusercontent.com/tw93/Mole/ee7be609c70a568d7bc386b1442963f47c6a33ed/bin/uninstall.sh",
+      "sha256": "cf06ba72655926ae292cf8199b37e4774eb8a29b212e9a54f1a17ec3353c614d",
+      "bytes": 102164,
+      "reviewedLineRanges": [],
+      "reviewStatus": "retrieved only; not counted as reviewed",
+      "lineCount": 2448
+    },
+    {
+      "reference": "mole",
+      "path": "README.md",
+      "url": "https://raw.githubusercontent.com/tw93/Mole/ee7be609c70a568d7bc386b1442963f47c6a33ed/README.md",
+      "sha256": "86f4e5458b18f41401e4a1b343af7404ffcc9dc8afc64088fe6fdc0a121ec796",
+      "bytes": 27393,
+      "reviewedLineRanges": [],
+      "reviewStatus": "retrieved only; not counted as reviewed",
+      "lineCount": 525
+    }
+  ],
+  "localSourceFingerprints": [
+    {
+      "path": "internal/apps/apps.go",
+      "sha256": "a55972e165fd3ad2bfa34d68b3577f4857c3dd886444512cea8607bddb5d83b8"
+    },
+    {
+      "path": "internal/apps/catalogue.go",
+      "sha256": "7ddde7afe374ed4e6a3a18a7512eafb2932a3d5d484ecf0909957eb5ea5c4566"
+    },
+    {
+      "path": "internal/apps/discovery.go",
+      "sha256": "c58f12e0ae4211652910a6556faa3a6e5871a79b752117c463ec4769603a6c6b"
+    },
+    {
+      "path": "internal/apps/bundle.go",
+      "sha256": "0944e46fcd1fc0a700f6cf1e9895c8f5e79ef4c6e61946df959c34c58067d3f2"
+    },
+    {
+      "path": "internal/apps/known_locations.go",
+      "sha256": "52355865daeacef79436d08502ebb505d5ed079ac885a5432797567f13883ea7"
+    },
+    {
+      "path": "internal/apps/related_candidates.go",
+      "sha256": "575d0c79979d1c7953c50e951000fc32e277ea14c508af5949682e447d67b0ef"
+    },
+    {
+      "path": "internal/apps/related_claims.go",
+      "sha256": "1eebc8e4f6e66eff475c9fa34bc4e73893a6adf039b4f84a8e1e4e1ff76b9343"
+    },
+    {
+      "path": "internal/apps/related_proof.go",
+      "sha256": "cc96ed77c4c2f74af1109fea95ee74d24011ce7be7923af554c7f842546eed56"
+    },
+    {
+      "path": "internal/apps/app_inspection.go",
+      "sha256": "a6bc3b4cea64301a55b34746b2fed829eb168eefc6cd4cc94d9766262b96345d"
+    },
+    {
+      "path": "internal/apps/signature_darwin.go",
+      "sha256": "a241b38d5890c004f0ca46fb196cdcebc3870241430b378feb70f70b8bd02fb6"
+    },
+    {
+      "path": "internal/apps/signature_darwin.m",
+      "sha256": "59943e01a9874b4c7f96b93d66a97a2f68df04a28d7a17dc6845a4046c373b58"
+    },
+    {
+      "path": "internal/clean/guard.go",
+      "sha256": "b8ed8046b4afbad4079911d0f79ba0c8649cd6429a6ea74249094a83f5bbe226"
+    },
+    {
+      "path": "macos/Sources/EbbRuntime/BackgroundApplicationResolver.swift",
+      "sha256": "7dea6256c561198aafa66294f6387cfedef8453359164c649f34ac2711831d32"
+    },
+    {
+      "path": "macos/Sources/EbbRuntime/BackgroundApplicationReference.swift",
+      "sha256": "8014879c361b510f47f566398783500c7fed65792846ed5ab10c5aa49c5c3709"
+    },
+    {
+      "path": "macos/Sources/EbbRuntime/BackgroundInventory.swift",
+      "sha256": "c03d9c5c530b7cbb00fbacfcaf53fb9017d4db489fc1a22fd4faafc190fe6cbd"
+    },
+    {
+      "path": "macos/Sources/EbbRuntime/BackgroundDefinition.swift",
+      "sha256": "b83bc4b4dc8e3ce73e669ee76e28b6f72be2a994d224dc52341538954b4efc88"
+    },
+    {
+      "path": "rules/50-logs.toml",
+      "sha256": "9322130e62874c3861dba5b75f4b0129b330312bdda11f887ffda3fd88b9cdb8"
+    },
+    {
+      "path": "rules/99-generic.toml",
+      "sha256": "8ef68347f4bc21fd1cae49500b9aa3380a879c6e128ab5974bfadfb8b059f74d"
+    },
+    {
+      "path": "rules/70-userdata.toml",
+      "sha256": "ac77845cb25f986abdbf340b5ff983c5aef9018a2204bf43f6108880b982a32c"
+    }
+  ],
+  "moleCommitsSincePriorReview": 24,
+  "changedUninstallProtectionReceiptPaths": [
+    "lib/core/app_protection.sh"
+  ],
+  "remainingFeatureUnits": [
+    "uuid-container-metadata",
+    "browser-native-host-registrations",
+    "embedded-component-identities",
+    "recent-document-history",
+    "receipt-aware-sibling-discovery",
+    "steam-launcher-and-game-identity",
+    "managed-flat-app-intake",
+    "post-removal-configuration-references",
+    "plugin-identity-and-review"
+  ],
+  "nextImplementation": "browser-native-host-registrations",
+  "runtimeAcceptance": "pending; see NATIVE-APP-DISCOVERY.md",
+  "packageChanged": false,
+  "currentPreparedBuild": 354,
+  "scratchCleanup": {
+    "scope": "owned downloaded reference source and API response scratch only",
+    "files": 15,
+    "allocatedBytes": 888832,
+    "openFilesCheck": "lsof returned no open files",
+    "removed": true
+  }
+}

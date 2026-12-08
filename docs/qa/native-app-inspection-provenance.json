@@ -1,0 +1,82 @@
+{
+  "baseCommit": "4f5d783",
+  "workBatch": 283,
+  "basePreparedVersion": "0.8.34",
+  "basePreparedBuild": 280,
+  "status": "Native selected-location/ancestor provenance helper implemented/tested; unshipped; related-data/measurement/context/plan/UI bridge remains",
+  "newRegressionFunctions": 7,
+  "go": {
+    "testedPackages": 29,
+    "fullSuite": "passed on final source/tests",
+    "vet": "passed",
+    "focusedRacePackages": 4,
+    "focusedRace": "passed on final source/tests",
+    "publicationRetryRepetitions": 10,
+    "publicationRetry": "passed using one acknowledged scripted delivery with explicit returned-change assertions"
+  },
+  "provenance": {
+    "nativeMetadata": "O_EVTONLY/O_CLOEXEC/O_NOFOLLOW_ANY descriptor; fstat and fgetattrlist extended metadata; no target contents",
+    "displayedAndResolvedAncestors": true,
+    "maximumInputPathBytes": 4096,
+    "maximumVerifiedLocations": 256,
+    "maximumDisplayedAncestorSteps": 256,
+    "leafSymlinkOrSpecialFile": "refused",
+    "nativeSyncRootOrDataless": "refused",
+    "selectedMount": "refused",
+    "containingMount": "recorded and allowed as ancestor",
+    "missingNativeAttributes": "fail closed; broad external-filesystem compatibility not claimed",
+    "parentTimestamps": "not bound, to tolerate unrelated sibling changes",
+    "targetIdentityMetadata": "device/inode, mode, owner/group, BSD/extended flags, mount status, size, mtime, ctime",
+    "clientOrZeroProof": "cannot revalidate",
+    "atomicFilesystemSnapshot": false,
+    "recursiveContentDigest": false,
+    "aclSnapshot": false,
+    "appOwnershipOrDeletionAuthority": false
+  },
+  "testScope": {
+    "native": "Owned APFS fixture metadata, regular-file/directory decode and mounted root",
+    "synthetic": "Cloud/dataless/unknown ancestor attributes, selected/containing mounts and cloud namespace before outside-pointing parent alias",
+    "liveCloudOrExternalVolumeQA": false
+  },
+  "observedFailure": {
+    "test": "TestFailedUpdateKeepsThePublishedScan",
+    "observation": "Node output matched full scan; incremental-only requirement failed. Exact native fallback reason was not captured. Existing interactive history/delivery fallback is permitted.",
+    "change": "Use existing fakeStreams with canonical native event coordinates, one acknowledged delivery, returned-change check and same-stream/two-flush assertion; remove guessed sleep. Separate real native incremental integration test retained.",
+    "productScanRollbackBugEstablished": false,
+    "initialLog": "/tmp/ebb-native-283-go-tests-initial-failure.log",
+    "fixtureMappingCorrectionLog": "/tmp/ebb-native-283-publication-retry-fixture-correction.log"
+  },
+  "packaging": {
+    "newPackage": false,
+    "currentPrepared": "dist/native-refined/Prepared/0.8.34-280/ebb Refined.app",
+    "ordinaryTargetChangedByThisWork": false,
+    "isolatedQAChangedByThisWork": false,
+    "installedServiceChangedByThisWork": false
+  },
+  "remainingBeforeDirectAppFlow": [
+    "Related-file candidate/collision discovery tied to catalogue",
+    "Verified per-volume walk roots and consistent display/firmlink coordinates",
+    "Bounded expiring inspection contexts retaining exact measured target membership",
+    "Revalidation at measurement, plan and execution with existing protections, shared-data policy, work lease/admission, approval and single use",
+    "Trash receipts/undo and optional compatible scan refresh without replacing/requiring global scan",
+    "Native discovery/intake/inspector states with retained browsing",
+    "Owned-fixture uninstall/reset/undo and live native UI checks"
+  ],
+  "logs": [
+    "/tmp/ebb-native-283-publication-retry.log",
+    "/tmp/ebb-native-283-go-tests.log",
+    "/tmp/ebb-native-283-go-vet.log",
+    "/tmp/ebb-native-283-inspection-location-race.log"
+  ],
+  "cleanup": {
+    "paths": [
+      "/tmp/ebb-native-283-go-race-cache"
+    ],
+    "removedAllocatedMiB": 132.5,
+    "removedLogicalMiB": 126.81,
+    "freeBeforeGiB": 30.07,
+    "freeAfterGiB": 30.2,
+    "exclusiveCreationAndIdentityVerified": true,
+    "scope": "Completed exclusively created job-specific Go race cache after all owned jobs terminated; test fixtures cleaned by owners. No worktree/Swift build/package created by this work. Existing app bundles, service and unrelated artifacts preserved. Global free-space changes are not wholly attributable to this cleanup."
+  }
+}

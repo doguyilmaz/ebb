@@ -1,0 +1,203 @@
+{
+  "status": "prepared candidate and exact helper verified; live GUI blocked by native host startup",
+  "baseCommit": "440e9a5",
+  "branch": "feat/native-workspace",
+  "candidateVersion": "0.8.35",
+  "candidateBuild": 281,
+  "go": [
+    {
+      "name": "go-tests-final",
+      "exit": 0,
+      "testedPackages": 29,
+      "log": "/tmp/ebb-native-287-go-tests-final.log"
+    },
+    {
+      "name": "go-vet-final",
+      "exit": 0,
+      "testedPackages": 0,
+      "log": "/tmp/ebb-native-287-go-vet-final.log"
+    },
+    {
+      "name": "race-final",
+      "exit": 0,
+      "testedPackages": 5,
+      "log": "/tmp/ebb-native-287-race-final.log"
+    }
+  ],
+  "swift": {
+    "xctest": 320,
+    "swiftTesting": 213,
+    "total": 533,
+    "failures": 0,
+    "log": "/tmp/ebb-native-287-swift-tests.log",
+    "focusedNanosecondInputTests": 9,
+    "focusedLog": "/tmp/ebb-native-287-swift-nanosecond-wire.log"
+  },
+  "web": {
+    "tests": 80,
+    "assertions": 274,
+    "typecheck": "passed",
+    "productionBuildVersion": "0.8.35"
+  },
+  "packagingRegressions": 13,
+  "componentRenders": {
+    "count": 14,
+    "liveWindow": false,
+    "nonKeyHosts": true,
+    "log": "/tmp/ebb-native-287-render-final.log",
+    "manuallyInspectedFinalRenders": [
+      "native-live-app-workspace-light.png",
+      "native-live-app-error-dark.png"
+    ]
+  },
+  "eventPrivacy": {
+    "beforeRegression": "failed with 547-byte private payload",
+    "beforeLog": "/tmp/ebb-native-287-event-privacy-before.log",
+    "finalSharedCompletionPayload": "{}",
+    "fullSecurityAudit": false
+  },
+  "nativeProcessProbe": {
+    "scope": "current-account executable identity snapshot only",
+    "singleIterationSamples": 3,
+    "before": [
+      {
+        "nanosecondsPerOp": 42076166,
+        "bytesPerOp": 11770712,
+        "allocationsPerOp": 7369
+      },
+      {
+        "nanosecondsPerOp": 28193083,
+        "bytesPerOp": 11756400,
+        "allocationsPerOp": 7356
+      },
+      {
+        "nanosecondsPerOp": 23717833,
+        "bytesPerOp": 11756432,
+        "allocationsPerOp": 7357
+      }
+    ],
+    "after": [
+      {
+        "nanosecondsPerOp": 31221542,
+        "bytesPerOp": 589392,
+        "allocationsPerOp": 3149
+      },
+      {
+        "nanosecondsPerOp": 22707167,
+        "bytesPerOp": 589680,
+        "allocationsPerOp": 3151
+      },
+      {
+        "nanosecondsPerOp": 26137708,
+        "bytesPerOp": 589984,
+        "allocationsPerOp": 3154
+      }
+    ],
+    "timingSpeedupClaim": false,
+    "peakRSSOrLeakClaim": false
+  },
+  "cleanup": [
+    {
+      "artifact": "/tmp/ebb-native-287-go-race-cache",
+      "identityChecked": true,
+      "allocatedBytesRemoved": 271839232,
+      "freeBytesAfter": 29253681152
+    },
+    {
+      "artifact": "~/Developer/FORK/discain/macos/.build",
+      "identityChecked": true,
+      "allocatedBytesRemoved": 917622784,
+      "freeBytesBefore": 28860940288,
+      "freeBytesAfter": 29783707648
+    },
+    {
+      "artifact": "/tmp/ebb-native-287-renders",
+      "identityChecked": true,
+      "allocatedBytesRemoved": 987136,
+      "freeBytesBefore": 29783707648,
+      "freeBytesAfter": 29784756224
+    }
+  ],
+  "normalTargetChanged": false,
+  "installedServiceChanged": false,
+  "sourceCommit": "0a6bbc0",
+  "package": {
+    "version": "0.8.35",
+    "build": 281,
+    "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.35-281/ebb Refined.app",
+    "normalTarget": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "normalTargetVersion": "0.8.31",
+    "normalTargetUnchanged": true,
+    "normalObservedRunningBeforePackaging": true,
+    "normalObservedRunningAfterQA": true,
+    "normalObservedPIDs": [
+      94172
+    ],
+    "normalRestartedByAgent": false,
+    "normalInMemoryBuildVerified": false,
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "f2da7aaa624090b81434092e2779dbf75bf3a6e0d14c32f09b1765fdba48902d",
+    "candidateDesktopSHA256": "03c21c316d26bd80f203643b1cbff0b79284a1b70d0fb192174f6060b16eb1fa",
+    "isolatedQAHelperSHA256": "f2da7aaa624090b81434092e2779dbf75bf3a6e0d14c32f09b1765fdba48902d",
+    "isolatedQADesktopSHA256": "724066013ddd0204b85f1443d93078ef75d9e826dfa09412bc3a5cec972b4d54",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "normalTargetStrictDeepSignature": "passed",
+    "isolatedQA": "updated while closed; not launched",
+    "qaIdentityAndEnvironmentPreserved": true,
+    "candidateSourceBytesUnchanged": true,
+    "installedServiceChanged": false,
+    "packagedFrom": "0a6bbc0, before packaging evidence commit"
+  },
+  "exactHelperProbes": [
+    {
+      "name": "native-smoke",
+      "exit": 0,
+      "log": "/tmp/ebb-native-287-native-smoke.log"
+    },
+    {
+      "name": "direct-app-probe",
+      "exit": 0,
+      "log": "/tmp/ebb-native-287-direct-app-probe.log"
+    },
+    {
+      "name": "handoff-smoke",
+      "exit": 0,
+      "log": "/tmp/ebb-native-287-handoff-smoke.log"
+    },
+    {
+      "name": "service-review-smoke",
+      "exit": 0,
+      "log": "/tmp/ebb-native-287-service-review-smoke.log"
+    }
+  ],
+  "directAppProbe": {
+    "helper": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.35-281/ebb Refined.app/Contents/Helpers/ebb",
+    "helperSHA256": "f2da7aaa624090b81434092e2779dbf75bf3a6e0d14c32f09b1765fdba48902d",
+    "checks": [
+      "live catalogue without a disk scan",
+      "changed reviewed data refused without removal",
+      "data-only reset and exact undo",
+      "app and related files removed to owned Trash and restored",
+      "global disk scan remains absent"
+    ],
+    "globalScanCreated": false,
+    "version": "0.8.35",
+    "fixtureRemovedAfterOwnerExit": true
+  },
+  "liveGUI": {
+    "attempted": true,
+    "result": "blocked",
+    "error": "Sky Computer Use native pipe startup failed",
+    "privateQAAppLaunched": false,
+    "fpsVerified": false
+  },
+  "previousBridgeCleanup": {
+    "artifact": "/tmp/ebb-native-286-go-race-cache",
+    "allocatedBytesRemoved": 222392320,
+    "identityChecked": true,
+    "freeBytesAfter": 30523314176
+  },
+  "combinedOwnedAllocatedBytesRemoved": 1412841472
+}

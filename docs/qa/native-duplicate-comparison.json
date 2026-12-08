@@ -1,0 +1,154 @@
+{
+  "version": "0.8.62",
+  "build": 308,
+  "sourceCommit": "e5c72d6",
+  "preparedApp": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.62-308/ebb Refined.app",
+  "desktopSHA256": "338a733fecfbc6fcdaa6fef90d5bfc552a2ed8bd60100a06f33a9a899aed628b",
+  "helperSHA256": "ef9bb40662fcdfac734cf30c353a2734bb695b968f819877f7b094c23395e74a",
+  "signature": "strict deep verification passed after live QA",
+  "tests": {
+    "initialImplementationFullRun": {
+      "passed": 752,
+      "skipped": 2,
+      "source": "4ae171b",
+      "log": "/tmp/ebb-redesign-313-full.log"
+    },
+    "finalSourceFocusedRun": {
+      "passed": 29,
+      "failed": 0,
+      "log": "/tmp/ebb-redesign-314-interaction-final.log"
+    }
+  },
+  "liveQA": {
+    "source": "CUA native accessibility observations and native window screenshots",
+    "scopedFolderPicker": "passed with /private/tmp picker selection translated to recorded /tmp root",
+    "resultMatches": 2,
+    "newResultTimeObserved": "16 Nov 2026 at 05:26",
+    "pngPreviews": "both 640 x 360 snapshots loaded and visually inspected",
+    "pdfPreviews": "both Page 1 of 1 snapshots loaded and visually inspected, including enlargement",
+    "escapeWithNavigationFocus": "passed; duplicate navigation button retained focus",
+    "escapeWithNativeListFocus": "passed; both PDF previews retained",
+    "keeperSwapPreservesOpenedPreviews": "passed; two rendered images remained and no Load preview controls returned",
+    "groupsComparePreservesOpenedPreviews": "passed with keeper choice retained",
+    "newSearchInvalidatesOldPreviews": "passed; refreshed timestamp and explicit Load preview controls returned",
+    "selectionVersusKeep": "separate actions verified in 307 and explicit keeper behavior rechecked in 308",
+    "removalAttempted": false,
+    "liveStartingRunningStoppingCapture": "fixture completes too quickly; stable native geometry covered by mounted-view tests",
+    "performanceClaim": "functional continuity only; no physical FPS or whole-app leak claim"
+  },
+  "postQA": {
+    "preservedCandidates": [
+      {
+        "version": "0.8.59",
+        "build": 305,
+        "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.59-305/ebb Refined.app",
+        "signature": "passed",
+        "fingerprintUnchanged": true
+      },
+      {
+        "version": "0.8.60",
+        "build": 306,
+        "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.60-306/ebb Refined.app",
+        "signature": "passed",
+        "fingerprintUnchanged": true
+      },
+      {
+        "version": "0.8.61",
+        "build": 307,
+        "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.61-307/ebb Refined.app",
+        "signature": "passed",
+        "fingerprintUnchanged": true
+      },
+      {
+        "version": "0.8.62",
+        "build": 308,
+        "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.62-308/ebb Refined.app",
+        "signature": "passed",
+        "fingerprintUnchanged": true
+      }
+    ],
+    "normal277FingerprintUnchanged": true,
+    "qaClosed": true,
+    "privatePortClosed": true,
+    "fixtures": [
+      {
+        "path": "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Duplicate preview QA 313-2uh8rmms/Originals/Landscape.png",
+        "sha256": "666c7b0050f727b349b9f766739013c28d3a30ea8d4469bbd15a28d37c2fb814",
+        "unchanged": true
+      },
+      {
+        "path": "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Duplicate preview QA 313-2uh8rmms/Originals/Brief.pdf",
+        "sha256": "cbc6dc7f993046e6c4d3257a7bd15adb26fff1f9718f001eabcddc0285dc9fcb",
+        "unchanged": true
+      },
+      {
+        "path": "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Duplicate preview QA 313-2uh8rmms/Copies/Landscape.png",
+        "sha256": "666c7b0050f727b349b9f766739013c28d3a30ea8d4469bbd15a28d37c2fb814",
+        "unchanged": true
+      },
+      {
+        "path": "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Duplicate preview QA 313-2uh8rmms/Copies/Brief.pdf",
+        "sha256": "cbc6dc7f993046e6c4d3257a7bd15adb26fff1f9718f001eabcddc0285dc9fcb",
+        "unchanged": true
+      }
+    ],
+    "installerUnchanged": true
+  },
+  "limits": [
+    "No whole-app leak/FPS guarantee",
+    "No user-file removal performed",
+    "Similarity matching and multi-page PDF comparison remain open",
+    "Cloud/external-drive coverage and reference parity remain open",
+    "Brand/design goal is broader than this milestone"
+  ],
+  "cleanup": {
+    "removedBuildAllocatedBytes": 432009216,
+    "removedRenderAllocatedBytes": 643072,
+    "retainedSDKModuleCache": "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/ModuleCache",
+    "retainedSDKAllocatedBytes": 234967040,
+    "comparisonAppsRemoved": false,
+    "mediaFixturesRetainedForFurtherDuplicateWork": true,
+    "removedPaths": [
+      "/private/tmp/ebb-redesign-313-build/.lock",
+      "/private/tmp/ebb-redesign-313-build/artifacts",
+      "/private/tmp/ebb-redesign-313-build/workspace-state.json",
+      "/private/tmp/ebb-redesign-313-build/checkouts",
+      "/private/tmp/ebb-redesign-313-build/debug.yaml",
+      "/private/tmp/ebb-redesign-313-build/repositories",
+      "/private/tmp/ebb-redesign-313-build/release",
+      "/private/tmp/ebb-redesign-313-build/plugin-tools.yaml",
+      "/private/tmp/ebb-redesign-313-build/release.yaml",
+      "/private/tmp/ebb-redesign-313-build/build.db",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/release",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/EbbNativeSmoke",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/EbbBenchmark.product",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/EbbNativeSmoke-entitlement.plist",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/EbbNativeSmoke.product",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/EbbDesktop-entitlement.plist",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/EbbDesktopTests.build",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/EbbNativeSmoke.build",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/EbbPackageTests.build",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/EbbBenchmark.build",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/plugin-tools-description.json",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/EbbRuntime.build",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/EbbRuntimeTests.build",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/description.json",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/EbbPackageTests.xctest",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/EbbDesktop.build",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/EbbCore.build",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/EbbDesktop.product",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/EbbBenchmark-entitlement.plist",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/CEbbFilesystem.build",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/EbbPackageTests.product",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/index",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/CEbbProcess.build",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/EbbCoreTests.build",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/Modules",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/EbbDesktop",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/swift-version-3CD7052B146186F2.txt",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/EbbPackageTests.derived",
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug/EbbBenchmark",
+      "/private/tmp/ebb-redesign-313-build/debug"
+    ]
+  }
+}

@@ -1,0 +1,127 @@
+{
+  "timestamp": "2026-11-14T14:43:30.283519+00:00",
+  "baseCommit": "f686cea",
+  "branch": "feat/native-workspace",
+  "version": "0.8.16",
+  "build": 262,
+  "helperSHA256": "7edb4cf7a41ff4a13cd090955e7ad0acada86f50309ed267ee085b28265f218b",
+  "desktopSHA256": "9331e87c5059e40ce982b4bf97b6fffcafbd293a441d85239fab336a7fad5ccc",
+  "nativeTests": {
+    "xctest": 208,
+    "swiftTestingFunctions": 29,
+    "newActivityFunctions": 17,
+    "activityComponentRenders": 16,
+    "retainedComponentImages": 7
+  },
+  "baselineStaleErrorLayout": {
+    "testFunctionsFailed": 1,
+    "assertionsFailed": 2,
+    "processHeightNormal": 233,
+    "processHeightErrorBefore": 196,
+    "processHeightErrorAfter": 233,
+    "contentWidth": 1112,
+    "contentHeight": 704,
+    "liveWindow": false
+  },
+  "geometryAfter": [
+    "SYSTEM_ACTIVITY_LAYOUT normal light processHeight=233.0",
+    "SYSTEM_ACTIVITY_LAYOUT paused light processHeight=233.0",
+    "SYSTEM_ACTIVITY_LAYOUT unavailable-stale light processHeight=233.0",
+    "SYSTEM_ACTIVITY_LAYOUT long light processHeight=233.0",
+    "SYSTEM_ACTIVITY_LAYOUT normal dark processHeight=233.0",
+    "SYSTEM_ACTIVITY_LAYOUT paused dark processHeight=233.0",
+    "SYSTEM_ACTIVITY_LAYOUT unavailable-stale dark processHeight=233.0",
+    "SYSTEM_ACTIVITY_LAYOUT long dark processHeight=233.0"
+  ],
+  "releaseReader": {
+    "checksum": "5563211106195439361",
+    "cpuAvailable": true,
+    "diskRateAvailable": true,
+    "fileDescriptorsAfter": 4,
+    "fileDescriptorsBefore": 4,
+    "getrusageCPUSeconds": 0.24949900000000003,
+    "hostSendReferencesAfter": 2,
+    "hostSendReferencesBefore": 2,
+    "listedProcesses": 1010,
+    "maxReadMilliseconds": 2.9937916551716626,
+    "medianReadMilliseconds": 1.9125833350699395,
+    "memoryAvailable": true,
+    "nativeCPUSeconds": 0.252643458,
+    "nativeCPUToGetrusageRatio": 1.0126030885895332,
+    "networkRateAvailable": true,
+    "p95ReadMilliseconds": 2.6614166563376784,
+    "portNamesAfter": 31,
+    "portNamesBefore": 31,
+    "processCollectionLimited": false,
+    "readableProcesses": 765,
+    "readOnly": true,
+    "samples": 200,
+    "scope": "Native release reader on this host; not a whole-app leak or FPS proof"
+  },
+  "packagedIntegration": "passed",
+  "packagedHandoff": "passed",
+  "finalHelperMatchesIntegration": true,
+  "signatureAndFixtureCheck": {
+    "candidateStrictSignature": "passed",
+    "closedPrivateQACopyStrictSignature": "passed",
+    "privateQAVersion": "0.8.16",
+    "privateQABuild": 262,
+    "helperSHA256": "7edb4cf7a41ff4a13cd090955e7ad0acada86f50309ed267ee085b28265f218b",
+    "installerSHA256Unchanged": true,
+    "launched": false
+  },
+  "buildFailureAndRecovery": {
+    "firstFinalAttempt": "No space left on device",
+    "retry": "passed with --jobs 1",
+    "scriptsOptionalJobLimit": "EBB_NATIVE_BUILD_JOBS",
+    "bashSyntax": "passed",
+    "invalidJobValues": "rejected before build"
+  },
+  "liveGUI": {
+    "status": "pending",
+    "error": "Sky Computer Use native pipe startup failed",
+    "notProven": [
+      "live page/pause/scene lifecycle",
+      "focus and native popover operation",
+      "motion timing or FPS",
+      "whole-app zero leaks",
+      "reference parity",
+      "App Store readiness"
+    ]
+  },
+  "reference": {
+    "MoleCommit": "4abf1058879572bb4c073685efc3572b552bf248",
+    "PearcleanerCommit": "7724df7111bff82ae243301cf701992ef05ecf19",
+    "sourceOrAssetsImported": false
+  },
+  "logs": [
+    "/tmp/ebb-native-262-stale-before.log",
+    "/tmp/ebb-native-262-swift-tests-final.log",
+    "/tmp/ebb-native-262-swift-tests-final-fixed.log",
+    "/tmp/ebb-native-262-package-final.log",
+    "/tmp/ebb-native-262-smoke.log",
+    "/tmp/ebb-native-262-handoff-smoke.log",
+    "/tmp/ebb-native-262-activity-smoke-final.json"
+  ],
+  "cleanup": {
+    "path": "macos/.build",
+    "allocatedTreeBytesRemoved": 475807744,
+    "logicalBytesRemoved": 468855549,
+    "completed": true,
+    "temporaryArtifactsRemoved": [
+      "/tmp/ebb-native-262-renders-final",
+      "/tmp/ebb-native-262-stale-before",
+      "/tmp/ebb-native-262-probe.swift",
+      "/tmp/ebb-native-262-rusage-probe.swift",
+      "/tmp/ebb-native-262-cpu-unit-probe.swift"
+    ],
+    "freeBytesBefore": 2264363008,
+    "freeBytesAfter": 2747957248,
+    "comparisonAppsAndUserDataPreserved": true
+  },
+  "platform": {
+    "architecture": "arm64",
+    "macOS": "26.7.1",
+    "swiftVersion": "Apple Swift version 6.3.3 (swiftlang-6.3.3.1.3 clang-2100.1.1.101)\nTarget: arm64-apple-macosx26.0"
+  }
+}

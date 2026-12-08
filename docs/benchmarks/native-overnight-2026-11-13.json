@@ -1,0 +1,61 @@
+{
+  "date": "2026-11-13",
+  "revision": "fd835ea",
+  "os": "darwin",
+  "architecture": "arm64",
+  "cpu": "Apple M2 Pro",
+  "measurements": {
+    "BenchmarkWorkingCopy1M": [
+      {
+        "iterations": 10,
+        "nanosecondsPerOperation": 4450646,
+        "nodes": 1101001,
+        "allocatedBytesPerOperation": 93954742,
+        "allocationsPerOperation": 21
+      },
+      {
+        "iterations": 10,
+        "nanosecondsPerOperation": 3303779,
+        "nodes": 1101001,
+        "allocatedBytesPerOperation": 93954721,
+        "allocationsPerOperation": 21
+      },
+      {
+        "iterations": 10,
+        "nanosecondsPerOperation": 3265562,
+        "nodes": 1101001,
+        "allocatedBytesPerOperation": 93954720,
+        "allocationsPerOperation": 21
+      }
+    ],
+    "BenchmarkDirectoryCount1M": [
+      {
+        "iterations": 10,
+        "nanosecondsPerOperation": 1207346,
+        "nodes": 1101001,
+        "allocatedBytesPerOperation": 12920,
+        "allocationsPerOperation": 11
+      },
+      {
+        "iterations": 10,
+        "nanosecondsPerOperation": 1228658,
+        "nodes": 1101001,
+        "allocatedBytesPerOperation": 12920,
+        "allocationsPerOperation": 11
+      },
+      {
+        "iterations": 10,
+        "nanosecondsPerOperation": 1215671,
+        "nodes": 1101001,
+        "allocatedBytesPerOperation": 12920,
+        "allocationsPerOperation": 11
+      }
+    ]
+  },
+  "limits": [
+    "Warm synthetic arena microbenchmarks; not end-to-end scan latency or GUI frame timing.",
+    "Allocated bytes per operation are not peak process RSS.",
+    "Directory count includes attached directory entries and root, not only directories read in an incremental operation.",
+    "The benchmark ran after build and broad checks completed; the rest of the machine was not isolated."
+  ]
+}

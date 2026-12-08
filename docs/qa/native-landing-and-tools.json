@@ -1,0 +1,258 @@
+{
+  "sourceCommits": [
+    "251ff85",
+    "b076270"
+  ],
+  "branch": "feat/native-workspace",
+  "nativeSuite": {
+    "configuration": "debug",
+    "xctestDiscovered": 453,
+    "xctestPassed": 452,
+    "skippedExistingHelperGate": 1,
+    "swiftTestingPassed": 232,
+    "totalSuccessfulFunctions": 684,
+    "failures": 0,
+    "signedArchitectureFixtureEnabled": true
+  },
+  "landingRegression": {
+    "before": "one expected outer-scroller assertion failure against the previous OverviewView",
+    "after": "no outer NSScrollView; critical labels, final age row and bottom disclosure within pane; all seven age rows visually inspected",
+    "paneSizes": [
+      [
+        1112,
+        704
+      ],
+      [
+        1292,
+        864
+      ]
+    ],
+    "expandedOptionalDetailsKeepScrolling": true,
+    "windowChromeLiveVerified": false
+  },
+  "navigation": {
+    "bankWidthPoints": 88,
+    "sectionsRetained": 13,
+    "toolSections": 7,
+    "popupRemoved": true,
+    "returnToPreviousPrimaryPage": true,
+    "directCommandNavigationSelectsBank": true
+  },
+  "contentsList": {
+    "widthPoints": 350,
+    "smallOverlayScroller": true,
+    "selectionPreserved": true,
+    "summaryHandoffRetained": true,
+    "fullListVirtualizationClaim": false
+  },
+  "architecture": {
+    "readOnly": true,
+    "maxSlices": 64,
+    "requestedMachOHeaderByteCeilingAsserted": 4400,
+    "plistByteLimit": 1048576,
+    "simulatedLogicalFileBytes": 4398046511104,
+    "mainExecutableOnly": true,
+    "signatureOrCompatibilityAssessment": false,
+    "slimmingOrUndoImplemented": false,
+    "boundedLifetimeDescriptorChecks": true
+  },
+  "signatureFixture": {
+    "original": {
+      "status": 0,
+      "output": "--prepared:/private/tmp/ebb-native-304-research/Original.app/Contents/Helpers/Helper\n--validated:/private/tmp/ebb-native-304-research/Original.app/Contents/Helpers/Helper\n/private/tmp/ebb-native-304-research/Original.app: valid on disk\n/private/tmp/ebb-native-304-research/Original.app: satisfies its Designated Requirement"
+    },
+    "variants": {
+      "MacOS/Main": {
+        "verification": {
+          "status": 0,
+          "output": "--prepared:/private/tmp/ebb-native-304-research/Candidate-0.app/Contents/Helpers/Helper\n--validated:/private/tmp/ebb-native-304-research/Candidate-0.app/Contents/Helpers/Helper\n/private/tmp/ebb-native-304-research/Candidate-0.app: valid on disk\n/private/tmp/ebb-native-304-research/Candidate-0.app: satisfies its Designated Requirement"
+        },
+        "arm64CodeDirectoryUnchanged": true,
+        "originalBytes": 84048,
+        "thinBytes": 34896
+      },
+      "Helpers/Helper": {
+        "verification": {
+          "status": 0,
+          "output": "--prepared:/private/tmp/ebb-native-304-research/Candidate-1.app/Contents/Helpers/Helper\n--validated:/private/tmp/ebb-native-304-research/Candidate-1.app/Contents/Helpers/Helper\n/private/tmp/ebb-native-304-research/Candidate-1.app: valid on disk\n/private/tmp/ebb-native-304-research/Candidate-1.app: satisfies its Designated Requirement"
+        },
+        "arm64CodeDirectoryUnchanged": true,
+        "originalBytes": 84032,
+        "thinBytes": 34880
+      },
+      "Resources/ResourceTool": {
+        "verification": {
+          "status": 1,
+          "output": "file modified: /private/tmp/ebb-native-304-research/Candidate-2.app/Contents/Resources/ResourceTool\n--prepared:/private/tmp/ebb-native-304-research/Candidate-2.app/Contents/Helpers/Helper\n--validated:/private/tmp/ebb-native-304-research/Candidate-2.app/Contents/Helpers/Helper\n/private/tmp/ebb-native-304-research/Candidate-2.app: a sealed resource is missing or invalid"
+        },
+        "arm64CodeDirectoryUnchanged": true,
+        "originalBytes": 84048,
+        "thinBytes": 34896
+      }
+    },
+    "fixtureExecuted": false,
+    "sandbox": {
+      "network": "denied",
+      "writes": "owned root only plus /dev/null",
+      "environment": [
+        "PATH",
+        "HOME",
+        "TMPDIR",
+        "CLANG_MODULE_CACHE_PATH",
+        "DEVELOPER_DIR",
+        "LANG",
+        "SDKROOT"
+      ],
+      "perCommandWallSeconds": 45,
+      "cpuSeconds": 30,
+      "memoryLimit": "AS and DATA limits unsupported on this host; authored fixture only, not a full security-audit execution sandbox",
+      "processLimit": 940,
+      "fileLimitBytes": 67108864,
+      "descriptorLimit": 128
+    }
+  },
+  "componentCaptures": {
+    "count": 40,
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "hiddenHosts": true,
+    "criticalLabelOCR": true
+  },
+  "retainedImages": [
+    {
+      "path": "docs/qa/native-landing-storage-default-1112-light.png",
+      "sha256": "8830fa1ef4b87c644ac7e62c413f1472e3dfecb6cdfd0dd1533827fb0274d72e"
+    },
+    {
+      "path": "docs/qa/native-landing-storage-default-1292-dark.png",
+      "sha256": "fbebdbef76705dd5cdc83e749208b8341a5ebe75a832e02308ef32587315c500"
+    },
+    {
+      "path": "docs/qa/native-landing-navigation-tools-dark.png",
+      "sha256": "9d919cf0c6d9f79f44c39b026b860e6f36ab58221abd079e9f51e51e75f0cd39"
+    },
+    {
+      "path": "docs/qa/native-landing-explore-contents-dark.png",
+      "sha256": "3cc2627006ea3615112572146c65e8e22912d15d88974e28843272e804a8bde3"
+    },
+    {
+      "path": "docs/qa/native-landing-app-architectures-universal-light.png",
+      "sha256": "531956e352f58fa9536a477e589d2573127bf737255c7678e81f2e3b511d72da"
+    }
+  ],
+  "package": {
+    "version": "0.8.49",
+    "build": 295,
+    "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.49-295/ebb Refined.app",
+    "normalTarget": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "normalTargetVersion": "0.8.31",
+    "normalTargetUnchanged": true,
+    "normalObservedRunningBeforePackaging": true,
+    "normalObservedRunningAfterQA": true,
+    "normalObservedPIDs": [
+      94172
+    ],
+    "normalRestartedByAgent": false,
+    "normalInMemoryBuildVerified": false,
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "14cfee935af858ec59aef8bf27f47d66669921e8d56207b4042a4d0ec35a1c5f",
+    "candidateDesktopSHA256": "7bb16ee248652d3e171bee6c0ca2b2b2fbed4a5e76c41203d5cfe07940e083f2",
+    "isolatedQAHelperSHA256": "14cfee935af858ec59aef8bf27f47d66669921e8d56207b4042a4d0ec35a1c5f",
+    "isolatedQADesktopSHA256": "68606fdef2f0ee76807471586d6f9d50a90f71305bbbedd53023b82664bfbcdb",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "normalTargetStrictDeepSignature": "passed",
+    "isolatedQA": "updated while closed; not launched",
+    "qaIdentityAndEnvironmentPreserved": true,
+    "candidateSourceBytesUnchanged": true,
+    "installedServiceChanged": false,
+    "packagedFrom": "b076270 (includes 251ff85), before packaging evidence commit",
+    "previousCandidateUnchanged": true,
+    "postPackagingFingerprint": {
+      "device": 16777234,
+      "inode": 436427085,
+      "files": {
+        "Info.plist": "1fbc57561130c990c79755ffe24e1cb1aabf5c4a0d20b9e33494b9290202299f",
+        "MacOS/EbbDesktop": "7bb16ee248652d3e171bee6c0ca2b2b2fbed4a5e76c41203d5cfe07940e083f2",
+        "Helpers/ebb": "14cfee935af858ec59aef8bf27f47d66669921e8d56207b4042a4d0ec35a1c5f",
+        "Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+        "_CodeSignature/CodeResources": "7836f217ab3d9c6025a8f8b4d28b6d7caefc41461dc9f13fcfc2f04b221735f0"
+      }
+    }
+  },
+  "cleanup": {
+    "items": [
+      {
+        "kind": "research",
+        "path": "/private/tmp/ebb-native-304-research",
+        "dev": 16777234,
+        "ino": 436332205,
+        "uid": 501,
+        "allocatedBytes": 1028096,
+        "regularFiles": 26,
+        "removed": true
+      },
+      {
+        "kind": "build",
+        "path": "/private/tmp/ebb-native-304-build",
+        "dev": 16777234,
+        "ino": 436351505,
+        "uid": 501,
+        "allocatedBytes": 1034805248,
+        "regularFiles": 9471,
+        "removed": true
+      },
+      {
+        "kind": "render",
+        "path": "/private/tmp/ebb-native-304-renders",
+        "dev": 16777234,
+        "ino": 436351506,
+        "uid": 501,
+        "allocatedBytes": 1810432,
+        "regularFiles": 40,
+        "removed": true
+      }
+    ],
+    "freeBefore": 23208599552,
+    "allocatedBytesRemoved": 1037643776,
+    "freeAfter": 24251801600,
+    "foreignCompilerWorkingDirectoriesPreservedCount": 1
+  },
+  "postCleanup": {
+    "candidatePreviousNormalQASignatures": "passed",
+    "candidateFingerprintUnchanged": true,
+    "previousVersion": "0.8.48 /294",
+    "previousFingerprintUnchanged": true,
+    "normalFingerprintUnchanged": true,
+    "qaClosed": true,
+    "qaAndInstallerBytesUnchanged": true,
+    "originalNormalPreviewInstalledServicePIDsObservedUnchanged": [
+      94172,
+      25368,
+      4392
+    ],
+    "ownedBuildRenderResearchRootsRemoved": true,
+    "unrelatedDirectoriesPreserved": [
+      ".agents",
+      "semantic-review"
+    ]
+  },
+  "liveUI": {
+    "attemptedOn": "isolated QA 0.8.48 /294 before the new build",
+    "result": "Sky Computer Use native pipe startup failed",
+    "newCandidateLaunchedOrLiveVerified": false,
+    "syntheticInputFallback": false
+  },
+  "limits": [
+    "No live hover, trackpad, focus, first-window chrome or frame pacing verification",
+    "Reported chart lag remains open; no FPS or speedup claim",
+    "No whole-app leak-free or complete-security-audit claim",
+    "No binary thinning, third-party application signing or real-app mutation",
+    "No Developer ID, notarization, receipt/DRM, updater or App Store compatibility proof",
+    "Go/web suites and exact packaged-helper integration not repeated; their source/API behavior did not change",
+    "Allocated artifact bytes removed are not a guaranteed APFS physical-space delta"
+  ]
+}

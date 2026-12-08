@@ -1,0 +1,66 @@
+{
+  "date": "2026-11-14",
+  "baseRevision": "568cfd0",
+  "scope": "Warm Source.Installed call; 250 apps and 10000 empty mixed-case preferences; native macOS metadata; HTTP/JSON/UI excluded",
+  "platform": "darwin/arm64, Apple M2 Pro",
+  "command": "go test ./internal/apps -run '^$' -bench '^BenchmarkInstalledAppsLargePreferenceDirectory$' -benchmem -benchtime=300ms -count=3",
+  "before": {
+    "samples": [
+      {
+        "iterations": 2,
+        "nanosecondsPerOperation": 246025730,
+        "allocatedBytesPerOperation": 123349328,
+        "allocationsPerOperation": 2527023
+      },
+      {
+        "iterations": 2,
+        "nanosecondsPerOperation": 247526958,
+        "allocatedBytesPerOperation": 123352832,
+        "allocationsPerOperation": 2527035
+      },
+      {
+        "iterations": 2,
+        "nanosecondsPerOperation": 247973521,
+        "allocatedBytesPerOperation": 123348232,
+        "allocationsPerOperation": 2527005
+      }
+    ],
+    "medianMilliseconds": 247.526958,
+    "medianAllocatedMiB": 117.63508605957031,
+    "medianAllocations": 2527023
+  },
+  "after": {
+    "samples": [
+      {
+        "iterations": 4,
+        "nanosecondsPerOperation": 80396114,
+        "allocatedBytesPerOperation": 4626688,
+        "allocationsPerOperation": 36939
+      },
+      {
+        "iterations": 4,
+        "nanosecondsPerOperation": 80120521,
+        "allocatedBytesPerOperation": 4634648,
+        "allocationsPerOperation": 36974
+      },
+      {
+        "iterations": 4,
+        "nanosecondsPerOperation": 81525729,
+        "allocatedBytesPerOperation": 4624824,
+        "allocationsPerOperation": 36950
+      }
+    ],
+    "medianMilliseconds": 80.396114,
+    "medianAllocatedMiB": 4.412353515625,
+    "medianAllocations": 36950
+  },
+  "timeRatio": 3.0788423181747318,
+  "allocationBytesReductionPercent": 96.24911779008639,
+  "limits": [
+    "Synthetic warm fixture, not real user data or an end-to-end scan/UI benchmark.",
+    "Allocation bytes per operation are not peak RSS or evidence about leaks.",
+    "Machine was not isolated; the unchanged Preview app and installed daemon remained running.",
+    "Benchmark fixtures are removed automatically by testing.B.TempDir."
+  ],
+  "optimizedSourceSHA256": "ccc00ab0cc3237fde216e8e2a25e9fa1b33bcd6585ef79d9f3ec48fb7e0315b9"
+}

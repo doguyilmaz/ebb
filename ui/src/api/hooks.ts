@@ -1,5 +1,7 @@
 import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "./client.ts";
+import { api, apiBase } from "./client.ts";
+import { useState } from "react";
+import { restoreOperation } from "./restore.ts";
 import type {
   AgesResponse,
   AppsResponse,
@@ -55,39 +57,43 @@ export const sliceQuery = (path: string | undefined, depth: number, maxNodes: nu
 export const useSlice = (path: string | undefined, depth: number, maxNodes: number) =>
   useQuery({ ...sliceQuery(path, depth, maxNodes), placeholderData: keepPreviousData });
 
-export const useAges = (path?: string) =>
-  useQuery({
+export const agesQuery = (path?: string) =>
+  queryOptions({
     queryKey: ["ages", path ?? ""],
     queryFn: () => api.get<AgesResponse>(`/ages${path ? `?path=${q(path)}` : ""}`),
-    placeholderData: keepPreviousData,
     retry: false,
   });
+export const useAges = (path?: string) =>
+  useQuery({ ...agesQuery(path), placeholderData: keepPreviousData });
 
-export const useChildren = (path: string | undefined, small = false) =>
-  useQuery({
+export const childrenQuery = (path: string | undefined, small = false) =>
+  queryOptions({
     queryKey: ["children", path ?? "", small],
     queryFn: () => api.get<ChildrenResponse>(`/children?limit=2000${small ? "&small=1" : ""}${path ? `&path=${q(path)}` : ""}`),
-    placeholderData: keepPreviousData,
     retry: false,
   });
+export const useChildren = (path: string | undefined, small = false) =>
+  useQuery({ ...childrenQuery(path, small), placeholderData: keepPreviousData });
 
 export const sourcesQuery = queryOptions({ queryKey: ["sources"], queryFn: () => api.get<Flows>("/sources"), retry: false });
 export const useSources = () => useQuery(sourcesQuery);
 export const packagesQuery = queryOptions({ queryKey: ["packages"], queryFn: () => api.get<Packages>("/packages"), retry: false });
 export const usePackages = (enabled = true) => useQuery({ ...packagesQuery, enabled });
 
-export const useFiles = (path: string | undefined, minSize: number, olderThanDays: number) =>
-  useQuery({
+export const filesQuery = (path: string | undefined, minSize = 100 << 20, olderThanDays = 0) =>
+  queryOptions({
     queryKey: ["files", path ?? "", minSize, olderThanDays],
     queryFn: () => api.get<FilesResponse>(`/files?limit=2000&minSize=${minSize}&olderThanDays=${olderThanDays}${path ? `&path=${q(path)}` : ""}`),
-    placeholderData: keepPreviousData,
     retry: false,
   });
+export const useFiles = (path: string | undefined, minSize: number, olderThanDays: number) =>
+  useQuery({ ...filesQuery(path, minSize, olderThanDays), placeholderData: keepPreviousData });
 
 export const useSearch = (term: string) =>
   useQuery({ queryKey: ["search", term], queryFn: () => api.get<SearchResponse>(`/search?limit=30&q=${q(term)}`), enabled: term.length > 1 });
 
-export const usePresets = () => useQuery({ queryKey: ["presets"], queryFn: () => api.get<PresetView[]>("/presets") });
+export const presetsQuery = queryOptions({ queryKey: ["presets"], queryFn: () => api.get<PresetView[]>("/presets"), retry: false });
+export const usePresets = () => useQuery(presetsQuery);
 export const opsQuery = queryOptions({ queryKey: ["ops"], queryFn: () => api.get<OpsResponse>("/ops?limit=500") });
 export const useOps = () => useQuery(opsQuery);
 export const settingsQuery = queryOptions({ queryKey: ["settings"], queryFn: () => api.get<Settings>("/settings") });
@@ -172,13 +178,16 @@ export function useRunPlan() {
 export function useUndo() {
   const refresh = useRefreshResults();
   const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => api.post(`/ops/${id}/undo`),
+  const [restored, setRestored] = useState(() => ({ endpoint: apiBase(), ids: new Set<string>() }));
+  const mutation = useMutation({
+    mutationFn: restoreOperation,
+    onSuccess: (outcome) => setRestored((previous) => ({ endpoint: outcome.endpoint, ids: new Set([...(previous.endpoint === outcome.endpoint ? previous.ids : []), outcome.id]) })),
     onSettled: () => {
       refresh();
       qc.invalidateQueries({ queryKey: ["ops"] });
     },
   });
+  return { ...mutation, data: mutation.data?.endpoint === apiBase() ? mutation.data : undefined, restoredIds: restored.endpoint === apiBase() ? restored.ids : new Set<string>() };
 }
 
 export function useSetNote() {

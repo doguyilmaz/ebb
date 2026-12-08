@@ -1,0 +1,32 @@
+{
+  "version": "0.8.97",
+  "build": 343,
+  "sourceCommit": "454d5df",
+  "integrationCommit": "9d86f69",
+  "preparedApp": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.97-343/ebb Refined.app",
+  "intermediatePrepared": {
+    "version": "0.8.96",
+    "build": 342,
+    "sourceCommit": "9d86f69"
+  },
+  "signatureVerified": true,
+  "helperSignatureVerified": true,
+  "releaseSwiftBuildSeconds": 66.91,
+  "priorAppsPreserved": 69,
+  "priorFilesPreserved": 345,
+  "qaBuildUnchanged": "339",
+  "liveVerification": "pending: cgWindowNotFound",
+  "focusedDistinctNativeTests": 40,
+  "focusedGoRaceTests": 2,
+  "packagedHelperFixturePassed": true,
+  "wholeGoalComplete": false,
+  "cleanup": {
+    "removedOwnedBuild": "/private/tmp/ebb-bound-picker-build",
+    "allocatedBytes": 1186799616,
+    "files": 10909,
+    "buildAndTestSessionsTerminal": true,
+    "noOpenFiles": true,
+    "identityChecked": true,
+    "comparisonBundlesRetained": true
+  }
+}

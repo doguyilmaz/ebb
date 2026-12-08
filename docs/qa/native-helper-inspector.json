@@ -1,0 +1,446 @@
+{
+  "version": "0.8.81",
+  "build": 327,
+  "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.81-327/ebb Refined.app",
+  "normalTarget": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+  "normalTargetVersion": "0.8.31",
+  "normalTargetUnchanged": true,
+  "normalBaselinePreviouslyObservedRunning": true,
+  "normalObservedRunningAfterQA": false,
+  "normalObservedPIDs": [],
+  "normalRestartedByAgent": false,
+  "normalInMemoryBuildVerified": false,
+  "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+  "candidateHelperSHA256": "ba35612f0e6a7c6b475ac82772d5733d89a010f506a33e39176e3fa4b33a0cfd",
+  "candidateDesktopSHA256": "d59768203e437fc0f284f004255998237fa95797e1ae7d7bbd94dc46790cd9e2",
+  "isolatedQAHelperSHA256": "ba35612f0e6a7c6b475ac82772d5733d89a010f506a33e39176e3fa4b33a0cfd",
+  "isolatedQADesktopSHA256": "8edd59e7151328f0fbcd7a810391c89dee704cf51ad8bb31d561d779cbba9640",
+  "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+  "candidateStrictDeepSignature": "passed",
+  "isolatedQAStrictDeepSignature": "passed",
+  "normalTargetStrictDeepSignature": "passed",
+  "isolatedQA": "final helper inspector, filter count, relative-program guard and retained Apps selection passed; closed afterward",
+  "qaIdentityAndEnvironmentPreserved": true,
+  "candidateSourceBytesUnchanged": true,
+  "installedServiceChanged": false,
+  "packagedFrom": "2486a045fd5262c7911b22668fa396d8a944b888",
+  "previousCandidateUnchanged": true,
+  "postPackagingFingerprint": {
+    "device": 16777234,
+    "inode": 438228524,
+    "files": {
+      "Info.plist": "87257fd88810387c44929a69a91f19dee63534fb7875c2b54fed8a8b7e590585",
+      "MacOS/EbbDesktop": "d59768203e437fc0f284f004255998237fa95797e1ae7d7bbd94dc46790cd9e2",
+      "Helpers/ebb": "ba35612f0e6a7c6b475ac82772d5733d89a010f506a33e39176e3fa4b33a0cfd",
+      "Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+      "_CodeSignature/CodeResources": "8815b6d4b018f67cb4225eada22f17149c853039cb4e0d0a1c61df1386bc19c0"
+    }
+  },
+  "baseline326Live": [
+    "Studio live library: three references",
+    "Helper saved disk inventory: two references",
+    "program versus argument source disclosure",
+    "search and refresh retained filter",
+    "exact multi-app configuration navigation and both reference sources",
+    "Back to Apps retained two selected data files and unchecked app bundle"
+  ],
+  "final327Live": [
+    "Helper live library: two references",
+    "multi filter: 1 of 2 references",
+    "single-source disclosure has no duplicate heading",
+    "exact helper inspector has aligned program/configuration file rows",
+    "relative program reveal disabled; configuration reveal retained",
+    "Back to Apps retained zero selected files and disabled removal review"
+  ],
+  "tests": {
+    "xctestPassed": 39,
+    "swiftTestingPassed": 8,
+    "failures": 0,
+    "log": "/tmp/ebb-helpers-327-tests-final.log",
+    "initialFailure": "OCR leading-edge estimate differed by 2.186 points; inspected renders and replaced approximate box comparison with actual painted-edge measurement at tighter one-point tolerance"
+  },
+  "helperJoinMilliseconds": [
+    1.809041656088084,
+    1.0277499677613378,
+    1.0154166375286877,
+    1.034458342473954,
+    1.0378750157542527,
+    1.0780832963064313,
+    1.1391249718144536
+  ],
+  "performanceScope": "6000 configurations with 33 references each; pure indexed matching only, not physical input or FPS",
+  "trashExecuted": false,
+  "serviceControlExecuted": false,
+  "preservedApps": {
+    "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app": {
+      "version": "0.8.31",
+      "build": "277",
+      "files": {
+        "Contents/MacOS/EbbDesktop": {
+          "sha256": "7a3b69e3a0a132e3d873f4f371f48e78044784be420503ed01c4de03022c4cf3",
+          "dev": 16777234,
+          "ino": 433074845,
+          "size": 14744720
+        },
+        "Contents/Helpers/ebb": {
+          "sha256": "05bff29e044a1d0f0556c867f84e086657497adedf98bbb8fbfa21ee37ab3cb3",
+          "dev": 16777234,
+          "ino": 433074844,
+          "size": 18627952
+        },
+        "Contents/Info.plist": {
+          "sha256": "9d17b488c96f496968eb2c72162c9b7178eb9c880db376d7308f15f2a2ac4c10",
+          "dev": 16777234,
+          "ino": 427288970,
+          "size": 1370
+        }
+      }
+    },
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.69-315/ebb Refined.app": {
+      "version": "0.8.69",
+      "build": "315",
+      "files": {
+        "Contents/MacOS/EbbDesktop": {
+          "sha256": "abae18b79dffb6b9dcad7b11574ec0dac72d9a1d05c7d85d8717e274b6c4290c",
+          "dev": 16777234,
+          "ino": 437988515,
+          "size": 18506336
+        },
+        "Contents/Helpers/ebb": {
+          "sha256": "29ce20b8b7b636c6dea6aee8dc7f3819532d689f52a50f45dbaca9819b598410",
+          "dev": 16777234,
+          "ino": 437988512,
+          "size": 14465808
+        },
+        "Contents/Info.plist": {
+          "sha256": "b6925a655b83c9996615a89c582c6e72bf17dfeb3e7ecdc1b877f8a92c068cb0",
+          "dev": 16777234,
+          "ino": 437988511,
+          "size": 1370
+        }
+      }
+    },
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.70-316/ebb Refined.app": {
+      "version": "0.8.70",
+      "build": "316",
+      "files": {
+        "Contents/MacOS/EbbDesktop": {
+          "sha256": "0080950305bfeb00a0bcb1c206c939790fcdf1870d70bb192829277ca67bb8cf",
+          "dev": 16777234,
+          "ino": 438020590,
+          "size": 18560240
+        },
+        "Contents/Helpers/ebb": {
+          "sha256": "0f9316053bff7681978001fd3a949756499bfff66120432159b7ba9a736fa826",
+          "dev": 16777234,
+          "ino": 438020587,
+          "size": 14465808
+        },
+        "Contents/Info.plist": {
+          "sha256": "dae5c3f6f3918daaf3b7ce5b094058af5461f2e10d1cb8c7ee25e01defdf2bbb",
+          "dev": 16777234,
+          "ino": 438020586,
+          "size": 1370
+        }
+      }
+    },
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.71-317/ebb Refined.app": {
+      "version": "0.8.71",
+      "build": "317",
+      "files": {
+        "Contents/MacOS/EbbDesktop": {
+          "sha256": "8bf1c74c51d6f10826f0bcb1b66eec64c7fb6210cf28dd40160ecdfd8fa5ee8f",
+          "dev": 16777234,
+          "ino": 438033562,
+          "size": 18681552
+        },
+        "Contents/Helpers/ebb": {
+          "sha256": "808ec1b70ff1b5ffc49507aa2b10bea203fc7e126c333f78baa03f60ea880c7f",
+          "dev": 16777234,
+          "ino": 438033559,
+          "size": 14465808
+        },
+        "Contents/Info.plist": {
+          "sha256": "9a00a7b5fe33b0e24b8652d4f98c456c1c38becb1482a3f5ed2c9592833de597",
+          "dev": 16777234,
+          "ino": 438033558,
+          "size": 1370
+        }
+      }
+    },
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.72-318/ebb Refined.app": {
+      "version": "0.8.72",
+      "build": "318",
+      "files": {
+        "Contents/MacOS/EbbDesktop": {
+          "sha256": "8e126f13011b1f93e8b38703cb9c7f29e6e01bb41d4dcbc882875bde673e7a82",
+          "dev": 16777234,
+          "ino": 438076837,
+          "size": 18871104
+        },
+        "Contents/Helpers/ebb": {
+          "sha256": "825fa88be44983fda48e6dcb240be8747d17eea1bf0bf674bed0aebce3fee80d",
+          "dev": 16777234,
+          "ino": 438076833,
+          "size": 14465808
+        },
+        "Contents/Info.plist": {
+          "sha256": "a6506776e3f984773308d78c9dce61f64741d8b4104e05eaa62c6af78aaa07fc",
+          "dev": 16777234,
+          "ino": 438076832,
+          "size": 1370
+        }
+      }
+    },
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.73-319/ebb Refined.app": {
+      "version": "0.8.73",
+      "build": "319",
+      "files": {
+        "Contents/MacOS/EbbDesktop": {
+          "sha256": "fbd1d1b11b5c87ce7ec54018a78cc97658ea39d790140179d8c6e66cbc5e47cf",
+          "dev": 16777234,
+          "ino": 438159679,
+          "size": 18967376
+        },
+        "Contents/Helpers/ebb": {
+          "sha256": "d6ac2bc7852b6e90d34df9fb61fdd6791f674e2c0357510bd4e0b0e61ff4e36d",
+          "dev": 16777234,
+          "ino": 438159676,
+          "size": 14467328
+        },
+        "Contents/Info.plist": {
+          "sha256": "98c57e41e8960762335d9cf65e4383197bcd907f4ec081b498d3de9e1ee2f600",
+          "dev": 16777234,
+          "ino": 438159675,
+          "size": 1370
+        }
+      }
+    },
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.74-320/ebb Refined.app": {
+      "version": "0.8.74",
+      "build": "320",
+      "files": {
+        "Contents/MacOS/EbbDesktop": {
+          "sha256": "e724eecee596f5e1f64d587780de4b78ae8694fdca73a43f31fb3ec15658444b",
+          "dev": 16777234,
+          "ino": 438161605,
+          "size": 18972832
+        },
+        "Contents/Helpers/ebb": {
+          "sha256": "ed305e8fb192704350a1ef1020f6bc2c909da5b4906262afbbdd9150c5e2280e",
+          "dev": 16777234,
+          "ino": 438161601,
+          "size": 14467328
+        },
+        "Contents/Info.plist": {
+          "sha256": "8ccd2ee07b87f52103a4ec5f955f10402be025da911ecfcc7501e30b2594e674",
+          "dev": 16777234,
+          "ino": 438161600,
+          "size": 1370
+        }
+      }
+    },
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.75-321/ebb Refined.app": {
+      "version": "0.8.75",
+      "build": "321",
+      "files": {
+        "Contents/MacOS/EbbDesktop": {
+          "sha256": "1e377050eab387de42b86ceda2116c57b5925e4366d45723a04775f0293507e1",
+          "dev": 16777234,
+          "ino": 438163535,
+          "size": 18974496
+        },
+        "Contents/Helpers/ebb": {
+          "sha256": "c6cc5e16de550c66e5d82be389b6a9138f2d5cdce01302663dd7c259ff07bf48",
+          "dev": 16777234,
+          "ino": 438163532,
+          "size": 14467328
+        },
+        "Contents/Info.plist": {
+          "sha256": "f336c50fdf462639a576e1b55bf5c383d38690fe0eedefd07b7958a1b8343d49",
+          "dev": 16777234,
+          "ino": 438163531,
+          "size": 1370
+        }
+      }
+    },
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.76-322/ebb Refined.app": {
+      "version": "0.8.76",
+      "build": "322",
+      "files": {
+        "Contents/MacOS/EbbDesktop": {
+          "sha256": "e578f22aac282db8830e20dde78f8d4687938a9d0af1e565928d2454e170634d",
+          "dev": 16777234,
+          "ino": 438168289,
+          "size": 18975504
+        },
+        "Contents/Helpers/ebb": {
+          "sha256": "67b2a2cfdcd3a047a41673392880c083196a6f644ec00026b088a51f8e5d38b5",
+          "dev": 16777234,
+          "ino": 438168284,
+          "size": 14467328
+        },
+        "Contents/Info.plist": {
+          "sha256": "dc4ad76480752ffbec5fc689d8c1ddfeea18021bc0b38044dcd0e62e6169825b",
+          "dev": 16777234,
+          "ino": 438168283,
+          "size": 1370
+        }
+      }
+    },
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.77-323/ebb Refined.app": {
+      "version": "0.8.77",
+      "build": "323",
+      "files": {
+        "Contents/MacOS/EbbDesktop": {
+          "sha256": "106b9ebd9e6500e43c695ce509b3c2ac790b414aa1d76852cb0d2d85c6db920f",
+          "dev": 16777234,
+          "ino": 438173722,
+          "size": 18975536
+        },
+        "Contents/Helpers/ebb": {
+          "sha256": "0e68c950aca7d681daa26371974624661570fadf805925a01ee5f3af72369e5e",
+          "dev": 16777234,
+          "ino": 438173719,
+          "size": 14467328
+        },
+        "Contents/Info.plist": {
+          "sha256": "dd095d80eb351992c3604b413bb58e402f0cc6445665e8a38f755f50a92dbae8",
+          "dev": 16777234,
+          "ino": 438173718,
+          "size": 1370
+        }
+      }
+    },
+    "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.78-324/ebb Refined.app": {
+      "version": "0.8.78",
+      "build": "324",
+      "files": {
+        "Contents/MacOS/EbbDesktop": {
+          "sha256": "fbc5677a7c5d1926690ba35427fb2f0bac678c8a4d1d2fd9d0a6cae69ce4db33",
+          "dev": 16777234,
+          "ino": 438177551,
+          "size": 18988288
+        },
+        "Contents/Helpers/ebb": {
+          "sha256": "fd848b40c7885be7a0e88f2ecff5a7cf414461066d6f27612dc318393579259a",
+          "dev": 16777234,
+          "ino": 438177545,
+          "size": 14467328
+        },
+        "Contents/Info.plist": {
+          "sha256": "1526829aeea952379623b57329ca97728a8af69e6e398b0ae364bd6b49732f71",
+          "dev": 16777234,
+          "ino": 438177542,
+          "size": 1370
+        }
+      }
+    }
+  },
+  "previous325And326Unchanged": true,
+  "ownedFixtureFilesUnchanged": {
+    "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Duplicate pages QA 321-kjbkzskn/Archive report.pdf": {
+      "sha256": "8755ca7d6f5ad1985e7b314b6eab0a6a37db5f4ab5d66935cc8fa0164f6ba6d1",
+      "size": 1202006
+    },
+    "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Duplicate pages QA 321-kjbkzskn/Archive report copy.pdf": {
+      "sha256": "8755ca7d6f5ad1985e7b314b6eab0a6a37db5f4ab5d66935cc8fa0164f6ba6d1",
+      "size": 1202006
+    },
+    "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Documents/thesis.pdf": {
+      "sha256": "bbd05cf6097ac9b1f89ea29d2542c1b7b67ee46848393895f5a9e43fa1f621e5",
+      "size": 3145728
+    },
+    "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Downloads/Setup-2.3.dmg": {
+      "sha256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+      "size": 7340032
+    },
+    "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Duplicate preview QA 313-2uh8rmms/Originals/Landscape.png": {
+      "sha256": "666c7b0050f727b349b9f766739013c28d3a30ea8d4469bbd15a28d37c2fb814",
+      "size": 1102811
+    },
+    "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Duplicate preview QA 313-2uh8rmms/Originals/Brief.pdf": {
+      "sha256": "cbc6dc7f993046e6c4d3257a7bd15adb26fff1f9718f001eabcddc0285dc9fcb",
+      "size": 1100640
+    },
+    "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Duplicate preview QA 313-2uh8rmms/Copies/Landscape.png": {
+      "sha256": "666c7b0050f727b349b9f766739013c28d3a30ea8d4469bbd15a28d37c2fb814",
+      "size": 1102811
+    },
+    "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Duplicate preview QA 313-2uh8rmms/Copies/Brief.pdf": {
+      "sha256": "cbc6dc7f993046e6c4d3257a7bd15adb26fff1f9718f001eabcddc0285dc9fcb",
+      "size": 1100640
+    },
+    "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Applications/ByHost Studio QA.app/Contents/Info.plist": {
+      "sha256": "dd24a11d053d05bd54c860ef4aa7bf8ab7d06e56ce7430201016ce4fa2b35b67",
+      "size": 610
+    },
+    "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Applications/ByHost Studio QA.app/Contents/MacOS/Fixture": {
+      "sha256": "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb",
+      "size": 17
+    },
+    "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Applications/ByHost Helper QA.app/Contents/Info.plist": {
+      "sha256": "4b020f473c4172d1ef9aef2dd1518e6f211edf258a2e735b923318309917ea2a",
+      "size": 617
+    },
+    "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Applications/ByHost Helper QA.app/Contents/MacOS/Fixture": {
+      "sha256": "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb",
+      "size": 17
+    },
+    "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Library/Preferences/ByHost/org.ebb.fixture.byhost.11111111-2222-3333-4444-555555555555.plist": {
+      "sha256": "4e15bcf841392953c0701c18a7eb778d3cdc19728c06d6a4c12a202e75924bce",
+      "size": 263
+    },
+    "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Library/Preferences/ByHost/org.ebb.fixture.byhost.aabbccddeeff.plist": {
+      "sha256": "4e15bcf841392953c0701c18a7eb778d3cdc19728c06d6a4c12a202e75924bce",
+      "size": 263
+    },
+    "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Library/Preferences/ByHost/org.ebb.fixture.byhost.helper.11111111-2222-3333-4444-555555555555.plist": {
+      "sha256": "4e15bcf841392953c0701c18a7eb778d3cdc19728c06d6a4c12a202e75924bce",
+      "size": 263
+    },
+    "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Library/Preferences/ByHost/org.ebb.fixture.byhost.work-laptop.plist": {
+      "sha256": "4e15bcf841392953c0701c18a7eb778d3cdc19728c06d6a4c12a202e75924bce",
+      "size": 263
+    },
+    "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Library/Preferences/ByHost/org.ebb.fixture.byhostPro.11111111-2222-3333-4444-555555555555.plist": {
+      "sha256": "4e15bcf841392953c0701c18a7eb778d3cdc19728c06d6a4c12a202e75924bce",
+      "size": 263
+    },
+    "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Library/LaunchAgents/ebb-320-direct.plist": {
+      "sha256": "c5a38de66a37b04796cd023364a666e0853f75692f9254ad4e3045e952430296",
+      "size": 380
+    },
+    "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Library/LaunchAgents/ebb-320-wrapper.plist": {
+      "sha256": "74ab5c4c0329c04710326ed50a4c45e9713a831d3c8c551c299afb0534f23806",
+      "size": 476
+    },
+    "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Library/LaunchAgents/ebb-320-multi.plist": {
+      "sha256": "8afbd39328e416b4a32ed76f3e02ed66b0d02160514460451c0bb4736fec85b7",
+      "size": 665
+    },
+    "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Library/LaunchAgents/ebb-320-other.plist": {
+      "sha256": "228706e2b3ebcdc7664a96e508a844e7a86247c83b89bf3c71525a74138e450e",
+      "size": 381
+    }
+  },
+  "cleanup": [
+    {
+      "path": "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/release",
+      "dev": 16777234,
+      "ino": 438227504,
+      "uid": 501,
+      "logicalBytes": 111827754,
+      "removed": true
+    },
+    {
+      "path": "/private/tmp/ebb-helpers-327-renders-r1n3p0v2",
+      "dev": 16777234,
+      "ino": 438222203,
+      "uid": 501,
+      "logicalBytes": 14102137,
+      "removed": true
+    }
+  ],
+  "goalComplete": false
+}

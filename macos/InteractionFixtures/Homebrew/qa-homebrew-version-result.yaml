@@ -1,0 +1,159 @@
+version: 1
+requires:
+  platform: macos
+steps:
+  - launch: { macos: com.doguyilmaz.ebb.brewinteraction.qa }
+  - await: { visible: { text: "Read inventory to begin", role: AXStaticText } }
+  - await: { idle: true }
+  - echo: Read the controlled inventory and verify the starting version.
+  - tap:
+      text: Read inventory
+  - await: { visible: { text: "1.0.0", role: AXStaticText } }
+  - echo: Choose the completed command that leaves the installed version unchanged.
+  - tap: { text: "Version stays the same" }
+  - echo: Open the package review before applying it.
+  - tap:
+      text: Review update…
+  - await: { visible: { text: "Update package", role: AXButton } }
+  - await: { visible: { text: "Stopping won’t roll back changes.", role: AXStaticText } }
+  - echo: Confirm the reviewed package; preflight should identify aurora-tools.
+  - tap:
+      text: Update package
+  - await: { visible: { text: "Checking aurora-tools before the change", role: AXUnknown } }
+  - await:
+      visible:
+        text: "aurora-tools · studio/tools/aurora-tools · Installed through Homebrew: 1.0.0 · Version in catalog: 2.0.0 · Checking setup"
+        role: AXCell
+  - await:
+      visible:
+        text: "boreal-linter · studio/tools/boreal-linter · Installed through Homebrew: 3.0.0 · Version in catalog: 4.0.0 · Update available"
+        role: AXCell
+  - echo: Let Homebrew start applying this reviewed update.
+  - tap:
+      text: Next phase
+  - await: { visible: { text: "Updating aurora-tools", role: AXUnknown } }
+  - await: { visible: { text: "Updating to 2.0.0 · Installed 1.0.0", role: AXStaticText } }
+  - tap: { text: "Settings", role: AXButton }
+  - await: { visible: { text: "Updating · aurora-tools", role: AXButton } }
+  - tap: { text: "Updating · aurora-tools", role: AXButton }
+  - await: { visible: { text: "Updating to 2.0.0 · Installed 1.0.0", role: AXStaticText } }
+  - echo: Complete the queued command and hold the final inventory read.
+  - tap:
+      text: Next phase
+  - await: { visible: { text: "Checking the result for aurora-tools", role: AXUnknown } }
+  - echo: Return the unchanged installed inventory.
+  - tap:
+      text: Next phase
+  - await: { visible: { text: "version unchanged", role: AXUnknown } }
+  - await: { visible: { text: "Version 1.0.0 is still installed", role: AXStaticText } }
+  - echo: Switch the fixture to a command that adds the reviewed version.
+  - tap: { text: "Success" }
+  - echo: Review the same update and verify the confirmation sheet.
+  - tap:
+      text: Review update…
+  - await: { visible: { text: "Update package", role: AXButton } }
+  - await: { visible: { text: "Stopping won’t roll back changes.", role: AXStaticText } }
+  - echo: Run the reviewed update.
+  - tap:
+      text: Update package
+  - await: { visible: { text: "Checking aurora-tools before the change", role: AXUnknown } }
+  - tap:
+      text: Next phase
+  - await:
+      visible:
+        text: Updating aurora-tools
+        role: AXUnknown
+      timeout: 6500
+  - await: { visible: { text: "Homebrew operation installation /opt/homebrew" } }
+  - tap:
+      text: boreal-linter
+      role: AXCell
+  - await:
+      visible:
+        text: boreal-linter
+        role: AXHeading
+      timeout: 6500
+  - await: { visible: { text: "Updating to 2.0.0 · Installed 1.0.0", role: AXStaticText } }
+  - await:
+      visible:
+        text: "aurora-tools · studio/tools/aurora-tools · Installed through Homebrew: 1.0.0 · Version in catalog: 2.0.0 · Updating"
+        role: AXCell
+  - await:
+      visible:
+        text: Updating aurora-tools
+        role: AXUnknown
+      timeout: 6500
+  - tap:
+      text: View package
+  - await:
+      visible:
+        text: aurora-tools
+        role: AXHeading
+      timeout: 6500
+  - await:
+      visible:
+        text: "Installed at last successful read, 1.0.0"
+        role: AXUnknown
+  - tap:
+      text: Next phase
+  - await:
+      visible:
+        text: Checking the result for aurora-tools
+        role: AXUnknown
+      timeout: 6500
+  - tap:
+      text: Next phase
+  - await:
+      visible:
+        text: aurora-tools updated
+        role: AXUnknown
+      timeout: 6500
+  - await: { idle: true }
+  - await:
+      visible:
+        text: Installed version verified
+        role: AXStaticText
+      timeout: 6500
+  - await:
+      visible:
+        text: boreal-linter
+        role: AXCell
+      timeout: 6500
+  - await:
+      visible:
+        text: Installed through Homebrew, 2.0.0
+        role: AXUnknown
+      timeout: 6500
+  - tap:
+      text: Show in list
+  - await:
+      visible:
+        text: aurora-tools
+        role: AXCell
+      timeout: 6500
+  - await:
+      visible:
+        text: Installed through Homebrew, 2.0.0
+        role: AXUnknown
+      timeout: 6500
+  - tap: { text: Read again }
+  - await: { visible: { text: "Installed versions read" } }
+  - await: { visible: { text: "Last result · Updated", role: AXButton } }
+  - tap:
+      text: Installation info
+  - await:
+      visible:
+        text: Homebrew installation
+        role: AXHeading
+      timeout: 6500
+  - await: { idle: true }
+  - await:
+      visible:
+        text: /opt/homebrew/bin/brew
+        role: AXStaticText
+      timeout: 6500
+  - tool: keyboard
+    args: { key: escape }
+  - tap: { text: "Last result · Updated", role: AXButton }
+  - await: { visible: { text: "aurora-tools updated", role: AXHeading } }
+  - await: { visible: { text: "Installed version verified · 2.0.0 (was 1.0.0)", role: AXStaticText } }

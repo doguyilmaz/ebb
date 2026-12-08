@@ -1,0 +1,126 @@
+{
+  "source": [
+    "c15fe27",
+    "f478982"
+  ],
+  "go": {
+    "packagesPassed": 29,
+    "racePackages": [
+      "internal/clean",
+      "internal/dupes",
+      "internal/app"
+    ],
+    "reproducedRegressions": [
+      "Equivalent home alias falsely refused",
+      "Parent symlink outside sandbox accepted when scanned roots included outside"
+    ]
+  },
+  "swift": {
+    "xctestExecuted": 610,
+    "xctestSkipped": 3,
+    "xctestFailures": 0,
+    "swiftTestingPassed": 235
+  },
+  "folderIntegration": {
+    "helperSHA256": "7ed1c26255c94a3abc7d0051d5a7dcdcff11058ecf31e336aa2702376be39574",
+    "liveGUIExercised": false,
+    "nativeStoreChecks": [
+      "ok    native folder search, guarded PNG/PDF previews, exact-keeper review, Trash/Undo and no global scan"
+    ],
+    "globalScanCreated": false,
+    "nativeAppLaunchedOrRegistered": false,
+    "fixtureRemovedAfterOwnersExit": true
+  },
+  "appsIntegration": {
+    "helperSHA256": "7ed1c26255c94a3abc7d0051d5a7dcdcff11058ecf31e336aa2702376be39574",
+    "liveGUIExercised": false,
+    "nativeStoreChecks": [
+      "ok    native FSEvents owner, foreground handoff, empty selection, reviewed data-only Trash/Undo and explicit stop"
+    ],
+    "globalScanCreated": false,
+    "nativeAppLaunchedOrRegistered": false,
+    "fixtureRemovedAfterOwnersExit": true
+  },
+  "package": {
+    "version": "0.8.87",
+    "build": 333,
+    "source": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.87-333/ebb Refined.app",
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "priorAppsPreserved": 59,
+    "qaEnvironmentPreserved": true,
+    "strictSignatureVerified": true
+  },
+  "liveGUI": {
+    "version": "0.8.87",
+    "build": 333,
+    "verified": [
+      "Native folder picker chooses a previously unscanned folder without a disk rescan",
+      "Two groups and four copies displayed",
+      "Explicitly keep Originals paths",
+      "PNG previews both loaded at 640 \u00d7 360",
+      "PDF previews loaded; left page 2 and right page 1 independent",
+      "Enlarge comparison and Escape retain selection",
+      "Review contains only two Copies paths",
+      "Two items moved to Trash; zero failed",
+      "Stale search review buttons disabled after removal",
+      "Removed files Put back restores both; all four fixture hashes unchanged"
+    ],
+    "issuesFound": [
+      "Invisible PDF page error remains exposed to accessibility on valid input",
+      "Copy-list absolute paths unnecessarily obscure meaningful locations"
+    ]
+  },
+  "overallGoalComplete": false,
+  "packagedFolderIntegration": {
+    "helperSHA256": "bdf14df0891a01611bdddaba4f30941fa8e5b4e9372acbccb5531cab39f40bf3",
+    "liveGUIExercised": false,
+    "nativeStoreChecks": [
+      "ok    native folder search, guarded PNG/PDF previews, exact-keeper review, Trash/Undo and no global scan"
+    ],
+    "globalScanCreated": false,
+    "nativeAppLaunchedOrRegistered": false,
+    "fixtureRemovedAfterOwnersExit": true
+  },
+  "presentationFollowup": {
+    "status": "verified in native QA 0.8.88 /334",
+    "focusedTestsPassed": 32,
+    "finalOutlineTestsPassed": 6,
+    "liveChecks": [
+      "Locations relative to the search root in copy list, complete identities retained",
+      "Valid PDF page 1 has no phantom accessibility warning",
+      "Invalid page 9 in a three-page document exposes the warning",
+      "Correcting to page 2 removes the warning and updates the preview"
+    ],
+    "scope": "Presentation changes only; full Trash/Undo replay verified in 333 before this refinement"
+  },
+  "finalPresentationSource": "dabafee",
+  "finalPackage": {
+    "version": "0.8.88",
+    "build": 334,
+    "source": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.88-334/ebb Refined.app",
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "priorAppsPreserved": 60,
+    "qaEnvironmentPreserved": true,
+    "strictSignatureVerified": true
+  },
+  "cleanup": {
+    "removed": [
+      {
+        "path": "/private/tmp/ebb-native-folder-delivery-build",
+        "allocatedBytes": 1160437760
+      },
+      {
+        "path": "/private/tmp/ebb-native-folder-delivery-helper",
+        "allocatedBytes": 18804736
+      },
+      {
+        "path": "/private/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Documents/Folder comparison QA 333-la9vbsp1",
+        "allocatedBytes": 4620288
+      }
+    ],
+    "allocatedBytesRemoved": 1183862784,
+    "repositoryFilesVerified": 2714,
+    "retainedAppBundles": 61,
+    "guiFixtureRestoredBeforeRemoval": true
+  }
+}

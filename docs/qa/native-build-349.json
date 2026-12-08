@@ -1,0 +1,55 @@
+{
+  "version": "0.8.103",
+  "build": 349,
+  "sourceCommit": "784f77a",
+  "preparedApp": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.103-349/ebb Refined.app",
+  "desktopBinaryReusedFromBuild": 347,
+  "swiftSourcesUnchanged": true,
+  "helperRebuilt": true,
+  "signatureVerified": true,
+  "helperSignatureVerified": true,
+  "priorAppsPreserved": 75,
+  "priorFilesPreserved": 375,
+  "qaBuild": "349",
+  "goTestedPackages": 30,
+  "goPackagesWithoutTests": 4,
+  "affectedRaceSuites": [
+    "app",
+    "apps",
+    "sources"
+  ],
+  "newNativeFilesystemTestFunctions": 2,
+  "packagedBoundAndHomeSpellingSmokePassed": true,
+  "liveBefore": {
+    "appCount": 14,
+    "appRelatedBytes": 0,
+    "appRelatedPaths": 0,
+    "packageProjects": 0,
+    "packageCount": 0,
+    "bunCacheCount": 0,
+    "personalKindPresent": false
+  },
+  "liveAfter": {
+    "appCount": 14,
+    "appRelatedBytes": 15712256,
+    "appRelatedPaths": 245,
+    "packageProjects": 1,
+    "packageCount": 1,
+    "bunCacheCount": 2,
+    "personalKindPresent": true
+  },
+  "liveRescanRequired": false,
+  "ownedPreviewFilesUnchanged": 6,
+  "cleanupExecuted": false,
+  "temporaryPackageStageRemoved": true,
+  "swiftScratchCreated": false,
+  "isolatedGoCacheRemoved": true,
+  "isolatedCacheAllocatedBytesReleased": 279621632,
+  "oldProjectCacheAllocatedBytesReleased": 4577128448,
+  "earlierTestFailures": [
+    "native FSEvents incremental-only assertion: three isolated repeats and final full suite passed; scheduling sensitivity remains open",
+    "shared build cache disappeared during retry: final full suite passed with owned isolated cache"
+  ],
+  "duplicateFirstFrameAcceptance": "open",
+  "wholeGoalComplete": false
+}

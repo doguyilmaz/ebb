@@ -1,0 +1,305 @@
+{
+  "sourceCommit": "aa1d758",
+  "branch": "feat/native-workspace",
+  "nativeSuite": {
+    "configuration": "debug, --skip-build after the final compiled layout test",
+    "xctestDiscovered": 461,
+    "xctestPassed": 459,
+    "optionalIntegrationGatesSkipped": 2,
+    "swiftTestingPassed": 232,
+    "totalSuccessfulFunctions": 691,
+    "failures": 0
+  },
+  "releaseCases": {
+    "configuration": "release",
+    "functionsPassed": 3,
+    "failures": 0,
+    "subsetNotAdditionalUniqueFunctionCount": true
+  },
+  "navigation": {
+    "initialCases": 2,
+    "expectedBaselineAssertionFailures": 5,
+    "heldLegacyResponseBlockedReadyChartBeforeFix": true,
+    "directoryCapableTreeRequestsPerUncachedFolder": 1,
+    "directoryCapableLegacyRequests": 0,
+    "legacyListingPreserved": true,
+    "cacheMissingLegacyRowsRevalidated": true,
+    "repeatedPendingTargetTreeRequests": 1,
+    "repeatedActionInvertedObservationSeconds": 0.15,
+    "smallFileDirectoryBrowsingRetained": true
+  },
+  "nativeHitMeasurements": {
+    "beforeDebug": [
+      {
+        "checksum": 109156,
+        "geometryBuilds": 0,
+        "livePointerOrFrameBenchmark": false,
+        "maxMicroseconds": 170.583,
+        "medianMicroseconds": 108.459,
+        "mode": "Sunburst",
+        "p95Microseconds": 122.625,
+        "queries": 2000,
+        "regions": 240
+      },
+      {
+        "checksum": 213130,
+        "geometryBuilds": 0,
+        "livePointerOrFrameBenchmark": false,
+        "maxMicroseconds": 287.25,
+        "medianMicroseconds": 87.75,
+        "mode": "Treemap",
+        "p95Microseconds": 197.583,
+        "queries": 2000,
+        "regions": 220
+      },
+      {
+        "checksum": 33004,
+        "geometryBuilds": 0,
+        "livePointerOrFrameBenchmark": false,
+        "maxMicroseconds": 96.208,
+        "medianMicroseconds": 54.791,
+        "mode": "Icicle",
+        "p95Microseconds": 61.709,
+        "queries": 2000,
+        "regions": 68
+      }
+    ],
+    "afterDebug": [
+      {
+        "checksum": 109156,
+        "geometryBuilds": 0,
+        "livePointerOrFrameBenchmark": false,
+        "maxMicroseconds": 179.792,
+        "medianMicroseconds": 65.584,
+        "mode": "Sunburst",
+        "p95Microseconds": 75.334,
+        "queries": 2000,
+        "regions": 240
+      },
+      {
+        "checksum": 213130,
+        "geometryBuilds": 0,
+        "livePointerOrFrameBenchmark": false,
+        "maxMicroseconds": 143.583,
+        "medianMicroseconds": 28.583,
+        "mode": "Treemap",
+        "p95Microseconds": 61.125,
+        "queries": 2000,
+        "regions": 220
+      },
+      {
+        "checksum": 33004,
+        "geometryBuilds": 0,
+        "livePointerOrFrameBenchmark": false,
+        "maxMicroseconds": 81.084,
+        "medianMicroseconds": 18.792,
+        "mode": "Icicle",
+        "p95Microseconds": 20.333,
+        "queries": 2000,
+        "regions": 68
+      }
+    ],
+    "afterRelease": [
+      {
+        "checksum": 109156,
+        "geometryBuilds": 0,
+        "livePointerOrFrameBenchmark": false,
+        "maxMicroseconds": 46.083,
+        "medianMicroseconds": 22.084,
+        "mode": "Sunburst",
+        "p95Microseconds": 25.083,
+        "queries": 2000,
+        "regions": 240
+      },
+      {
+        "checksum": 213130,
+        "geometryBuilds": 0,
+        "livePointerOrFrameBenchmark": false,
+        "maxMicroseconds": 49.333,
+        "medianMicroseconds": 10.083,
+        "mode": "Treemap",
+        "p95Microseconds": 20.833,
+        "queries": 2000,
+        "regions": 220
+      },
+      {
+        "checksum": 33004,
+        "geometryBuilds": 0,
+        "livePointerOrFrameBenchmark": false,
+        "maxMicroseconds": 27.25,
+        "medianMicroseconds": 6.583,
+        "mode": "Icicle",
+        "p95Microseconds": 6.959,
+        "queries": 2000,
+        "regions": 68
+      }
+    ]
+  },
+  "measurementScope": {
+    "treeNodes": 241,
+    "referenceGridPointsAcrossModes": 1320,
+    "warmPointsPerMode": 323,
+    "timedQueriesPerMode": 2000,
+    "includesTimerOverhead": true,
+    "checksumsMatchBeforeAndAfter": true,
+    "geometryRebuilds": 0,
+    "liveFPSOrEndToEndSpeedup": false,
+    "hostLoadAndFrequencyControlled": false
+  },
+  "layout": {
+    "finalCaptures": 48,
+    "modes": [
+      "Rings",
+      "Blocks",
+      "Columns"
+    ],
+    "presentations": [
+      "regular",
+      "pane-expanded"
+    ],
+    "widths": [
+      1112,
+      1292
+    ],
+    "height": 704,
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "states": [
+      "ready",
+      "pending"
+    ],
+    "nativeChartAndScrollFramesUnchanged": true,
+    "chartIdentityAndGeometryRetained": true,
+    "ocrLabelsVisible": true,
+    "fixedTextRegionBytesMatch": true,
+    "defaultStorageNoScrollAndNavigationRegressions": "passed",
+    "hiddenHostsOnly": true
+  },
+  "retainedImages": [
+    {
+      "path": "docs/qa/native-chart-navigation-rings-light.png",
+      "sha256": "a2a832fc430a9778281e72de15bfb70142082ad6d30ff3782381512464c5f859"
+    },
+    {
+      "path": "docs/qa/native-chart-navigation-blocks-dark.png",
+      "sha256": "a4a9c5d897d46536c3dfd3b8463f8984494410261fcd4d032b0c38b8b13be1b7"
+    },
+    {
+      "path": "docs/qa/native-chart-navigation-columns-expanded-dark.png",
+      "sha256": "9765a79e8fd8f5154348c37ce76f9d319b826dcf39baf6c0c9e888262da5a160"
+    }
+  ],
+  "package": {
+    "version": "0.8.50",
+    "build": 296,
+    "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.50-296/ebb Refined.app",
+    "normalTarget": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "normalTargetVersion": "0.8.31",
+    "normalTargetUnchanged": true,
+    "normalObservedRunningBeforePackaging": true,
+    "normalObservedRunningAfterQA": true,
+    "normalObservedPIDs": [
+      94172
+    ],
+    "normalRestartedByAgent": false,
+    "normalInMemoryBuildVerified": false,
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "ff227be966cdee832c0f55444cac6cbb8e874fe4d04bd197dc683a5facad6317",
+    "candidateDesktopSHA256": "f724e1cb63626c237e616ea553c8932ff977d387f6b7d04338a4f5e3ebe7926d",
+    "isolatedQAHelperSHA256": "ff227be966cdee832c0f55444cac6cbb8e874fe4d04bd197dc683a5facad6317",
+    "isolatedQADesktopSHA256": "d267eadbf9cb7558262752acd9c267d462726c04127036bfb01bfe60233d0aa5",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "normalTargetStrictDeepSignature": "passed",
+    "isolatedQA": "updated while closed; not launched",
+    "qaIdentityAndEnvironmentPreserved": true,
+    "candidateSourceBytesUnchanged": true,
+    "installedServiceChanged": false,
+    "packagedFrom": "aa1d758, before packaging evidence commit",
+    "previousCandidateUnchanged": true,
+    "postPackagingFingerprint": {
+      "device": 16777234,
+      "inode": 436488543,
+      "files": {
+        "Info.plist": "0c1439cabecc9206ec37c37fa541b927ec09bbe217f584dbfbe9f2762ce862a8",
+        "MacOS/EbbDesktop": "f724e1cb63626c237e616ea553c8932ff977d387f6b7d04338a4f5e3ebe7926d",
+        "Helpers/ebb": "ff227be966cdee832c0f55444cac6cbb8e874fe4d04bd197dc683a5facad6317",
+        "Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+        "_CodeSignature/CodeResources": "6827a1bb31da218de85ce3b7116b630fa141a5eae77edb9d2337365613128991"
+      }
+    }
+  },
+  "cleanup": {
+    "items": [
+      {
+        "kind": "build",
+        "path": "/private/tmp/ebb-native-305-build",
+        "dev": 16777234,
+        "ino": 436430149,
+        "uid": 501,
+        "allocatedBytes": 1500291072,
+        "regularFiles": 13020,
+        "removed": true
+      },
+      {
+        "kind": "render",
+        "path": "/private/tmp/ebb-native-305-renders",
+        "dev": 16777234,
+        "ino": 436430150,
+        "uid": 501,
+        "allocatedBytes": 5230592,
+        "regularFiles": 72,
+        "removed": true
+      }
+    ],
+    "freeBefore": 22844571648,
+    "allocatedBytesRemoved": 1505521664,
+    "freeAfter": 24358559744,
+    "foreignCompilerWorkingDirectoriesPreservedCount": 1
+  },
+  "postCleanup": {
+    "candidatePreviousNormalQASignatures": "passed",
+    "candidateFingerprintUnchanged": true,
+    "previousVersion": "0.8.49 /295",
+    "previousFingerprintUnchanged": true,
+    "normalFingerprintUnchanged": true,
+    "qaClosed": true,
+    "qaAndInstallerBytesUnchanged": true,
+    "originalNormalPreviewInstalledServicePIDsObservedUnchanged": [
+      94172,
+      25368,
+      4392
+    ],
+    "ownedBuildRenderRootsRemoved": true,
+    "unrelatedDirectoriesPreserved": [
+      ".agents",
+      "semantic-review"
+    ]
+  },
+  "delivery": {
+    "sameBundleIdentifierAsNormal": true,
+    "normalTargetOnDisk": "0.8.31 /277",
+    "normalInMemoryVersionVerified": false,
+    "candidateLaunched": false,
+    "comparisonInstruction": "Quit the old Refined application, then open this exact prepared candidate. The agent did not quit or restart the normal application."
+  },
+  "liveUI": {
+    "newAttempt": false,
+    "lastObservedBlocker": "Sky Computer Use native pipe startup failed",
+    "lastAttempt": "previous checkpoint on isolated QA 0.8.48 /294",
+    "newCandidateLiveVerified": false,
+    "syntheticInputFallback": false
+  },
+  "limits": [
+    "No claim that all chart stalls are fixed",
+    "Hit timing is synchronous query wall time, not display latency, hover opacity/GPU cost, FPS or whole-app speedup",
+    "Legacy helpers retain their paired tree/children read",
+    "Morph token and fallback tests are not live frame-progression proof",
+    "No whole-app leak-free or complete-security-audit claim",
+    "No Go/web source or API wire change; broad Go/web and exact packaged-helper integration not repeated",
+    "Allocated artifact bytes removed are not a guaranteed APFS physical-space delta"
+  ]
+}

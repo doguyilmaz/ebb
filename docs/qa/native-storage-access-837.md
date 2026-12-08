@@ -1,0 +1,13 @@
+# Keep the saved scan available when folder access changes
+
+Build **0.8.591 / 837** distinguishes directory access denied from a moved, replaced, or disconnected location. When the selected folder is still listed, the chooser keeps its details open, explains how to restore access, and disables Scan location. Scan actions recover after the original identity is verified again. A different folder at the same path requires an explicit selection.
+
+Storage keeps the previous scan visible when a new scan fails on permissions. Check connection clears the issue only after the service opens the bound directory and confirms that its identity matches the saved folder. The check uses the existing no-materialization policy and does not enumerate children. The native selection response includes a positive readability result only when requested. Older services can still provide the existing selection metadata. Their metadata alone cannot clear a diagnosed permission failure.
+
+## Verification
+
+The signed 836 and 837 replays ran in light at 1200 × 792 and dark at 1380 × 900. Each used an isolated local `CloudStorage` folder, a saved scan of one test file, and an owned packaged helper. The replay temporarily removed directory read permission and restored it. Both versions disabled scanning during the denial. Build 836 cleared the folder detail and required selecting the row again. Build 837 retained the selected folder, displayed **Access needed**, and re-enabled scanning after Refresh locations without a new selection. The saved workspace reported **Location access needed** on 837 and **Scan location unavailable** on 836. Check connection recovered the saved scan in both versions. The test file and saved scan files retained their SHA-256 hashes, inodes, and modification times. No file operations were recorded and all four helpers stopped at the end of their replay.
+
+The full Go suite, four affected Go race suites, 49 focused XCTest cases, 36 Swift Testing cases, and seven packaged-helper bound scan, duplicate, and review checks passed. This fixture exercises real local permission changes through native UI and an isolated helper. Cloud-provider permissions, offline placeholder behavior, physical removable media, and pointer or keyboard navigation through this chooser were outside this replay. The mounted tests additionally cover an earlier service response with no positive readability result and the same-path replacement case.
+
+[Light and dark comparison](../../dist/native/Comparisons/836-837/comparison.html) · [Replay results](../../dist/native/Comparisons/836-837/verification.json) · [Packaged-helper checks](../../dist/native/Comparisons/836-837/helper.txt)

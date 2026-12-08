@@ -1,0 +1,50 @@
+{
+  "removed": [
+    {
+      "path": "/private/tmp/ebb-breadcrumb-329-build-xic51rsr",
+      "allocatedBytes": 865861632
+    },
+    {
+      "path": "/private/tmp/ebb-breadcrumb-329-renders-euz8maqv",
+      "allocatedBytes": 6045696
+    },
+    {
+      "path": "~/Developer/FORK/discain/ui/node_modules",
+      "allocatedBytes": 137678848
+    },
+    {
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/index.html",
+      "allocatedBytes": 4096
+    },
+    {
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/apple-touch-icon.png",
+      "allocatedBytes": 32768
+    },
+    {
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/theme.js",
+      "allocatedBytes": 4096
+    },
+    {
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/_headers",
+      "allocatedBytes": 4096
+    },
+    {
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/fonts",
+      "allocatedBytes": 106496
+    },
+    {
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/assets",
+      "allocatedBytes": 647168
+    },
+    {
+      "path": "~/Developer/FORK/discain/internal/server/assets/dist/favicon.svg",
+      "allocatedBytes": 12288
+    }
+  ],
+  "removedAllocatedBytes": 1010397184,
+  "preservedPriorComparisonPackages": 57,
+  "isolatedQAIntentionallyUpdated": true,
+  "candidatePreserved": true,
+  "trackedFilesUnchangedDuringCleanup": 2194,
+  "sharedCachesDeleted": false
+}

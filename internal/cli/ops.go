@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/doguyilmaz/ebb/internal/api"
 	"github.com/doguyilmaz/ebb/internal/clean"
 	"github.com/doguyilmaz/ebb/internal/finding"
 	"github.com/doguyilmaz/ebb/internal/remote"
@@ -71,6 +72,11 @@ func newOpsCmd(g *globals) *cobra.Command {
 				rows = append(rows, []string{op.Time.Local().Format("2006-01-02 15:04"), op.Action, op.Result, units.Bytes(op.Bytes), op.Path, op.ID})
 			}
 			printTable(cmd.OutOrStdout(), []string{"TIME", "ACTION", "RESULT", "SIZE", "PATH", "ID"}, rows)
+			for _, op := range ops {
+				if op.RetainedPath != "" {
+					fmt.Fprintf(cmd.OutOrStdout(), "%s remainder: %s\n", op.ID, units.Printable(op.RetainedPath))
+				}
+			}
 			return nil
 		},
 	}
@@ -94,6 +100,9 @@ func newUndoCmd(g *globals) *cobra.Command {
 			}
 			if err := a.Undo(id); err != nil {
 				return err
+			}
+			if g.json {
+				return emitJSON(cmd.OutOrStdout(), map[string]bool{"restored": true})
 			}
 			_, err = fmt.Fprintln(cmd.OutOrStdout(), "restored; run ebb scan to refresh the numbers")
 			return err
@@ -126,7 +135,13 @@ func newNoteCmd(g *globals) *cobra.Command {
 			if len(args) == 2 && !rm {
 				text = args[1]
 			}
-			return a.SetNote(key, text)
+			if err := a.SetNote(key, text); err != nil {
+				return err
+			}
+			if g.json {
+				return emitJSON(cmd.OutOrStdout(), a.Notes())
+			}
+			return nil
 		},
 	}
 	cmd.Flags().BoolVar(&rm, "rm", false, "remove the note")
@@ -145,9 +160,16 @@ func newIgnoreCmd(g *globals) *cobra.Command {
 				return err
 			}
 			if undo {
-				return a.Unignore(args[0])
+				if err := a.Unignore(args[0]); err != nil {
+					return err
+				}
+			} else if err := a.Ignore(args[0]); err != nil {
+				return err
 			}
-			return a.Ignore(args[0])
+			if g.json {
+				return emitJSON(cmd.OutOrStdout(), a.Ignores())
+			}
+			return nil
 		},
 	}
 	cmd.Flags().BoolVar(&undo, "undo", false, "show it again")
@@ -162,16 +184,23 @@ func newProtectCmd(g *globals) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			s := a.Settings()
-			if add {
-				if !slices.Contains(s.Protect, args[0]) {
-					s.Protect = append(s.Protect, args[0])
+			updated, err := a.EditSettings(func(s api.Settings) (api.Settings, error) {
+				if add {
+					if !slices.Contains(s.Protect, args[0]) {
+						s.Protect = append(s.Protect, args[0])
+					}
+				} else {
+					s.Protect = slices.DeleteFunc(s.Protect, func(p string) bool { return p == args[0] })
 				}
-			} else {
-				s.Protect = slices.DeleteFunc(s.Protect, func(p string) bool { return p == args[0] })
+				return s, nil
+			})
+			if err != nil {
+				return err
 			}
-			_, err = a.SaveSettings(s)
-			return err
+			if g.json {
+				return emitJSON(cmd.OutOrStdout(), updated.Protect)
+			}
+			return nil
 		}
 	}
 	cmd.AddCommand(
@@ -182,7 +211,11 @@ func newProtectCmd(g *globals) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			for _, p := range a.Settings().Protect {
+			protect := a.Settings().Protect
+			if g.json {
+				return emitJSON(cmd.OutOrStdout(), protect)
+			}
+			for _, p := range protect {
 				fmt.Fprintln(cmd.OutOrStdout(), p)
 			}
 			return nil

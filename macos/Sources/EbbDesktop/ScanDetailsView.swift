@@ -1,0 +1,106 @@
+import SwiftUI
+
+struct ScanDetailsView: View {
+    @ObservedObject var store: EbbStore
+    @ObservedObject private var live: LiveScanState
+    let root: String
+    let chooseLocation: () -> Void
+
+    init(store: EbbStore, root: String, chooseLocation: @escaping () -> Void) {
+        self.store = store; live = store.liveScan; self.root = root; self.chooseLocation = chooseLocation
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(DiskFormat.locationName(root)).font(EbbTheme.title)
+            Text(root).font(EbbTheme.mono).foregroundStyle(EbbTheme.muted).textSelection(.enabled)
+            if store.scanRunning || live.command.isPending {
+                ProgressView().progressViewStyle(.linear).tint(EbbTheme.tide)
+                Text(live.progress?.phase == "checking-changes" ? "Checking the macOS change history" : live.progress?.phase == "analyzing" ? "Finding files to review and saving your results" : "Reading files and folders")
+                    .font(.system(size: 14, weight: .medium))
+                if let progress = live.progress {
+                    HStack(spacing: 18) {
+                        Text("\(progress.files.formatted()) files")
+                        Text("\(progress.dirs.formatted()) folders")
+                        Text(DiskFormat.bytes(progress.bytes))
+                    }.font(.system(size: 13)).monospacedDigit()
+                    Text(progress.path).font(EbbTheme.mono).foregroundStyle(EbbTheme.muted).lineLimit(3).truncationMode(.middle)
+                }
+            } else if let notice = live.displayedNotice {
+                let issue = store.currentSavedLocationIssue.flatMap { notice.unavailableLocation == $0.root ? $0 : nil }
+                Text(notice.locationFailure?.title ?? issue?.title ?? notice.title).font(EbbTheme.heading)
+                if let path = notice.unavailableLocation, path != root {
+                    Text(path).font(EbbTheme.mono).foregroundStyle(EbbTheme.secondary)
+                        .lineLimit(2).truncationMode(.middle).textSelection(.enabled).help(path)
+                }
+                Text(issue?.recoveryAdvice ?? (notice.locationFailure == nil && issue?.canRecheck == true
+                     ? "Your saved scan is available. Reconnect this location and check its connection."
+                     : notice.detail))
+                    .font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
+                if notice.needsLocationChoice {
+                    HStack(spacing: 10) {
+                        if issue?.canRecheck == true,
+                           store.engineCapabilities.contains("bound-scan-root-v1") {
+                            SavedLocationRetryButton(live: live, recheck: store.recheckSavedLocation)
+                        }
+                        if issue?.failure == .remounted {
+                            Button("Rescan this location") { Task { await store.rescanRemountedLocation() } }
+                                .buttonStyle(EbbButtonStyle(tone: .primary))
+                        }
+                        Button("Choose a location…", action: chooseLocation)
+                            .buttonStyle(EbbButtonStyle(tone: issue?.failure == .remounted ? .secondary : .primary))
+                    }
+                    .disabled(store.working || live.checkingSavedLocation)
+                }
+            } else if live.stopped {
+                Text("Scan stopped").font(EbbTheme.heading)
+                Text(store.status?.last == nil ? "Start a new scan when you are ready." : "Your previous completed scan is still available. The interrupted scan did not replace it.").font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
+            } else if let last = store.status?.last {
+                let summary = ScanSummary(last)
+                Text(summary.title).font(EbbTheme.heading)
+                Text(summary.explanation).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
+                Text(summary.detail).font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
+                if let readIssues = summary.readIssues {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Label("Couldn't read everything", systemImage: "exclamationmark.circle")
+                                .font(EbbTheme.body.weight(.semibold)).foregroundStyle(EbbTheme.orange)
+                            if let count = readIssues.count {
+                                Spacer(minLength: 0)
+                                Text(count).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).monospacedDigit()
+                            }
+                        }
+                        Text(readIssues.explanation).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }.accessibilityElement(children: .combine)
+                }
+                if let onlineOnly = summary.onlineOnly {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Label("Online-only", systemImage: "icloud").font(EbbTheme.body.weight(.semibold))
+                            Spacer(minLength: 0)
+                            Text(onlineOnly.counts).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).monospacedDigit()
+                        }
+                        Text(onlineOnly.explanation).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }.accessibilityElement(children: .combine)
+                }
+            } else {
+                Text("Scan this location to see what is taking up space. Nothing is removed by scanning.").font(.system(size: 14))
+            }
+            if !store.savedLocationNeedsChoice {
+                Divider()
+                let saved = store.status?.last
+                let needsFullScan = saved?.rootIdentity != nil && !store.supportsBoundChangeChecks
+                let showsOtherLocation = saved.map { $0.root != root } == true
+                let action = needsFullScan ? "Scan saved location" : showsOtherLocation ? "Check saved location" : "Check for changes"
+                Button(action) {
+                    Task { await store.scanSavedLocation(full: needsFullScan) }
+                }.disabled(store.working || saved == nil)
+                Text(needsFullScan ? "Verifies the saved location and reads every accessible folder again."
+                    : "Checks folders reported as changed by macOS. Reads the whole location when needed.")
+                    .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).fixedSize(horizontal: false, vertical: true)
+            }
+        }.padding(20).frame(width: 360).foregroundStyle(EbbTheme.ink).buttonStyle(.bordered)
+    }
+}

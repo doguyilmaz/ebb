@@ -1,0 +1,111 @@
+{
+  "date": "2026-11-14",
+  "version": "0.8.8",
+  "build": 254,
+  "branch": "feat/native-workspace",
+  "helperSHA256": "d19c6d62778d441032afb44c44a6e4eededd86e99d144c90e6e378879786495d",
+  "reproducedBefore": [
+    "Local UI review queue lookup returned 404; dismissed local plans remained inaccessible until expiry",
+    "Approved unexecuted client requests were hidden by the approval-only pending list",
+    "Initial native Details Escape closed its parent review",
+    "SwiftUI popover disappearance deferred the selected sheet until hosting-view teardown"
+  ],
+  "checks": {
+    "newGoRootTests": 4,
+    "fullGo": {
+      "passedRootTests": 451,
+      "testedPackages": 29,
+      "noTestPackages": 4,
+      "skippedOptInRootTests": 3
+    },
+    "focusedRace": {
+      "passedRootTests": 222,
+      "testedPackages": 7,
+      "skippedOptInRootTests": 1
+    },
+    "goVet": "pass",
+    "generatedAPIConsistency": "pass",
+    "swiftRelease": {
+      "xctestPassed": 161,
+      "swiftTestingFunctionsPassed": 11,
+      "parameterizedArgumentsAcrossTwoFunctions": 6,
+      "totalTestFunctions": 172,
+      "failures": 0
+    },
+    "webTests": 72,
+    "webTypecheck": "pass",
+    "webProductionBuild": "pass",
+    "packagedNativeSmoke": "pass",
+    "packagedHandoffSmoke": "pass",
+    "strictSignatures": "pass"
+  },
+  "native": {
+    "sheetWidth": 820,
+    "initialSmallSheetHeight": 450,
+    "maximumLargeSheetHeight": 640,
+    "heightDuringExecutionAndResult": "unchanged in observed one-item flow",
+    "largeReviewItems": 205,
+    "lastLongUnicodePreferenceReached": true,
+    "criticalWarningsHintsCommands": "kept visible",
+    "fullPathDetails": "selectable native popover; inside sheet after leading-edge fix",
+    "detailsEscape": "closes detail only; sheet retained",
+    "reviewLaterAndResume": "actual AppKit popover close callback opens review after one selection",
+    "nativeFocus": "custom visible focus for queue/Details; decorative badge/status symbols hidden from accessibility",
+    "discard": "retained 205 selected app items and the one selected cleanup finding",
+    "simulatedClient": "created through private QA API with source mcp; approved through native sheet; no files executed by approval",
+    "approvedQueue": "remained visible; native reopen showed waiting-for-client state",
+    "isolatedDiscard": "local review discard left approved client request intact; client request subsequently explicitly discarded in UI",
+    "trashUndo": "native installer Trash and Removed files Put back passed",
+    "restoredInstallerBytes": 7340032,
+    "restoredInstallerSHA256MatchesOriginal": true,
+    "pendingReviewsAfterQA": 0,
+    "lightDark": "pass",
+    "lightRestored": true,
+    "appSearchRestored": "Renamed Editor",
+    "qaClosed": true,
+    "finalCopyAndFocusCheck": "pass in final 0.8.8 /254 QA copy: singular item, inward full-path details, quiet visible keyboard focus, resume after native popover close, correct completed-result subtitle and one-item fixed-height Trash/undo",
+    "finalRestoredInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605"
+  },
+  "behavior": {
+    "capability": "review-lifecycle-v1",
+    "machineOnlyRoutes": [
+      "GET /api/v1/reviews",
+      "GET /api/v1/reviews/{id}",
+      "POST /api/v1/plans/{id}/discard"
+    ],
+    "sourceLabels": "presentation metadata; never authorization",
+    "reviewExecution": "running claim shares discard/approval mutex; running review survives expiry pruning",
+    "finishedReviews": "cannot be discarded or approved again",
+    "legacy": "existing pending API retained; unsupported discard never attempted",
+    "refresh": "plans.changed refreshes review queue only; connection health reused for page capabilities; critical plan preflight still fresh"
+  },
+  "otherObservedEvidence": {
+    "fseventsInitialFailure": "One focused full run used safe full-scan fallback; host integration test expected incremental. No production scanner change made.",
+    "fseventsRepeats": 10,
+    "fseventsRepeatsPassed": 10,
+    "finalFullAndRace": "pass; host-journal timing remains an acknowledged test sensitivity"
+  },
+  "preserved": {
+    "worktreesCreated": false,
+    "installedLegacyService": "0.1.6 unchanged",
+    "preview": "0.3.1 /197 unchanged",
+    "hostLaunchdChange": false,
+    "realApplicationOrUserDocumentRemoval": false,
+    "untrackedAgentsAndSemanticReview": true
+  },
+  "cleanup": {
+    "removed": "macos/.build",
+    "allocatedBytesRemoved": 419635200,
+    "allocatedMiBRemoved": 400.2,
+    "freeBytesBefore": 11600814080,
+    "freeBytesAfter": 12022530048,
+    "allBuildAndSmokeJobsFinished": true,
+    "preserved": "comparison apps, final packages, source, user data, .agents and semantic-review"
+  },
+  "limits": [
+    "Review memory belongs to the current engine and expires after ten minutes; no durable cross-engine transfer",
+    "Large-plan QA covers 205 generated items, not an unlimited-scale/FPS guarantee",
+    "Live launchd upgrade/distribution, broader feature parity, memory and performance work remain active",
+    "No zero-leak, complete-security or whole-product completion claim"
+  ]
+}

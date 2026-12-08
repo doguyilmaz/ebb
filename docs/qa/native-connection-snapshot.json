@@ -1,0 +1,201 @@
+{
+  "baseCommit": "23aaaeb",
+  "branch": "feat/native-workspace",
+  "version": "0.8.26",
+  "build": 272,
+  "status": "final exact-package, contract and seven-run benchmark verification passed; live GUI remains unavailable",
+  "scope": "Opt-in initial connection snapshot for the native client; ordinary web status unchanged; legacy metadata fallback retained",
+  "contractBaselines": {
+    "note": "Expected failures for the proposed new protocol, not reported vulnerabilities or pre-existing correctness defects",
+    "native": {
+      "functions": 6,
+      "functionsFailed": 4,
+      "assertionsFailed": 10,
+      "log": "/tmp/ebb-native-272-startup-contract-before.log"
+    },
+    "server": {
+      "functions": 3,
+      "functionsFailed": 2,
+      "log": "/tmp/ebb-native-272-server-contract-before.log"
+    },
+    "retainedPositiveCases": [
+      "Legacy capability/activity probes",
+      "Essential status failure",
+      "Status authentication"
+    ]
+  },
+  "nativeVerification": {
+    "newFunctions": 6,
+    "focusedXCTest": 25,
+    "fullXCTest": 234,
+    "fullSwiftTesting": 149,
+    "totalFunctions": 383,
+    "fullSuite": "passed",
+    "reason": "No view/layout source changes; existing full component checks rerun",
+    "freshComponentImageExports": false
+  },
+  "goVerification": {
+    "newServerFunctions": 5,
+    "testedPackages": 29,
+    "fullSuite": "29 tested packages passed, including all five new server functions",
+    "checks": [
+      "Snapshot opt-in only; ordinary status unchanged",
+      "Snapshot capabilities match health",
+      "Authentication retained",
+      "Current active-search progress reported",
+      "Saved duplicate results neither loaded nor observed; no result-group field in metadata"
+    ]
+  },
+  "webVerification": {
+    "tests": 78,
+    "expectations": 241,
+    "typecheck": "passed",
+    "generatedTypes": "updated",
+    "productionBuild": "passed"
+  },
+  "benchmark": {
+    "status": "seven settled fixture runs passed",
+    "record": "../benchmarks/native-connection-2026-11-14.json",
+    "figure": "../benchmarks/native-connection-comparison.png",
+    "interactive": "../benchmarks/native-connection-comparison.html",
+    "runs": 7,
+    "iterationsPerModePerRun": 101,
+    "totalSamplesPerMode": 707,
+    "scope": "Warm EbbClient/URLSession query+decode+field verification only; not app launch, cold filesystem, rendering or FPS",
+    "hardware": {
+      "cpu": "Apple M2 Pro",
+      "logicalCPUs": 10,
+      "memoryBytes": 34359738368,
+      "macOS": "26.7.1"
+    },
+    "engineSHA256": "1e2eafca6516d33436e96bbf7519726eab2aa225af951f437d6288ffcf33d1a4",
+    "benchmarkSHA256": "a9c55842a7bd7b2504bafa9858894c952c17dd8a6c7f28a01996424aa22918a3",
+    "results": [
+      {
+        "kind": "previous-parallel",
+        "medianMs": 0.6664166576229036,
+        "p95Ms": 1.0432499693706632,
+        "requestsPerFetch": 3,
+        "runMedianRangeMs": [
+          0.6326250149868429,
+          0.7672083447687328
+        ],
+        "jsonPayloadBytesRange": [
+          1328,
+          1329
+        ]
+      },
+      {
+        "kind": "legacy-two-stage",
+        "medianMs": 0.8697083103470504,
+        "p95Ms": 1.3359999866224825,
+        "requestsPerFetch": 3,
+        "runMedianRangeMs": [
+          0.8152083610184491,
+          1.0035833693109453
+        ],
+        "jsonPayloadBytesRange": [
+          1328,
+          1329
+        ]
+      },
+      {
+        "kind": "connection-snapshot",
+        "medianMs": 0.4003749927505851,
+        "p95Ms": 0.6738750380463898,
+        "requestsPerFetch": 1,
+        "runMedianRangeMs": [
+          0.37120835622772574,
+          0.4528333665803075
+        ],
+        "jsonPayloadBytesRange": [
+          1254,
+          1255
+        ]
+      }
+    ],
+    "legacyFallbackTradeoffMs": 0.20329165272414684,
+    "preparation": "A failed exploratory run detected change-journal ready=false to true. Warm preparation now waits on that API signal, up to ten seconds outside timing. Complete field equality remains enforced. No installed legacy service was measured.",
+    "preparationDiagnosticLog": "/tmp/ebb-native-272-journal-diagnostic-4.log"
+  },
+  "liveGUI": {
+    "status": "unavailable",
+    "errors": [
+      "Sky Computer Use native pipe startup failed",
+      "The browser access host is unavailable"
+    ]
+  },
+  "logs": [
+    "/tmp/ebb-native-272-startup-contract-before.log",
+    "/tmp/ebb-native-272-server-contract-before.log",
+    "/tmp/ebb-native-272-server-contract-after.log",
+    "/tmp/ebb-native-272-startup-contract-after.log",
+    "/tmp/ebb-native-272-generate.log",
+    "/tmp/ebb-native-272-go-tests.log",
+    "/tmp/ebb-native-272-swift-tests.log",
+    "/tmp/ebb-native-272-web-tests.log",
+    "/tmp/ebb-native-272-web-typecheck.log",
+    "/tmp/ebb-native-272-web-build.log",
+    "/tmp/ebb-native-272-package.log",
+    "/tmp/ebb-native-272-benchmark-build.log",
+    "/tmp/ebb-native-272-connection-benchmark.log",
+    "/tmp/ebb-native-272-smoke.log",
+    "/tmp/ebb-native-272-handoff-smoke.log",
+    "/tmp/ebb-native-272-service-review-smoke.log",
+    "/tmp/ebb-native-272-observed-cache-before.log",
+    "/tmp/ebb-native-272-go-tests-final.log",
+    "/tmp/ebb-native-272-package-final.log",
+    "/tmp/ebb-native-272-connection-benchmark-before-cache-fix.log",
+    "/tmp/ebb-native-272-connection-repeat-5.log",
+    "/tmp/ebb-native-272-journal-diagnostic-4.log",
+    "/tmp/ebb-native-272-benchmark-diagnostic-build.log",
+    "/tmp/ebb-native-272-plot-final.log",
+    "/tmp/ebb-native-272-smoke-final.log",
+    "/tmp/ebb-native-272-settled-1.log",
+    "/tmp/ebb-native-272-settled-2.log",
+    "/tmp/ebb-native-272-settled-3.log",
+    "/tmp/ebb-native-272-settled-4.log",
+    "/tmp/ebb-native-272-settled-5.log",
+    "/tmp/ebb-native-272-settled-6.log",
+    "/tmp/ebb-native-272-settled-7.log",
+    "/tmp/ebb-native-272-handoff-smoke-final.log",
+    "/tmp/ebb-native-272-service-review-smoke-final.log"
+  ],
+  "cacheVerification": {
+    "baselineLog": "/tmp/ebb-native-272-observed-cache-before.log",
+    "functionsFailed": 1,
+    "assertionsFailed": 1,
+    "finding": "Pending opt-in implementation inherited the ordinary status heartbeat and reloaded a previously observed duplicate cache",
+    "fix": "Opt-in status returns its typed activity snapshot before the ordinary external-duplicate heartbeat; ordinary polling retains that heartbeat",
+    "releasedAppFinding": false
+  },
+  "package": {
+    "version": "0.8.26",
+    "build": 272,
+    "candidate": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "1e2eafca6516d33436e96bbf7519726eab2aa225af951f437d6288ffcf33d1a4",
+    "candidateDesktopSHA256": "553e327f669e88c56de96a63b0f7f84a10c52870ec3515584da04ff2ca7f230b",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "benchmarkOwnedFixturesCleaned": true,
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "nativeIntegration": "passed on final helper",
+    "engineHandoff": "passed on final helper",
+    "serviceReview": "four Demo actions refuse without launchctl on final helper",
+    "isolatedQA": "updated while closed; not launched",
+    "installedServiceChanged": false
+  },
+  "cleanup": {
+    "paths": [
+      "~/Developer/FORK/discain/macos/.build",
+      "/tmp/ebb-native-272-plot-cache",
+      "/tmp/ebb-native-272-mpl"
+    ],
+    "removedAllocatedMiB": 678.4,
+    "removedLogicalMiB": 655.66,
+    "freeBeforeGiB": 41.82,
+    "freeAfterGiB": 42.41,
+    "scope": "Owned completed SwiftPM build and temporary plotting dependency/font caches only; packages, comparison apps, private QA data, fixture logs, benchmark samples and figures retained"
+  }
+}

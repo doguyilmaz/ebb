@@ -1,0 +1,50 @@
+{
+  "version": "0.8.85",
+  "build": 331,
+  "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.85-331/ebb Refined.app",
+  "normalTarget": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+  "normalTargetVersion": "0.8.31",
+  "normalTargetUnchanged": true,
+  "normalBaselinePreviouslyObservedRunning": true,
+  "normalObservedRunningAfterQA": false,
+  "normalObservedPIDs": [],
+  "normalRestartedByAgent": false,
+  "normalInMemoryBuildVerified": false,
+  "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+  "candidateHelperSHA256": "6efc83b6c0e43d40b31f4fdb71ff23df05ffbf076c0dc4cc9da79f79cd8ef97b",
+  "candidateDesktopSHA256": "7662e302987baf447f46b6100fe4c790d0ef91d85a34a6e2dc52f36d0ca406b8",
+  "isolatedQAHelperSHA256": "6efc83b6c0e43d40b31f4fdb71ff23df05ffbf076c0dc4cc9da79f79cd8ef97b",
+  "isolatedQADesktopSHA256": "b58e5d4c234cfd5d41b57573383061480cc3ce63d18da54da8309e8ed2a40f5e",
+  "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+  "candidateStrictDeepSignature": "passed",
+  "isolatedQAStrictDeepSignature": "passed",
+  "normalTargetStrictDeepSignature": "passed",
+  "isolatedQA": "updated while closed; pending live replay",
+  "qaIdentityAndEnvironmentPreserved": true,
+  "candidateSourceBytesUnchanged": true,
+  "installedServiceChanged": false,
+  "packagedFrom": "36dd1435bd4e90a8d27131ecffcf4ffeb37c7192",
+  "previousCandidateUnchanged": true,
+  "postPackagingFingerprint": {
+    "device": 16777234,
+    "inode": 438750031,
+    "files": {
+      "Info.plist": "69f962c774d1d9b6b5465d22c9620a14d35a3d20d17724ca39689df9079cc7df",
+      "MacOS/EbbDesktop": "7662e302987baf447f46b6100fe4c790d0ef91d85a34a6e2dc52f36d0ca406b8",
+      "Helpers/ebb": "6efc83b6c0e43d40b31f4fdb71ff23df05ffbf076c0dc4cc9da79f79cd8ef97b",
+      "Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+      "_CodeSignature/CodeResources": "4c18d478535f4c7859864c3c003459317ef4ced2f6849cd41f165c378844967f"
+    }
+  },
+  "preservedDistributionFiles": 344,
+  "preservedFixtureFiles": 7,
+  "focusedTests": {
+    "passed": 41,
+    "failed": 0,
+    "seconds": 14.112
+  },
+  "liveVerification": "pending: CUA returned cgWindowNotFound for QA and Finder on continuation",
+  "qaClosedByAgent": false,
+  "firstFramePaintResolved": false,
+  "fullGoalComplete": false
+}

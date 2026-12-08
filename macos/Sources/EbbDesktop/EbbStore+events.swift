@@ -1,0 +1,54 @@
+import EbbCore
+
+extension EbbStore {
+    func reconcile(_ current: Status, reportRepeatedScanFailure: Bool = false) async {
+        let changed = status?.last != current.last
+        accept(current, reportRepeatedScanFailure: reportRepeatedScanFailure)
+        if changed { await load(force: true) }
+    }
+
+    func receive(_ event: EbbEvent, from source: EbbClient? = nil) async throws {
+        guard !Task.isCancelled, source == nil || client === source else { return }
+        switch event.name {
+        case "sync.required":
+            progress = nil
+            liveOperations.duplicates = nil
+            invalidateResults()
+            await refresh(includeDuplicates: true)
+        case "scan.progress": progress = try event.decode(EbbCore.Progress.self)
+        case "duplicates.progress":
+            liveOperations.duplicates = try event.decode(DuplicateProgress.self)
+            if duplicates?.running != true { duplicates = DuplicatesState(running: true, result: duplicates?.result) }
+        case "plan.progress":
+            if cleaning { liveOperations.cleanup = try event.decode(PlanEvent.self) }
+        case "duplicates.done":
+            guard let client else { return }
+            let state: DuplicatesState = try await client.get("/duplicates")
+            guard self.client === client, !Task.isCancelled else { return }
+            duplicates = state
+            liveOperations.duplicates = nil
+            pages.loadedSections.remove(.duplicates)
+        case "scan.done", "findings.changed", "plan.done", "history.changed":
+            if event.name == "scan.done" {
+                progress = nil
+                if (try? event.decode(FailedScanEvent.self)) != nil, let client {
+                    let current: Status = try await client.get("/status")
+                    guard self.client === client, !Task.isCancelled else { return }
+                    await reconcile(current)
+                    return
+                }
+            }
+            invalidateResults()
+            await refresh()
+        case "plans.changed": await refreshReviews()
+        case "protection.changed":
+            invalidateResults()
+            await load(force: true)
+        default: break
+        }
+    }
+}
+
+private struct FailedScanEvent: Decodable, Sendable {
+    let error: String
+}

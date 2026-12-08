@@ -20,6 +20,7 @@ import (
 )
 
 type Progress struct {
+	Phase     string `json:"phase,omitempty"`
 	Dirs      uint64 `json:"dirs"`
 	Files     uint64 `json:"files"`
 	Bytes     uint64 `json:"bytes"`
@@ -29,22 +30,25 @@ type Progress struct {
 }
 
 type ScanState struct {
-	Running  bool      `json:"running"`
-	Root     string    `json:"root,omitempty"`
-	Progress *Progress `json:"progress"`
-	Error    string    `json:"error,omitempty"`
+	Running   bool      `json:"running"`
+	Stopped   bool      `json:"stopped"`
+	Root      string    `json:"root,omitempty"`
+	Progress  *Progress `json:"progress"`
+	Error     string    `json:"error,omitempty"`
+	ErrorCode string    `json:"errorCode,omitempty"`
 }
 
 type Status struct {
-	Version        string        `json:"version"`
-	Scan           ScanState     `json:"scan"`
-	Last           *history.Meta `json:"last"`
-	DefaultRoot    string        `json:"defaultRoot"`
-	FullDiskAccess bool          `json:"fullDiskAccess"`
-	Access         Access        `json:"access"`
-	AskAvailable   bool          `json:"askAvailable"`
-	Sandboxed      bool          `json:"sandboxed"`
-	Changes        *Changes      `json:"changes"`
+	Version        string              `json:"version"`
+	Scan           ScanState           `json:"scan"`
+	Last           *history.Meta       `json:"last"`
+	DefaultRoot    string              `json:"defaultRoot"`
+	FullDiskAccess bool                `json:"fullDiskAccess"`
+	Access         Access              `json:"access"`
+	AskAvailable   bool                `json:"askAvailable"`
+	Sandboxed      bool                `json:"sandboxed"`
+	Changes        *Changes            `json:"changes"`
+	Connection     *ConnectionSnapshot `json:"connection,omitempty"`
 }
 
 // Access names what to turn on in Full Disk Access: the app or binary the
@@ -56,18 +60,21 @@ type Access struct {
 }
 
 // Changes counts folders that changed on disk since the last scan, while ebb
-// watches. Lost means the next scan has to be complete; Ready that the replay
-// of history since the scan is over.
+// watches. Lost means the next scan has to be complete, and LostWhy says why;
+// Ready that no replay of history is running (the one since the scan, or the
+// one that fills the gap after macOS dropped events).
 type Changes struct {
-	Folders int  `json:"folders"`
-	Lost    bool `json:"lost"`
-	Ready   bool `json:"ready"`
+	Folders int    `json:"folders"`
+	Lost    bool   `json:"lost"`
+	Ready   bool   `json:"ready"`
+	LostWhy string `json:"lostWhy,omitempty"`
 }
 
 type ScanRequest struct {
-	Root    string `json:"root,omitempty"`
-	Threads int    `json:"threads,omitempty"`
-	Gentle  bool   `json:"gentle,omitempty"`
+	Root                 string `json:"root,omitempty"`
+	ExpectedRootIdentity string `json:"expectedRootIdentity,omitempty"`
+	Threads              int    `json:"threads,omitempty"`
+	Gentle               bool   `json:"gentle,omitempty"`
 	// Full reads every folder; otherwise only folders changed since the last scan are listed again when that is known.
 	Full bool `json:"full,omitempty"`
 }
@@ -90,7 +97,8 @@ type AgesResponse struct {
 	Buckets []AgeBucket `json:"buckets"`
 }
 
-// ChooseRequest asks ebb to show the macOS folder chooser; Purpose is "scan" or "protect".
+// ChooseRequest asks ebb to show the macOS folder chooser; Purpose is
+// "scan", "protect" or "duplicates".
 type ChooseRequest struct {
 	Purpose string `json:"purpose"`
 }
@@ -101,15 +109,20 @@ type ChooseResponse struct {
 }
 
 type Item struct {
-	Path     string   `json:"path"`
-	Name     string   `json:"name"`
-	Kind     string   `json:"kind"` // dir | file | link | other
-	Alloc    uint64   `json:"alloc"`
-	Bytes    uint64   `json:"bytes"` // reclaimable
-	Files    uint32   `json:"files"`
-	Modified int64    `json:"modified"` // unix seconds, newest in subtree
-	Findings []string `json:"findings,omitempty"`
-	Note     string   `json:"note,omitempty"`
+	Path           string   `json:"path"`
+	Name           string   `json:"name"`
+	Kind           string   `json:"kind"` // dir | file | link | other
+	Alloc          uint64   `json:"alloc"`
+	Bytes          uint64   `json:"bytes"` // reclaimable
+	Files          uint32   `json:"files"`
+	Modified       int64    `json:"modified"` // unix seconds, newest in subtree
+	Findings       []string `json:"findings,omitempty"`
+	Note           string   `json:"note,omitempty"`
+	CloudProtected bool     `json:"cloudProtected,omitempty"`
+	RecordedIssue  string   `json:"recordedIssue,omitempty"`  // live listing: missing | unreadable | changed since scan
+	OnlineOnly     bool     `json:"onlineOnly,omitempty"`     // observed live; alloc may be from the scan
+	RuleProtection string   `json:"ruleProtection,omitempty"` // rule | contains-rule | contains-cloud | top-level
+	ReadOnlyVolume bool     `json:"readOnlyVolume,omitempty"`
 }
 
 type SmallFile struct {
@@ -152,12 +165,19 @@ type ChildrenResponse struct {
 }
 
 type SearchResponse struct {
-	Items []Item `json:"items"`
+	Items  []Item `json:"items"`
+	ScanID string `json:"scanId,omitempty"`
 }
 
 type FindingView struct {
 	finding.Finding
-	Ignored bool `json:"ignored,omitempty"`
+	Ignored    bool               `json:"ignored,omitempty"`
+	Protection *FindingProtection `json:"protection,omitempty"`
+}
+
+type FindingProtection struct {
+	KeptLocations int    `json:"keptLocations"`
+	ReviewBytes   uint64 `json:"reviewBytes"`
 }
 
 type (
@@ -186,6 +206,7 @@ type FindingsResponse struct {
 	Findings    []FindingView `json:"findings"`
 	Reclaimable uint64        `json:"reclaimable"`
 	Notes       []string      `json:"notes"` // what the numbers include and leave out
+	ScanID      string        `json:"scanId,omitempty"`
 }
 
 type HistoryResponse struct {
@@ -211,8 +232,9 @@ type Settings struct {
 }
 
 type DuplicatesRequest struct {
-	Path    string `json:"path,omitempty"`    // empty: the home folder
-	MinSize uint64 `json:"minSize,omitempty"` // at least 1 MiB
+	Path          string `json:"path,omitempty"`          // empty: the home folder
+	MinSize       uint64 `json:"minSize,omitempty"`       // at least 1 MiB
+	ReferencePath string `json:"referencePath,omitempty"` // optional eligible scanned file below Path; its size replaces MinSize
 }
 
 type DuplicatesState struct {
@@ -236,19 +258,22 @@ type AppsResponse struct {
 // Daemon is the background service: whether it is set up, running, and what
 // it did last. Supported, Installed and Running are worked out when read.
 type Daemon struct {
-	Supported  bool      `json:"supported"`
-	Installed  bool      `json:"installed"`
-	Running    bool      `json:"running"`
-	Waiting    bool      `json:"waiting"` // another ebb serves the window; the service takes over when it closes
-	PID        int       `json:"pid"`
-	Exe        string    `json:"exe"` // the binary the service runs, which is what Full Disk Access must name
-	Started    time.Time `json:"started"`
-	LastCheck  time.Time `json:"lastCheck"`
-	LastWork   string    `json:"lastWork"` // update or full
-	LastWorkAt time.Time `json:"lastWorkAt"`
-	LastAlert  time.Time `json:"lastAlert"`
-	Error      string    `json:"error"`
-	Log        string    `json:"log"`
+	Version      string         `json:"version,omitempty"`
+	Capabilities []string       `json:"capabilities,omitempty"`
+	Change       *ServiceChange `json:"change,omitempty"`
+	Supported    bool           `json:"supported"`
+	Installed    bool           `json:"installed"`
+	Running      bool           `json:"running"`
+	Waiting      bool           `json:"waiting"` // another ebb serves the window; the service takes over when it closes
+	PID          int            `json:"pid"`
+	Exe          string         `json:"exe"` // the binary the service runs, which is what Full Disk Access must name
+	Started      time.Time      `json:"started"`
+	LastCheck    time.Time      `json:"lastCheck"`
+	LastWork     string         `json:"lastWork"` // update or full
+	LastWorkAt   time.Time      `json:"lastWorkAt"`
+	LastAlert    time.Time      `json:"lastAlert"`
+	Error        string         `json:"error"`
+	Log          string         `json:"log"`
 }
 
 type PresetView struct {
@@ -276,11 +301,12 @@ type PairResponse struct {
 }
 
 type Health struct {
-	OK      bool   `json:"ok"`
-	Version string `json:"version"`
-	Allowed bool   `json:"allowed"`
-	Device  string `json:"device,omitempty"`
-	Port    int    `json:"port,omitempty"` // the port this ebb listens on, also behind a dev proxy
+	Capabilities []string `json:"capabilities,omitempty"`
+	OK           bool     `json:"ok"`
+	Version      string   `json:"version"`
+	Allowed      bool     `json:"allowed"`
+	Device       string   `json:"device,omitempty"`
+	Port         int      `json:"port,omitempty"` // the port this ebb listens on, also behind a dev proxy
 }
 
 type Error struct {
@@ -290,23 +316,27 @@ type Error struct {
 
 // Server-sent event names.
 const (
-	EventHello           = "hello"
-	EventScanProgress    = "scan.progress"
-	EventScanDone        = "scan.done"
-	EventFindingsChanged = "findings.changed"
-	EventPlanProgress    = "plan.progress"
-	EventPlanDone        = "plan.done"
-	EventHistoryChanged  = "history.changed"
-	EventPlansChanged    = "plans.changed" // a plan waits for approval, or no longer does
-	EventDupesProgress   = "duplicates.progress"
-	EventDupesDone       = "duplicates.done"
+	EventHello                = "hello"
+	EventSyncRequired         = "sync.required" // this subscriber missed events; reread authoritative state
+	EventScanProgress         = "scan.progress"
+	EventScanDone             = "scan.done"
+	EventFindingsChanged      = "findings.changed"
+	EventProtectionChanged    = "protection.changed"
+	EventPlanProgress         = "plan.progress"
+	EventPlanDone             = "plan.done"
+	EventHistoryChanged       = "history.changed"
+	EventPlansChanged         = "plans.changed" // a plan waits for approval, or no longer does
+	EventDupesProgress        = "duplicates.progress"
+	EventDupesDone            = "duplicates.done"
+	EventAppInspectionChanged = "apps.inspection.changed"
 )
 
 // Types lists everything the UI receives or sends, for the TS generator.
 var Types = []any{
-	Status{}, ScanRequest{}, SliceResponse{}, AgesResponse{}, AskRequest{}, AskResponse{}, Explain{}, FilesResponse{}, ChooseRequest{}, ChooseResponse{}, ChildrenResponse{}, SearchResponse{}, FindingsResponse{},
-	HistoryResponse{}, DiffResponse{}, Settings{}, Daemon{}, AppsResponse{}, PendingPlans{}, DuplicatesRequest{}, DuplicatesState{}, PresetView{}, PathRequest{}, WebAccess{}, PairRequest{}, PairResponse{}, Health{},
-	Error{}, volume.Breakdown{}, volume.Disk{}, sources.Flows{}, sources.Packages{}, PlanRequest{}, Plan{}, PlanEvent{}, PlanResult{}, NoteRequest{}, IgnoreRequest{}, OpsResponse{},
+	Status{}, ConnectionSnapshot{}, DuplicateActivity{}, ScanRequest{}, SliceResponse{}, AgesResponse{}, AskRequest{}, AskResponse{}, Explain{}, FilesResponse{}, ChooseRequest{}, ChooseResponse{}, ChildrenResponse{}, SearchResponse{}, FindingsResponse{},
+	HistoryResponse{}, DiffResponse{}, Settings{}, Daemon{}, AppsResponse{}, AppCatalogueRequest{}, AppInspectionRequest{}, AppInspectionState{}, AppPresenceRequest{}, AppPresenceState{}, apps.Catalogue{}, PendingPlans{}, DuplicatesRequest{}, DuplicatesState{}, FolderDuplicatesRequest{}, FolderDuplicatesState{}, ImageCatalogRequest{}, ImageCatalogState{}, ImageCatalogPage{}, ImageCatalogCheckRequest{}, ImageCatalogCheck{}, PresetView{}, PathRequest{}, WebAccess{}, PairRequest{}, PairResponse{}, Health{},
+	Error{}, volume.Breakdown{}, volume.Disk{}, sources.Flows{}, sources.Packages{}, PlanRequest{}, Plan{}, PlanEvent{}, PlanResult{}, NoteRequest{}, IgnoreRequest{}, OpsResponse{}, OperationPageResponse{}, ReviewsResponse{}, PlanExecutionFailure{}, RestoreResult{}, RestoreFailure{}, ServiceReview{}, DirectoryResponse{},
+	clean.DuplicateReviewLocations{},
 }
 
 // Names gives types from other packages their API name in TypeScript.
@@ -319,4 +349,17 @@ var Names = map[reflect.Type]string{
 	reflect.TypeFor[clean.Op]():      "Op",
 }
 
-var Events = []string{EventHello, EventScanProgress, EventScanDone, EventFindingsChanged, EventPlanProgress, EventPlanDone, EventHistoryChanged, EventPlansChanged, EventDupesProgress, EventDupesDone}
+var Events = []string{EventHello, EventSyncRequired, EventScanProgress, EventScanDone, EventFindingsChanged, EventProtectionChanged, EventPlanProgress, EventPlanDone, EventHistoryChanged, EventPlansChanged, EventDupesProgress, EventDupesDone, EventAppInspectionChanged}
+
+// DirectoryResponse combines scanned children with live small-file metadata.
+// Unreadable entries and newly created large files are reported, never silently
+// presented as a complete current scan. Items are the largest matching entries.
+type DirectoryResponse struct {
+	Path       string `json:"path"`
+	Items      []Item `json:"items"`
+	Total      int    `json:"total"`
+	Matched    int    `json:"matched"`
+	Truncated  bool   `json:"truncated"`
+	Unreadable int    `json:"unreadable"`
+	Changed    int    `json:"changed"`
+}

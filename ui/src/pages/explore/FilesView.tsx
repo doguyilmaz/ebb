@@ -1,11 +1,12 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { File, Square, SquareCheck } from "lucide-react";
+import { File, FileSearch } from "lucide-react";
 import { useRef, useState } from "react";
 import { useFiles } from "#/api/hooks.ts";
 import { ago, bytes, count } from "#/lib/format.ts";
 import { readPrefs, savePrefs } from "#/lib/prefs.ts";
 import { useSelection } from "#/lib/selection.ts";
-import { Loading, Problem } from "#/ui/states.tsx";
+import { Check } from "#/ui/Check.tsx";
+import { Empty, Loading, Problem } from "#/ui/states.tsx";
 import type { Focus } from "./SidePanel.tsx";
 
 const sizes = [
@@ -56,11 +57,22 @@ export function FilesView({ path, onPick }: { path: string; onPick: (f: Focus) =
         <span className="faint small-text num">{files.data && `${count(rows.length)} files · ${bytes(total)}`}</span>
       </div>
       {files.error ? (
-        <Problem error={files.error} />
+        <Problem error={files.error} onRetry={() => files.refetch()} card={false} />
       ) : !files.data ? (
         <Loading />
       ) : rows.length === 0 ? (
-        <p className="empty">No file of {bytes(minSize)} or more{days ? ` unchanged for ${ages.find((a) => a.days === days)?.label.replace("+", " or more")}` : ""} in this folder.</p>
+        <Empty
+          card={false}
+          icon={FileSearch}
+          title="No matching files"
+          action={minSize !== sizes[0].value || days !== 0 ? (
+            <button className="btn" onClick={() => (setMinSize(sizes[0].value), setDays(0), savePrefs({ filesMin: sizes[0].value, filesAge: 0 }))}>
+              Reset filters
+            </button>
+          ) : undefined}
+        >
+          No file of {bytes(minSize)} or more{days ? ` unchanged for ${ages.find((a) => a.days === days)?.label.replace("+", " or more")}` : ""} in this folder.
+        </Empty>
       ) : (
         <div className="lv-scroll" ref={scroller} data-stale={files.isPlaceholderData || undefined}>
           <div style={{ height: virt.getTotalSize(), position: "relative" }}>
@@ -69,9 +81,7 @@ export function FilesView({ path, onPick }: { path: string; onPick: (f: Focus) =
               const picked = selected.has(it.path);
               return (
                 <div key={it.path} className="lv-row fv-row" style={{ position: "absolute", top: 0, left: 0, right: 0, transform: `translateY(${v.start}px)` }}>
-                  <button className="icon-btn" aria-label={picked ? "Remove from cleanup" : "Add to cleanup"} aria-pressed={picked} onClick={() => toggle(it.path)}>
-                    {picked ? <SquareCheck size={16} /> : <Square size={16} />}
-                  </button>
+                  <Check state={picked ? "all" : "none"} label={picked ? "Remove from cleanup" : "Add to cleanup"} onClick={() => toggle(it.path)} />
                   <button
                     className="lv-name"
                     onClick={() => onPick({ path: it.path, node: { id: 0, name: it.name, kind: 1, alloc: it.alloc, unique: it.bytes, files: 1, modified: it.modified, children: null } })}

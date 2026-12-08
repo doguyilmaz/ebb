@@ -1,0 +1,147 @@
+{
+  "baseCommit": "5de8a07",
+  "branch": "feat/native-workspace",
+  "date": "2026-11-15",
+  "version": "0.8.32",
+  "build": 278,
+  "status": "native release suite, staged package and exact-helper checks passed; live GUI unavailable; broader goal open",
+  "native": {
+    "configuration": "release",
+    "jobs": 1,
+    "xctest": 294,
+    "swiftTesting": 203,
+    "total": 497,
+    "newAppStateFunctions": 8,
+    "newLayoutFunctions": 2,
+    "log": "/tmp/ebb-native-278-swift-final.log"
+  },
+  "publisherTests": {
+    "functions": 13,
+    "status": "passed",
+    "log": "/tmp/ebb-native-278-publish-final.log",
+    "realDarwinRenameAndAdHocSignature": true,
+    "buildToolsAndProcessInventory": "controlled fixtures; no fixture app launch"
+  },
+  "rendering": {
+    "images": 42,
+    "type": "Nonvisible AppKit/SwiftUI component hosts; not live external UI",
+    "workspaceSizes": [
+      "900x704",
+      "1112x704"
+    ],
+    "states": [
+      "initial",
+      "updates",
+      "long",
+      "empty",
+      "preparing",
+      "running",
+      "failed",
+      "demo",
+      "managed"
+    ],
+    "listFrame": "(0,238,345,411) in every checked update state",
+    "retainedImages": [
+      "app-updates-initial-light-900.png",
+      "app-updates-updates-light-1112.png",
+      "app-updates-running-dark-900.png",
+      "app-updates-long-dark-900.png",
+      "app-updates-preparing-light-900.png",
+      "app-updates-failed-dark-900.png",
+      "app-updates-demo-light-900.png",
+      "app-updates-managed-light-900.png",
+      "app-updates-library-link-light-900.png",
+      "app-updates-check-review-dark.png"
+    ],
+    "libraryTableIdentityAndReadingPosition": "same instance/position checked; hidden disabled and AX-hidden while Updates active"
+  },
+  "package": {
+    "version": "0.8.32",
+    "build": 278,
+    "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.32-278/ebb Refined.app",
+    "normalTarget": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "normalTargetVersion": "0.8.31",
+    "normalTargetUnchanged": true,
+    "normalObservedRunningBeforePackaging": true,
+    "normalObservedRunningAfterQA": true,
+    "normalObservedPIDs": [
+      94172
+    ],
+    "normalRestartedByAgent": false,
+    "normalInMemoryBuildVerified": false,
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "97d637c53c8edc6eab6ef91107f55af668108cb4fa1aca88e74d9fde3ffd13c7",
+    "candidateDesktopSHA256": "50cb6b714a5aa9682cd4d2e8a7adc50c33565d1f32d371d897079efd55e4a009",
+    "isolatedQAHelperSHA256": "97d637c53c8edc6eab6ef91107f55af668108cb4fa1aca88e74d9fde3ffd13c7",
+    "isolatedQADesktopSHA256": "e6beb2721d976fa42b0bf5b98274e336ecf391e9ffb1a9f226351d796b27d22a",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "normalTargetStrictDeepSignature": "passed",
+    "isolatedQA": "updated while closed; not launched",
+    "qaIdentityAndEnvironmentPreserved": true,
+    "candidateSourceBytesUnchanged": true,
+    "installedServiceChanged": false,
+    "nativeIntegration": "passed",
+    "engineHandoffSmoke": "passed",
+    "serviceReviewSmoke": "passed in Demo without launchctl",
+    "packagedFrom": "5de8a07 plus this working-tree wave, before commit"
+  },
+  "hostActions": {
+    "realHomebrewCommand": false,
+    "appStoreOpen": false,
+    "userAppQuit": false,
+    "installedServiceChanged": false
+  },
+  "liveGUI": {
+    "status": "unavailable",
+    "errors": [
+      "Sky Computer Use native pipe startup failed",
+      "The browser access host is unavailable"
+    ],
+    "notProven": [
+      "live pointer/keyboard/trackpad and system sheet behavior",
+      "whole-app lifetime leaks or full security audit",
+      "cold startup/FPS",
+      "Mac App Store readiness",
+      "real host updater success and OS notification delivery"
+    ]
+  },
+  "unchangedSources": {
+    "go": "No Go/API changes; prior build274 full suite:29 tested packages",
+    "web": "No TS/schema changes; prior78 tests/241 expectations and typecheck retained; production bundle rebuilt with0.8.32"
+  },
+  "logs": [
+    "/tmp/ebb-native-278-swift-final.log",
+    "/tmp/ebb-native-278-publish-final.log",
+    "/tmp/ebb-native-278-web-build.log",
+    "/tmp/ebb-native-278-package.log",
+    "/tmp/ebb-native-278-smoke.log",
+    "/tmp/ebb-native-278-handoff-smoke.log",
+    "/tmp/ebb-native-278-service-review-smoke.log"
+  ],
+  "limits": [
+    "Apps Updates covers explicitly declared Homebrew app artifacts only; other sources are not automatically checked",
+    "Library links require one exact normalized reported path; no guessed alias/name/bundle ownership",
+    "Cask checksum/location/unversioned compatibility limits and native launch-response limits from277 remain",
+    "Atomic publication is not a lock against competing app launch or every same-user mutation; no late-launch/resource compatibility guarantee",
+    "Publisher tests use macOS26.7/APFS on this machine; not all filesystems/releases",
+    "Open-FD proof concerns unchanged mapped bytes; no lifetime or whole-app safety claim",
+    "Prepared candidate built before commit; normal running target left unchanged and its in-memory build unverified",
+    "No real host Homebrew operations, App Store open, app quits or service changes"
+  ],
+  "cleanup": {
+    "paths": [
+      "~/Developer/FORK/discain/macos/.build",
+      "/tmp/ebb-native-278-layout",
+      "/tmp/ebb-native-278-layout-final",
+      "/tmp/ebb-native-278-final"
+    ],
+    "removedAllocatedMiB": 573.95,
+    "removedLogicalMiB": 559.79,
+    "freeBeforeGiB": 31.65,
+    "freeAfterGiB": 32.21,
+    "smokeClientSHA256": "b2f75da9bd0fc27958d956c3c7dad74fb8a6db650dbc8c1a387300248032f7d3",
+    "scope": "Completed owned SwiftPM products and temporary component renders only; Prepared278, normal277, closed isolated QA, installed app/service, comparison Preview, private installer and unrelated untracked directories preserved; global free-space delta is not all attributed to this cleanup"
+  }
+}

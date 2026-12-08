@@ -1,0 +1,52 @@
+{
+  "date": "2026-11-17",
+  "acceptedSource": "8162244",
+  "acceptedVersion": "0.8.115",
+  "acceptedBuild": 361,
+  "experiments": [
+    {
+      "build": 362,
+      "status": "rejected",
+      "change": "caption and scroll backing"
+    },
+    {
+      "build": 363,
+      "status": "rejected",
+      "change": "caption and row backing"
+    },
+    {
+      "build": 364,
+      "status": "diagnostic only",
+      "observation": "correct visible nonhidden child geometry during missing capture content; much later no-input recovery"
+    },
+    {
+      "build": 365,
+      "status": "rejected",
+      "change": "native constraints"
+    }
+  ],
+  "restoredSourceTests": {
+    "xctestPassed": 90,
+    "xctestSkipped": 1,
+    "swiftTestingPassed": 3,
+    "failures": 0,
+    "log": "/tmp/ebb-duplicate-365-restored-tests.log"
+  },
+  "independentOSCapture": "inconclusive: no file; CUA Screenshot.app timeoutReached",
+  "preservedApps": 92,
+  "preservedAppFiles": 460,
+  "preservedPreviewFiles": 6,
+  "cleanup": [
+    {
+      "path": "/private/tmp/ebb-duplicate-362-build",
+      "allocatedBytes": 1206554624,
+      "files": 11034
+    },
+    {
+      "path": "/private/tmp/ebb-duplicate-362-go-cache",
+      "allocatedBytes": 165023744,
+      "files": 1804
+    }
+  ],
+  "allSevenParentWorkstreams": "open"
+}

@@ -1,0 +1,36 @@
+# Native duplicate lists at scale
+
+The saved-result surface accepts group arrays and copy paths from `DuplicatesState.result`; it has no presentation row limit. Each copy provides a file path, modification time and reclaimable bytes. Group size/count and total extra bytes must remain readable, and one copy per group must remain kept. File names/locations vary independently; truncation must retain full-location access. The next-search threshold and saved-search provenance remain separate.
+
+A QA-only saved-result fixture contains one group of 2,000 copies, using plausible client-archive paths, long revision/camera names, Vietnamese/CJK text and a joined emoji sequence. These are inert synthetic result paths, not scanner/hash/content-revalidation evidence. No cleanup may run against this data. The original QA saved result is backed up before replacement and restored after the scale check. The shipping app contains no fixture switch.
+
+| Reproduced problem | Change | Evidence required |
+| --- | --- | --- |
+| Lazy groups still eagerly construct every SwiftUI copy row inside the group | AppKit virtual outline with reusable custom filename and Keep controls | Complete 2,000-copy data source, absent middle offscreen row, access to final copy |
+| A large first group makes later groups hard to reach | Native group expansion/collapse | Collapse survives recreating the pane; choices remain intact |
+| Keep changes can perform work across a huge SwiftUI tree | Refresh visible Keep controls without reloading the outline | Existing visible cell and scroll origin remain unchanged |
+| Row positions change when another group collapses | Controls retain file identity, not an integer row index | Retained button for group 2 still selects its original file after group 1 collapses |
+
+Before: Refined `0.7.6` / `230`, same QA home/port, release executable, 2,000-copy saved result. Opening Duplicates left the verified QA UI process alive and near one CPU core. Two AX observations and one screenshot attempt returned CUA `-10005: timeoutReached`. A one-second OS sample found the main thread in SwiftUI layout/focus-responder traversal. The delivered Cmd-Q did not end the busy process; only the verified disposable QA UI and its idle helper were terminated. The user Preview and installed daemon were preserved.
+
+A single `ps` observation measured 119,072 KiB RSS in Storage and 813,504 KiB after opening the large group. This is process RSS from one run, not peak allocation, a controlled multi-run benchmark, measured frame rate, or leak evidence. CUA observation overhead and accessibility traversal are part of this reproduction.
+
+Automated validation: all 111 release Swift tests pass, including five new outline tests. They cover the full large group, final-copy Keep and 1,999 extra paths, bounded offscreen views, retained cells/scroll, persisted collapse, reused-control identity, obsolete-action rejection, fallback Keep, empty data and complete long-path tooltips. Expansion notifications use AppKit’s documented [collapsed-item notification payload](https://developer.apple.com/documentation/appkit/nsoutlineview/itemdidcollapsenotification). Keyboard focus, native disclosure, context menu and Finder/copy actions stay available. Exact filenames use 15-point system text, parent locations use 13 points, and the scrollbar has a reserved trailing gutter.
+
+An intermediate native build opened the same result and returned an AX snapshot and screenshot successfully. Selecting the whole outline as an automation click target subsequently timed out. This does not establish a keyboard-navigation failure: replay through a visible row verified normal scrolling, Home/End, Space to keep the 2,000th copy, the native context menu and persisted group collapse after navigating to Storage and back. The follow-up used individual observations between actions; the app then quit normally. Native action controls were subsequently wrapped in table cells so accessibility can expose them separately. Final packaged checks follow below.
+
+Reduce Motion, RTL, larger system text and a sustained leak profile require separate evidence; this pass does not claim them.
+
+
+The 2,000-copy follow-up used `0.7.7` / `233`. Keep became a separate native toggle in the actual AX tree, with `on`/`off` state and a complete path. Clicking the second copy changed only the Keep choice. End exposed Project 2000; its direct Keep control worked, and returning from Storage retained both that choice and scroll-bar value 1. Single-run RSS was 118,800 KiB in Storage, 157,568 KiB after opening/changing Keep, and 176,080 KiB after end-of-list navigation and returning from Storage. [Raw observations and limits](native-duplicate-scale.json). This is not a leak test or a controlled speedup/peak-memory benchmark.
+
+The normal two-copy result was restored byte-for-byte from its backup. Keeping Movies/trip.mov produced a one-item Trash plan for Desktop/old/trip copy.mov. Confirmation stayed unchecked and execution disabled; Go back retained the Keep choice. No cleanup ran through this GUI check. The native integration smoke passed with the exact helper binary later repackaged in build 233 (SHA-256 checked).
+
+A direct role getter on an unattached stock NSButton returned the same AXUnknown/nil as the custom control, so that test result was not classified as an application defect. Actual application AX state and direct interaction establish the exposed Keep control instead. The final visual follow-up restores its explicit circle indicator while retaining native selection semantics; final-package light/dark results follow below.
+
+
+Final candidate: Refined `0.7.7` / `234`. All 111 release Swift tests pass. Both candidate and QA bundle pass strict signature verification. The packaged helper is byte-identical to the helper used by the passing native integration smoke (SHA-256 `e7825857b64b10ba88f18b6d4a78dacc25e538d351242074aa647daf902e19eb`). No Go source changed in this pass; the preceding engine wave’s complete Go/race/vet results remain separate evidence.
+
+Build 234 adds the explicit visible Keep circle while retaining the native on/off control. Its light and dark two-copy views were inspected at the minimum 1200-point window width. Direct selection changed both the visible indicator and AX on/off state, and the final Trash review again contained only the extra Desktop copy. Execution remained disabled with confirmation unchecked; Go back preserved Movies as kept. The QA appearance was restored to Light and the app/helper exited normally. The original duplicate result remained byte-identical to its backup. Final scale RSS is not remeasured after this indicator-only adjustment; the raw scale observations identify build 233. The final unit suite still exercises the complete 2,000-copy outline.
+
+Most final appearance captures were from an inactive window, so no new active-control contrast claim is made. There is no animation frame-rate, zero-leak or complete accessibility/security claim. Old saved-result content revalidation and a sustained memory profile remain follow-up work. Source self-review of this change found no additional actionable regression; it is not an independent audit.

@@ -1,0 +1,45 @@
+{
+  "version": "0.8.90",
+  "build": 336,
+  "source": "e7cedda",
+  "verification": {
+    "relatedFunctionsPassedAcrossRuns": 11,
+    "finalFocusedTestsPassed": 4,
+    "finalFocusedFailures": 0,
+    "finalLog": "/tmp/ebb-preferences-final-tests.log",
+    "behaviorAndLayoutLog": "/tmp/ebb-preferences-tests.log",
+    "earlierLogHasSupersededMeasurementFailures": true,
+    "mountedWidths": [
+      720,
+      1112
+    ],
+    "appearances": [
+      "light",
+      "dark"
+    ]
+  },
+  "live": {
+    "qaReminderBefore": 10,
+    "testValueSaved": 11,
+    "originalValueRestoredAndSaved": 10,
+    "engineVersion": "0.8.90",
+    "intermediateSavingCaptured": false,
+    "removalPerformed": false
+  },
+  "package": {
+    "version": "0.8.90",
+    "build": 336,
+    "source": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.90-336/ebb Refined.app",
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "priorAppsPreserved": 62,
+    "qaEnvironmentPreserved": true,
+    "strictSignatureVerified": true
+  },
+  "cleanup": {
+    "scratchRemoved": "/private/tmp/ebb-preferences-stability-build",
+    "allocatedBytesRemoved": 893124608,
+    "repositoryFilesUnchanged": 2291,
+    "appBundlesUnchanged": 63,
+    "openFilesBeforeRemoval": 0
+  }
+}

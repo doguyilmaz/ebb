@@ -1,0 +1,36 @@
+{
+  "version": "0.8.91",
+  "build": 337,
+  "source": "57d15dd",
+  "tests": {
+    "xctest": 10,
+    "swiftTesting": 10,
+    "failures": 0,
+    "log": "/tmp/ebb-secondary-final-tests.log"
+  },
+  "package": {
+    "version": "0.8.91",
+    "build": 337,
+    "source": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.91-337/ebb Refined.app",
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "priorAppsPreserved": 63,
+    "qaEnvironmentPreserved": true,
+    "strictSignatureVerified": true
+  },
+  "cleanup": {
+    "removed": "/private/tmp/ebb-secondary-layout-build",
+    "allocatedBytesRemoved": 895954944,
+    "preservedApps": 64,
+    "preservedSourceAndEvidenceFiles": 2300
+  },
+  "liveQA": {
+    "connectionsFitsFirstViewport": true,
+    "scanRootFirstCharacterAndResetVerified": true,
+    "scanRootChangesSaved": false,
+    "historyRefreshPreservesSelectedReceipt": true,
+    "serviceMutationsPerformed": false,
+    "realRemovalOrScanPerformed": false
+  },
+  "allocationInvestigation": "native-connections-allocation-trace.json",
+  "wholeProductComplete": false
+}

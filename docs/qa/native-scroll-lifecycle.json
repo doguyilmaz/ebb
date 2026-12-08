@@ -1,0 +1,222 @@
+{
+  "date": "2026-11-14",
+  "version": "0.8.10",
+  "build": 256,
+  "branch": "feat/native-workspace",
+  "hardware": {
+    "model": "Mac14,9",
+    "chip": "Apple M2 Pro",
+    "memoryBytes": 34359738368,
+    "os": "macOS 26.7.1 (25G241)"
+  },
+  "reproducedBefore": {
+    "actualProductionFactory": "native long 200-row list -> short 1-row list -> long list, sequential updates/layout fixture",
+    "savedY": 4141,
+    "returnedY": 8282,
+    "failingAssertions": 2,
+    "zeroSizeFirstAttach": "already passed before; not claimed as a newly reproduced defect",
+    "normalGUIBefore": "already preserved Folder 035 and scrollbar 0.1864238709095826; no claim of a failure on every normal navigation"
+  },
+  "implementation": {
+    "restoreOwner": "NSScrollView.layout after AppKit document sizing",
+    "intermediateBounds": "not saved during reload or pending restoration",
+    "consecutiveUpdates": "preserve the pending target for the same context",
+    "clamping": "NSClipView.constrainBoundsRect handles shortened data",
+    "factory": "production and regression fixture share one native table constructor",
+    "timersOrRetryDelaysAdded": false,
+    "selectionBehaviorChanged": false
+  },
+  "checks": {
+    "focusedNativeTests": 17,
+    "mapModesReleaseProbe": "pass: view and callback owner released in Rings/Blocks/Columns",
+    "fullSwift": {
+      "xctest": 169,
+      "swiftTestingFunctions": 12,
+      "totalTestFunctions": 181,
+      "failures": 0,
+      "parameterizedArgumentsAcrossTwoFunctions": 6
+    },
+    "packagedNativeSmoke": "pass: final helper",
+    "strictSignatures": "pass: candidate and QA copy",
+    "packagedHandoffSmoke": "pass: final helper",
+    "goAndWeb": "production sources unchanged in this wave; packaged helper/protocol smoke renewed"
+  },
+  "memory": {
+    "baselineVersion": "0.8.9 /255",
+    "process": 85946,
+    "ordinaryReleaseQA": true,
+    "allocationStackLogging": false,
+    "instrumentedReleaseEntitlements": false,
+    "tools": [
+      "ps",
+      "leaks --noContent --groupByType"
+    ],
+    "samples": [
+      {
+        "label": "initial",
+        "rssKiB": 116432,
+        "cpuTime": "0:00.68",
+        "elapsed": "00:10",
+        "completedLargeFilePageVisits": 0,
+        "physicalFootprintReported": "41.5M",
+        "diagnosticLeakBlocks": 326,
+        "diagnosticLeakBytes": 16144,
+        "rootClasses": [
+          "282 (13.7K) ROOT CYCLE: NSXPCConnection",
+          "18 (2.20K) _connection --> ROOT CYCLE: xpc_connection_t",
+          "44 (2.06K) ROOT LEAK: NSAccessibilityCustomAction"
+        ]
+      },
+      {
+        "label": "after-files",
+        "rssKiB": 134832,
+        "cpuTime": "0:26.53",
+        "elapsed": "01:52",
+        "completedLargeFilePageVisits": 11,
+        "physicalFootprintReported": "54.9M",
+        "diagnosticLeakBlocks": 2534,
+        "diagnosticLeakBytes": 122064,
+        "rootClasses": [
+          "1702 (79.8K) ROOT LEAK: NSArray",
+          "545 (25.5K) ROOT LEAK: NSAccessibilityCustomAction",
+          "287 (13.9K) ROOT CYCLE: NSXPCConnection",
+          "18 (2.20K) _connection --> ROOT CYCLE: xpc_connection_t"
+        ]
+      },
+      {
+        "label": "after-maps",
+        "rssKiB": 145712,
+        "cpuTime": "0:33.08",
+        "elapsed": "05:20",
+        "completedLargeFilePageVisits": 11,
+        "physicalFootprintReported": "63.1M",
+        "diagnosticLeakBlocks": 5069,
+        "diagnosticLeakBytes": 243744,
+        "rootClasses": [
+          "3661 (172K) ROOT LEAK: NSArray",
+          "1121 (52.5K) ROOT LEAK: NSAccessibilityCustomAction",
+          "287 (13.9K) ROOT CYCLE: NSXPCConnection",
+          "18 (2.20K) _connection --> ROOT CYCLE: xpc_connection_t"
+        ]
+      }
+    ],
+    "additionalMapWorkload": "12 mode changes and five in-pane expand/restore pairs; then Storage",
+    "interpretation": "RSS/footprint and generic leak diagnostics include framework caching and accessibility automation. No source-attributed application-owned cycle established by these reports. Anonymous NSArray/NSAccessibilityCustomAction and XPC diagnostics remain un-attributed; no zero-leak or harmlessness claim.",
+    "candidateReplay": {
+      "version": "0.8.10 /256",
+      "samples": [
+        {
+          "label": "initial",
+          "pid": 2440,
+          "rssKiB": 122368,
+          "cpuTime": "0:01.15",
+          "elapsed": "00:32",
+          "physicalFootprintReported": "47.0M",
+          "diagnosticLeakBlocks": 456,
+          "diagnosticLeakBytes": 22432,
+          "rootClasses": [
+            "286 (13.9K) ROOT CYCLE: NSXPCConnection",
+            "18 (2.20K) _connection --> ROOT CYCLE: xpc_connection_t",
+            "92 (4.31K) ROOT LEAK: NSArray",
+            "78 (3.66K) ROOT LEAK: NSAccessibilityCustomAction"
+          ]
+        },
+        {
+          "label": "after-files",
+          "pid": 2440,
+          "rssKiB": 131872,
+          "cpuTime": "0:25.03",
+          "elapsed": "01:50",
+          "physicalFootprintReported": "50.4M",
+          "diagnosticLeakBlocks": 2656,
+          "diagnosticLeakBytes": 128032,
+          "rootClasses": [
+            "1794 (84.1K) ROOT LEAK: NSArray",
+            "576 (27.0K) ROOT LEAK: NSAccessibilityCustomAction",
+            "286 (13.9K) ROOT CYCLE: NSXPCConnection",
+            "18 (2.20K) _connection --> ROOT CYCLE: xpc_connection_t"
+          ]
+        },
+        {
+          "label": "after-maps",
+          "pid": 2440,
+          "rssKiB": 146400,
+          "cpuTime": "0:31.24",
+          "elapsed": "03:00",
+          "physicalFootprintReported": "62.1M",
+          "diagnosticLeakBlocks": 5187,
+          "diagnosticLeakBytes": 249520,
+          "rootClasses": [
+            "3755 (176K) ROOT LEAK: NSArray",
+            "1146 (53.7K) ROOT LEAK: NSAccessibilityCustomAction",
+            "286 (13.9K) ROOT CYCLE: NSXPCConnection",
+            "18 (2.20K) _connection --> ROOT CYCLE: xpc_connection_t"
+          ]
+        },
+        {
+          "label": "after-reviews",
+          "pid": 2440,
+          "rssKiB": 147728,
+          "cpuTime": "0:32.41",
+          "elapsed": "06:33",
+          "physicalFootprintReported": "62.4M",
+          "diagnosticLeakBlocks": 5356,
+          "diagnosticLeakBytes": 257632,
+          "rootClasses": [
+            "3758 (176K) ROOT LEAK: NSArray",
+            "1312 (61.5K) ROOT LEAK: NSAccessibilityCustomAction",
+            "286 (13.9K) ROOT CYCLE: NSXPCConnection",
+            "18 (2.20K) _connection --> ROOT CYCLE: xpc_connection_t"
+          ]
+        }
+      ],
+      "workload": "eleven Large files visits, twelve map mode changes, five in-pane expand/restore pairs, two verified normal review-popover pairs and one unconfirmed rapid reopen attempt",
+      "fixtureBoundary": "same generated home after removing scroll fixture and running a full scan; scan-state metadata differs from earlier baseline, not a controlled memory/performance A/B"
+    }
+  },
+  "native": {
+    "fixture": "200 folder rows with small generated entry files; two-row sibling folder",
+    "candidateScrollRoundTrips": {
+      "passed": 7,
+      "firstVisibleAXRow": "Folder 035",
+      "scrollbar": 0.1864238709095826,
+      "cases": [
+        "three long/short folder round trips",
+        "leave and reopen Browse",
+        "List recreated after Rings",
+        "Dark appearance return",
+        "Light appearance restored"
+      ]
+    },
+    "candidateModeChanges": "pass: twelve mode changes and five in-pane expand/restore pairs",
+    "reviewsPopover": "two verified normal open/close pairs; one rapid reopen attempt remained closed, explicitly retained for transition follow-up rather than counted as passed",
+    "restoredAppearanceAndBrowseMode": "Light and Large files",
+    "qaClosed": true,
+    "generatedFixtureRemoved": true,
+    "originalInstallerSHA256Unchanged": true
+  },
+  "cleanup": {
+    "removed": "macos/.build",
+    "allocatedBytesRemoved": 425017344,
+    "allocatedMiBRemoved": 405.3,
+    "generatedScrollFixtureAllocatedBytesRemoved": 827392,
+    "allJobsAndQAClosed": true,
+    "freeBytesBefore": 11085975552,
+    "freeBytesAfter": 11513303040,
+    "preserved": "final/comparison packages, user data, original QA data, .agents and semantic-review"
+  },
+  "preserved": {
+    "worktreesCreated": false,
+    "legacyService": "0.1.6 unchanged",
+    "preview": "0.3.1 /197 unchanged",
+    "realApplicationOrDocumentRemoval": false,
+    "untrackedAgentsAndSemanticReview": true
+  },
+  "limits": [
+    "Normal baseline GUI navigation passed; fixed defect is verified by rapid native data/layout regression, not claimed as a universal visible baseline failure",
+    "Native-view release probe does not cover every SwiftUI hosting/window or task lifetime",
+    "RSS is not a leak detector; reported diagnostic blocks have no allocation stacks in this pass",
+    "No frame-time, universal zero-leak or whole-product completion claim"
+  ],
+  "helperSHA256": "9af9744b0712dad57702cbd05490ac78dcf0f0756778827da72f003b1824626d"
+}

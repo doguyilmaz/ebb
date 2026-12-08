@@ -139,6 +139,36 @@ func TestInstalledAppsAndTheirLeftovers(t *testing.T) {
 	}
 }
 
+func TestAppOnlyScanDoesNotOfferUnscannedLibraryFiles(t *testing.T) {
+	s, home := fixture(t)
+	res, err := walk.Scan(context.Background(), walk.Options{Root: filepath.Join(home, "Applications")}, time.Hour, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Tree = res.Tree
+	installed, complete := s.Installed(context.Background())
+	if !complete || len(installed) != 2 {
+		t.Fatalf("app inventory missing: complete=%v apps=%d", complete, len(installed))
+	}
+	for _, app := range installed {
+		if len(app.Leftovers) != 0 || app.LeftoverBytes != 0 {
+			t.Fatalf("offered unscanned Library files for %s: %+v", app.Name, app.Leftovers)
+		}
+	}
+}
+
+func TestAppTargetsDoNotTreatNewLargeFilesAsFoldedSmallFiles(t *testing.T) {
+	s, home := fixture(t)
+	path := filepath.Join(home, "Library", "Preferences", "com.example.Notely.large.plist")
+	put(t, path, 2<<20)
+	if target, ok := s.target(path); ok {
+		t.Fatalf("new large file was absent from the scan: %+v", target)
+	}
+	if _, ok := s.target(filepath.Join(home, "Library", "Preferences", "com.example.Notely.plist")); !ok {
+		t.Fatal("small file in a scanned folder should remain available")
+	}
+}
+
 func TestOrphansAreConservative(t *testing.T) {
 	s, _ := fixture(t)
 	installed, _ := s.Installed(context.Background())
@@ -201,5 +231,38 @@ func TestSpotlightKnowsMakersOutsideApplications(t *testing.T) {
 	s, _ = fixtureWith(t, func([]string) ([]byte, error) { return nil, sys.ErrSandbox })
 	if orphans, ok := s.Orphans(context.Background(), installed, time.Now(), 30*24*time.Hour); ok || orphans != nil {
 		t.Fatal("without Spotlight nothing counts as left behind")
+	}
+}
+
+func TestInstalledAppsMarkAmbiguousAndGroupDataAsShared(t *testing.T) {
+	s, home := fixture(t)
+	bundle(t, filepath.Join(home, "Applications", "Notely Copy.app"), "com.example.Notely", "Notely", "Notely")
+	res, err := walk.Scan(context.Background(), walk.Options{Root: home}, time.Hour, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Tree = res.Tree
+	installed, _ := s.Installed(context.Background())
+	count := 0
+	for _, a := range installed {
+		if a.BundleID != "com.example.Notely" {
+			continue
+		}
+		count++
+		if len(a.SharedPaths) != len(a.Leftovers) {
+			t.Fatalf("duplicate app data is not all marked shared: %+v", a)
+		}
+	}
+	if count != 2 {
+		t.Fatalf("lost a duplicate installation: %d", count)
+	}
+	s, _ = fixture(t)
+	installed, _ = s.Installed(context.Background())
+	for _, a := range installed {
+		for _, target := range a.Leftovers {
+			if filepath.Base(filepath.Dir(target.Path)) == "Group Containers" && !slices.Contains(a.SharedPaths, target.Path) {
+				t.Fatal("group data assumed exclusive")
+			}
+		}
 	}
 }

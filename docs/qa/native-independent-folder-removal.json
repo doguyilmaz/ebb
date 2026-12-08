@@ -1,0 +1,70 @@
+{
+  "source": "3e317dd1481b2e1b6dfadcf6a98b339343abe779",
+  "journal_fix": "218077d",
+  "packaged": false,
+  "prepared_app": "0.8.86",
+  "prepared_build": 332,
+  "go": "1.26.11",
+  "gomaxprocs": 2,
+  "full_suite": {
+    "packages": {
+      "skip": 4,
+      "pass": 29
+    },
+    "top_level_tests": {
+      "pass": 664,
+      "skip": 6
+    },
+    "all_tests": {
+      "pass": 980,
+      "skip": 6
+    }
+  },
+  "race": "focused app/dupes/server plus full fsevents/clean passed",
+  "vet": "go vet ./... passed",
+  "preserved_distribution_files_verified": 350,
+  "logs": [
+    {
+      "path": "/tmp/ebb-folder-review-334-final.jsonl",
+      "sha256": "ddcbd230b2feba4199b100acdd0146d975c704aa69bb3c6f172018033aff97c0"
+    },
+    {
+      "path": "/tmp/ebb-freshness-334-catchup.jsonl",
+      "sha256": "f0547755dc436e67ebc3a85d425bb374f0b483cdb36400e6261160126a0984df"
+    },
+    {
+      "path": "/tmp/ebb-folder-review-334-race.log",
+      "sha256": "2924222ceb0706bca0e738861ac2804bdd14e210884618dc1854e8540700af86"
+    },
+    {
+      "path": "/tmp/ebb-folder-review-334-race-final.log",
+      "sha256": "555b940acc3df461955991552ab711c6cb58867eaa5c7d8e68aa0cec0e6bf9d3"
+    },
+    {
+      "path": "/tmp/ebb-folder-review-334-vet.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/tmp/ebb-freshness-334-overlap-before.log",
+      "sha256": "33db975df8765dc391c281c95c55494a12343cbd9703c05f8be53c0447afdf7f"
+    },
+    {
+      "path": "/tmp/ebb-freshness-334-overlap-after.log",
+      "sha256": "fb3683848737545471d5a346c6970530d25f7432df558c7316c443dbb1152e91"
+    },
+    {
+      "path": "/tmp/ebb-freshness-334-replay.jsonl",
+      "sha256": "31c4479f2202219d0698a982ecc8b7c9829bff6646befb1adc24ad6e00618eb6"
+    },
+    {
+      "path": "/tmp/ebb-folder-review-333-benchmark.log",
+      "sha256": "6286672774b127212fa0d8cff7c04b6d909d6b78457b257f9b52a9463186a420"
+    }
+  ],
+  "limitations": [
+    "No native independent-folder UI or packaged validation yet",
+    "FSEvents is advisory, not a filesystem snapshot",
+    "No claim of whole-app memory/leak coverage or benchmark latency improvement",
+    "Six optional native probe/benchmark tests skipped"
+  ]
+}

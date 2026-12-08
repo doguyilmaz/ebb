@@ -1,0 +1,92 @@
+{
+  "baseCommit": "a9400ee",
+  "branch": "feat/native-workspace",
+  "version": "0.8.24",
+  "build": 270,
+  "status": "final native and exact-package fixture verification passed; live GUI limits remain",
+  "scope": "Connection-owned native scan, duplicate, settings, plan and event updates; settings read/write ordering; no server API or cleanup execution changes",
+  "baselines": [
+    {
+      "log": "/tmp/ebb-native-270-command-before.log",
+      "functionsRun": 11,
+      "functionsFailed": 10,
+      "failedAssertions": 27,
+      "fixture": "Held URLSession responses over registered disposable in-memory data; one case uses the actual reconnect method"
+    },
+    {
+      "log": "/tmp/ebb-native-270-settings-order-before.log",
+      "functionsRun": 1,
+      "functionsFailed": 1,
+      "failedAssertions": 1,
+      "fixture": "Same connection: a held settings read completes after a successful save and overwrites the saved settings"
+    }
+  ],
+  "nativeVerification": {
+    "newFunctions": 16,
+    "focusedIntermediate": "16 functions passed; later settings-page error/positive cases included in final full suite",
+    "finalFullSuite": "passed; final Settings-page stale errors and current read/save errors included",
+    "xctest": 213,
+    "swiftTestingFunctions": 147,
+    "totalFunctions": 360,
+    "renderExport": "No new image files exported; existing component geometry/lifecycle tests rerun"
+  },
+  "behavior": [
+    "Check captured connection and cancellation after awaited scan/duplicate/settings/capability responses",
+    "Retired scan acknowledgements do not request status or reconcile the replacement connection",
+    "Retired capability reads do not post a cleanup plan or enable capabilities for the new connection",
+    "Retired errors, stale-duplicate hints and command cleanup cannot replace current messages, reviews or busy state",
+    "Stop retires the connection and command presentation before awaiting shutdown",
+    "Live events retain their source; duplicate completion rechecks ownership after its read",
+    "Settings reads and saves have separate identities; saves retire earlier and still-pending reads without allowing a later read to retire the write",
+    "Current success, failure and cancellation retain their intended behavior"
+  ],
+  "unchangedSources": {
+    "go": "No Go source change after a9400ee; previous full suite passed 29 tested packages",
+    "web": "No TypeScript source change; previous tests/typecheck passed (78 tests, 241 expectations). Production bundle rebuilt with 0.8.24"
+  },
+  "limits": [
+    "Deterministic request-order fixtures, not live pointer/focus/trackpad QA",
+    "Computer-use native pipe and browser host remain unavailable in this turn",
+    "No new FPS, scan-throughput, leak-free lifetime or full security claim",
+    "Already accepted server mutations are not undone or replayed when their UI task is cancelled"
+  ],
+  "logs": [
+    "/tmp/ebb-native-270-command-before.log",
+    "/tmp/ebb-native-270-command-after.log",
+    "/tmp/ebb-native-270-settings-order-compile.log",
+    "/tmp/ebb-native-270-settings-order-before.log",
+    "/tmp/ebb-native-270-command-final.log",
+    "/tmp/ebb-native-270-swift-tests.log",
+    "/tmp/ebb-native-270-web-build.log",
+    "/tmp/ebb-native-270-package.log",
+    "/tmp/ebb-native-270-smoke.log",
+    "/tmp/ebb-native-270-handoff-smoke.log",
+    "/tmp/ebb-native-270-service-review-smoke.log"
+  ],
+  "package": {
+    "version": "0.8.24",
+    "build": 270,
+    "candidate": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "b7f8e6784c865e3674ae2a9325cd16fd66f884c23f7b792a9e6c8d5e49bc3c26",
+    "candidateDesktopSHA256": "58a381d1273681247b8790cc620b2152514ca43cc704685a236cd45b4db0c658",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "nativeIntegration": "passed",
+    "engineHandoffSmoke": "passed",
+    "serviceReviewSmoke": "passed without launchctl; four Demo actions refuse and preserve fixtures",
+    "isolatedQA": "updated while closed; not launched",
+    "installedServiceChanged": false
+  },
+  "cleanup": {
+    "paths": [
+      "~/Developer/FORK/discain/macos/.build"
+    ],
+    "removedAllocatedMiB": 501.91,
+    "removedLogicalMiB": 494.91,
+    "freeBeforeGiB": 8.51,
+    "freeAfterGiB": 9.01,
+    "scope": "Owned completed SwiftPM build only; candidate/QA/comparison apps, embedded web assets, private fixtures and retained evidence preserved"
+  }
+}

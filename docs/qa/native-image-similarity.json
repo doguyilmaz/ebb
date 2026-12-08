@@ -1,0 +1,66 @@
+{
+  "date": "2026-11-17",
+  "encodedBytesPerImage": 20481,
+  "fixture": "owned synthetic scene, identical PNG copies",
+  "fixtureDimensions": [
+    640,
+    480
+  ],
+  "host": {
+    "macOS": "26.7.1",
+    "macOSBuild": "25G241",
+    "memoryBytes": 34359738368,
+    "model": "Mac14,9",
+    "processor": "Apple M2 Pro",
+    "xcode": "26.6.0"
+  },
+  "latestPrepared": "0.8.141 /387",
+  "limitations": [
+    "Synthetic fixtures, not corpus accuracy",
+    "One sequential debug-process run, not cold-start or percentile measurements",
+    "RSS is whole-process historical peak, not analyzer retained memory",
+    "Cooperative cancellation between native work steps",
+    "No candidate catalog or user-facing integration",
+    "Vision revision 1 not exercised"
+  ],
+  "newPackage": false,
+  "phase": "runtime foundation; no UI integration",
+  "samples": [
+    {
+      "candidates": 8,
+      "elapsedNanoseconds": 113633250,
+      "processPeakResidentAfter": 89653248,
+      "processPeakResidentBefore": 82804736
+    },
+    {
+      "candidates": 64,
+      "elapsedNanoseconds": 515462125,
+      "processPeakResidentAfter": 115785728,
+      "processPeakResidentBefore": 89653248
+    },
+    {
+      "candidates": 256,
+      "elapsedNanoseconds": 2089756667,
+      "processPeakResidentAfter": 115785728,
+      "processPeakResidentBefore": 115785728
+    }
+  ],
+  "source": "8d2e011",
+  "validation": {
+    "configuration": "debug",
+    "failures": 0,
+    "filter": "ImageSimilarity|DuplicatePreview",
+    "scratch": "/private/tmp/ebb-preferences-387-build",
+    "uniqueFocusedTests": 24
+  },
+  "variantComparison": {
+    "distances": {
+      "compressed": 0.60690606,
+      "identical": 0,
+      "resized": 0.55441374,
+      "unrelated": 1.0500892
+    },
+    "elapsedSeconds": 0.044434
+  },
+  "visionRevision": 2
+}

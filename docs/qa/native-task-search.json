@@ -1,0 +1,67 @@
+{
+  "date": "2026-11-14",
+  "branch": "feat/native-workspace",
+  "version": "0.8.1",
+  "build": 245,
+  "helperSHA256": "2c4419ef33fe6ef142fb721ef5c305382c03da5e3f2ef8450ca58680980b2ffb",
+  "checks": {
+    "swiftRelease": {
+      "passed": 150,
+      "failed": 0,
+      "newSearchChecks": 20
+    },
+    "packagedNativeSmoke": "pass",
+    "strictCandidateAndQASignatures": "pass",
+    "goWebSourcesChanged": false,
+    "goWebSuitesRepeated": false
+  },
+  "regressions": {
+    "hostingBounds": {
+      "failuresBefore": 3,
+      "finalPanelPoints": [
+        640,
+        514
+      ],
+      "finalListPoints": [
+        640,
+        420
+      ]
+    },
+    "rowResize": {
+      "failuresBefore": 2,
+      "oldCellHeight": 28,
+      "requiredCellHeight": 56
+    },
+    "selectionPainting": {
+      "observedOn": [
+        243,
+        244
+      ],
+      "resolvedOn": 245,
+      "verification": "live light/dark keyboard selection; not a geometry-test claim"
+    }
+  },
+  "gui": {
+    "finalBuild": 245,
+    "toolbarAndCommandK": "pass",
+    "fieldFocus": "pass",
+    "selectionTitlesLightDark": "pass",
+    "removeAppDestination": "pass",
+    "permissionsHelpSheet": "pass",
+    "exactScannedFileDetails": "pass",
+    "emptyResults": "pass",
+    "escapeNonemptyAndReopen": "pass",
+    "earlierThumbnailDestinationBuild": 242,
+    "appearanceRestored": "light",
+    "qaExited": true,
+    "previewPreserved": true,
+    "realScanCleanupOrMaintenanceExecuted": false,
+    "liveMultiwindowExercised": false
+  },
+  "boundaries": [
+    "Backend large-scan search cost and traversal cancellation remain a measured follow-up",
+    "No frame-rate, leak-free lifetime or full-security claim",
+    "Installed daemon and real user data unchanged",
+    "Broader product goal remains active"
+  ]
+}

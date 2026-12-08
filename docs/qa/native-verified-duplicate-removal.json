@@ -1,0 +1,70 @@
+{
+  "date": "2026-11-14",
+  "version": "0.7.8",
+  "build": 237,
+  "branch": "feat/native-workspace",
+  "scope": "Focused correctness and product validation; not a complete independent security audit",
+  "helperSHA256": "99de2fa4238f7ee535ceb5854b5866e61a8e1f4736730752f28259b029f38ea3",
+  "checks": {
+    "goAll": "pass",
+    "goRace": [
+      "dupes",
+      "clean",
+      "app",
+      "server"
+    ],
+    "goVet": "pass",
+    "generatedAPI": "pass",
+    "swiftRelease": {
+      "passed": 116,
+      "failed": 0
+    },
+    "web": {
+      "passed": 72,
+      "failed": 0,
+      "assertions": 216,
+      "typecheck": "pass",
+      "build": "pass",
+      "visualQA": false
+    },
+    "packagedNativeSmoke": "pass",
+    "strictCandidateAndQASignatures": "pass"
+  },
+  "failingBefore": {
+    "oldDigest": [
+      "unexpected size accepted",
+      "replacement leaf symlink followed",
+      "FIFO waited for writer"
+    ],
+    "nativeKeepRefresh": {
+      "buildObserved": 236,
+      "regressionTestFailures": 2
+    }
+  },
+  "native237": {
+    "separateQASandbox": true,
+    "sameGroupFreshSearchUpdatesKeep": true,
+    "defaultReviewRemoves": "SampleDisk/Movies/trip.mov",
+    "explicitMoviesKeepRemoves": "SampleDisk/Desktop/old/trip copy.mov",
+    "approvalUnchecked": true,
+    "executionDisabled": true,
+    "guiCleanupExecuted": false,
+    "editedThenRestoredExtra": {
+      "sameInode": true,
+      "sameSize": true,
+      "mtimeRestored": true,
+      "bytesRestored": true,
+      "ctimeChanged": true
+    },
+    "staleReview": "inline recovery, review disabled, no modal",
+    "freshSearchRestoresReadiness": true,
+    "qaExited": true,
+    "previewPreserved": true
+  },
+  "boundaries": [
+    "Metadata revalidation against a stable hash, not a lock or snapshot against concurrent writers",
+    "Directory contents are not recursively frozen",
+    "Installed legacy service unchanged; atomic engine handoff pending",
+    "No browser visual QA, frame-rate measurement, exhaustive security or leak-free lifetime claim"
+  ]
+}

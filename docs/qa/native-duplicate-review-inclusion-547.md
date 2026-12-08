@@ -1,0 +1,17 @@
+# Choose which duplicate matches enter review
+
+Build **0.8.301 /547** adds an **Include match in review** checkbox in Compare and Groups. A skipped match stays visible for comparison and its files stay outside the review request. The bulk action and its estimate reflect the included matches in the current filter. The individual review action also requires the match to be included. Switching presentation or editing a filter preserves the choice for the displayed search. A new result clears the old cleanup choices.
+
+Enlarged file comparisons keep the existing native copies list below the full recorded paths. The file-with-preview layout continues to give its lower panel to the preview. The same control and Escape restore the comparison rail.
+
+## Verification
+
+- A held-response regression reproduced two paths where a replaced disk search could open an old review. A replacement during the capability check prevents the plan request. A replacement during plan preparation discards the returned plan. Neither path presents the old review or adds it to the review queue.
+- The request test passes an earlier set of match IDs after one was skipped and checks that the helper receives only the included keeper. When every requested match is skipped, no plan request is sent. It also checks that the native request carries the verified duplicate selection without generic paths.
+- The mounted comparison exercises the default visible match, filter changes, the skipped row marker and the same native list frame. Enlarged file comparison retains the native copy table and the vertical reading position. Reference results retain all recorded copies while the comparison rail is closed. The two captions remain in their established positions during a refresh.
+- The foreground fixture used two Harbor matches and an unrelated Invoice match. The Harbor filter showed two matches. Skipping North left one included match and 2.6 MB of estimated extra copies. The North comparison and all three of its copies stayed visible. Switching to Groups kept North selected and let the user include it and skip it again.
+- In the packaged 547 helper, selecting South Masters as keeper produced exactly one Trash proposal for South Delivery. The kept-path inspector showed Masters and hid the confirmation. Discard preserved the North exclusion. The 43-step flow passed twice with the Restore comparison layout control. The seven payload hashes and saved scan/search identities matched. The helper recorded zero active reviews and zero operations after discard.
+- Targeted Go duplicate, cleanup and server tests passed. The packaged helper passed the bound-location smoke and the selected-folder native integration. The latter covers guarded PNG/PDF previews, exact keeper review, Trash and byte-for-byte Undo using owned fixture files. The prepared app and isolated copy passed strict signature verification. Build 544's binary, helper and property-list hashes matched.
+- The full Swift run passed 961 XCTest and 303 Swift Testing cases. Seven opt-in XCTest cases were skipped, with the selected-folder integration passed separately.
+
+One replay returned from enlargement with Escape and then encountered the Scan details popover over Groups. The origin of the popover needs a keyboard follow-up. This work covers exact-copy cleanup preparation. Similarity review, physical frame pacing and spoken VoiceOver remain separate verification work.

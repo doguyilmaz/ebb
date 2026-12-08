@@ -1,0 +1,172 @@
+{
+  "builds": {
+    "712": "0.8.466",
+    "713": "0.8.467"
+  },
+  "host": "Apple M2 Pro, macOS 26.7.1, warm local APFS metadata",
+  "shortSystemRoot": {
+    "712": [
+      {
+        "pair": 2,
+        "incremental": true,
+        "changed": 1,
+        "wallMs": 35.29545800120104,
+        "files": 1441,
+        "dirs": 1447,
+        "allocationBytes": 3145728
+      },
+      {
+        "pair": 3,
+        "incremental": true,
+        "changed": 1,
+        "wallMs": 111.35074999765493,
+        "files": 1441,
+        "dirs": 1447,
+        "allocationBytes": 4194304
+      },
+      {
+        "pair": 4,
+        "incremental": true,
+        "changed": 1,
+        "wallMs": 39.420041008270346,
+        "files": 1441,
+        "dirs": 1447,
+        "allocationBytes": 5242880
+      },
+      {
+        "pair": 5,
+        "incremental": true,
+        "changed": 1,
+        "wallMs": 98.70166600740049,
+        "files": 1441,
+        "dirs": 1447,
+        "allocationBytes": 6291456
+      }
+    ],
+    "713": [
+      {
+        "pair": 2,
+        "incremental": true,
+        "changed": 1,
+        "wallMs": 78.06654200248886,
+        "files": 1441,
+        "dirs": 1447,
+        "allocationBytes": 3145728
+      },
+      {
+        "pair": 3,
+        "incremental": true,
+        "changed": 1,
+        "wallMs": 27.553207997698337,
+        "files": 1441,
+        "dirs": 1447,
+        "allocationBytes": 4194304
+      },
+      {
+        "pair": 4,
+        "incremental": true,
+        "changed": 1,
+        "wallMs": 111.84820800554007,
+        "files": 1441,
+        "dirs": 1447,
+        "allocationBytes": 5242880
+      },
+      {
+        "pair": 5,
+        "incremental": true,
+        "changed": 1,
+        "wallMs": 37.92737500043586,
+        "files": 1441,
+        "dirs": 1447,
+        "allocationBytes": 6291456
+      }
+    ]
+  },
+  "boundPhysicalHelperHome": {
+    "folders": 1440,
+    "bothIncremental": true,
+    "physicalHelperHome": true,
+    "runs": {
+      "before": [
+        {
+          "iteration": 1,
+          "position": 1,
+          "wallMs": 126.164333007182,
+          "walkMs": 0.869833,
+          "changed": 1,
+          "incremental": true
+        },
+        {
+          "iteration": 2,
+          "position": 2,
+          "wallMs": 41.282042002421804,
+          "walkMs": 0.55575,
+          "changed": 1,
+          "incremental": true
+        },
+        {
+          "iteration": 3,
+          "position": 1,
+          "wallMs": 139.13812499959022,
+          "walkMs": 1.257916,
+          "changed": 1,
+          "incremental": true
+        },
+        {
+          "iteration": 4,
+          "position": 2,
+          "wallMs": 50.56766599591356,
+          "walkMs": 0.819375,
+          "changed": 1,
+          "incremental": true
+        }
+      ],
+      "after": [
+        {
+          "iteration": 1,
+          "position": 2,
+          "wallMs": 36.86687500157859,
+          "walkMs": 0.755625,
+          "changed": 1,
+          "incremental": true
+        },
+        {
+          "iteration": 2,
+          "position": 1,
+          "wallMs": 128.1772920046933,
+          "walkMs": 0.918584,
+          "changed": 1,
+          "incremental": true
+        },
+        {
+          "iteration": 3,
+          "position": 2,
+          "wallMs": 52.811165995080955,
+          "walkMs": 1.263208,
+          "changed": 1,
+          "incremental": true
+        },
+        {
+          "iteration": 4,
+          "position": 1,
+          "wallMs": 80.63629199750721,
+          "walkMs": 0.444666,
+          "changed": 1,
+          "incremental": true
+        }
+      ]
+    },
+    "median": {
+      "before": {
+        "wallMs": 88.36599950154778,
+        "walkMs": 0.8446039999999999,
+        "changed": 1.0
+      },
+      "after": {
+        "wallMs": 66.72372899629408,
+        "walkMs": 0.8371044999999999,
+        "changed": 1.0
+      }
+    }
+  }
+}

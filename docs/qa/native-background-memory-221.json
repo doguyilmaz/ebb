@@ -1,0 +1,27 @@
+{
+  "build": "0.7.0 / 221",
+  "workload": "Apps and Background items; two warmup cycles before baseline",
+  "samples": [
+    {
+      "completedCycles": 0,
+      "rssKiB": 505824
+    },
+    {
+      "completedCycles": 11,
+      "rssKiB": 167152
+    },
+    {
+      "completedCycles": 31,
+      "rssKiB": 167920
+    },
+    {
+      "completedCycles": 51,
+      "rssKiB": 183344
+    },
+    {
+      "completedCycles": 61,
+      "rssKiB": 183744
+    }
+  ],
+  "boundary": "Client RSS only, ordinary release QA, UI automation includes accessibility reads; no allocation attribution or zero-leak claim."
+}

@@ -66,6 +66,7 @@ export class ApiError extends Error {
     public status: number,
     message: string,
     public code?: string,
+    public result?: unknown,
   ) {
     super(message);
   }
@@ -158,8 +159,10 @@ export async function claim(): Promise<"none" | "claimed" | "refused"> {
 
 /** Drops a token ebb no longer accepts, so the page asks for a new link instead of trying it again. */
 export function forgetToken() {
+  const rejected = tok;
   tok = "";
-  store("local")?.removeItem(TOKEN_KEY);
+  const storage = store("local");
+  if (storage?.getItem(TOKEN_KEY) === rejected) storage.removeItem(TOKEN_KEY);
 }
 
 /** Calls f when another tab of this page stores a token, so a tab still waiting connects at once. */
@@ -174,12 +177,13 @@ const rejected = new Set<() => void>();
 export const onAuthRejected = (f: () => void) => (rejected.add(f), () => void rejected.delete(f));
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const sentToken = tok;
   const res = await fetch(`${apiBase()}/api/v1${path}`, {
     method,
-    headers: { Authorization: `Bearer ${tok}`, ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
+    headers: { Authorization: `Bearer ${sentToken}`, ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
-  if (res.status === 401) rejected.forEach((f) => f());
+  if (res.status === 401 && tok === sentToken) rejected.forEach((f) => f());
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   let data: unknown = null;
@@ -191,8 +195,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     data = { error: text };
   }
   if (!res.ok) {
-    const e = data as { error?: string; code?: string } | null;
-    throw new ApiError(res.status, e?.error ?? res.statusText, e?.code);
+    const e = data as { error?: string; code?: string; result?: unknown } | null;
+    throw new ApiError(res.status, e?.error ?? res.statusText, e?.code, e?.result);
   }
   return data as T;
 }
@@ -212,29 +216,38 @@ export function subscribe(on: (name: string, data: unknown) => void, names: read
   let es: EventSource | null = null;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
+  let connected = false;
   const open = async () => {
     try {
       const { ticket } = await api.post<{ ticket: string }>("/events/ticket");
       if (closed) return;
-      es = new EventSource(`${apiBase()}/api/v1/events?ticket=${encodeURIComponent(ticket)}`);
+      es = new EventSource(`${apiBase()}/api/v1/events?ticket=${encodeURIComponent(ticket)}&resync=1`);
     } catch {
       if (!closed) retry = setTimeout(open, 3000);
       return;
     }
+    const source = es;
     for (const n of names) {
-      es.addEventListener(n, (e) => {
+      source.addEventListener(n, (e) => {
+        if (closed || es !== source) return;
         let data: unknown = null;
         try {
           data = JSON.parse((e as MessageEvent).data ?? "null");
         } catch {
           data = null;
         }
+        if (n === "hello") {
+          if (connected) on("sync.required", {});
+          connected = true;
+        }
         on(n, data);
       });
     }
-    es.onerror = () => {
-      es?.close();
-      if (!closed) retry = setTimeout(open, 2000);
+    source.onerror = () => {
+      if (closed || es !== source) return;
+      source.close();
+      es = null;
+      retry = setTimeout(open, 2000);
     };
   };
   void open();

@@ -1,0 +1,16 @@
+[
+  {
+    "content" : "{{879, 381}, {620, 476}}",
+    "outsideOwner" : false,
+    "owner" : "{{412, 206}, {1100, 732}}",
+    "screen" : "{{0, 75}, {1512, 873}}",
+    "trailingInset" : 0
+  },
+  {
+    "content" : "{{879, 381}, {620, 476}}",
+    "outsideOwner" : true,
+    "owner" : "{{232, 206}, {1100, 732}}",
+    "screen" : "{{0, 75}, {1512, 873}}",
+    "trailingInset" : 180
+  }
+]

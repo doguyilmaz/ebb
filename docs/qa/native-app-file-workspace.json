@@ -1,0 +1,154 @@
+{
+  "version": "0.8.67",
+  "build": 313,
+  "sourceCommit": "36c87ee87472407371f310f79734ddc866b2097d",
+  "mainImplementationSource": "42c65c6",
+  "preparedApp": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.67-313/ebb Refined.app",
+  "desktopSHA256": "eb35b86f0ac76a8d0f5239a5684d10546e33a6b6e7bff8b6f62589f51ad015fc",
+  "helperSHA256": "78b404655839cdc71b574a0962f8e29428c704ee49b2a99a3f447d53fe33373d",
+  "signature": "strict deep verification passed",
+  "privateQADesktopSHA256": "bd916fddfbc13b1a6ee49d342855661515eb01d821933e1f2d19182831b5cc1a",
+  "privateQANote": "Own bundle identity/environment retained and re-signed; helper bytes match prepared candidate.",
+  "fullNativeTests": {
+    "source": "42c65c6",
+    "passed": 765,
+    "xctestPassed": 530,
+    "xctestDiscovered": 532,
+    "swiftTestingPassed": 235,
+    "skipped": 2,
+    "failed": 0,
+    "skipReasons": [
+      "Optional authored signed universal fixture",
+      "Owned-helper absent-store smoke gate"
+    ],
+    "log": "/tmp/ebb-apps-319-full-native.log"
+  },
+  "focusedTests": {
+    "xctestPassed": 51,
+    "swiftTestingPassed": 1,
+    "failed": 0,
+    "log": "/tmp/ebb-apps-319-native-final.log"
+  },
+  "finalControlSizeTests": {
+    "source": "36c87ee",
+    "xctestPassed": 3,
+    "swiftTestingPassed": 1,
+    "failed": 0,
+    "log": "/tmp/ebb-apps-319-control-final.log"
+  },
+  "regressionFixed": "Filtered search expansion persisted after clearing query; now restores explicit unfiltered collapse state.",
+  "mountedLayout": {
+    "workspace": [
+      1112,
+      704
+    ],
+    "libraryWidth": 330,
+    "filePaneWidth": 781,
+    "appListHeight": 444,
+    "savedInventoryFileListHeight": 302,
+    "footerHeight": 88,
+    "profileHeight": 176,
+    "fileControlsHeight": 52,
+    "paneBottomTolerancePoints": 1,
+    "actionLabelBaselineTolerancePoints": 2,
+    "renderCount": 89,
+    "appearances": [
+      "light",
+      "dark"
+    ],
+    "additionalInspectorStressWidth": 610,
+    "retainedRenders": [
+      {
+        "path": "images/apps319-workspace-light.png",
+        "source": "42c65c6"
+      },
+      {
+        "path": "images/apps319-workspace-dark.png",
+        "source": "42c65c6"
+      },
+      {
+        "path": "images/apps319-kept-files-dark.png",
+        "source": "42c65c6"
+      },
+      {
+        "path": "images/apps319-long-name-light.png",
+        "source": "36c87ee"
+      }
+    ]
+  },
+  "liveQA": {
+    "source": "36c87ee",
+    "libraryAndInspectorFooters": "aligned; Choose app and Export share large native sizing",
+    "queryByCategory": "Preferences hides app without changing selection; one hidden selection disclosed",
+    "keptScope": "two kept locations, no selection checkboxes; all three eligible selections disclosed outside view",
+    "deselectAllIncludesHidden": true,
+    "filteredCategorySelection": "aabbcc query exposes one of four Preferences locations; category selection picks only that exact file",
+    "reviewWhileAnotherKeptFileIsVisible": {
+      "items": 1,
+      "displayedBytes": "4 KB",
+      "name": "org.ebb.fixture.byhost.aabbccddeeff.plist",
+      "unselectedKeptFileExcluded": true
+    },
+    "discardRetainsQueryAndSelection": true,
+    "selectedScopeShowsOnlySelection": true,
+    "deselectLastShowsEmptyState": true,
+    "checkAgainPreservesEmptySelection": true,
+    "listIconsReturnPreservesInspector": true,
+    "liveAndDiskSourceMenuRetained": true,
+    "finalState": "List, All, empty file query, zero selected; QA quit",
+    "removalExecuted": false,
+    "observation": "CUA native accessibility and screenshots; no live screenshots saved"
+  },
+  "postQA": {
+    "preservedCandidates": [
+      {
+        "version": "0.8.64",
+        "build": 310,
+        "signature": "passed",
+        "fingerprintUnchanged": true
+      },
+      {
+        "version": "0.8.65",
+        "build": 311,
+        "signature": "passed",
+        "fingerprintUnchanged": true
+      },
+      {
+        "version": "0.8.66",
+        "build": 312,
+        "signature": "passed",
+        "fingerprintUnchanged": true
+      },
+      {
+        "version": "0.8.67",
+        "build": 313,
+        "signature": "passed",
+        "fingerprintUnchanged": true
+      }
+    ],
+    "normal277FingerprintUnchanged": true,
+    "qaClosed": true,
+    "privatePortClosed": true,
+    "qaSignature": "passed",
+    "authoredFixtureFilesUnchanged": 9,
+    "mediaFixtureFilesUnchanged": 4,
+    "installerUnchanged": true,
+    "removalExecuted": false,
+    "installedDaemonChanged": false
+  },
+  "storage": {
+    "removedAllocatedBytes": 114114560,
+    "removedRoots": {
+      "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/release": 108122112,
+      "/private/tmp/ebb-apps-319-yb7yqaxp": 5992448
+    },
+    "debugBuildRetainedForOngoingTests": "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/debug",
+    "comparisonAppsRemoved": false
+  },
+  "limits": [
+    "Full suite precedes only the final button-size correction; four relevant layout functions verify that final change",
+    "No scanner/removal protocol change or new Go-suite rerun in this UI pass",
+    "No physical frame-rate measurement or whole-app leak certification",
+    "Premium product-wide composition/brand goal, reference parity, Apps/service provenance, remaining duplicate and cloud/external work remain open"
+  ]
+}

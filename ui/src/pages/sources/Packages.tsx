@@ -13,7 +13,7 @@ export function Packages({ data }: { data: P }) {
   const max = Math.max(1, ...pkgs.map((p) => p.bytes));
   return (
     <>
-      <div className="row">
+      <div className="row" style={{ flexWrap: "wrap" }}>
         <input className="input" type="search" placeholder="Filter packages" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Filter packages" />
         <span className="muted small-text">
           {data.projects === 1 ? "1 project" : `${count(data.projects)} projects`} with node_modules · {bytes(data.nodeModules)}

@@ -5,7 +5,9 @@ package detect
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -22,15 +24,16 @@ import (
 )
 
 type Context struct {
-	Tree       *tree.Tree
-	Volume     volume.Breakdown
-	Env        sys.Env
-	Rules      *rules.Set
-	History    *history.Store // nil: no growth findings
-	Links      volume.Firmlinks
-	Now        time.Time
-	StaleAfter time.Duration
-	LargeFile  uint64
+	Tree         *tree.Tree
+	Volume       volume.Breakdown
+	Env          sys.Env
+	Rules        *rules.Set
+	History      *history.Store // nil: no growth findings
+	RootIdentity string
+	Links        volume.Firmlinks
+	Now          time.Time
+	StaleAfter   time.Duration
+	LargeFile    uint64
 	// Covered reports whether a display path lies inside a target of a
 	// pass-1 finding; set by Run before pass 2.
 	Covered func(path string) bool
@@ -45,8 +48,46 @@ func (c *Context) exists(p string) bool {
 	if c.Exists != nil {
 		return c.Exists(p)
 	}
-	_, err := os.Stat(p)
-	return err == nil
+	return !certainlyGone(p)
+}
+
+// certainlyGone reports whether p is missing on a mounted volume. Links on the
+// way are followed, and an unmounted /Volumes entry or any other error counts
+// as present.
+func certainlyGone(p string) bool {
+	for range 40 {
+		if _, err := os.Lstat(p); !errors.Is(err, fs.ErrNotExist) {
+			return false
+		}
+		dir, rest := p, ""
+		var info fs.FileInfo
+		for {
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				return false
+			}
+			rest = filepath.Join(filepath.Base(dir), rest)
+			dir = parent
+			var err error
+			if info, err = os.Lstat(dir); err == nil {
+				break
+			} else if !errors.Is(err, fs.ErrNotExist) {
+				return false
+			}
+		}
+		if info.Mode()&fs.ModeSymlink == 0 {
+			return dir != "/Volumes"
+		}
+		target, err := os.Readlink(dir)
+		if err != nil {
+			return false
+		}
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(filepath.Dir(dir), target)
+		}
+		p = filepath.Join(target, rest)
+	}
+	return false
 }
 
 func (c *Context) readFile(p string) ([]byte, error) {

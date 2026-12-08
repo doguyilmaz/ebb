@@ -1,0 +1,4420 @@
+{
+  "machine": "Mac14,9",
+  "macOS": "26.7.1",
+  "launch": "fresh app and helper processes with warm OS caches",
+  "accessibilityPolling": true,
+  "sourceFingerprintChecked": true,
+  "helperExitedAfterEachQuit": true,
+  "idleSampling": {
+    "seconds": 10,
+    "settleSeconds": 3,
+    "intervalSeconds": 1
+  },
+  "builds": [
+    {
+      "version": "0.8.415",
+      "build": "661",
+      "scenarios": {
+        "wide": {
+          "files": 16800,
+          "historySnapshots": 2,
+          "samples": [
+            {
+              "openingAccessibilityMS": 369.60654166614404,
+              "windowFrames": [
+                {
+                  "ms": 270.85454166081036,
+                  "bounds": [
+                    1043,
+                    257,
+                    1354,
+                    882
+                  ]
+                },
+                {
+                  "ms": 287.1538333274657,
+                  "bounds": [
+                    1041,
+                    255,
+                    1358,
+                    886
+                  ]
+                },
+                {
+                  "ms": 303.63908332947176,
+                  "bounds": [
+                    1038,
+                    253,
+                    1364,
+                    890
+                  ]
+                },
+                {
+                  "ms": 317.113833327312,
+                  "bounds": [
+                    1036,
+                    252,
+                    1368,
+                    892
+                  ]
+                },
+                {
+                  "ms": 335.1937083280063,
+                  "bounds": [
+                    1034,
+                    251,
+                    1372,
+                    894
+                  ]
+                },
+                {
+                  "ms": 386.4110833310406,
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ]
+                }
+              ],
+              "helperRecordMS": 334.5702499937033,
+              "cpuTimebase": {
+                "numerator": 125,
+                "denominator": 3
+              },
+              "accessibilityReads": 3,
+              "windowMS": 270.85454166081036,
+              "folderMapAccessibilityMS": 650.0367499975255,
+              "longestAccessibilityReadMS": 123.37724999815691,
+              "idle": [
+                {
+                  "desktop": {
+                    "cpuTicks": 13065302,
+                    "footprintBytes": 42369984,
+                    "residentBytes": 121110528,
+                    "packageIdleWakeups": 0,
+                    "diskBytesRead": 10514432,
+                    "lifetimePeakFootprintBytes": 44368832,
+                    "startTime": 1557040441924,
+                    "interruptWakeups": 161,
+                    "diskBytesWritten": 20480
+                  },
+                  "ms": 3655.966083329986,
+                  "helper": {
+                    "cpuTicks": 1124748,
+                    "footprintBytes": 11420368,
+                    "residentBytes": 26329088,
+                    "packageIdleWakeups": 0,
+                    "diskBytesRead": 11333632,
+                    "lifetimePeakFootprintBytes": 11420368,
+                    "startTime": 1557046867141,
+                    "interruptWakeups": 508,
+                    "diskBytesWritten": 4096
+                  }
+                },
+                {
+                  "desktop": {
+                    "cpuTicks": 13068340,
+                    "footprintBytes": 42304448,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 121044992,
+                    "diskBytesRead": 10514432,
+                    "startTime": 1557040441924,
+                    "lifetimePeakFootprintBytes": 44368832,
+                    "interruptWakeups": 162,
+                    "diskBytesWritten": 20480
+                  },
+                  "ms": 4658.95229166199,
+                  "helper": {
+                    "cpuTicks": 1124748,
+                    "footprintBytes": 11420368,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 26329088,
+                    "diskBytesRead": 11333632,
+                    "startTime": 1557046867141,
+                    "lifetimePeakFootprintBytes": 11420368,
+                    "interruptWakeups": 508,
+                    "diskBytesWritten": 4096
+                  }
+                },
+                {
+                  "desktop": {
+                    "lifetimePeakFootprintBytes": 44368832,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 120946688,
+                    "diskBytesWritten": 20480,
+                    "footprintBytes": 42206144,
+                    "interruptWakeups": 164,
+                    "startTime": 1557040441924,
+                    "cpuTicks": 13085089,
+                    "diskBytesRead": 10514432
+                  },
+                  "ms": 5650.758541662071,
+                  "helper": {
+                    "lifetimePeakFootprintBytes": 11420368,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 26329088,
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11420368,
+                    "interruptWakeups": 508,
+                    "startTime": 1557046867141,
+                    "cpuTicks": 1124748,
+                    "diskBytesRead": 11333632
+                  }
+                },
+                {
+                  "desktop": {
+                    "lifetimePeakFootprintBytes": 44368832,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 120848384,
+                    "diskBytesWritten": 20480,
+                    "footprintBytes": 42107840,
+                    "interruptWakeups": 166,
+                    "startTime": 1557040441924,
+                    "cpuTicks": 13088308,
+                    "diskBytesRead": 10514432
+                  },
+                  "ms": 6659.157958332798,
+                  "helper": {
+                    "lifetimePeakFootprintBytes": 11420368,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 26329088,
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11420368,
+                    "interruptWakeups": 508,
+                    "startTime": 1557046867141,
+                    "cpuTicks": 1124748,
+                    "diskBytesRead": 11333632
+                  }
+                },
+                {
+                  "desktop": {
+                    "lifetimePeakFootprintBytes": 44368832,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 120848384,
+                    "diskBytesWritten": 20480,
+                    "footprintBytes": 42107840,
+                    "interruptWakeups": 166,
+                    "startTime": 1557040441924,
+                    "cpuTicks": 13088308,
+                    "diskBytesRead": 10514432
+                  },
+                  "ms": 7651.189874995907,
+                  "helper": {
+                    "lifetimePeakFootprintBytes": 11420368,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 26329088,
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11420368,
+                    "interruptWakeups": 508,
+                    "startTime": 1557046867141,
+                    "cpuTicks": 1124748,
+                    "diskBytesRead": 11333632
+                  }
+                },
+                {
+                  "desktop": {
+                    "lifetimePeakFootprintBytes": 44368832,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 120848384,
+                    "diskBytesWritten": 20480,
+                    "footprintBytes": 42107840,
+                    "interruptWakeups": 167,
+                    "startTime": 1557040441924,
+                    "cpuTicks": 13090456,
+                    "diskBytesRead": 10514432
+                  },
+                  "ms": 8659.718416660326,
+                  "helper": {
+                    "lifetimePeakFootprintBytes": 11420368,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 26329088,
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11420368,
+                    "interruptWakeups": 508,
+                    "startTime": 1557046867141,
+                    "cpuTicks": 1124748,
+                    "diskBytesRead": 11333632
+                  }
+                },
+                {
+                  "desktop": {
+                    "lifetimePeakFootprintBytes": 44368832,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 120848384,
+                    "diskBytesWritten": 20480,
+                    "footprintBytes": 42107840,
+                    "interruptWakeups": 167,
+                    "startTime": 1557040441924,
+                    "cpuTicks": 13090456,
+                    "diskBytesRead": 10514432
+                  },
+                  "ms": 9655.426166660618,
+                  "helper": {
+                    "lifetimePeakFootprintBytes": 11420368,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 26329088,
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11420368,
+                    "interruptWakeups": 508,
+                    "startTime": 1557046867141,
+                    "cpuTicks": 1124748,
+                    "diskBytesRead": 11333632
+                  }
+                },
+                {
+                  "desktop": {
+                    "lifetimePeakFootprintBytes": 44368832,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 105152512,
+                    "diskBytesWritten": 20480,
+                    "footprintBytes": 42255296,
+                    "interruptWakeups": 169,
+                    "startTime": 1557040441924,
+                    "cpuTicks": 13599651,
+                    "diskBytesRead": 10530816
+                  },
+                  "ms": 10656.266708327166,
+                  "helper": {
+                    "lifetimePeakFootprintBytes": 11420368,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 19120128,
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11371216,
+                    "interruptWakeups": 558,
+                    "startTime": 1557046867141,
+                    "cpuTicks": 1175919,
+                    "diskBytesRead": 11333632
+                  }
+                },
+                {
+                  "desktop": {
+                    "lifetimePeakFootprintBytes": 44368832,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 105037824,
+                    "diskBytesWritten": 20480,
+                    "footprintBytes": 42222528,
+                    "interruptWakeups": 170,
+                    "startTime": 1557040441924,
+                    "cpuTicks": 13604052,
+                    "diskBytesRead": 10530816
+                  },
+                  "ms": 11656.239541662217,
+                  "helper": {
+                    "lifetimePeakFootprintBytes": 11420368,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 19120128,
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11371216,
+                    "interruptWakeups": 558,
+                    "startTime": 1557046867141,
+                    "cpuTicks": 1175919,
+                    "diskBytesRead": 11333632
+                  }
+                },
+                {
+                  "desktop": {
+                    "lifetimePeakFootprintBytes": 44368832,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 105037824,
+                    "diskBytesWritten": 20480,
+                    "footprintBytes": 41976768,
+                    "interruptWakeups": 170,
+                    "startTime": 1557040441924,
+                    "cpuTicks": 13604052,
+                    "diskBytesRead": 10530816
+                  },
+                  "ms": 12652.33466666541,
+                  "helper": {
+                    "lifetimePeakFootprintBytes": 11420368,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 19120128,
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11371216,
+                    "interruptWakeups": 558,
+                    "startTime": 1557046867141,
+                    "cpuTicks": 1175919,
+                    "diskBytesRead": 11333632
+                  }
+                },
+                {
+                  "desktop": {
+                    "lifetimePeakFootprintBytes": 44368832,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 105037824,
+                    "diskBytesWritten": 20480,
+                    "footprintBytes": 41976768,
+                    "interruptWakeups": 170,
+                    "startTime": 1557040441924,
+                    "cpuTicks": 13604052,
+                    "diskBytesRead": 10530816
+                  },
+                  "ms": 13659.007291666057,
+                  "helper": {
+                    "lifetimePeakFootprintBytes": 11420368,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 19120128,
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11371216,
+                    "interruptWakeups": 558,
+                    "startTime": 1557046867141,
+                    "cpuTicks": 1175919,
+                    "diskBytesRead": 11333632
+                  }
+                }
+              ],
+              "workspaceAccessibilityMS": 650.0367499975255
+            },
+            {
+              "longestAccessibilityReadMS": 104.71824999694945,
+              "accessibilityReads": 3,
+              "cpuTimebase": {
+                "denominator": 3,
+                "numerator": 125
+              },
+              "openingAccessibilityMS": 383.58791666541947,
+              "helperRecordMS": 333.9112083267537,
+              "windowMS": 299.6764583294862,
+              "folderMapAccessibilityMS": 680.6274999980815,
+              "workspaceAccessibilityMS": 680.6274999980815,
+              "windowFrames": [
+                {
+                  "ms": 299.6764583294862,
+                  "bounds": [
+                    1040,
+                    254,
+                    1360,
+                    888
+                  ]
+                },
+                {
+                  "ms": 318.03166666213656,
+                  "bounds": [
+                    1037,
+                    253,
+                    1366,
+                    890
+                  ]
+                },
+                {
+                  "bounds": [
+                    1035,
+                    251,
+                    1370,
+                    894
+                  ],
+                  "ms": 334.8450833291281
+                },
+                {
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ],
+                  "ms": 401.04683332901914
+                },
+                {
+                  "bounds": [
+                    1029,
+                    248,
+                    1382,
+                    900
+                  ],
+                  "ms": 448.9344166649971
+                },
+                {
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ],
+                  "ms": 571.9386249984382
+                }
+              ],
+              "idle": [
+                {
+                  "desktop": {
+                    "startTime": 1557374094753,
+                    "cpuTicks": 13010694,
+                    "residentBytes": 120897536,
+                    "footprintBytes": 42206120,
+                    "packageIdleWakeups": 0,
+                    "lifetimePeakFootprintBytes": 44172200,
+                    "interruptWakeups": 151,
+                    "diskBytesRead": 1318912,
+                    "diskBytesWritten": 8192
+                  },
+                  "helper": {
+                    "startTime": 1557381448468,
+                    "cpuTicks": 956193,
+                    "residentBytes": 25821184,
+                    "footprintBytes": 11125480,
+                    "packageIdleWakeups": 0,
+                    "lifetimePeakFootprintBytes": 11125480,
+                    "interruptWakeups": 329,
+                    "diskBytesRead": 2027520,
+                    "diskBytesWritten": 4096
+                  },
+                  "ms": 3681.9726249959785
+                },
+                {
+                  "desktop": {
+                    "startTime": 1557374094753,
+                    "cpuTicks": 13014214,
+                    "footprintBytes": 42140584,
+                    "residentBytes": 120832000,
+                    "packageIdleWakeups": 0,
+                    "lifetimePeakFootprintBytes": 44172200,
+                    "interruptWakeups": 152,
+                    "diskBytesRead": 1318912,
+                    "diskBytesWritten": 8192
+                  },
+                  "helper": {
+                    "startTime": 1557381448468,
+                    "cpuTicks": 956193,
+                    "footprintBytes": 11125480,
+                    "residentBytes": 25821184,
+                    "packageIdleWakeups": 0,
+                    "lifetimePeakFootprintBytes": 11125480,
+                    "interruptWakeups": 329,
+                    "diskBytesRead": 2027520,
+                    "diskBytesWritten": 4096
+                  },
+                  "ms": 4687.348999999813
+                },
+                {
+                  "desktop": {
+                    "diskBytesRead": 1318912,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 41976744,
+                    "cpuTicks": 13029909,
+                    "startTime": 1557374094753,
+                    "lifetimePeakFootprintBytes": 44172200,
+                    "residentBytes": 120619008,
+                    "interruptWakeups": 156,
+                    "diskBytesWritten": 8192
+                  },
+                  "helper": {
+                    "diskBytesRead": 2027520,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11125480,
+                    "cpuTicks": 956193,
+                    "startTime": 1557381448468,
+                    "lifetimePeakFootprintBytes": 11125480,
+                    "residentBytes": 25821184,
+                    "interruptWakeups": 329,
+                    "diskBytesWritten": 4096
+                  },
+                  "ms": 5698.724124995351
+                },
+                {
+                  "desktop": {
+                    "diskBytesRead": 1318912,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 41862056,
+                    "cpuTicks": 13032149,
+                    "startTime": 1557374094753,
+                    "lifetimePeakFootprintBytes": 44172200,
+                    "residentBytes": 120520704,
+                    "interruptWakeups": 157,
+                    "diskBytesWritten": 8192
+                  },
+                  "helper": {
+                    "diskBytesRead": 2027520,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11125480,
+                    "cpuTicks": 956193,
+                    "startTime": 1557381448468,
+                    "lifetimePeakFootprintBytes": 11125480,
+                    "residentBytes": 25821184,
+                    "interruptWakeups": 329,
+                    "diskBytesWritten": 4096
+                  },
+                  "ms": 6681.5149583271705
+                },
+                {
+                  "desktop": {
+                    "diskBytesRead": 1318912,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 41862056,
+                    "cpuTicks": 13032149,
+                    "startTime": 1557374094753,
+                    "lifetimePeakFootprintBytes": 44172200,
+                    "residentBytes": 120520704,
+                    "interruptWakeups": 157,
+                    "diskBytesWritten": 8192
+                  },
+                  "helper": {
+                    "diskBytesRead": 2027520,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11125480,
+                    "cpuTicks": 956193,
+                    "startTime": 1557381448468,
+                    "lifetimePeakFootprintBytes": 11125480,
+                    "residentBytes": 25821184,
+                    "interruptWakeups": 329,
+                    "diskBytesWritten": 4096
+                  },
+                  "ms": 7690.147291665198
+                },
+                {
+                  "desktop": {
+                    "diskBytesRead": 1318912,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 41862056,
+                    "cpuTicks": 13033729,
+                    "startTime": 1557374094753,
+                    "lifetimePeakFootprintBytes": 44172200,
+                    "residentBytes": 120520704,
+                    "interruptWakeups": 158,
+                    "diskBytesWritten": 8192
+                  },
+                  "helper": {
+                    "diskBytesRead": 2027520,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11125480,
+                    "cpuTicks": 956193,
+                    "startTime": 1557381448468,
+                    "lifetimePeakFootprintBytes": 11125480,
+                    "residentBytes": 25821184,
+                    "interruptWakeups": 329,
+                    "diskBytesWritten": 4096
+                  },
+                  "ms": 8681.995291663043
+                },
+                {
+                  "desktop": {
+                    "diskBytesRead": 1318912,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 41862056,
+                    "cpuTicks": 13033729,
+                    "startTime": 1557374094753,
+                    "lifetimePeakFootprintBytes": 44172200,
+                    "residentBytes": 120520704,
+                    "interruptWakeups": 158,
+                    "diskBytesWritten": 8192
+                  },
+                  "helper": {
+                    "diskBytesRead": 2027520,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11125480,
+                    "cpuTicks": 956193,
+                    "startTime": 1557381448468,
+                    "lifetimePeakFootprintBytes": 11125480,
+                    "residentBytes": 25821184,
+                    "interruptWakeups": 329,
+                    "diskBytesWritten": 4096
+                  },
+                  "ms": 9685.45595832984
+                },
+                {
+                  "desktop": {
+                    "diskBytesRead": 1318912,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 41845672,
+                    "cpuTicks": 13036794,
+                    "startTime": 1557374094753,
+                    "lifetimePeakFootprintBytes": 44172200,
+                    "residentBytes": 120504320,
+                    "interruptWakeups": 159,
+                    "diskBytesWritten": 8192
+                  },
+                  "helper": {
+                    "diskBytesRead": 2027520,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11125480,
+                    "cpuTicks": 956193,
+                    "startTime": 1557381448468,
+                    "lifetimePeakFootprintBytes": 11125480,
+                    "residentBytes": 25821184,
+                    "interruptWakeups": 329,
+                    "diskBytesWritten": 4096
+                  },
+                  "ms": 10690.057499996328
+                },
+                {
+                  "desktop": {
+                    "diskBytesRead": 1318912,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 41927592,
+                    "cpuTicks": 13360556,
+                    "startTime": 1557374094753,
+                    "lifetimePeakFootprintBytes": 44172200,
+                    "residentBytes": 120569856,
+                    "interruptWakeups": 161,
+                    "diskBytesWritten": 8192
+                  },
+                  "helper": {
+                    "diskBytesRead": 2027520,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11158248,
+                    "cpuTicks": 978118,
+                    "startTime": 1557381448468,
+                    "lifetimePeakFootprintBytes": 11158248,
+                    "residentBytes": 25853952,
+                    "interruptWakeups": 352,
+                    "diskBytesWritten": 4096
+                  },
+                  "ms": 11686.181041666714
+                },
+                {
+                  "desktop": {
+                    "diskBytesRead": 1318912,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 41927592,
+                    "cpuTicks": 13361675,
+                    "startTime": 1557374094753,
+                    "lifetimePeakFootprintBytes": 44172200,
+                    "residentBytes": 120569856,
+                    "interruptWakeups": 161,
+                    "diskBytesWritten": 8192
+                  },
+                  "helper": {
+                    "diskBytesRead": 2027520,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11158248,
+                    "cpuTicks": 978118,
+                    "startTime": 1557381448468,
+                    "lifetimePeakFootprintBytes": 11158248,
+                    "residentBytes": 25853952,
+                    "interruptWakeups": 352,
+                    "diskBytesWritten": 4096
+                  },
+                  "ms": 12690.049749995524
+                },
+                {
+                  "desktop": {
+                    "diskBytesRead": 1318912,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 41927592,
+                    "cpuTicks": 13361675,
+                    "startTime": 1557374094753,
+                    "lifetimePeakFootprintBytes": 44172200,
+                    "residentBytes": 120569856,
+                    "interruptWakeups": 161,
+                    "diskBytesWritten": 8192
+                  },
+                  "helper": {
+                    "diskBytesRead": 2027520,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11158248,
+                    "cpuTicks": 978118,
+                    "startTime": 1557381448468,
+                    "lifetimePeakFootprintBytes": 11158248,
+                    "residentBytes": 25853952,
+                    "interruptWakeups": 352,
+                    "diskBytesWritten": 4096
+                  },
+                  "ms": 13686.258208326763
+                }
+              ]
+            },
+            {
+              "workspaceAccessibilityMS": 524.7496250012773,
+              "windowMS": 243.3442916662898,
+              "idle": [
+                {
+                  "helper": {
+                    "residentBytes": 26296320,
+                    "startTime": 1558380332594,
+                    "diskBytesWritten": 4096,
+                    "diskBytesRead": 1822720,
+                    "interruptWakeups": 808,
+                    "packageIdleWakeups": 0,
+                    "lifetimePeakFootprintBytes": 11617000,
+                    "footprintBytes": 11617000,
+                    "cpuTicks": 800097
+                  },
+                  "desktop": {
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 170,
+                    "diskBytesWritten": 8192,
+                    "startTime": 1558374481555,
+                    "lifetimePeakFootprintBytes": 43942824,
+                    "residentBytes": 120766464,
+                    "diskBytesRead": 1228800,
+                    "cpuTicks": 11223643,
+                    "footprintBytes": 41976744
+                  },
+                  "ms": 3530.8491666728514
+                },
+                {
+                  "helper": {
+                    "startTime": 1558380332594,
+                    "diskBytesRead": 1822720,
+                    "diskBytesWritten": 4096,
+                    "lifetimePeakFootprintBytes": 11617000,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 26296320,
+                    "cpuTicks": 800097,
+                    "footprintBytes": 11617000,
+                    "interruptWakeups": 808
+                  },
+                  "desktop": {
+                    "startTime": 1558374481555,
+                    "diskBytesRead": 1228800,
+                    "footprintBytes": 41911208,
+                    "cpuTicks": 11226736,
+                    "diskBytesWritten": 8192,
+                    "residentBytes": 120700928,
+                    "lifetimePeakFootprintBytes": 43942824,
+                    "interruptWakeups": 171,
+                    "packageIdleWakeups": 0
+                  },
+                  "ms": 4530.8475000056205
+                },
+                {
+                  "helper": {
+                    "residentBytes": 26296320,
+                    "diskBytesRead": 1822720,
+                    "cpuTicks": 800097,
+                    "footprintBytes": 11617000,
+                    "startTime": 1558380332594,
+                    "lifetimePeakFootprintBytes": 11617000,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 808,
+                    "diskBytesWritten": 4096
+                  },
+                  "desktop": {
+                    "residentBytes": 120651776,
+                    "diskBytesRead": 1228800,
+                    "cpuTicks": 11237866,
+                    "footprintBytes": 41862056,
+                    "startTime": 1558374481555,
+                    "lifetimePeakFootprintBytes": 43942824,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 174,
+                    "diskBytesWritten": 8192
+                  },
+                  "ms": 5530.796541672316
+                },
+                {
+                  "helper": {
+                    "residentBytes": 26296320,
+                    "diskBytesRead": 1822720,
+                    "cpuTicks": 800097,
+                    "footprintBytes": 11617000,
+                    "startTime": 1558380332594,
+                    "lifetimePeakFootprintBytes": 11617000,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 808,
+                    "diskBytesWritten": 4096
+                  },
+                  "desktop": {
+                    "residentBytes": 120553472,
+                    "diskBytesRead": 1228800,
+                    "cpuTicks": 11239600,
+                    "footprintBytes": 41763752,
+                    "startTime": 1558374481555,
+                    "lifetimePeakFootprintBytes": 43942824,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 175,
+                    "diskBytesWritten": 8192
+                  },
+                  "ms": 6530.827791670163
+                },
+                {
+                  "helper": {
+                    "residentBytes": 26296320,
+                    "diskBytesRead": 1822720,
+                    "cpuTicks": 800097,
+                    "footprintBytes": 11617000,
+                    "startTime": 1558380332594,
+                    "lifetimePeakFootprintBytes": 11617000,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 808,
+                    "diskBytesWritten": 4096
+                  },
+                  "desktop": {
+                    "residentBytes": 120553472,
+                    "diskBytesRead": 1228800,
+                    "cpuTicks": 11239600,
+                    "footprintBytes": 41763752,
+                    "startTime": 1558374481555,
+                    "lifetimePeakFootprintBytes": 43942824,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 175,
+                    "diskBytesWritten": 8192
+                  },
+                  "ms": 7531.856000001426
+                },
+                {
+                  "helper": {
+                    "residentBytes": 26296320,
+                    "diskBytesRead": 1822720,
+                    "cpuTicks": 800097,
+                    "footprintBytes": 11617000,
+                    "startTime": 1558380332594,
+                    "lifetimePeakFootprintBytes": 11617000,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 808,
+                    "diskBytesWritten": 4096
+                  },
+                  "desktop": {
+                    "residentBytes": 120553472,
+                    "diskBytesRead": 1228800,
+                    "cpuTicks": 11240895,
+                    "footprintBytes": 41763752,
+                    "startTime": 1558374481555,
+                    "lifetimePeakFootprintBytes": 43942824,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 176,
+                    "diskBytesWritten": 8192
+                  },
+                  "ms": 8530.406916666834
+                },
+                {
+                  "helper": {
+                    "residentBytes": 26296320,
+                    "diskBytesRead": 1822720,
+                    "cpuTicks": 800097,
+                    "footprintBytes": 11617000,
+                    "lifetimePeakFootprintBytes": 11617000,
+                    "startTime": 1558380332594,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 808,
+                    "diskBytesWritten": 4096
+                  },
+                  "desktop": {
+                    "residentBytes": 120553472,
+                    "diskBytesRead": 1228800,
+                    "cpuTicks": 11240895,
+                    "footprintBytes": 41763752,
+                    "lifetimePeakFootprintBytes": 43942824,
+                    "startTime": 1558374481555,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 176,
+                    "diskBytesWritten": 8192
+                  },
+                  "ms": 9530.945083337429
+                },
+                {
+                  "helper": {
+                    "residentBytes": 26296320,
+                    "diskBytesRead": 1822720,
+                    "cpuTicks": 800097,
+                    "footprintBytes": 11617000,
+                    "startTime": 1558380332594,
+                    "lifetimePeakFootprintBytes": 11617000,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 808,
+                    "diskBytesWritten": 4096
+                  },
+                  "desktop": {
+                    "residentBytes": 120455168,
+                    "diskBytesRead": 1228800,
+                    "cpuTicks": 11245394,
+                    "footprintBytes": 41714600,
+                    "startTime": 1558374481555,
+                    "lifetimePeakFootprintBytes": 43942824,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 177,
+                    "diskBytesWritten": 8192
+                  },
+                  "ms": 10531.150375005382
+                },
+                {
+                  "helper": {
+                    "residentBytes": 26312704,
+                    "diskBytesRead": 1822720,
+                    "cpuTicks": 814076,
+                    "footprintBytes": 11633384,
+                    "startTime": 1558380332594,
+                    "lifetimePeakFootprintBytes": 11633384,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 826,
+                    "diskBytesWritten": 4096
+                  },
+                  "desktop": {
+                    "residentBytes": 120438784,
+                    "diskBytesRead": 1228800,
+                    "cpuTicks": 11522884,
+                    "footprintBytes": 41812904,
+                    "startTime": 1558374481555,
+                    "lifetimePeakFootprintBytes": 43942824,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 178,
+                    "diskBytesWritten": 8192
+                  },
+                  "ms": 11531.728458336147
+                },
+                {
+                  "helper": {
+                    "residentBytes": 26312704,
+                    "diskBytesRead": 1822720,
+                    "cpuTicks": 814076,
+                    "footprintBytes": 11633384,
+                    "lifetimePeakFootprintBytes": 11633384,
+                    "startTime": 1558380332594,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 826,
+                    "diskBytesWritten": 4096
+                  },
+                  "desktop": {
+                    "residentBytes": 120438784,
+                    "diskBytesRead": 1228800,
+                    "cpuTicks": 11523833,
+                    "footprintBytes": 41812904,
+                    "lifetimePeakFootprintBytes": 43942824,
+                    "startTime": 1558374481555,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 178,
+                    "diskBytesWritten": 8192
+                  },
+                  "ms": 12530.856249999488
+                },
+                {
+                  "helper": {
+                    "residentBytes": 26312704,
+                    "diskBytesRead": 1822720,
+                    "cpuTicks": 814076,
+                    "footprintBytes": 11633384,
+                    "startTime": 1558380332594,
+                    "lifetimePeakFootprintBytes": 11633384,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 826,
+                    "diskBytesWritten": 4096
+                  },
+                  "desktop": {
+                    "residentBytes": 120438784,
+                    "diskBytesRead": 1228800,
+                    "cpuTicks": 11523833,
+                    "footprintBytes": 41812904,
+                    "startTime": 1558374481555,
+                    "lifetimePeakFootprintBytes": 43942824,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 178,
+                    "diskBytesWritten": 8192
+                  },
+                  "ms": 13531.203166669002
+                }
+              ],
+              "openingAccessibilityMS": 442.9862500037416,
+              "cpuTimebase": {
+                "numerator": 125,
+                "denominator": 3
+              },
+              "folderMapAccessibilityMS": 524.7496250012773,
+              "accessibilityReads": 2,
+              "longestAccessibilityReadMS": 171.59008333692327,
+              "helperRecordMS": 269.38845833501546,
+              "windowFrames": [
+                {
+                  "bounds": [
+                    1041,
+                    255,
+                    1358,
+                    886
+                  ],
+                  "ms": 243.3442916662898
+                },
+                {
+                  "bounds": [
+                    1039,
+                    254,
+                    1362,
+                    888
+                  ],
+                  "ms": 256.4674583336455
+                },
+                {
+                  "bounds": [
+                    1036,
+                    252,
+                    1368,
+                    892
+                  ],
+                  "ms": 271.39595833432395
+                },
+                {
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ],
+                  "ms": 459.6698750028736
+                }
+              ]
+            },
+            {
+              "workspaceAccessibilityMS": 511.45650000398746,
+              "helperRecordMS": 254.13195833243662,
+              "cpuTimebase": {
+                "numerator": 125,
+                "denominator": 3
+              },
+              "windowFrames": [
+                {
+                  "bounds": [
+                    1044,
+                    257,
+                    1352,
+                    882
+                  ],
+                  "ms": 216.38174999679904
+                },
+                {
+                  "bounds": [
+                    1041,
+                    255,
+                    1358,
+                    886
+                  ],
+                  "ms": 236.28320833086036
+                },
+                {
+                  "bounds": [
+                    1038,
+                    254,
+                    1364,
+                    888
+                  ],
+                  "ms": 254.7234166704584
+                },
+                {
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ],
+                  "ms": 435.05683333205525
+                }
+              ],
+              "folderMapAccessibilityMS": 511.45650000398746,
+              "accessibilityReads": 2,
+              "windowMS": 216.38174999679904,
+              "longestAccessibilityReadMS": 163.01908333116444,
+              "idle": [
+                {
+                  "desktop": {
+                    "footprintBytes": 41976744,
+                    "residentBytes": 120651776,
+                    "lifetimePeakFootprintBytes": 43795368,
+                    "cpuTicks": 11330102,
+                    "startTime": 1558704840476,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 167,
+                    "diskBytesRead": 16384,
+                    "diskBytesWritten": 8192
+                  },
+                  "helper": {
+                    "diskBytesRead": 53248,
+                    "diskBytesWritten": 4096,
+                    "lifetimePeakFootprintBytes": 11256552,
+                    "interruptWakeups": 469,
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 754816,
+                    "footprintBytes": 11256552,
+                    "residentBytes": 26001408,
+                    "startTime": 1558710092046
+                  },
+                  "ms": 3516.2668749981094
+                },
+                {
+                  "desktop": {
+                    "footprintBytes": 41911208,
+                    "diskBytesWritten": 8192,
+                    "interruptWakeups": 168,
+                    "residentBytes": 120586240,
+                    "diskBytesRead": 16384,
+                    "packageIdleWakeups": 0,
+                    "lifetimePeakFootprintBytes": 43795368,
+                    "startTime": 1558704840476,
+                    "cpuTicks": 11334076
+                  },
+                  "helper": {
+                    "diskBytesWritten": 4096,
+                    "startTime": 1558710092046,
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 754816,
+                    "interruptWakeups": 469,
+                    "diskBytesRead": 53248,
+                    "footprintBytes": 11256552,
+                    "residentBytes": 26001408,
+                    "lifetimePeakFootprintBytes": 11256552
+                  },
+                  "ms": 4517.732708336553
+                },
+                {
+                  "desktop": {
+                    "footprintBytes": 41894824,
+                    "packageIdleWakeups": 0,
+                    "startTime": 1558704840476,
+                    "interruptWakeups": 170,
+                    "cpuTicks": 11351850,
+                    "diskBytesWritten": 8192,
+                    "diskBytesRead": 16384,
+                    "residentBytes": 120569856,
+                    "lifetimePeakFootprintBytes": 43795368
+                  },
+                  "helper": {
+                    "footprintBytes": 11256552,
+                    "packageIdleWakeups": 0,
+                    "startTime": 1558710092046,
+                    "interruptWakeups": 469,
+                    "cpuTicks": 754816,
+                    "diskBytesWritten": 4096,
+                    "diskBytesRead": 53248,
+                    "residentBytes": 26001408,
+                    "lifetimePeakFootprintBytes": 11256552
+                  },
+                  "ms": 5517.724874996929
+                },
+                {
+                  "desktop": {
+                    "lifetimePeakFootprintBytes": 43795368,
+                    "startTime": 1558704840476,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 171,
+                    "cpuTicks": 11355267,
+                    "diskBytesWritten": 8192,
+                    "diskBytesRead": 16384,
+                    "residentBytes": 120406016,
+                    "footprintBytes": 41763752
+                  },
+                  "helper": {
+                    "lifetimePeakFootprintBytes": 11256552,
+                    "startTime": 1558710092046,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 469,
+                    "cpuTicks": 754816,
+                    "diskBytesWritten": 4096,
+                    "diskBytesRead": 53248,
+                    "residentBytes": 26001408,
+                    "footprintBytes": 11256552
+                  },
+                  "ms": 6517.7548333304
+                },
+                {
+                  "desktop": {
+                    "lifetimePeakFootprintBytes": 43795368,
+                    "startTime": 1558704840476,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 171,
+                    "cpuTicks": 11355267,
+                    "diskBytesWritten": 8192,
+                    "diskBytesRead": 16384,
+                    "residentBytes": 120406016,
+                    "footprintBytes": 41550760
+                  },
+                  "helper": {
+                    "lifetimePeakFootprintBytes": 11256552,
+                    "startTime": 1558710092046,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 469,
+                    "cpuTicks": 754816,
+                    "diskBytesWritten": 4096,
+                    "diskBytesRead": 53248,
+                    "residentBytes": 26001408,
+                    "footprintBytes": 11256552
+                  },
+                  "ms": 7520.913791668136
+                },
+                {
+                  "desktop": {
+                    "lifetimePeakFootprintBytes": 43795368,
+                    "startTime": 1558704840476,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 172,
+                    "cpuTicks": 11356344,
+                    "diskBytesWritten": 8192,
+                    "diskBytesRead": 16384,
+                    "residentBytes": 120406016,
+                    "footprintBytes": 41550760
+                  },
+                  "helper": {
+                    "lifetimePeakFootprintBytes": 11256552,
+                    "startTime": 1558710092046,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 469,
+                    "cpuTicks": 754816,
+                    "diskBytesWritten": 4096,
+                    "diskBytesRead": 53248,
+                    "residentBytes": 26001408,
+                    "footprintBytes": 11256552
+                  },
+                  "ms": 8517.70750000287
+                },
+                {
+                  "desktop": {
+                    "footprintBytes": 41059240,
+                    "packageIdleWakeups": 0,
+                    "startTime": 1558704840476,
+                    "interruptWakeups": 172,
+                    "cpuTicks": 11356344,
+                    "diskBytesWritten": 8192,
+                    "diskBytesRead": 16384,
+                    "residentBytes": 120406016,
+                    "lifetimePeakFootprintBytes": 43795368
+                  },
+                  "helper": {
+                    "footprintBytes": 11256552,
+                    "packageIdleWakeups": 0,
+                    "startTime": 1558710092046,
+                    "interruptWakeups": 469,
+                    "cpuTicks": 754816,
+                    "diskBytesWritten": 4096,
+                    "diskBytesRead": 53248,
+                    "residentBytes": 26001408,
+                    "lifetimePeakFootprintBytes": 11256552
+                  },
+                  "ms": 9518.581124997581
+                },
+                {
+                  "desktop": {
+                    "lifetimePeakFootprintBytes": 43795368,
+                    "packageIdleWakeups": 0,
+                    "startTime": 1558704840476,
+                    "interruptWakeups": 173,
+                    "cpuTicks": 11358844,
+                    "diskBytesWritten": 8192,
+                    "diskBytesRead": 16384,
+                    "residentBytes": 120406016,
+                    "footprintBytes": 40928168
+                  },
+                  "helper": {
+                    "lifetimePeakFootprintBytes": 11256552,
+                    "packageIdleWakeups": 0,
+                    "startTime": 1558710092046,
+                    "interruptWakeups": 469,
+                    "cpuTicks": 754816,
+                    "diskBytesWritten": 4096,
+                    "diskBytesRead": 53248,
+                    "residentBytes": 26001408,
+                    "footprintBytes": 11256552
+                  },
+                  "ms": 10520.908583333949
+                },
+                {
+                  "desktop": {
+                    "footprintBytes": 40960936,
+                    "packageIdleWakeups": 0,
+                    "startTime": 1558704840476,
+                    "interruptWakeups": 175,
+                    "cpuTicks": 11644988,
+                    "diskBytesWritten": 8192,
+                    "diskBytesRead": 16384,
+                    "residentBytes": 120455168,
+                    "lifetimePeakFootprintBytes": 43795368
+                  },
+                  "helper": {
+                    "footprintBytes": 11305704,
+                    "packageIdleWakeups": 0,
+                    "startTime": 1558710092046,
+                    "interruptWakeups": 492,
+                    "cpuTicks": 770955,
+                    "diskBytesWritten": 4096,
+                    "diskBytesRead": 53248,
+                    "residentBytes": 26050560,
+                    "lifetimePeakFootprintBytes": 11305704
+                  },
+                  "ms": 11517.72187500319
+                },
+                {
+                  "desktop": {
+                    "lifetimePeakFootprintBytes": 43795368,
+                    "startTime": 1558704840476,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 175,
+                    "cpuTicks": 11646220,
+                    "diskBytesWritten": 8192,
+                    "diskBytesRead": 16384,
+                    "residentBytes": 120455168,
+                    "footprintBytes": 40960936
+                  },
+                  "helper": {
+                    "lifetimePeakFootprintBytes": 11305704,
+                    "startTime": 1558710092046,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 492,
+                    "cpuTicks": 770955,
+                    "diskBytesWritten": 4096,
+                    "diskBytesRead": 53248,
+                    "residentBytes": 26050560,
+                    "footprintBytes": 11305704
+                  },
+                  "ms": 12518.719833336945
+                },
+                {
+                  "desktop": {
+                    "lifetimePeakFootprintBytes": 43795368,
+                    "startTime": 1558704840476,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 175,
+                    "cpuTicks": 11646220,
+                    "diskBytesWritten": 8192,
+                    "diskBytesRead": 16384,
+                    "residentBytes": 120455168,
+                    "footprintBytes": 40960936
+                  },
+                  "helper": {
+                    "lifetimePeakFootprintBytes": 11305704,
+                    "startTime": 1558710092046,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 492,
+                    "cpuTicks": 770955,
+                    "diskBytesWritten": 4096,
+                    "diskBytesRead": 53248,
+                    "residentBytes": 26050560,
+                    "footprintBytes": 11305704
+                  },
+                  "ms": 13518.541083336459
+                }
+              ]
+            },
+            {
+              "windowMS": 295.14629166806117,
+              "idle": [
+                {
+                  "ms": 3663.3005000039702,
+                  "helper": {
+                    "packageIdleWakeups": 0,
+                    "startTime": 1559707494626,
+                    "diskBytesWritten": 4096,
+                    "diskBytesRead": 1806336,
+                    "cpuTicks": 1142635,
+                    "lifetimePeakFootprintBytes": 11682560,
+                    "residentBytes": 26312704,
+                    "footprintBytes": 11617024,
+                    "interruptWakeups": 1140
+                  },
+                  "desktop": {
+                    "packageIdleWakeups": 0,
+                    "diskBytesWritten": 8192,
+                    "footprintBytes": 42337192,
+                    "lifetimePeakFootprintBytes": 44008360,
+                    "interruptWakeups": 153,
+                    "cpuTicks": 13330797,
+                    "residentBytes": 121126912,
+                    "startTime": 1559700369975,
+                    "diskBytesRead": 1249280
+                  }
+                },
+                {
+                  "ms": 4665.0838749992545,
+                  "helper": {
+                    "startTime": 1559707494626,
+                    "cpuTicks": 1142635,
+                    "diskBytesRead": 1806336,
+                    "lifetimePeakFootprintBytes": 11682560,
+                    "residentBytes": 26312704,
+                    "packageIdleWakeups": 0,
+                    "interruptWakeups": 1140,
+                    "footprintBytes": 11617024,
+                    "diskBytesWritten": 4096
+                  },
+                  "desktop": {
+                    "startTime": 1559700369975,
+                    "interruptWakeups": 154,
+                    "diskBytesWritten": 8192,
+                    "diskBytesRead": 1249280,
+                    "lifetimePeakFootprintBytes": 44008360,
+                    "footprintBytes": 42271656,
+                    "cpuTicks": 13334269,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 121061376
+                  }
+                },
+                {
+                  "ms": 5664.675083331531,
+                  "helper": {
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11617024,
+                    "residentBytes": 26312704,
+                    "diskBytesRead": 1806336,
+                    "startTime": 1559707494626,
+                    "lifetimePeakFootprintBytes": 11682560,
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 1142635,
+                    "interruptWakeups": 1140
+                  },
+                  "desktop": {
+                    "diskBytesWritten": 8192,
+                    "footprintBytes": 42107816,
+                    "residentBytes": 120913920,
+                    "diskBytesRead": 1249280,
+                    "startTime": 1559700369975,
+                    "lifetimePeakFootprintBytes": 44008360,
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 13346202,
+                    "interruptWakeups": 157
+                  }
+                },
+                {
+                  "ms": 6664.627375001146,
+                  "helper": {
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11617024,
+                    "residentBytes": 26312704,
+                    "diskBytesRead": 1806336,
+                    "startTime": 1559707494626,
+                    "lifetimePeakFootprintBytes": 11682560,
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 1142635,
+                    "interruptWakeups": 1140
+                  },
+                  "desktop": {
+                    "diskBytesWritten": 8192,
+                    "footprintBytes": 41960360,
+                    "residentBytes": 120733696,
+                    "diskBytesRead": 1249280,
+                    "startTime": 1559700369975,
+                    "lifetimePeakFootprintBytes": 44008360,
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 13353784,
+                    "interruptWakeups": 158
+                  }
+                },
+                {
+                  "ms": 7663.071291666711,
+                  "helper": {
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11617024,
+                    "residentBytes": 26312704,
+                    "diskBytesRead": 1806336,
+                    "startTime": 1559707494626,
+                    "lifetimePeakFootprintBytes": 11682560,
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 1142635,
+                    "interruptWakeups": 1140
+                  },
+                  "desktop": {
+                    "diskBytesWritten": 8192,
+                    "footprintBytes": 41862056,
+                    "residentBytes": 120635392,
+                    "diskBytesRead": 1249280,
+                    "startTime": 1559700369975,
+                    "lifetimePeakFootprintBytes": 44008360,
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 13356632,
+                    "interruptWakeups": 159
+                  }
+                },
+                {
+                  "ms": 8664.416500003426,
+                  "helper": {
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11617024,
+                    "residentBytes": 26312704,
+                    "diskBytesRead": 1806336,
+                    "startTime": 1559707494626,
+                    "lifetimePeakFootprintBytes": 11682560,
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 1142635,
+                    "interruptWakeups": 1140
+                  },
+                  "desktop": {
+                    "diskBytesWritten": 8192,
+                    "footprintBytes": 41862056,
+                    "residentBytes": 120635392,
+                    "diskBytesRead": 1249280,
+                    "startTime": 1559700369975,
+                    "lifetimePeakFootprintBytes": 44008360,
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 13357753,
+                    "interruptWakeups": 160
+                  }
+                },
+                {
+                  "ms": 9663.007875002222,
+                  "helper": {
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11617024,
+                    "residentBytes": 26312704,
+                    "diskBytesRead": 1806336,
+                    "startTime": 1559707494626,
+                    "lifetimePeakFootprintBytes": 11682560,
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 1142635,
+                    "interruptWakeups": 1140
+                  },
+                  "desktop": {
+                    "diskBytesWritten": 8192,
+                    "footprintBytes": 41862056,
+                    "residentBytes": 120635392,
+                    "diskBytesRead": 1249280,
+                    "startTime": 1559700369975,
+                    "lifetimePeakFootprintBytes": 44008360,
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 13357753,
+                    "interruptWakeups": 160
+                  }
+                },
+                {
+                  "ms": 10664.671583333984,
+                  "helper": {
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11617024,
+                    "residentBytes": 26312704,
+                    "diskBytesRead": 1806336,
+                    "startTime": 1559707494626,
+                    "lifetimePeakFootprintBytes": 11682560,
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 1142635,
+                    "interruptWakeups": 1140
+                  },
+                  "desktop": {
+                    "diskBytesWritten": 8192,
+                    "footprintBytes": 41862056,
+                    "residentBytes": 120569856,
+                    "diskBytesRead": 1249280,
+                    "startTime": 1559700369975,
+                    "lifetimePeakFootprintBytes": 44008360,
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 13360696,
+                    "interruptWakeups": 162
+                  }
+                },
+                {
+                  "ms": 11662.697666666645,
+                  "helper": {
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11764480,
+                    "residentBytes": 26460160,
+                    "diskBytesRead": 1806336,
+                    "startTime": 1559707494626,
+                    "lifetimePeakFootprintBytes": 11764480,
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 1197572,
+                    "interruptWakeups": 1180
+                  },
+                  "desktop": {
+                    "diskBytesWritten": 8192,
+                    "footprintBytes": 41878440,
+                    "residentBytes": 120602624,
+                    "diskBytesRead": 1249280,
+                    "startTime": 1559700369975,
+                    "lifetimePeakFootprintBytes": 44008360,
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 13708897,
+                    "interruptWakeups": 165
+                  }
+                },
+                {
+                  "ms": 12664.775708333764,
+                  "helper": {
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11764480,
+                    "residentBytes": 26460160,
+                    "diskBytesRead": 1806336,
+                    "startTime": 1559707494626,
+                    "lifetimePeakFootprintBytes": 11764480,
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 1197572,
+                    "interruptWakeups": 1180
+                  },
+                  "desktop": {
+                    "diskBytesWritten": 8192,
+                    "footprintBytes": 41878440,
+                    "residentBytes": 120602624,
+                    "diskBytesRead": 1249280,
+                    "startTime": 1559700369975,
+                    "lifetimePeakFootprintBytes": 44008360,
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 13709924,
+                    "interruptWakeups": 165
+                  }
+                },
+                {
+                  "ms": 13664.71208333678,
+                  "helper": {
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11764480,
+                    "residentBytes": 26460160,
+                    "diskBytesRead": 1806336,
+                    "startTime": 1559707494626,
+                    "lifetimePeakFootprintBytes": 11764480,
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 1197572,
+                    "interruptWakeups": 1180
+                  },
+                  "desktop": {
+                    "diskBytesWritten": 8192,
+                    "footprintBytes": 41878440,
+                    "residentBytes": 120602624,
+                    "diskBytesRead": 1249280,
+                    "startTime": 1559700369975,
+                    "lifetimePeakFootprintBytes": 44008360,
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 13709924,
+                    "interruptWakeups": 165
+                  }
+                }
+              ],
+              "cpuTimebase": {
+                "numerator": 125,
+                "denominator": 3
+              },
+              "helperRecordMS": 344.7695416689385,
+              "accessibilityReads": 2,
+              "workspaceAccessibilityMS": 656.739458332595,
+              "folderMapAccessibilityMS": 656.739458332595,
+              "windowFrames": [
+                {
+                  "bounds": [
+                    1044,
+                    257,
+                    1352,
+                    882
+                  ],
+                  "ms": 295.14629166806117
+                },
+                {
+                  "bounds": [
+                    1039,
+                    254,
+                    1362,
+                    888
+                  ],
+                  "ms": 326.41954167047516
+                },
+                {
+                  "ms": 345.7660833300906,
+                  "bounds": [
+                    1037,
+                    252,
+                    1366,
+                    892
+                  ]
+                },
+                {
+                  "ms": 553.2450000027893,
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ]
+                }
+              ],
+              "longestAccessibilityReadMS": 187.08512499870267
+            }
+          ],
+          "warmup": {
+            "accessibilityReads": 3,
+            "openingAccessibilityMS": 339.02966666209977,
+            "windowMS": 284.40216666058404,
+            "helperRecordMS": 302.5873333317577,
+            "idle": [
+              {
+                "ms": 3625.0455416666227,
+                "desktop": {
+                  "startTime": 1556028662000,
+                  "diskBytesRead": 2027520,
+                  "cpuTicks": 11899167,
+                  "interruptWakeups": 180,
+                  "lifetimePeakFootprintBytes": 44139432,
+                  "residentBytes": 120963072,
+                  "diskBytesWritten": 282624,
+                  "packageIdleWakeups": 1,
+                  "footprintBytes": 42189736
+                },
+                "helper": {
+                  "startTime": 1556035085575,
+                  "diskBytesRead": 0,
+                  "cpuTicks": 936468,
+                  "interruptWakeups": 763,
+                  "lifetimePeakFootprintBytes": 12501736,
+                  "residentBytes": 27230208,
+                  "diskBytesWritten": 8192,
+                  "packageIdleWakeups": 0,
+                  "footprintBytes": 12436200
+                }
+              },
+              {
+                "ms": 4624.982541667123,
+                "desktop": {
+                  "startTime": 1556028662000,
+                  "diskBytesRead": 2027520,
+                  "cpuTicks": 11908039,
+                  "interruptWakeups": 181,
+                  "lifetimePeakFootprintBytes": 44139432,
+                  "residentBytes": 120930304,
+                  "diskBytesWritten": 282624,
+                  "packageIdleWakeups": 1,
+                  "footprintBytes": 42156968
+                },
+                "helper": {
+                  "startTime": 1556035085575,
+                  "diskBytesRead": 0,
+                  "cpuTicks": 936468,
+                  "interruptWakeups": 763,
+                  "lifetimePeakFootprintBytes": 12501736,
+                  "residentBytes": 27230208,
+                  "diskBytesWritten": 8192,
+                  "packageIdleWakeups": 0,
+                  "footprintBytes": 12436200
+                }
+              },
+              {
+                "ms": 5625.178374997631,
+                "desktop": {
+                  "diskBytesRead": 2027520,
+                  "lifetimePeakFootprintBytes": 44139432,
+                  "footprintBytes": 42156968,
+                  "packageIdleWakeups": 1,
+                  "cpuTicks": 11920028,
+                  "diskBytesWritten": 282624,
+                  "residentBytes": 120930304,
+                  "interruptWakeups": 183,
+                  "startTime": 1556028662000
+                },
+                "helper": {
+                  "diskBytesRead": 0,
+                  "lifetimePeakFootprintBytes": 12501736,
+                  "footprintBytes": 12436200,
+                  "packageIdleWakeups": 0,
+                  "cpuTicks": 936468,
+                  "diskBytesWritten": 8192,
+                  "residentBytes": 27230208,
+                  "interruptWakeups": 763,
+                  "startTime": 1556035085575
+                }
+              },
+              {
+                "ms": 6629.413791662955,
+                "desktop": {
+                  "diskBytesRead": 2027520,
+                  "lifetimePeakFootprintBytes": 44139432,
+                  "footprintBytes": 42042280,
+                  "packageIdleWakeups": 1,
+                  "cpuTicks": 11928166,
+                  "diskBytesWritten": 282624,
+                  "residentBytes": 120815616,
+                  "interruptWakeups": 185,
+                  "startTime": 1556028662000
+                },
+                "helper": {
+                  "diskBytesRead": 0,
+                  "lifetimePeakFootprintBytes": 12501736,
+                  "footprintBytes": 12436200,
+                  "packageIdleWakeups": 0,
+                  "cpuTicks": 936468,
+                  "diskBytesWritten": 8192,
+                  "residentBytes": 27230208,
+                  "interruptWakeups": 763,
+                  "startTime": 1556035085575
+                }
+              },
+              {
+                "ms": 7625.02070832852,
+                "desktop": {
+                  "diskBytesRead": 2027520,
+                  "lifetimePeakFootprintBytes": 44139432,
+                  "footprintBytes": 42042280,
+                  "packageIdleWakeups": 1,
+                  "cpuTicks": 11928166,
+                  "diskBytesWritten": 282624,
+                  "residentBytes": 120815616,
+                  "interruptWakeups": 185,
+                  "startTime": 1556028662000
+                },
+                "helper": {
+                  "diskBytesRead": 0,
+                  "lifetimePeakFootprintBytes": 12501736,
+                  "footprintBytes": 12436200,
+                  "packageIdleWakeups": 0,
+                  "cpuTicks": 936468,
+                  "diskBytesWritten": 8192,
+                  "residentBytes": 27230208,
+                  "interruptWakeups": 763,
+                  "startTime": 1556035085575
+                }
+              },
+              {
+                "ms": 8629.067249996297,
+                "desktop": {
+                  "diskBytesRead": 2027520,
+                  "footprintBytes": 42042280,
+                  "lifetimePeakFootprintBytes": 44139432,
+                  "packageIdleWakeups": 1,
+                  "cpuTicks": 11929995,
+                  "diskBytesWritten": 282624,
+                  "residentBytes": 120815616,
+                  "interruptWakeups": 186,
+                  "startTime": 1556028662000
+                },
+                "helper": {
+                  "diskBytesRead": 0,
+                  "footprintBytes": 12436200,
+                  "lifetimePeakFootprintBytes": 12501736,
+                  "packageIdleWakeups": 0,
+                  "cpuTicks": 936468,
+                  "diskBytesWritten": 8192,
+                  "residentBytes": 27230208,
+                  "interruptWakeups": 763,
+                  "startTime": 1556035085575
+                }
+              },
+              {
+                "ms": 9626.049708327628,
+                "desktop": {
+                  "diskBytesRead": 2027520,
+                  "footprintBytes": 42042280,
+                  "lifetimePeakFootprintBytes": 44139432,
+                  "packageIdleWakeups": 1,
+                  "cpuTicks": 11929995,
+                  "diskBytesWritten": 282624,
+                  "residentBytes": 120815616,
+                  "interruptWakeups": 186,
+                  "startTime": 1556028662000
+                },
+                "helper": {
+                  "diskBytesRead": 0,
+                  "footprintBytes": 12436200,
+                  "lifetimePeakFootprintBytes": 12501736,
+                  "packageIdleWakeups": 0,
+                  "cpuTicks": 936468,
+                  "diskBytesWritten": 8192,
+                  "residentBytes": 27230208,
+                  "interruptWakeups": 763,
+                  "startTime": 1556035085575
+                }
+              },
+              {
+                "ms": 10629.020958331239,
+                "desktop": {
+                  "diskBytesRead": 2027520,
+                  "lifetimePeakFootprintBytes": 44139432,
+                  "footprintBytes": 42042280,
+                  "packageIdleWakeups": 1,
+                  "cpuTicks": 11937042,
+                  "diskBytesWritten": 282624,
+                  "residentBytes": 120782848,
+                  "interruptWakeups": 187,
+                  "startTime": 1556028662000
+                },
+                "helper": {
+                  "diskBytesRead": 0,
+                  "lifetimePeakFootprintBytes": 12501736,
+                  "footprintBytes": 12436200,
+                  "packageIdleWakeups": 0,
+                  "cpuTicks": 936468,
+                  "diskBytesWritten": 8192,
+                  "residentBytes": 27230208,
+                  "interruptWakeups": 763,
+                  "startTime": 1556035085575
+                }
+              },
+              {
+                "ms": 11624.319208327506,
+                "desktop": {
+                  "diskBytesRead": 2027520,
+                  "footprintBytes": 41452456,
+                  "lifetimePeakFootprintBytes": 44139432,
+                  "packageIdleWakeups": 1,
+                  "cpuTicks": 12251549,
+                  "diskBytesWritten": 282624,
+                  "residentBytes": 115490816,
+                  "interruptWakeups": 190,
+                  "startTime": 1556028662000
+                },
+                "helper": {
+                  "diskBytesRead": 0,
+                  "footprintBytes": 12436200,
+                  "lifetimePeakFootprintBytes": 12501736,
+                  "packageIdleWakeups": 0,
+                  "cpuTicks": 950148,
+                  "diskBytesWritten": 8192,
+                  "residentBytes": 27230208,
+                  "interruptWakeups": 782,
+                  "startTime": 1556035085575
+                }
+              },
+              {
+                "ms": 12626.568874999066,
+                "desktop": {
+                  "diskBytesRead": 2027520,
+                  "footprintBytes": 41452456,
+                  "lifetimePeakFootprintBytes": 44139432,
+                  "packageIdleWakeups": 1,
+                  "cpuTicks": 12252871,
+                  "diskBytesWritten": 282624,
+                  "residentBytes": 115490816,
+                  "interruptWakeups": 190,
+                  "startTime": 1556028662000
+                },
+                "helper": {
+                  "diskBytesRead": 0,
+                  "footprintBytes": 12436200,
+                  "lifetimePeakFootprintBytes": 12501736,
+                  "packageIdleWakeups": 0,
+                  "cpuTicks": 950148,
+                  "diskBytesWritten": 8192,
+                  "residentBytes": 27230208,
+                  "interruptWakeups": 782,
+                  "startTime": 1556035085575
+                }
+              },
+              {
+                "ms": 13626.220083329827,
+                "desktop": {
+                  "diskBytesRead": 2027520,
+                  "footprintBytes": 41452456,
+                  "lifetimePeakFootprintBytes": 44139432,
+                  "packageIdleWakeups": 1,
+                  "cpuTicks": 12252871,
+                  "diskBytesWritten": 282624,
+                  "residentBytes": 115490816,
+                  "interruptWakeups": 190,
+                  "startTime": 1556028662000
+                },
+                "helper": {
+                  "diskBytesRead": 0,
+                  "footprintBytes": 12436200,
+                  "lifetimePeakFootprintBytes": 12501736,
+                  "packageIdleWakeups": 0,
+                  "cpuTicks": 950148,
+                  "diskBytesWritten": 8192,
+                  "residentBytes": 27230208,
+                  "interruptWakeups": 782,
+                  "startTime": 1556035085575
+                }
+              }
+            ],
+            "cpuTimebase": {
+              "numerator": 125,
+              "denominator": 3
+            },
+            "workspaceAccessibilityMS": 619.5964583312161,
+            "folderMapAccessibilityMS": 619.5964583312161,
+            "longestAccessibilityReadMS": 130.72266666131327,
+            "windowFrames": [
+              {
+                "ms": 284.40216666058404,
+                "bounds": [
+                  1044,
+                  257,
+                  1352,
+                  882
+                ]
+              },
+              {
+                "ms": 303.09133332775673,
+                "bounds": [
+                  1038,
+                  253,
+                  1364,
+                  890
+                ]
+              },
+              {
+                "ms": 356.37616666645044,
+                "bounds": [
+                  1033,
+                  250,
+                  1374,
+                  896
+                ]
+              },
+              {
+                "ms": 382.0326249988284,
+                "bounds": [
+                  1031,
+                  248,
+                  1378,
+                  900
+                ]
+              },
+              {
+                "ms": 531.9086666640942,
+                "bounds": [
+                  1030,
+                  248,
+                  1380,
+                  900
+                ]
+              }
+            ]
+          },
+          "summary": {
+            "windowMS": {
+              "observed": 5,
+              "median": 270.85454166081036,
+              "min": 216.38174999679904,
+              "max": 299.6764583294862
+            },
+            "openingAccessibilityMS": {
+              "observed": 3,
+              "median": 383.58791666541947,
+              "min": 369.60654166614404,
+              "max": 442.9862500037416
+            },
+            "helperRecordMS": {
+              "observed": 5,
+              "median": 333.9112083267537,
+              "min": 254.13195833243662,
+              "max": 344.7695416689385
+            },
+            "workspaceAccessibilityMS": {
+              "observed": 5,
+              "median": 650.0367499975255,
+              "min": 511.45650000398746,
+              "max": 680.6274999980815
+            },
+            "folderMapAccessibilityMS": {
+              "observed": 5,
+              "median": 650.0367499975255,
+              "min": 511.45650000398746,
+              "max": 680.6274999980815
+            }
+          },
+          "idleSummary": {
+            "elapsedSeconds": {
+              "observed": 5,
+              "median": 10.00227420833835,
+              "min": 10.00035399999615,
+              "max": 10.004285583330784
+            },
+            "desktop": {
+              "cpuMS": {
+                "observed": 5,
+                "median": 14.624208333333334,
+                "min": 12.507916666666667,
+                "max": 22.447916666666668
+              },
+              "medianResidentBytes": {
+                "observed": 5,
+                "median": 120569856,
+                "min": 120455168,
+                "max": 120848384
+              },
+              "maxSampledResidentBytes": {
+                "observed": 5,
+                "median": 120897536,
+                "min": 120651776,
+                "max": 121126912
+              },
+              "medianFootprintBytes": {
+                "observed": 5,
+                "median": 41878440,
+                "min": 41550760,
+                "max": 42107840
+              },
+              "lifetimePeakFootprintBytes": {
+                "observed": 5,
+                "median": 44008360,
+                "min": 43795368,
+                "max": 44368832
+              },
+              "packageIdleWakeups": {
+                "observed": 5,
+                "median": 0,
+                "min": 0,
+                "max": 0
+              },
+              "interruptWakeups": {
+                "observed": 5,
+                "median": 9,
+                "min": 8,
+                "max": 12
+              },
+              "diskBytesRead": {
+                "observed": 5,
+                "median": 0,
+                "min": 0,
+                "max": 16384
+              },
+              "diskBytesWritten": {
+                "observed": 5,
+                "median": 0,
+                "min": 0,
+                "max": 0
+              }
+            },
+            "helper": {
+              "cpuMS": {
+                "observed": 5,
+                "median": 0.9135416666666667,
+                "min": 0.5824583333333333,
+                "max": 2.289041666666667
+              },
+              "medianResidentBytes": {
+                "observed": 5,
+                "median": 26296320,
+                "min": 25821184,
+                "max": 26329088
+              },
+              "maxSampledResidentBytes": {
+                "observed": 5,
+                "median": 26312704,
+                "min": 25853952,
+                "max": 26460160
+              },
+              "medianFootprintBytes": {
+                "observed": 5,
+                "median": 11420368,
+                "min": 11125480,
+                "max": 11617024
+              },
+              "lifetimePeakFootprintBytes": {
+                "observed": 5,
+                "median": 11420368,
+                "min": 11158248,
+                "max": 11764480
+              },
+              "packageIdleWakeups": {
+                "observed": 5,
+                "median": 0,
+                "min": 0,
+                "max": 0
+              },
+              "interruptWakeups": {
+                "observed": 5,
+                "median": 23,
+                "min": 18,
+                "max": 50
+              },
+              "diskBytesRead": {
+                "observed": 5,
+                "median": 0,
+                "min": 0,
+                "max": 0
+              },
+              "diskBytesWritten": {
+                "observed": 5,
+                "median": 0,
+                "min": 0,
+                "max": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "version": "0.8.414",
+      "build": "660",
+      "scenarios": {
+        "wide": {
+          "files": 16800,
+          "historySnapshots": 2,
+          "samples": [
+            {
+              "idle": [
+                {
+                  "desktop": {
+                    "residentBytes": 120848384,
+                    "cpuTicks": 12771298,
+                    "lifetimePeakFootprintBytes": 43926464,
+                    "footprintBytes": 42042304,
+                    "diskBytesWritten": 20480,
+                    "startTime": 1556708960021,
+                    "interruptWakeups": 171,
+                    "diskBytesRead": 720896,
+                    "packageIdleWakeups": 0
+                  },
+                  "helper": {
+                    "startTime": 1556715212661,
+                    "lifetimePeakFootprintBytes": 11043584,
+                    "residentBytes": 25821184,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11043584,
+                    "cpuTicks": 747864,
+                    "interruptWakeups": 440,
+                    "diskBytesRead": 143360,
+                    "diskBytesWritten": 4096
+                  },
+                  "ms": 3587.3762916671694
+                },
+                {
+                  "desktop": {
+                    "startTime": 1556708960021,
+                    "interruptWakeups": 172,
+                    "cpuTicks": 12774231,
+                    "packageIdleWakeups": 0,
+                    "diskBytesWritten": 20480,
+                    "diskBytesRead": 720896,
+                    "residentBytes": 120782848,
+                    "footprintBytes": 41976768,
+                    "lifetimePeakFootprintBytes": 43926464
+                  },
+                  "helper": {
+                    "residentBytes": 25821184,
+                    "startTime": 1556715212661,
+                    "diskBytesRead": 143360,
+                    "footprintBytes": 11043584,
+                    "diskBytesWritten": 4096,
+                    "lifetimePeakFootprintBytes": 11043584,
+                    "interruptWakeups": 440,
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 747864
+                  },
+                  "ms": 4585.21583332913
+                },
+                {
+                  "desktop": {
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 42009536,
+                    "interruptWakeups": 174,
+                    "startTime": 1556708960021,
+                    "lifetimePeakFootprintBytes": 43926464,
+                    "diskBytesWritten": 20480,
+                    "diskBytesRead": 720896,
+                    "cpuTicks": 12786283,
+                    "residentBytes": 110116864
+                  },
+                  "helper": {
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11010816,
+                    "interruptWakeups": 440,
+                    "startTime": 1556715212661,
+                    "lifetimePeakFootprintBytes": 11043584,
+                    "diskBytesWritten": 4096,
+                    "diskBytesRead": 143360,
+                    "cpuTicks": 747864,
+                    "residentBytes": 19808256
+                  },
+                  "ms": 5584.485624996887
+                },
+                {
+                  "desktop": {
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 41894848,
+                    "interruptWakeups": 175,
+                    "lifetimePeakFootprintBytes": 43926464,
+                    "startTime": 1556708960021,
+                    "diskBytesWritten": 20480,
+                    "diskBytesRead": 720896,
+                    "cpuTicks": 12790774,
+                    "residentBytes": 109641728
+                  },
+                  "helper": {
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11010816,
+                    "interruptWakeups": 440,
+                    "lifetimePeakFootprintBytes": 11043584,
+                    "startTime": 1556715212661,
+                    "diskBytesWritten": 4096,
+                    "diskBytesRead": 143360,
+                    "cpuTicks": 747864,
+                    "residentBytes": 19808256
+                  },
+                  "ms": 6585.316208329459
+                },
+                {
+                  "desktop": {
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 41894848,
+                    "interruptWakeups": 175,
+                    "startTime": 1556708960021,
+                    "lifetimePeakFootprintBytes": 43926464,
+                    "diskBytesWritten": 20480,
+                    "diskBytesRead": 720896,
+                    "cpuTicks": 12790774,
+                    "residentBytes": 109641728
+                  },
+                  "helper": {
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11010816,
+                    "interruptWakeups": 440,
+                    "startTime": 1556715212661,
+                    "lifetimePeakFootprintBytes": 11043584,
+                    "diskBytesWritten": 4096,
+                    "diskBytesRead": 143360,
+                    "cpuTicks": 747864,
+                    "residentBytes": 19808256
+                  },
+                  "ms": 7585.165166667139
+                },
+                {
+                  "desktop": {
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 41894848,
+                    "interruptWakeups": 176,
+                    "lifetimePeakFootprintBytes": 43926464,
+                    "startTime": 1556708960021,
+                    "diskBytesWritten": 20480,
+                    "diskBytesRead": 720896,
+                    "cpuTicks": 12792488,
+                    "residentBytes": 109641728
+                  },
+                  "helper": {
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11010816,
+                    "interruptWakeups": 440,
+                    "lifetimePeakFootprintBytes": 11043584,
+                    "startTime": 1556715212661,
+                    "diskBytesWritten": 4096,
+                    "diskBytesRead": 143360,
+                    "cpuTicks": 747864,
+                    "residentBytes": 19808256
+                  },
+                  "ms": 8585.121166666795
+                },
+                {
+                  "desktop": {
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 41894848,
+                    "interruptWakeups": 176,
+                    "lifetimePeakFootprintBytes": 43926464,
+                    "startTime": 1556708960021,
+                    "diskBytesWritten": 20480,
+                    "diskBytesRead": 720896,
+                    "cpuTicks": 12792488,
+                    "residentBytes": 109625344
+                  },
+                  "helper": {
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11010816,
+                    "interruptWakeups": 440,
+                    "lifetimePeakFootprintBytes": 11043584,
+                    "startTime": 1556715212661,
+                    "diskBytesWritten": 4096,
+                    "diskBytesRead": 143360,
+                    "cpuTicks": 747864,
+                    "residentBytes": 19808256
+                  },
+                  "ms": 9579.214624995075
+                },
+                {
+                  "desktop": {
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 41812928,
+                    "interruptWakeups": 177,
+                    "startTime": 1556708960021,
+                    "lifetimePeakFootprintBytes": 43926464,
+                    "diskBytesWritten": 20480,
+                    "diskBytesRead": 720896,
+                    "cpuTicks": 12798994,
+                    "residentBytes": 109543424
+                  },
+                  "helper": {
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11010816,
+                    "interruptWakeups": 440,
+                    "startTime": 1556715212661,
+                    "lifetimePeakFootprintBytes": 11043584,
+                    "diskBytesWritten": 4096,
+                    "diskBytesRead": 143360,
+                    "cpuTicks": 747864,
+                    "residentBytes": 19808256
+                  },
+                  "ms": 10587.294624994684
+                },
+                {
+                  "desktop": {
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 42173376,
+                    "interruptWakeups": 180,
+                    "lifetimePeakFootprintBytes": 43926464,
+                    "startTime": 1556708960021,
+                    "diskBytesWritten": 20480,
+                    "diskBytesRead": 720896,
+                    "cpuTicks": 13122105,
+                    "residentBytes": 111493120
+                  },
+                  "helper": {
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11043584,
+                    "interruptWakeups": 466,
+                    "lifetimePeakFootprintBytes": 11043584,
+                    "startTime": 1556715212661,
+                    "diskBytesWritten": 4096,
+                    "diskBytesRead": 143360,
+                    "cpuTicks": 780165,
+                    "residentBytes": 20955136
+                  },
+                  "ms": 11579.40041666734
+                },
+                {
+                  "desktop": {
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 42173376,
+                    "interruptWakeups": 180,
+                    "startTime": 1556708960021,
+                    "lifetimePeakFootprintBytes": 43926464,
+                    "diskBytesWritten": 20480,
+                    "diskBytesRead": 720896,
+                    "cpuTicks": 13123381,
+                    "residentBytes": 111493120
+                  },
+                  "helper": {
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11043584,
+                    "interruptWakeups": 466,
+                    "startTime": 1556715212661,
+                    "lifetimePeakFootprintBytes": 11043584,
+                    "diskBytesWritten": 4096,
+                    "diskBytesRead": 143360,
+                    "cpuTicks": 780165,
+                    "residentBytes": 20955136
+                  },
+                  "ms": 12587.328208333929
+                },
+                {
+                  "desktop": {
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 42173376,
+                    "interruptWakeups": 180,
+                    "lifetimePeakFootprintBytes": 43926464,
+                    "startTime": 1556708960021,
+                    "diskBytesWritten": 20480,
+                    "diskBytesRead": 720896,
+                    "cpuTicks": 13123381,
+                    "residentBytes": 111493120
+                  },
+                  "helper": {
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11043584,
+                    "interruptWakeups": 466,
+                    "lifetimePeakFootprintBytes": 11043584,
+                    "startTime": 1556715212661,
+                    "diskBytesWritten": 4096,
+                    "diskBytesRead": 143360,
+                    "cpuTicks": 780165,
+                    "residentBytes": 20955136
+                  },
+                  "ms": 13579.237291662139
+                }
+              ],
+              "windowFrames": [
+                {
+                  "ms": 259.53691666654777,
+                  "bounds": [
+                    1043,
+                    257,
+                    1354,
+                    882
+                  ]
+                },
+                {
+                  "ms": 276.75479166646255,
+                  "bounds": [
+                    1038,
+                    253,
+                    1364,
+                    890
+                  ]
+                },
+                {
+                  "bounds": [
+                    1036,
+                    252,
+                    1368,
+                    892
+                  ],
+                  "ms": 291.3445416634204
+                },
+                {
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ],
+                  "ms": 511.9659166666679
+                }
+              ],
+              "openingAccessibilityMS": 493.45983333478216,
+              "workspaceAccessibilityMS": 577.4410833328147,
+              "folderMapAccessibilityMS": 577.4410833328147,
+              "accessibilityReads": 2,
+              "helperRecordMS": 290.2446250009234,
+              "windowMS": 259.53691666654777,
+              "cpuTimebase": {
+                "denominator": 3,
+                "numerator": 125
+              },
+              "longestAccessibilityReadMS": 202.11187499808148
+            },
+            {
+              "cpuTimebase": {
+                "denominator": 3,
+                "numerator": 125
+              },
+              "windowMS": 337.974750000285,
+              "longestAccessibilityReadMS": 102.63649999978952,
+              "windowFrames": [
+                {
+                  "ms": 337.974750000285,
+                  "bounds": [
+                    1044,
+                    257,
+                    1352,
+                    882
+                  ]
+                },
+                {
+                  "ms": 359.44166666740784,
+                  "bounds": [
+                    1037,
+                    252,
+                    1366,
+                    892
+                  ]
+                },
+                {
+                  "ms": 376.4311249979073,
+                  "bounds": [
+                    1035,
+                    251,
+                    1370,
+                    894
+                  ]
+                },
+                {
+                  "ms": 394.88629166589817,
+                  "bounds": [
+                    1033,
+                    250,
+                    1374,
+                    896
+                  ]
+                },
+                {
+                  "ms": 409.7830416649231,
+                  "bounds": [
+                    1032,
+                    249,
+                    1376,
+                    898
+                  ]
+                },
+                {
+                  "ms": 462.68324999982724,
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ]
+                },
+                {
+                  "ms": 501.9436250004219,
+                  "bounds": [
+                    1029,
+                    248,
+                    1382,
+                    900
+                  ]
+                },
+                {
+                  "ms": 619.4109999996726,
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ]
+                }
+              ],
+              "openingAccessibilityMS": 443.8738749959157,
+              "workspaceAccessibilityMS": 727.2955000007642,
+              "accessibilityReads": 3,
+              "folderMapAccessibilityMS": 727.2955000007642,
+              "idle": [
+                {
+                  "ms": 3733.7720833311323,
+                  "desktop": {
+                    "residentBytes": 121372672,
+                    "startTime": 1557709057443,
+                    "interruptWakeups": 157,
+                    "cpuTicks": 13009213,
+                    "diskBytesWritten": 8192,
+                    "diskBytesRead": 10149888,
+                    "packageIdleWakeups": 0,
+                    "lifetimePeakFootprintBytes": 44581800,
+                    "footprintBytes": 42615720
+                  },
+                  "helper": {
+                    "residentBytes": 26492928,
+                    "startTime": 1557717433542,
+                    "interruptWakeups": 503,
+                    "cpuTicks": 1168127,
+                    "diskBytesWritten": 4096,
+                    "diskBytesRead": 11321344,
+                    "packageIdleWakeups": 0,
+                    "lifetimePeakFootprintBytes": 11715280,
+                    "footprintBytes": 11649744
+                  }
+                },
+                {
+                  "ms": 4735.33637500077,
+                  "desktop": {
+                    "residentBytes": 121307136,
+                    "startTime": 1557709057443,
+                    "interruptWakeups": 158,
+                    "cpuTicks": 13012203,
+                    "diskBytesWritten": 8192,
+                    "diskBytesRead": 10149888,
+                    "packageIdleWakeups": 0,
+                    "lifetimePeakFootprintBytes": 44581800,
+                    "footprintBytes": 42550184
+                  },
+                  "helper": {
+                    "residentBytes": 26492928,
+                    "startTime": 1557717433542,
+                    "interruptWakeups": 503,
+                    "cpuTicks": 1168127,
+                    "diskBytesWritten": 4096,
+                    "diskBytesRead": 11321344,
+                    "packageIdleWakeups": 0,
+                    "lifetimePeakFootprintBytes": 11715280,
+                    "footprintBytes": 11649744
+                  }
+                },
+                {
+                  "ms": 5733.788166668091,
+                  "desktop": {
+                    "interruptWakeups": 162,
+                    "footprintBytes": 42320808,
+                    "startTime": 1557709057443,
+                    "diskBytesRead": 10149888,
+                    "residentBytes": 121061376,
+                    "lifetimePeakFootprintBytes": 44581800,
+                    "cpuTicks": 13028166,
+                    "diskBytesWritten": 8192,
+                    "packageIdleWakeups": 0
+                  },
+                  "helper": {
+                    "interruptWakeups": 503,
+                    "footprintBytes": 11649744,
+                    "startTime": 1557717433542,
+                    "diskBytesRead": 11321344,
+                    "residentBytes": 26492928,
+                    "lifetimePeakFootprintBytes": 11715280,
+                    "cpuTicks": 1168127,
+                    "diskBytesWritten": 4096,
+                    "packageIdleWakeups": 0
+                  }
+                },
+                {
+                  "ms": 6736.216625002271,
+                  "desktop": {
+                    "interruptWakeups": 163,
+                    "footprintBytes": 42189736,
+                    "startTime": 1557709057443,
+                    "diskBytesRead": 10149888,
+                    "residentBytes": 120930304,
+                    "lifetimePeakFootprintBytes": 44581800,
+                    "cpuTicks": 13031849,
+                    "diskBytesWritten": 8192,
+                    "packageIdleWakeups": 0
+                  },
+                  "helper": {
+                    "interruptWakeups": 503,
+                    "footprintBytes": 11649744,
+                    "startTime": 1557717433542,
+                    "diskBytesRead": 11321344,
+                    "residentBytes": 26492928,
+                    "lifetimePeakFootprintBytes": 11715280,
+                    "cpuTicks": 1168127,
+                    "diskBytesWritten": 4096,
+                    "packageIdleWakeups": 0
+                  }
+                },
+                {
+                  "ms": 7734.358624999004,
+                  "desktop": {
+                    "interruptWakeups": 163,
+                    "footprintBytes": 42189736,
+                    "startTime": 1557709057443,
+                    "diskBytesRead": 10149888,
+                    "residentBytes": 120930304,
+                    "lifetimePeakFootprintBytes": 44581800,
+                    "cpuTicks": 13031849,
+                    "diskBytesWritten": 8192,
+                    "packageIdleWakeups": 0
+                  },
+                  "helper": {
+                    "interruptWakeups": 503,
+                    "footprintBytes": 11649744,
+                    "startTime": 1557717433542,
+                    "diskBytesRead": 11321344,
+                    "residentBytes": 26492928,
+                    "lifetimePeakFootprintBytes": 11715280,
+                    "cpuTicks": 1168127,
+                    "diskBytesWritten": 4096,
+                    "packageIdleWakeups": 0
+                  }
+                },
+                {
+                  "ms": 8733.863333334739,
+                  "desktop": {
+                    "interruptWakeups": 164,
+                    "footprintBytes": 42189736,
+                    "startTime": 1557709057443,
+                    "diskBytesRead": 10149888,
+                    "residentBytes": 120930304,
+                    "lifetimePeakFootprintBytes": 44581800,
+                    "cpuTicks": 13033588,
+                    "diskBytesWritten": 8192,
+                    "packageIdleWakeups": 0
+                  },
+                  "helper": {
+                    "interruptWakeups": 503,
+                    "footprintBytes": 11649744,
+                    "startTime": 1557717433542,
+                    "diskBytesRead": 11321344,
+                    "residentBytes": 26492928,
+                    "lifetimePeakFootprintBytes": 11715280,
+                    "cpuTicks": 1168127,
+                    "diskBytesWritten": 4096,
+                    "packageIdleWakeups": 0
+                  }
+                },
+                {
+                  "ms": 9735.003374997177,
+                  "desktop": {
+                    "interruptWakeups": 164,
+                    "footprintBytes": 42189736,
+                    "startTime": 1557709057443,
+                    "diskBytesRead": 10149888,
+                    "residentBytes": 120930304,
+                    "lifetimePeakFootprintBytes": 44581800,
+                    "cpuTicks": 13033588,
+                    "diskBytesWritten": 8192,
+                    "packageIdleWakeups": 0
+                  },
+                  "helper": {
+                    "interruptWakeups": 503,
+                    "footprintBytes": 11649744,
+                    "startTime": 1557717433542,
+                    "diskBytesRead": 11321344,
+                    "residentBytes": 26492928,
+                    "lifetimePeakFootprintBytes": 11715280,
+                    "cpuTicks": 1168127,
+                    "diskBytesWritten": 4096,
+                    "packageIdleWakeups": 0
+                  }
+                },
+                {
+                  "ms": 10735.29262500233,
+                  "desktop": {
+                    "interruptWakeups": 165,
+                    "footprintBytes": 42189736,
+                    "startTime": 1557709057443,
+                    "diskBytesRead": 10149888,
+                    "residentBytes": 120881152,
+                    "lifetimePeakFootprintBytes": 44581800,
+                    "cpuTicks": 13036737,
+                    "diskBytesWritten": 8192,
+                    "packageIdleWakeups": 0
+                  },
+                  "helper": {
+                    "interruptWakeups": 503,
+                    "footprintBytes": 11649744,
+                    "startTime": 1557717433542,
+                    "diskBytesRead": 11321344,
+                    "residentBytes": 26492928,
+                    "lifetimePeakFootprintBytes": 11715280,
+                    "cpuTicks": 1168127,
+                    "diskBytesWritten": 4096,
+                    "packageIdleWakeups": 0
+                  }
+                },
+                {
+                  "ms": 11733.779124995635,
+                  "desktop": {
+                    "interruptWakeups": 166,
+                    "footprintBytes": 42255272,
+                    "startTime": 1557709057443,
+                    "diskBytesRead": 10166272,
+                    "residentBytes": 120963072,
+                    "lifetimePeakFootprintBytes": 44581800,
+                    "cpuTicks": 13328103,
+                    "diskBytesWritten": 8192,
+                    "packageIdleWakeups": 0
+                  },
+                  "helper": {
+                    "interruptWakeups": 519,
+                    "footprintBytes": 11649744,
+                    "startTime": 1557717433542,
+                    "diskBytesRead": 11321344,
+                    "residentBytes": 26492928,
+                    "lifetimePeakFootprintBytes": 11715280,
+                    "cpuTicks": 1182659,
+                    "diskBytesWritten": 4096,
+                    "packageIdleWakeups": 0
+                  }
+                },
+                {
+                  "ms": 12733.780374997878,
+                  "desktop": {
+                    "interruptWakeups": 166,
+                    "footprintBytes": 42255272,
+                    "startTime": 1557709057443,
+                    "diskBytesRead": 10166272,
+                    "residentBytes": 120963072,
+                    "lifetimePeakFootprintBytes": 44581800,
+                    "cpuTicks": 13329219,
+                    "diskBytesWritten": 8192,
+                    "packageIdleWakeups": 0
+                  },
+                  "helper": {
+                    "interruptWakeups": 519,
+                    "footprintBytes": 11649744,
+                    "startTime": 1557717433542,
+                    "diskBytesRead": 11321344,
+                    "residentBytes": 26492928,
+                    "lifetimePeakFootprintBytes": 11715280,
+                    "cpuTicks": 1182659,
+                    "diskBytesWritten": 4096,
+                    "packageIdleWakeups": 0
+                  }
+                },
+                {
+                  "ms": 13733.795749998535,
+                  "desktop": {
+                    "interruptWakeups": 166,
+                    "footprintBytes": 42255272,
+                    "startTime": 1557709057443,
+                    "diskBytesRead": 10166272,
+                    "residentBytes": 120963072,
+                    "lifetimePeakFootprintBytes": 44581800,
+                    "cpuTicks": 13329219,
+                    "diskBytesWritten": 8192,
+                    "packageIdleWakeups": 0
+                  },
+                  "helper": {
+                    "interruptWakeups": 519,
+                    "footprintBytes": 11649744,
+                    "startTime": 1557717433542,
+                    "diskBytesRead": 11321344,
+                    "residentBytes": 26492928,
+                    "lifetimePeakFootprintBytes": 11715280,
+                    "cpuTicks": 1182659,
+                    "diskBytesWritten": 4096,
+                    "packageIdleWakeups": 0
+                  }
+                }
+              ],
+              "helperRecordMS": 408.721499996318
+            },
+            {
+              "windowMS": 214.81308333750349,
+              "longestAccessibilityReadMS": 173.5510416692705,
+              "workspaceAccessibilityMS": 509.2866250051884,
+              "helperRecordMS": 251.6795000046841,
+              "openingAccessibilityMS": 425.76666666718666,
+              "folderMapAccessibilityMS": 509.2866250051884,
+              "accessibilityReads": 2,
+              "windowFrames": [
+                {
+                  "ms": 214.81308333750349,
+                  "bounds": [
+                    1044,
+                    257,
+                    1352,
+                    882
+                  ]
+                },
+                {
+                  "ms": 234.75029166729655,
+                  "bounds": [
+                    1042,
+                    256,
+                    1356,
+                    884
+                  ]
+                },
+                {
+                  "ms": 252.2152083402034,
+                  "bounds": [
+                    1039,
+                    254,
+                    1362,
+                    888
+                  ]
+                },
+                {
+                  "ms": 445.55941667204024,
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ]
+                }
+              ],
+              "idle": [
+                {
+                  "ms": 3512.7055833363556,
+                  "desktop": {
+                    "diskBytesRead": 24576,
+                    "cpuTicks": 11529901,
+                    "footprintBytes": 41321360,
+                    "packageIdleWakeups": 0,
+                    "diskBytesWritten": 8192,
+                    "startTime": 1558044352090,
+                    "lifetimePeakFootprintBytes": 43549584,
+                    "interruptWakeups": 167,
+                    "residentBytes": 120324096
+                  },
+                  "helper": {
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11256552,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 26001408,
+                    "interruptWakeups": 743,
+                    "diskBytesRead": 0,
+                    "lifetimePeakFootprintBytes": 11256552,
+                    "startTime": 1558049576355,
+                    "cpuTicks": 816698
+                  }
+                },
+                {
+                  "ms": 4516.896416673262,
+                  "desktop": {
+                    "residentBytes": 120258560,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 41255824,
+                    "startTime": 1558044352090,
+                    "cpuTicks": 11533649,
+                    "diskBytesWritten": 8192,
+                    "lifetimePeakFootprintBytes": 43549584,
+                    "interruptWakeups": 168,
+                    "diskBytesRead": 24576
+                  },
+                  "helper": {
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11256552,
+                    "diskBytesRead": 0,
+                    "startTime": 1558049576355,
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 816698,
+                    "residentBytes": 26001408,
+                    "lifetimePeakFootprintBytes": 11256552,
+                    "interruptWakeups": 743
+                  }
+                },
+                {
+                  "ms": 5516.913541672693,
+                  "desktop": {
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 11556274,
+                    "diskBytesWritten": 8192,
+                    "footprintBytes": 41124752,
+                    "startTime": 1558044352090,
+                    "lifetimePeakFootprintBytes": 43549584,
+                    "diskBytesRead": 24576,
+                    "residentBytes": 120127488,
+                    "interruptWakeups": 170
+                  },
+                  "helper": {
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 816698,
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11256552,
+                    "startTime": 1558049576355,
+                    "lifetimePeakFootprintBytes": 11256552,
+                    "diskBytesRead": 0,
+                    "residentBytes": 26001408,
+                    "interruptWakeups": 743
+                  }
+                },
+                {
+                  "ms": 6516.437666672573,
+                  "desktop": {
+                    "cpuTicks": 11558281,
+                    "packageIdleWakeups": 0,
+                    "diskBytesWritten": 8192,
+                    "footprintBytes": 40813456,
+                    "startTime": 1558044352090,
+                    "lifetimePeakFootprintBytes": 43549584,
+                    "diskBytesRead": 24576,
+                    "residentBytes": 120078336,
+                    "interruptWakeups": 171
+                  },
+                  "helper": {
+                    "cpuTicks": 816698,
+                    "packageIdleWakeups": 0,
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11256552,
+                    "startTime": 1558049576355,
+                    "lifetimePeakFootprintBytes": 11256552,
+                    "diskBytesRead": 0,
+                    "residentBytes": 26001408,
+                    "interruptWakeups": 743
+                  }
+                },
+                {
+                  "ms": 7516.035583335906,
+                  "desktop": {
+                    "cpuTicks": 11558281,
+                    "packageIdleWakeups": 0,
+                    "diskBytesWritten": 8192,
+                    "footprintBytes": 40813456,
+                    "startTime": 1558044352090,
+                    "lifetimePeakFootprintBytes": 43549584,
+                    "diskBytesRead": 24576,
+                    "residentBytes": 120078336,
+                    "interruptWakeups": 171
+                  },
+                  "helper": {
+                    "cpuTicks": 816698,
+                    "packageIdleWakeups": 0,
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11256552,
+                    "startTime": 1558049576355,
+                    "lifetimePeakFootprintBytes": 11256552,
+                    "diskBytesRead": 0,
+                    "residentBytes": 26001408,
+                    "interruptWakeups": 743
+                  }
+                },
+                {
+                  "ms": 8515.679416668718,
+                  "desktop": {
+                    "cpuTicks": 11559544,
+                    "packageIdleWakeups": 0,
+                    "diskBytesWritten": 8192,
+                    "footprintBytes": 40813456,
+                    "startTime": 1558044352090,
+                    "lifetimePeakFootprintBytes": 43549584,
+                    "diskBytesRead": 24576,
+                    "residentBytes": 120078336,
+                    "interruptWakeups": 172
+                  },
+                  "helper": {
+                    "cpuTicks": 816698,
+                    "packageIdleWakeups": 0,
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11256552,
+                    "startTime": 1558049576355,
+                    "lifetimePeakFootprintBytes": 11256552,
+                    "diskBytesRead": 0,
+                    "residentBytes": 26001408,
+                    "interruptWakeups": 743
+                  }
+                },
+                {
+                  "ms": 9518.53008334001,
+                  "desktop": {
+                    "cpuTicks": 11559544,
+                    "packageIdleWakeups": 0,
+                    "diskBytesWritten": 8192,
+                    "footprintBytes": 40813456,
+                    "startTime": 1558044352090,
+                    "lifetimePeakFootprintBytes": 43549584,
+                    "diskBytesRead": 24576,
+                    "residentBytes": 120078336,
+                    "interruptWakeups": 172
+                  },
+                  "helper": {
+                    "cpuTicks": 816698,
+                    "packageIdleWakeups": 0,
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11256552,
+                    "startTime": 1558049576355,
+                    "lifetimePeakFootprintBytes": 11256552,
+                    "diskBytesRead": 0,
+                    "residentBytes": 26001408,
+                    "interruptWakeups": 743
+                  }
+                },
+                {
+                  "ms": 10515.097958334081,
+                  "desktop": {
+                    "cpuTicks": 11563234,
+                    "packageIdleWakeups": 0,
+                    "diskBytesWritten": 8192,
+                    "footprintBytes": 40797072,
+                    "startTime": 1558044352090,
+                    "lifetimePeakFootprintBytes": 43549584,
+                    "diskBytesRead": 24576,
+                    "residentBytes": 120029184,
+                    "interruptWakeups": 173
+                  },
+                  "helper": {
+                    "cpuTicks": 816698,
+                    "packageIdleWakeups": 0,
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11256552,
+                    "startTime": 1558049576355,
+                    "lifetimePeakFootprintBytes": 11256552,
+                    "diskBytesRead": 0,
+                    "residentBytes": 26001408,
+                    "interruptWakeups": 743
+                  }
+                },
+                {
+                  "ms": 11516.182333340112,
+                  "desktop": {
+                    "cpuTicks": 11852562,
+                    "packageIdleWakeups": 0,
+                    "diskBytesWritten": 8192,
+                    "footprintBytes": 40862608,
+                    "startTime": 1558044352090,
+                    "lifetimePeakFootprintBytes": 43549584,
+                    "diskBytesRead": 24576,
+                    "residentBytes": 120111104,
+                    "interruptWakeups": 176
+                  },
+                  "helper": {
+                    "cpuTicks": 830496,
+                    "packageIdleWakeups": 0,
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11256552,
+                    "startTime": 1558049576355,
+                    "lifetimePeakFootprintBytes": 11256552,
+                    "diskBytesRead": 0,
+                    "residentBytes": 26001408,
+                    "interruptWakeups": 762
+                  }
+                },
+                {
+                  "ms": 12514.2728333376,
+                  "desktop": {
+                    "cpuTicks": 11853581,
+                    "packageIdleWakeups": 0,
+                    "diskBytesWritten": 8192,
+                    "footprintBytes": 40862608,
+                    "startTime": 1558044352090,
+                    "lifetimePeakFootprintBytes": 43549584,
+                    "diskBytesRead": 24576,
+                    "residentBytes": 120111104,
+                    "interruptWakeups": 176
+                  },
+                  "helper": {
+                    "cpuTicks": 830496,
+                    "packageIdleWakeups": 0,
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11256552,
+                    "startTime": 1558049576355,
+                    "lifetimePeakFootprintBytes": 11256552,
+                    "diskBytesRead": 0,
+                    "residentBytes": 26001408,
+                    "interruptWakeups": 762
+                  }
+                },
+                {
+                  "ms": 13516.891666673473,
+                  "desktop": {
+                    "cpuTicks": 11853581,
+                    "packageIdleWakeups": 0,
+                    "diskBytesWritten": 8192,
+                    "footprintBytes": 40862608,
+                    "startTime": 1558044352090,
+                    "lifetimePeakFootprintBytes": 43549584,
+                    "diskBytesRead": 24576,
+                    "residentBytes": 120111104,
+                    "interruptWakeups": 176
+                  },
+                  "helper": {
+                    "cpuTicks": 830496,
+                    "packageIdleWakeups": 0,
+                    "diskBytesWritten": 4096,
+                    "footprintBytes": 11256552,
+                    "startTime": 1558049576355,
+                    "lifetimePeakFootprintBytes": 11256552,
+                    "diskBytesRead": 0,
+                    "residentBytes": 26001408,
+                    "interruptWakeups": 762
+                  }
+                }
+              ],
+              "cpuTimebase": {
+                "denominator": 3,
+                "numerator": 125
+              }
+            },
+            {
+              "windowMS": 230.5865000016638,
+              "longestAccessibilityReadMS": 120.2080000002752,
+              "windowFrames": [
+                {
+                  "ms": 230.5865000016638,
+                  "bounds": [
+                    1044,
+                    257,
+                    1352,
+                    882
+                  ]
+                },
+                {
+                  "ms": 246.02916666481178,
+                  "bounds": [
+                    1041,
+                    255,
+                    1358,
+                    886
+                  ]
+                },
+                {
+                  "ms": 259.99612500163494,
+                  "bounds": [
+                    1038,
+                    253,
+                    1364,
+                    890
+                  ]
+                },
+                {
+                  "ms": 397.7553333315882,
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ]
+                },
+                {
+                  "ms": 416.7720833356725,
+                  "bounds": [
+                    1029,
+                    248,
+                    1382,
+                    900
+                  ]
+                },
+                {
+                  "ms": 528.735833337123,
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ]
+                }
+              ],
+              "accessibilityReads": 3,
+              "helperRecordMS": 259.42091667093337,
+              "cpuTimebase": {
+                "numerator": 125,
+                "denominator": 3
+              },
+              "folderMapAccessibilityMS": 594.0320000008796,
+              "idle": [
+                {
+                  "ms": 3605.5267916672165,
+                  "desktop": {
+                    "diskBytesRead": 593920,
+                    "packageIdleWakeups": 1,
+                    "cpuTicks": 11828597,
+                    "footprintBytes": 41157544,
+                    "lifetimePeakFootprintBytes": 43680656,
+                    "interruptWakeups": 165,
+                    "residentBytes": 120602624,
+                    "startTime": 1559034958611,
+                    "diskBytesWritten": 8192
+                  },
+                  "helper": {
+                    "footprintBytes": 11272912,
+                    "startTime": 1559040408143,
+                    "residentBytes": 26083328,
+                    "diskBytesWritten": 4096,
+                    "lifetimePeakFootprintBytes": 11272912,
+                    "interruptWakeups": 431,
+                    "diskBytesRead": 1884160,
+                    "cpuTicks": 820103,
+                    "packageIdleWakeups": 0
+                  }
+                },
+                {
+                  "ms": 4609.413250000216,
+                  "desktop": {
+                    "residentBytes": 120537088,
+                    "packageIdleWakeups": 1,
+                    "diskBytesRead": 593920,
+                    "interruptWakeups": 166,
+                    "lifetimePeakFootprintBytes": 43680656,
+                    "cpuTicks": 11832008,
+                    "footprintBytes": 41075600,
+                    "diskBytesWritten": 8192,
+                    "startTime": 1559034958611
+                  },
+                  "helper": {
+                    "footprintBytes": 11272912,
+                    "residentBytes": 26083328,
+                    "diskBytesWritten": 4096,
+                    "startTime": 1559040408143,
+                    "lifetimePeakFootprintBytes": 11272912,
+                    "diskBytesRead": 1884160,
+                    "packageIdleWakeups": 0,
+                    "cpuTicks": 820103,
+                    "interruptWakeups": 431
+                  }
+                },
+                {
+                  "ms": 5595.924125002057,
+                  "desktop": {
+                    "diskBytesRead": 593920,
+                    "cpuTicks": 11846137,
+                    "residentBytes": 120438784,
+                    "diskBytesWritten": 8192,
+                    "lifetimePeakFootprintBytes": 43680656,
+                    "startTime": 1559034958611,
+                    "interruptWakeups": 169,
+                    "packageIdleWakeups": 1,
+                    "footprintBytes": 40977296
+                  },
+                  "helper": {
+                    "diskBytesRead": 1884160,
+                    "cpuTicks": 820103,
+                    "residentBytes": 26083328,
+                    "diskBytesWritten": 4096,
+                    "lifetimePeakFootprintBytes": 11272912,
+                    "startTime": 1559040408143,
+                    "interruptWakeups": 431,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11272912
+                  }
+                },
+                {
+                  "ms": 6603.9755000019795,
+                  "desktop": {
+                    "diskBytesRead": 593920,
+                    "cpuTicks": 11848975,
+                    "residentBytes": 120307712,
+                    "diskBytesWritten": 8192,
+                    "lifetimePeakFootprintBytes": 43680656,
+                    "startTime": 1559034958611,
+                    "interruptWakeups": 171,
+                    "packageIdleWakeups": 1,
+                    "footprintBytes": 40846224
+                  },
+                  "helper": {
+                    "diskBytesRead": 1884160,
+                    "cpuTicks": 820103,
+                    "residentBytes": 26083328,
+                    "diskBytesWritten": 4096,
+                    "lifetimePeakFootprintBytes": 11272912,
+                    "startTime": 1559040408143,
+                    "interruptWakeups": 431,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11272912
+                  }
+                },
+                {
+                  "ms": 7596.1183333347435,
+                  "desktop": {
+                    "diskBytesRead": 593920,
+                    "cpuTicks": 11848975,
+                    "residentBytes": 120307712,
+                    "diskBytesWritten": 8192,
+                    "lifetimePeakFootprintBytes": 43680656,
+                    "startTime": 1559034958611,
+                    "interruptWakeups": 171,
+                    "packageIdleWakeups": 1,
+                    "footprintBytes": 40846224
+                  },
+                  "helper": {
+                    "diskBytesRead": 1884160,
+                    "cpuTicks": 820103,
+                    "residentBytes": 26083328,
+                    "diskBytesWritten": 4096,
+                    "lifetimePeakFootprintBytes": 11272912,
+                    "startTime": 1559040408143,
+                    "interruptWakeups": 431,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11272912
+                  }
+                },
+                {
+                  "ms": 8603.9930416664,
+                  "desktop": {
+                    "diskBytesRead": 593920,
+                    "cpuTicks": 11850546,
+                    "residentBytes": 120307712,
+                    "diskBytesWritten": 8192,
+                    "lifetimePeakFootprintBytes": 43680656,
+                    "startTime": 1559034958611,
+                    "interruptWakeups": 172,
+                    "packageIdleWakeups": 1,
+                    "footprintBytes": 40846224
+                  },
+                  "helper": {
+                    "diskBytesRead": 1884160,
+                    "cpuTicks": 820103,
+                    "residentBytes": 26083328,
+                    "diskBytesWritten": 4096,
+                    "lifetimePeakFootprintBytes": 11272912,
+                    "startTime": 1559040408143,
+                    "interruptWakeups": 431,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11272912
+                  }
+                },
+                {
+                  "ms": 9596.515791665297,
+                  "desktop": {
+                    "diskBytesRead": 593920,
+                    "cpuTicks": 11850546,
+                    "residentBytes": 120307712,
+                    "diskBytesWritten": 8192,
+                    "lifetimePeakFootprintBytes": 43680656,
+                    "startTime": 1559034958611,
+                    "interruptWakeups": 172,
+                    "packageIdleWakeups": 1,
+                    "footprintBytes": 40846224
+                  },
+                  "helper": {
+                    "diskBytesRead": 1884160,
+                    "cpuTicks": 820103,
+                    "residentBytes": 26083328,
+                    "diskBytesWritten": 4096,
+                    "lifetimePeakFootprintBytes": 11272912,
+                    "startTime": 1559040408143,
+                    "interruptWakeups": 431,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11272912
+                  }
+                },
+                {
+                  "ms": 10604.006499997922,
+                  "desktop": {
+                    "diskBytesRead": 593920,
+                    "cpuTicks": 11853471,
+                    "residentBytes": 120307712,
+                    "diskBytesWritten": 8192,
+                    "lifetimePeakFootprintBytes": 43680656,
+                    "startTime": 1559034958611,
+                    "interruptWakeups": 173,
+                    "packageIdleWakeups": 1,
+                    "footprintBytes": 40846224
+                  },
+                  "helper": {
+                    "diskBytesRead": 1884160,
+                    "cpuTicks": 820103,
+                    "residentBytes": 26083328,
+                    "diskBytesWritten": 4096,
+                    "lifetimePeakFootprintBytes": 11272912,
+                    "startTime": 1559040408143,
+                    "interruptWakeups": 431,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11272912
+                  }
+                },
+                {
+                  "ms": 11600.654875001055,
+                  "desktop": {
+                    "diskBytesRead": 593920,
+                    "cpuTicks": 12136643,
+                    "residentBytes": 120389632,
+                    "diskBytesWritten": 8192,
+                    "lifetimePeakFootprintBytes": 43680656,
+                    "startTime": 1559034958611,
+                    "interruptWakeups": 174,
+                    "packageIdleWakeups": 1,
+                    "footprintBytes": 40993680
+                  },
+                  "helper": {
+                    "diskBytesRead": 1884160,
+                    "cpuTicks": 833761,
+                    "residentBytes": 26083328,
+                    "diskBytesWritten": 4096,
+                    "lifetimePeakFootprintBytes": 11272912,
+                    "startTime": 1559040408143,
+                    "interruptWakeups": 450,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11272912
+                  }
+                },
+                {
+                  "ms": 12603.983833330858,
+                  "desktop": {
+                    "diskBytesRead": 593920,
+                    "cpuTicks": 12137852,
+                    "residentBytes": 120389632,
+                    "diskBytesWritten": 8192,
+                    "lifetimePeakFootprintBytes": 43680656,
+                    "startTime": 1559034958611,
+                    "interruptWakeups": 174,
+                    "packageIdleWakeups": 1,
+                    "footprintBytes": 40993680
+                  },
+                  "helper": {
+                    "diskBytesRead": 1884160,
+                    "cpuTicks": 833761,
+                    "residentBytes": 26083328,
+                    "diskBytesWritten": 4096,
+                    "lifetimePeakFootprintBytes": 11272912,
+                    "startTime": 1559040408143,
+                    "interruptWakeups": 450,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11272912
+                  }
+                },
+                {
+                  "ms": 13597.321166664187,
+                  "desktop": {
+                    "diskBytesRead": 593920,
+                    "cpuTicks": 12137852,
+                    "residentBytes": 120389632,
+                    "diskBytesWritten": 8192,
+                    "lifetimePeakFootprintBytes": 43680656,
+                    "startTime": 1559034958611,
+                    "interruptWakeups": 174,
+                    "packageIdleWakeups": 1,
+                    "footprintBytes": 40993680
+                  },
+                  "helper": {
+                    "diskBytesRead": 1884160,
+                    "cpuTicks": 833761,
+                    "residentBytes": 26083328,
+                    "diskBytesWritten": 4096,
+                    "lifetimePeakFootprintBytes": 11272912,
+                    "startTime": 1559040408143,
+                    "interruptWakeups": 450,
+                    "packageIdleWakeups": 0,
+                    "footprintBytes": 11272912
+                  }
+                }
+              ],
+              "workspaceAccessibilityMS": 511.5839166683145
+            },
+            {
+              "helperRecordMS": 292.89000000426313,
+              "folderMapAccessibilityMS": 601.8386666692095,
+              "accessibilityReads": 3,
+              "idle": [
+                {
+                  "desktop": {
+                    "diskBytesWritten": 8192,
+                    "lifetimePeakFootprintBytes": 44123024,
+                    "startTime": 1559367106445,
+                    "footprintBytes": 42189712,
+                    "diskBytesRead": 1212416,
+                    "cpuTicks": 12176196,
+                    "interruptWakeups": 184,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 121044992
+                  },
+                  "helper": {
+                    "diskBytesWritten": 4096,
+                    "lifetimePeakFootprintBytes": 11436752,
+                    "startTime": 1559373511405,
+                    "footprintBytes": 11371216,
+                    "diskBytesRead": 1789952,
+                    "cpuTicks": 836487,
+                    "interruptWakeups": 488,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 26132480
+                  },
+                  "ms": 3608.6321250040783
+                },
+                {
+                  "desktop": {
+                    "diskBytesWritten": 8192,
+                    "startTime": 1559367106445,
+                    "lifetimePeakFootprintBytes": 44123024,
+                    "footprintBytes": 42124176,
+                    "diskBytesRead": 1212416,
+                    "cpuTicks": 12179176,
+                    "interruptWakeups": 185,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 120979456
+                  },
+                  "helper": {
+                    "diskBytesWritten": 4096,
+                    "startTime": 1559373511405,
+                    "lifetimePeakFootprintBytes": 11436752,
+                    "footprintBytes": 11371216,
+                    "diskBytesRead": 1789952,
+                    "cpuTicks": 836487,
+                    "interruptWakeups": 488,
+                    "packageIdleWakeups": 0,
+                    "residentBytes": 26132480
+                  },
+                  "ms": 4608.82387500169
+                },
+                {
+                  "desktop": {
+                    "diskBytesWritten": 8192,
+                    "cpuTicks": 12196388,
+                    "interruptWakeups": 187,
+                    "residentBytes": 120930304,
+                    "lifetimePeakFootprintBytes": 44123024,
+                    "startTime": 1559367106445,
+                    "packageIdleWakeups": 0,
+                    "diskBytesRead": 1212416,
+                    "footprintBytes": 42091432
+                  },
+                  "helper": {
+                    "diskBytesWritten": 4096,
+                    "cpuTicks": 836487,
+                    "interruptWakeups": 488,
+                    "residentBytes": 26132480,
+                    "lifetimePeakFootprintBytes": 11436752,
+                    "startTime": 1559373511405,
+                    "packageIdleWakeups": 0,
+                    "diskBytesRead": 1789952,
+                    "footprintBytes": 11371216
+                  },
+                  "ms": 5609.028916667739
+                },
+                {
+                  "desktop": {
+                    "diskBytesWritten": 8192,
+                    "cpuTicks": 12198909,
+                    "interruptWakeups": 188,
+                    "residentBytes": 120848384,
+                    "lifetimePeakFootprintBytes": 44123024,
+                    "startTime": 1559367106445,
+                    "packageIdleWakeups": 0,
+                    "diskBytesRead": 1212416,
+                    "footprintBytes": 42009512
+                  },
+                  "helper": {
+                    "diskBytesWritten": 4096,
+                    "cpuTicks": 836487,
+                    "interruptWakeups": 488,
+                    "residentBytes": 26132480,
+                    "lifetimePeakFootprintBytes": 11436752,
+                    "startTime": 1559373511405,
+                    "packageIdleWakeups": 0,
+                    "diskBytesRead": 1789952,
+                    "footprintBytes": 11371216
+                  },
+                  "ms": 6609.237791664782
+                },
+                {
+                  "desktop": {
+                    "diskBytesWritten": 8192,
+                    "cpuTicks": 12198909,
+                    "interruptWakeups": 188,
+                    "residentBytes": 120848384,
+                    "lifetimePeakFootprintBytes": 44123024,
+                    "startTime": 1559367106445,
+                    "packageIdleWakeups": 0,
+                    "diskBytesRead": 1212416,
+                    "footprintBytes": 42009512
+                  },
+                  "helper": {
+                    "diskBytesWritten": 4096,
+                    "cpuTicks": 836487,
+                    "interruptWakeups": 488,
+                    "residentBytes": 26132480,
+                    "lifetimePeakFootprintBytes": 11436752,
+                    "startTime": 1559373511405,
+                    "packageIdleWakeups": 0,
+                    "diskBytesRead": 1789952,
+                    "footprintBytes": 11371216
+                  },
+                  "ms": 7609.406208335713
+                },
+                {
+                  "desktop": {
+                    "diskBytesWritten": 8192,
+                    "cpuTicks": 12200329,
+                    "interruptWakeups": 189,
+                    "residentBytes": 120848384,
+                    "lifetimePeakFootprintBytes": 44123024,
+                    "startTime": 1559367106445,
+                    "packageIdleWakeups": 0,
+                    "diskBytesRead": 1212416,
+                    "footprintBytes": 42009512
+                  },
+                  "helper": {
+                    "diskBytesWritten": 4096,
+                    "cpuTicks": 836487,
+                    "interruptWakeups": 488,
+                    "residentBytes": 26132480,
+                    "lifetimePeakFootprintBytes": 11436752,
+                    "startTime": 1559373511405,
+                    "packageIdleWakeups": 0,
+                    "diskBytesRead": 1789952,
+                    "footprintBytes": 11371216
+                  },
+                  "ms": 8609.647083336313
+                },
+                {
+                  "desktop": {
+                    "diskBytesWritten": 8192,
+                    "cpuTicks": 12200329,
+                    "interruptWakeups": 189,
+                    "residentBytes": 120848384,
+                    "startTime": 1559367106445,
+                    "lifetimePeakFootprintBytes": 44123024,
+                    "packageIdleWakeups": 0,
+                    "diskBytesRead": 1212416,
+                    "footprintBytes": 42009512
+                  },
+                  "helper": {
+                    "diskBytesWritten": 4096,
+                    "cpuTicks": 836487,
+                    "interruptWakeups": 488,
+                    "residentBytes": 26132480,
+                    "startTime": 1559373511405,
+                    "lifetimePeakFootprintBytes": 11436752,
+                    "packageIdleWakeups": 0,
+                    "diskBytesRead": 1789952,
+                    "footprintBytes": 11371216
+                  },
+                  "ms": 9609.836791663838
+                },
+                {
+                  "desktop": {
+                    "diskBytesWritten": 8192,
+                    "cpuTicks": 12204746,
+                    "interruptWakeups": 191,
+                    "residentBytes": 120750080,
+                    "startTime": 1559367106445,
+                    "lifetimePeakFootprintBytes": 44123024,
+                    "packageIdleWakeups": 0,
+                    "diskBytesRead": 1212416,
+                    "footprintBytes": 41976744
+                  },
+                  "helper": {
+                    "diskBytesWritten": 4096,
+                    "cpuTicks": 836487,
+                    "interruptWakeups": 488,
+                    "residentBytes": 26132480,
+                    "startTime": 1559373511405,
+                    "lifetimePeakFootprintBytes": 11436752,
+                    "packageIdleWakeups": 0,
+                    "diskBytesRead": 1789952,
+                    "footprintBytes": 11371216
+                  },
+                  "ms": 10610.012875004031
+                },
+                {
+                  "desktop": {
+                    "diskBytesWritten": 8192,
+                    "cpuTicks": 12482330,
+                    "interruptWakeups": 194,
+                    "residentBytes": 120750080,
+                    "startTime": 1559367106445,
+                    "lifetimePeakFootprintBytes": 44123024,
+                    "packageIdleWakeups": 0,
+                    "diskBytesRead": 1212416,
+                    "footprintBytes": 42025896
+                  },
+                  "helper": {
+                    "diskBytesWritten": 4096,
+                    "cpuTicks": 850602,
+                    "interruptWakeups": 507,
+                    "residentBytes": 26148864,
+                    "startTime": 1559373511405,
+                    "lifetimePeakFootprintBytes": 11436752,
+                    "packageIdleWakeups": 0,
+                    "diskBytesRead": 1789952,
+                    "footprintBytes": 11387600
+                  },
+                  "ms": 11606.381249999686
+                },
+                {
+                  "desktop": {
+                    "diskBytesWritten": 8192,
+                    "cpuTicks": 12483351,
+                    "interruptWakeups": 194,
+                    "residentBytes": 120750080,
+                    "lifetimePeakFootprintBytes": 44123024,
+                    "startTime": 1559367106445,
+                    "packageIdleWakeups": 0,
+                    "diskBytesRead": 1212416,
+                    "footprintBytes": 42025896
+                  },
+                  "helper": {
+                    "diskBytesWritten": 4096,
+                    "cpuTicks": 850602,
+                    "interruptWakeups": 507,
+                    "residentBytes": 26148864,
+                    "lifetimePeakFootprintBytes": 11436752,
+                    "startTime": 1559373511405,
+                    "packageIdleWakeups": 0,
+                    "diskBytesRead": 1789952,
+                    "footprintBytes": 11387600
+                  },
+                  "ms": 12610.401791665936
+                },
+                {
+                  "desktop": {
+                    "diskBytesWritten": 8192,
+                    "cpuTicks": 12483351,
+                    "interruptWakeups": 194,
+                    "residentBytes": 120750080,
+                    "lifetimePeakFootprintBytes": 44123024,
+                    "startTime": 1559367106445,
+                    "packageIdleWakeups": 0,
+                    "diskBytesRead": 1212416,
+                    "footprintBytes": 42025896
+                  },
+                  "helper": {
+                    "diskBytesWritten": 4096,
+                    "cpuTicks": 850602,
+                    "interruptWakeups": 507,
+                    "residentBytes": 26148864,
+                    "lifetimePeakFootprintBytes": 11436752,
+                    "startTime": 1559373511405,
+                    "packageIdleWakeups": 0,
+                    "diskBytesRead": 1789952,
+                    "footprintBytes": 11387600
+                  },
+                  "ms": 13602.426916666445
+                }
+              ],
+              "workspaceAccessibilityMS": 601.8386666692095,
+              "windowFrames": [
+                {
+                  "bounds": [
+                    1044,
+                    257,
+                    1352,
+                    882
+                  ],
+                  "ms": 245.59637500351528
+                },
+                {
+                  "bounds": [
+                    1041,
+                    255,
+                    1358,
+                    886
+                  ],
+                  "ms": 262.38575000024866
+                },
+                {
+                  "bounds": [
+                    1038,
+                    254,
+                    1364,
+                    888
+                  ],
+                  "ms": 277.5430833353312
+                },
+                {
+                  "bounds": [
+                    1036,
+                    252,
+                    1368,
+                    892
+                  ],
+                  "ms": 293.3804583371966
+                },
+                {
+                  "bounds": [
+                    1031,
+                    249,
+                    1378,
+                    898
+                  ],
+                  "ms": 340.7897500001127
+                },
+                {
+                  "bounds": [
+                    1031,
+                    248,
+                    1378,
+                    900
+                  ],
+                  "ms": 359.46504167077364
+                },
+                {
+                  "bounds": [
+                    1030,
+                    248,
+                    1380,
+                    900
+                  ],
+                  "ms": 374.4102083364851
+                }
+              ],
+              "windowMS": 245.59637500351528,
+              "cpuTimebase": {
+                "numerator": 125,
+                "denominator": 3
+              },
+              "longestAccessibilityReadMS": 108.84099999384489,
+              "openingAccessibilityMS": 322.0277083310066
+            }
+          ],
+          "warmup": {
+            "helperRecordMS": 959.3774583336199,
+            "longestAccessibilityReadMS": 125.69008333230158,
+            "windowFrames": [
+              {
+                "bounds": [
+                  1042,
+                  256,
+                  1356,
+                  884
+                ],
+                "ms": 931.1717916643829
+              },
+              {
+                "bounds": [
+                  1040,
+                  254,
+                  1360,
+                  888
+                ],
+                "ms": 944.1862916646642
+              },
+              {
+                "ms": 959.8302916638204,
+                "bounds": [
+                  1037,
+                  253,
+                  1366,
+                  890
+                ]
+              },
+              {
+                "ms": 1009.0889166676789,
+                "bounds": [
+                  1032,
+                  249,
+                  1376,
+                  898
+                ]
+              },
+              {
+                "ms": 1034.3888333300129,
+                "bounds": [
+                  1031,
+                  249,
+                  1378,
+                  898
+                ]
+              },
+              {
+                "ms": 1176.7840833344962,
+                "bounds": [
+                  1030,
+                  248,
+                  1380,
+                  900
+                ]
+              }
+            ],
+            "folderMapAccessibilityMS": 1264.248999999836,
+            "cpuTimebase": {
+              "numerator": 125,
+              "denominator": 3
+            },
+            "openingAccessibilityMS": 991.3075000004028,
+            "idle": [
+              {
+                "ms": 4268.5447916665,
+                "helper": {
+                  "packageIdleWakeups": 0,
+                  "startTime": 1556383316434,
+                  "lifetimePeakFootprintBytes": 11420368,
+                  "interruptWakeups": 514,
+                  "footprintBytes": 11354832,
+                  "residentBytes": 26181632,
+                  "diskBytesRead": 4096,
+                  "diskBytesWritten": 4096,
+                  "cpuTicks": 841048
+                },
+                "desktop": {
+                  "packageIdleWakeups": 0,
+                  "startTime": 1556360865636,
+                  "lifetimePeakFootprintBytes": 43860880,
+                  "interruptWakeups": 175,
+                  "footprintBytes": 41993104,
+                  "residentBytes": 120930304,
+                  "diskBytesRead": 598016,
+                  "diskBytesWritten": 282624,
+                  "cpuTicks": 12080621
+                }
+              },
+              {
+                "ms": 5271.784958335047,
+                "helper": {
+                  "packageIdleWakeups": 0,
+                  "startTime": 1556383316434,
+                  "lifetimePeakFootprintBytes": 11420368,
+                  "interruptWakeups": 514,
+                  "footprintBytes": 11354832,
+                  "residentBytes": 26148864,
+                  "diskBytesRead": 4096,
+                  "diskBytesWritten": 4096,
+                  "cpuTicks": 841048
+                },
+                "desktop": {
+                  "packageIdleWakeups": 0,
+                  "startTime": 1556360865636,
+                  "lifetimePeakFootprintBytes": 43860880,
+                  "interruptWakeups": 176,
+                  "footprintBytes": 41927568,
+                  "residentBytes": 120750080,
+                  "diskBytesRead": 598016,
+                  "diskBytesWritten": 282624,
+                  "cpuTicks": 12083721
+                }
+              },
+              {
+                "ms": 6273.725666665996,
+                "helper": {
+                  "diskBytesRead": 4096,
+                  "diskBytesWritten": 4096,
+                  "packageIdleWakeups": 0,
+                  "interruptWakeups": 514,
+                  "lifetimePeakFootprintBytes": 11420368,
+                  "residentBytes": 26148864,
+                  "cpuTicks": 841048,
+                  "footprintBytes": 11354832,
+                  "startTime": 1556383316434
+                },
+                "desktop": {
+                  "diskBytesRead": 598016,
+                  "diskBytesWritten": 282624,
+                  "packageIdleWakeups": 0,
+                  "interruptWakeups": 178,
+                  "lifetimePeakFootprintBytes": 43860880,
+                  "residentBytes": 120684544,
+                  "cpuTicks": 12099137,
+                  "footprintBytes": 41862032,
+                  "startTime": 1556360865636
+                }
+              },
+              {
+                "ms": 7269.300916668726,
+                "helper": {
+                  "diskBytesRead": 4096,
+                  "diskBytesWritten": 4096,
+                  "packageIdleWakeups": 0,
+                  "interruptWakeups": 514,
+                  "lifetimePeakFootprintBytes": 11420368,
+                  "residentBytes": 26148864,
+                  "cpuTicks": 841048,
+                  "footprintBytes": 11354832,
+                  "startTime": 1556383316434
+                },
+                "desktop": {
+                  "diskBytesRead": 598016,
+                  "diskBytesWritten": 282624,
+                  "packageIdleWakeups": 0,
+                  "interruptWakeups": 180,
+                  "lifetimePeakFootprintBytes": 43860880,
+                  "residentBytes": 120586240,
+                  "cpuTicks": 12102633,
+                  "footprintBytes": 41829264,
+                  "startTime": 1556360865636
+                }
+              },
+              {
+                "ms": 8270.445041664061,
+                "helper": {
+                  "diskBytesRead": 4096,
+                  "diskBytesWritten": 4096,
+                  "packageIdleWakeups": 0,
+                  "interruptWakeups": 514,
+                  "lifetimePeakFootprintBytes": 11420368,
+                  "residentBytes": 26148864,
+                  "cpuTicks": 841048,
+                  "footprintBytes": 11354832,
+                  "startTime": 1556383316434
+                },
+                "desktop": {
+                  "diskBytesRead": 598016,
+                  "diskBytesWritten": 282624,
+                  "packageIdleWakeups": 0,
+                  "interruptWakeups": 180,
+                  "lifetimePeakFootprintBytes": 43860880,
+                  "residentBytes": 120586240,
+                  "cpuTicks": 12102633,
+                  "footprintBytes": 41829264,
+                  "startTime": 1556360865636
+                }
+              },
+              {
+                "ms": 9272.621750002145,
+                "helper": {
+                  "diskBytesRead": 4096,
+                  "diskBytesWritten": 4096,
+                  "packageIdleWakeups": 0,
+                  "interruptWakeups": 514,
+                  "lifetimePeakFootprintBytes": 11420368,
+                  "residentBytes": 26148864,
+                  "cpuTicks": 841048,
+                  "footprintBytes": 11354832,
+                  "startTime": 1556383316434
+                },
+                "desktop": {
+                  "diskBytesRead": 598016,
+                  "diskBytesWritten": 282624,
+                  "packageIdleWakeups": 0,
+                  "interruptWakeups": 181,
+                  "lifetimePeakFootprintBytes": 43860880,
+                  "residentBytes": 120586240,
+                  "cpuTicks": 12104065,
+                  "footprintBytes": 41829264,
+                  "startTime": 1556360865636
+                }
+              },
+              {
+                "ms": 10264.840208335954,
+                "helper": {
+                  "diskBytesRead": 4096,
+                  "diskBytesWritten": 4096,
+                  "packageIdleWakeups": 0,
+                  "interruptWakeups": 514,
+                  "lifetimePeakFootprintBytes": 11420368,
+                  "residentBytes": 26148864,
+                  "cpuTicks": 841048,
+                  "footprintBytes": 11354832,
+                  "startTime": 1556383316434
+                },
+                "desktop": {
+                  "diskBytesRead": 598016,
+                  "diskBytesWritten": 282624,
+                  "packageIdleWakeups": 0,
+                  "interruptWakeups": 181,
+                  "lifetimePeakFootprintBytes": 43860880,
+                  "residentBytes": 120586240,
+                  "cpuTicks": 12104065,
+                  "footprintBytes": 41829264,
+                  "startTime": 1556360865636
+                }
+              },
+              {
+                "ms": 11270.000666663691,
+                "helper": {
+                  "diskBytesRead": 4096,
+                  "diskBytesWritten": 4096,
+                  "packageIdleWakeups": 0,
+                  "interruptWakeups": 514,
+                  "lifetimePeakFootprintBytes": 11420368,
+                  "residentBytes": 26148864,
+                  "cpuTicks": 841048,
+                  "footprintBytes": 11354832,
+                  "startTime": 1556383316434
+                },
+                "desktop": {
+                  "diskBytesRead": 598016,
+                  "diskBytesWritten": 282624,
+                  "packageIdleWakeups": 0,
+                  "interruptWakeups": 182,
+                  "lifetimePeakFootprintBytes": 43860880,
+                  "residentBytes": 120537088,
+                  "cpuTicks": 12107981,
+                  "footprintBytes": 41829264,
+                  "startTime": 1556360865636
+                }
+              },
+              {
+                "ms": 12270.733666664455,
+                "helper": {
+                  "diskBytesRead": 4096,
+                  "diskBytesWritten": 4096,
+                  "packageIdleWakeups": 0,
+                  "interruptWakeups": 533,
+                  "lifetimePeakFootprintBytes": 11420368,
+                  "residentBytes": 26165248,
+                  "cpuTicks": 856537,
+                  "footprintBytes": 11371216,
+                  "startTime": 1556383316434
+                },
+                "desktop": {
+                  "diskBytesRead": 598016,
+                  "diskBytesWritten": 282624,
+                  "packageIdleWakeups": 0,
+                  "interruptWakeups": 184,
+                  "lifetimePeakFootprintBytes": 43860880,
+                  "residentBytes": 120602624,
+                  "cpuTicks": 12424812,
+                  "footprintBytes": 41878416,
+                  "startTime": 1556360865636
+                }
+              },
+              {
+                "ms": 13270.944791664078,
+                "helper": {
+                  "diskBytesRead": 4096,
+                  "diskBytesWritten": 4096,
+                  "packageIdleWakeups": 0,
+                  "interruptWakeups": 533,
+                  "lifetimePeakFootprintBytes": 11420368,
+                  "residentBytes": 26165248,
+                  "cpuTicks": 856537,
+                  "footprintBytes": 11371216,
+                  "startTime": 1556383316434
+                },
+                "desktop": {
+                  "diskBytesRead": 598016,
+                  "diskBytesWritten": 282624,
+                  "packageIdleWakeups": 0,
+                  "interruptWakeups": 184,
+                  "lifetimePeakFootprintBytes": 43860880,
+                  "residentBytes": 120602624,
+                  "cpuTicks": 12426246,
+                  "footprintBytes": 41878416,
+                  "startTime": 1556360865636
+                }
+              },
+              {
+                "ms": 14270.61216666334,
+                "helper": {
+                  "diskBytesRead": 4096,
+                  "diskBytesWritten": 4096,
+                  "packageIdleWakeups": 0,
+                  "interruptWakeups": 533,
+                  "lifetimePeakFootprintBytes": 11420368,
+                  "residentBytes": 26165248,
+                  "cpuTicks": 856537,
+                  "footprintBytes": 11371216,
+                  "startTime": 1556383316434
+                },
+                "desktop": {
+                  "diskBytesRead": 598016,
+                  "diskBytesWritten": 282624,
+                  "packageIdleWakeups": 0,
+                  "interruptWakeups": 184,
+                  "lifetimePeakFootprintBytes": 43860880,
+                  "residentBytes": 120602624,
+                  "cpuTicks": 12426246,
+                  "footprintBytes": 41878416,
+                  "startTime": 1556360865636
+                }
+              }
+            ],
+            "workspaceAccessibilityMS": 1264.248999999836,
+            "windowMS": 931.1717916643829,
+            "accessibilityReads": 3
+          },
+          "summary": {
+            "windowMS": {
+              "observed": 5,
+              "median": 245.59637500351528,
+              "min": 214.81308333750349,
+              "max": 337.974750000285
+            },
+            "openingAccessibilityMS": {
+              "observed": 4,
+              "median": 434.82027083155117,
+              "min": 322.0277083310066,
+              "max": 493.45983333478216
+            },
+            "helperRecordMS": {
+              "observed": 5,
+              "median": 290.2446250009234,
+              "min": 251.6795000046841,
+              "max": 408.721499996318
+            },
+            "workspaceAccessibilityMS": {
+              "observed": 5,
+              "median": 577.4410833328147,
+              "min": 509.2866250051884,
+              "max": 727.2955000007642
+            },
+            "folderMapAccessibilityMS": {
+              "observed": 5,
+              "median": 594.0320000008796,
+              "min": 509.2866250051884,
+              "max": 727.2955000007642
+            }
+          },
+          "idleSummary": {
+            "elapsedSeconds": {
+              "observed": 5,
+              "median": 9.993794791662367,
+              "min": 9.99179437499697,
+              "max": 10.004186083337117
+            },
+            "desktop": {
+              "cpuMS": {
+                "observed": 5,
+                "median": 13.333583333333333,
+                "min": 12.798125,
+                "max": 14.670125
+              },
+              "medianResidentBytes": {
+                "observed": 5,
+                "median": 120389632,
+                "min": 110116864,
+                "max": 120963072
+              },
+              "maxSampledResidentBytes": {
+                "observed": 5,
+                "median": 120848384,
+                "min": 120324096,
+                "max": 121372672
+              },
+              "medianFootprintBytes": {
+                "observed": 5,
+                "median": 41976768,
+                "min": 40862608,
+                "max": 42255272
+              },
+              "lifetimePeakFootprintBytes": {
+                "observed": 5,
+                "median": 43926464,
+                "min": 43549584,
+                "max": 44581800
+              },
+              "packageIdleWakeups": {
+                "observed": 5,
+                "median": 0,
+                "min": 0,
+                "max": 0
+              },
+              "interruptWakeups": {
+                "observed": 5,
+                "median": 9,
+                "min": 9,
+                "max": 10
+              },
+              "diskBytesRead": {
+                "observed": 5,
+                "median": 0,
+                "min": 0,
+                "max": 16384
+              },
+              "diskBytesWritten": {
+                "observed": 5,
+                "median": 0,
+                "min": 0,
+                "max": 0
+              }
+            },
+            "helper": {
+              "cpuMS": {
+                "observed": 5,
+                "median": 0.588125,
+                "min": 0.5690833333333334,
+                "max": 1.345875
+              },
+              "medianResidentBytes": {
+                "observed": 5,
+                "median": 26083328,
+                "min": 19808256,
+                "max": 26492928
+              },
+              "maxSampledResidentBytes": {
+                "observed": 5,
+                "median": 26083328,
+                "min": 25821184,
+                "max": 26492928
+              },
+              "medianFootprintBytes": {
+                "observed": 5,
+                "median": 11272912,
+                "min": 11010816,
+                "max": 11649744
+              },
+              "lifetimePeakFootprintBytes": {
+                "observed": 5,
+                "median": 11272912,
+                "min": 11043584,
+                "max": 11715280
+              },
+              "packageIdleWakeups": {
+                "observed": 5,
+                "median": 0,
+                "min": 0,
+                "max": 0
+              },
+              "interruptWakeups": {
+                "observed": 5,
+                "median": 19,
+                "min": 16,
+                "max": 26
+              },
+              "diskBytesRead": {
+                "observed": 5,
+                "median": 0,
+                "min": 0,
+                "max": 0
+              },
+              "diskBytesWritten": {
+                "observed": 5,
+                "median": 0,
+                "min": 0,
+                "max": 0
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

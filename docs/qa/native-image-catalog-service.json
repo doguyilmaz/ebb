@@ -1,0 +1,46 @@
+{
+  "helperSHA256": "372a11eeccc42a30f8ac0422a9487adc67cafad00e567c9f29ec758b0b31b78b",
+  "liveGUIExercised": false,
+  "nativeCatalogChecks": [
+    "ok    native image catalog paging, guarded Vision, changed-file rejection and retirement"
+  ],
+  "globalScanCreated": false,
+  "nativeAppLaunchedOrRegistered": false,
+  "fixtureRemovedAfterOwnersExit": true,
+  "date": "2026-11-17",
+  "preparedVersionUnchanged": "0.8.142",
+  "preparedBuildUnchanged": 388,
+  "goPackagesPassed": 30,
+  "fullRacePackages": [
+    "internal/app",
+    "internal/server",
+    "internal/dupes",
+    "internal/api"
+  ],
+  "newGoTestFunctions": 6,
+  "focusedNativeTestFunctionsPassed": 6,
+  "realHelperNativeTestFunctionsPassed": 1,
+  "fixtureImages": 300,
+  "fixtureEmptyImages": 1,
+  "pageLimit": 128,
+  "pages": 3,
+  "visionCandidatesCompared": 2,
+  "initialIntegrationFailure": "Fixture ownership guard compared a Foundation-normalized /tmp path to literal /private/tmp. Both paths now use the same canonicalization; rerun passed.",
+  "remaining": [
+    "Native source-bound search owner and cross-batch orchestration",
+    "User-facing visual search and comparison",
+    "Varied real-image accuracy corpus",
+    "Real providers and external-disconnection acceptance",
+    "Live UI and physical frame pacing"
+  ],
+  "cleanup": {
+    "allocatedBytesRemoved": 520060928,
+    "filesRemoved": 4906,
+    "paths": [
+      "/private/tmp/ebb-image-catalog-service-go-cache",
+      "/private/tmp/ebb-image-catalog-service-helper"
+    ],
+    "swiftScratchReused": true,
+    "comparisonAppsTouched": false
+  }
+}

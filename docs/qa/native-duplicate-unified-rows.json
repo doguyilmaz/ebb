@@ -1,0 +1,42 @@
+{
+  "date": "2026-11-17",
+  "source": "8162244",
+  "version": "0.8.115",
+  "build": "361",
+  "app": "dist/native-refined/Prepared/0.8.115-361/ebb Refined.app",
+  "signature": "passed",
+  "priorAppsPreserved": 87,
+  "priorRecordedFilesPreserved": 435,
+  "previewFilesPreserved": 6,
+  "tests": {
+    "xctestPassed": 90,
+    "xctestSkipped": 1,
+    "swiftTestingPassed": 3
+  },
+  "live": {
+    "broadRows": "passed",
+    "groupHeadingsAndCollapse": "passed",
+    "explicitKeepPath": "passed",
+    "broadToReferencePainting": "failed; persistent missing right-side drawing",
+    "referenceToBroadPainting": "complete in this run; not general acceptance"
+  },
+  "files": {
+    "Contents/Info.plist": "a0b25c028d066cf23fb96294caa8569360b688ce6e87f3b404672d9b68a8ca18",
+    "Contents/_CodeSignature/CodeResources": "8d1899af3a981c77c655351eb6f3467888c66dfbe57b4067d581f76289fcc027",
+    "Contents/MacOS/EbbDesktop": "d4188af91b5f8a779effa16f2380fbc24153a88e9db34855fb637c7fb1c6d603",
+    "Contents/Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+    "Contents/Helpers/ebb": "bc27bce99c663d1382debd7dcdf702993373a6198504509d9d30388b7eeb5be2"
+  },
+  "cleanup": [
+    {
+      "path": "/private/tmp/ebb-duplicate-361-build",
+      "allocatedBytesRemoved": 1205665792,
+      "fileCount": 11029
+    },
+    {
+      "path": "/private/tmp/ebb-duplicate-361-go-cache",
+      "allocatedBytesRemoved": 164790272,
+      "fileCount": 1789
+    }
+  ]
+}

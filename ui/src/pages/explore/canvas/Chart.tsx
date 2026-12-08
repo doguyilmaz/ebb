@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { SliceNode } from "#/api/types.gen.ts";
-import { ago, bytes, count, percent } from "#/lib/format.ts";
+import { ago, bytes, count, diskName, percent } from "#/lib/format.ts";
 import { easeInOut, easeOut, reducedMotion } from "#/lib/motion.ts";
 import { useSchemeVersion } from "#/lib/theme.ts";
 import { readPalette, type ColorMode, type Palette } from "./colors.ts";
@@ -80,13 +80,18 @@ export function Chart(props: Props) {
   cb.current = props;
 
   useEffect(() => {
-    const ro = new ResizeObserver(([e]) => setSize({ w: Math.floor(e.contentRect.width), h: Math.floor(e.contentRect.height) }));
+    const ro = new ResizeObserver(([e]) => {
+      const w = Math.floor(e.contentRect.width);
+      const h = Math.floor(e.contentRect.height);
+      setSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+    });
     ro.observe(wrap.current!);
     return () => ro.disconnect();
   }, []);
 
   const radius = Math.max(10, Math.min(size.w, size.h) / 2 - 10);
   const rc = radius * CENTER;
+  const rootTitle = root.name.startsWith("/") ? diskName(root.name) : root.name;
   const target = useMemo<Any[]>(() => {
     if (!size.w || !size.h) return [];
     if (view === "sunburst") return sunburst(root, radius, metric, base);
@@ -100,7 +105,7 @@ export function Chart(props: Props) {
     view: "" as ChartView | "",
     size: "",
     anim: null as Anim | null,
-    rest: 0,
+    rest: -LABEL_FADE,
     raf: 0,
     palette: null as Palette | null,
   });
@@ -123,12 +128,14 @@ export function Chart(props: Props) {
     const p = (s.palette ??= readPalette());
     let frames: Frame<Any>[];
     let moving = false;
+    let progress = 1;
     if (s.anim) {
-      const t = Math.min(1, (now - s.anim.start) / s.anim.ms);
-      frames = frame(s.anim.tr, s.anim.ease(t), s.anim.lerp);
+      const t = Math.min(1, Math.max(0, (now - s.anim.start) / s.anim.ms));
+      progress = s.anim.ease(t);
+      frames = frame(s.anim.tr, progress, s.anim.lerp);
       if (t >= 1) {
         s.anim = null;
-        s.rest = now;
+        s.rest = now - LABEL_FADE;
       } else moving = true;
     } else frames = s.shown.map((shape) => ({ shape, alpha: 1 }));
     const em = moving ? { keys: null, hover: null } : emphasis();
@@ -139,7 +146,7 @@ export function Chart(props: Props) {
     const rects = frames.filter((f) => !isArc(f.shape)) as Frame<Rect>[];
     if (rects.length) drawRects(ctx, rects, p, em, color, size.w, size.h, view === "icicle" ? 1 : 0);
     if (arcs.length) drawArcs(ctx, arcs, cx, cy, p, em, color);
-    const labels = moving ? 0 : Math.min(1, (now - s.rest) / LABEL_FADE);
+    const labels = moving ? Math.max(0.4, progress) : Math.min(1, (now - s.rest) / LABEL_FADE);
     if (labels > 0) {
       if (view === "sunburst") drawArcLabels(ctx, s.shown as Arc[], cx, cy, em, color, labels);
       else if (view === "treemap") drawTreemapLabels(ctx, s.shown as Rect[], em, color, labels);
@@ -147,7 +154,7 @@ export function Chart(props: Props) {
     }
     if (view === "sunburst") {
       const n = root[metric];
-      drawCenter(ctx, cx, cy, rc, p, root.name, bytes(n), `${count(root.files)} files`, center && props.upLabel ? props.upLabel : null);
+      drawCenter(ctx, cx, cy, rc, p, rootTitle, bytes(n), `${count(root.files)} files`, center && props.upLabel ? props.upLabel : null);
     }
     if (moving || labels < 1) s.raf = requestAnimationFrame(paint);
   };
@@ -176,7 +183,7 @@ export function Chart(props: Props) {
     const now = performance.now();
     if (!target.length) return;
     const first = s.shown.length === 0 && !s.anim;
-    if (s.size !== sizeKey && !first) {
+    if (s.size !== sizeKey || first) {
       s.shown = target;
       s.anim = null;
       s.size = sizeKey;
@@ -220,7 +227,10 @@ export function Chart(props: Props) {
     kick();
   }, [target]);
 
-  useEffect(kick, [hoverKey, center, props.upLabel, props.color, props.now, props.cuts]);
+  useEffect(() => {
+    st.current.rest = performance.now() - LABEL_FADE;
+    kick();
+  }, [hoverKey, center, props.upLabel, props.color, props.now, props.cuts]);
   useEffect(() => () => cancelAnimationFrame(st.current.raf), []);
 
   const locate = (e: React.PointerEvent | React.MouseEvent): Any | "center" | null => {
@@ -234,6 +244,34 @@ export function Chart(props: Props) {
   };
 
   const prefetch = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const ptr = useRef({ x: 0, y: 0 });
+  const placeTip = () => {
+    const el = tipEl.current;
+    if (!el || !tip) return;
+    const { x, y } = ptr.current;
+    const tw = el.offsetWidth;
+    const th = el.offsetHeight;
+    let left = x + 16 + tw > size.w ? x - 16 - tw : x + 16;
+    let top = y + 16 + th > size.h ? y - 12 - th : y + 16;
+    if (view === "sunburst") {
+      const cx = size.w / 2;
+      const cy = size.h / 2;
+      const hitCenter = (l: number, t: number) =>
+        Math.hypot(Math.max(l - cx, 0, cx - (l + tw)), Math.max(t - cy, 0, cy - (t + th))) < rc + 6;
+      if (hitCenter(left, top)) {
+        left = x < cx ? x - 16 - tw : x + 16;
+        top = y < cy ? y - 12 - th : y + 16;
+        if (left < 4 || left + tw > size.w - 4) left = x < cx ? cx - rc - 8 - tw : cx + rc + 8;
+        if (top < 4 || top + th > size.h - 4) top = y < cy ? cy - rc - 8 - th : cy + rc + 8;
+        if (hitCenter(left, top)) left = x < cx ? cx - rc - 8 - tw : cx + rc + 8;
+      }
+    }
+    left = Math.max(4, Math.min(Math.max(4, size.w - tw - 4), left));
+    top = Math.max(4, Math.min(Math.max(4, size.h - th - 4), top));
+    el.style.transform = `translate(${left}px, ${top}px)`;
+  };
+  useLayoutEffect(placeTip, [tip]);
+
   const move = (e: React.PointerEvent) => {
     const hit = locate(e);
     const s = hit && hit !== "center" ? hit : null;
@@ -244,21 +282,15 @@ export function Chart(props: Props) {
       clearTimeout(prefetch.current);
       if (s?.path && s.node.kind === 0) prefetch.current = setTimeout(() => cb.current.onPrefetch(s.path), 120);
     }
-    const el = tipEl.current;
-    if (el && s) {
+    if (s) {
       const b = wrap.current!.getBoundingClientRect();
-      const x = e.clientX - b.left;
-      const y = e.clientY - b.top;
-      const tw = el.offsetWidth;
-      const th = el.offsetHeight;
-      const left = x + 16 + tw > size.w ? x - 16 - tw : x + 16;
-      const top = y + 16 + th > size.h ? y - 12 - th : y + 16;
-      el.style.transform = `translate(${Math.max(4, left)}px, ${Math.max(4, top)}px)`;
+      ptr.current = { x: e.clientX - b.left, y: e.clientY - b.top };
+      placeTip();
     }
   };
 
   const total = Math.max(1, root[metric]);
-  const label = `${view} of ${root.name}: ${(root.children ?? []).slice(0, 8).map((c) => `${c.name} ${bytes(c[metric])}`).join(", ")}`;
+  const label = `${view} of ${rootTitle}: ${(root.children ?? []).slice(0, 8).map((c) => `${c.name} ${bytes(c[metric])}`).join(", ")}`;
   return (
     <div className={`chart${stale ? " stale" : ""}`} ref={wrap}>
       <canvas

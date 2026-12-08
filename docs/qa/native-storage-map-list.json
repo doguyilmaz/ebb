@@ -1,0 +1,74 @@
+{
+  "source": "92fd778111b191e386ce544d29ec54016e56faf9",
+  "version": "0.8.70",
+  "build": 316,
+  "app": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.70-316/ebb Refined.app",
+  "signature": "strict-deep-passed",
+  "hashes": {
+    "Contents/MacOS/EbbDesktop": "0080950305bfeb00a0bcb1c206c939790fcdf1870d70bb192829277ca67bb8cf",
+    "Contents/Helpers/ebb": "0f9316053bff7681978001fd3a949756499bfff66120432159b7ba9a736fa826",
+    "Contents/Info.plist": "dae5c3f6f3918daaf3b7ce5b094058af5461f2e10d1cb8c7ee25e01defdf2bbb"
+  },
+  "preserved": [
+    {
+      "path": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+      "version": "0.8.31",
+      "build": "277",
+      "fingerprintsUnchanged": true,
+      "signature": "passed"
+    },
+    {
+      "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.68-314/ebb Refined.app",
+      "version": "0.8.68",
+      "build": "314",
+      "fingerprintsUnchanged": true,
+      "signature": "passed"
+    },
+    {
+      "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.69-315/ebb Refined.app",
+      "version": "0.8.69",
+      "build": "315",
+      "fingerprintsUnchanged": true,
+      "signature": "passed"
+    }
+  ],
+  "tests": {
+    "xctestPassed": 548,
+    "swiftTestingPassed": 235,
+    "optionalSkipped": 2,
+    "failures": 0,
+    "log": "/tmp/ebb-storage-322-full-final.log"
+  },
+  "hover": {
+    "geometryBuilds": 0,
+    "liveInputOrFPS": false,
+    "medianMicroseconds": 417.958,
+    "p95Microseconds": 434.417,
+    "regions": 240,
+    "transitions": 1000
+  },
+  "liveQA": {
+    "status": "pending",
+    "error": "Computer Use server error -10005: cgWindowNotFound",
+    "surface": "Finder",
+    "qaAppLaunched": false
+  },
+  "scope": "Storage heading and linked native largest-item list; no removal or service-control authority added",
+  "cleanup": {
+    "removed": [
+      {
+        "path": "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/release",
+        "identityVerified": true,
+        "allocatedBytesRemoved": 110657536
+      },
+      {
+        "path": "/private/tmp/ebb-storage-322-qn6svsfw",
+        "identityVerified": true,
+        "allocatedBytesRemoved": 6742016
+      }
+    ],
+    "allocatedBytesRemoved": 117399552,
+    "reusableDebugAndSDKCacheRetained": true,
+    "comparisonAppsRetained": true
+  }
+}

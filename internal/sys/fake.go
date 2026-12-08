@@ -9,17 +9,29 @@ import (
 
 // Fake is an Env with fixed answers for tests.
 type Fake struct {
-	HomeDir string
-	GOOS    string
-	GOARCH  string
-	Host    string
-	Time    time.Time
-	Envs    map[string]string
-	Bins    map[string]string
-	RunFn   func(dir, name string, args ...string) ([]byte, error)
+	HomeDir                        string
+	SharedLaunchAgentsDir          string
+	SystemLaunchDaemonsDir         string
+	SystemBrowserLibraryDir        string
+	GOOS                           string
+	GOARCH                         string
+	Host                           string
+	Time                           time.Time
+	Envs                           map[string]string
+	Bins                           map[string]string
+	RunFn                          func(dir, name string, args ...string) ([]byte, error)
+	ProcessesFn                    func(context.Context) ([]ProcessIdentity, error)
+	ApplicationLocationsFn         func(context.Context, string) ([]string, error)
+	ProcessApplicationIdentifierFn func(context.Context, ProcessIdentity) (string, error)
+	LaunchAgentRegistrationFn      func(context.Context, string) LaunchAgentState
+	LaunchctlFn                    func(context.Context, ...string) (stdout, stderr string, status int, err error)
 }
 
 func (f *Fake) Home() string { return f.HomeDir }
+
+func (f *Fake) SharedLaunchAgentDirectory() string  { return f.SharedLaunchAgentsDir }
+func (f *Fake) SystemLaunchDaemonDirectory() string { return f.SystemLaunchDaemonsDir }
+func (f *Fake) SystemBrowserLibrary() string        { return f.SystemBrowserLibraryDir }
 
 func (f *Fake) OS() string {
 	if f.GOOS == "" {

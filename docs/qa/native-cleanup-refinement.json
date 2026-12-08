@@ -1,0 +1,112 @@
+{
+  "version": "0.8.64",
+  "build": 310,
+  "sourceCommit": "3d673f4",
+  "previousSourceCommit": "efbeb70",
+  "preparedApp": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.64-310/ebb Refined.app",
+  "desktopSHA256": "3d322d6c7b64497200525a2a0c0701489d0198baccd2f747f26a1b4bdf8097a7",
+  "helperSHA256": "b9308f2f96f6d30c3e89dd86f37e9cdf3a37319188f5ac57c88f3d291c14a5a3",
+  "signature": "strict deep verification passed",
+  "tests": {
+    "passed": 30,
+    "xctest": 11,
+    "swiftTesting": 19,
+    "failed": 0,
+    "log": "/tmp/ebb-cleanup-317-final-tests.log"
+  },
+  "mountedLayout": {
+    "workspace": [
+      1112,
+      704
+    ],
+    "outlineHeight": 446,
+    "locationsHeight": 246,
+    "recordedTargets": 80,
+    "renderCount": 30,
+    "reviewBaselineTolerancePoints": 2,
+    "paneBoundaryTolerancePoints": 1
+  },
+  "liveQA": {
+    "footerBoundariesAndReviewButtonBaselines": "visually aligned in final 310, with exact mounted-render assertions",
+    "categoryReadability": "four complete app-cache rows fit at the minimum live window; explanation fonts retained",
+    "categoryToItemAndLocations": "passed; fixed header/navigation/footer boundaries retained",
+    "inspectionDoesNotSelectForRemoval": "passed; inspecting Safari and Locations left all checkboxes unselected",
+    "hiddenSelectionDisclosure": "two selected, one outside the Safari filter",
+    "reviewExactlySelected": [
+      "com.apple.Safari",
+      "com.example.editor"
+    ],
+    "reviewTotal": "7.3 MB",
+    "discardRetainsSelections": true,
+    "clearIncludesHiddenSelection": true,
+    "removalAttempted": false,
+    "sources": "CUA native accessibility and window screenshots; no live screenshots saved to disk",
+    "physicalFrameRateAndWholeAppLeaks": "not measured in this pass"
+  },
+  "postQA": {
+    "preservedCandidates": [
+      {
+        "version": "0.8.62",
+        "build": 308,
+        "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.62-308/ebb Refined.app",
+        "signature": "passed",
+        "fingerprintUnchanged": true
+      },
+      {
+        "version": "0.8.63",
+        "build": 309,
+        "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.63-309/ebb Refined.app",
+        "signature": "passed",
+        "fingerprintUnchanged": true
+      },
+      {
+        "version": "0.8.64",
+        "build": 310,
+        "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.64-310/ebb Refined.app",
+        "signature": "passed",
+        "fingerprintUnchanged": true
+      }
+    ],
+    "normal277FingerprintUnchanged": true,
+    "qaClosed": true,
+    "privatePortClosed": true,
+    "mediaFixtures": [
+      {
+        "path": "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Duplicate preview QA 313-2uh8rmms/Originals/Landscape.png",
+        "sha256": "666c7b0050f727b349b9f766739013c28d3a30ea8d4469bbd15a28d37c2fb814",
+        "unchanged": true
+      },
+      {
+        "path": "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Duplicate preview QA 313-2uh8rmms/Originals/Brief.pdf",
+        "sha256": "cbc6dc7f993046e6c4d3257a7bd15adb26fff1f9718f001eabcddc0285dc9fcb",
+        "unchanged": true
+      },
+      {
+        "path": "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Duplicate preview QA 313-2uh8rmms/Copies/Landscape.png",
+        "sha256": "666c7b0050f727b349b9f766739013c28d3a30ea8d4469bbd15a28d37c2fb814",
+        "unchanged": true
+      },
+      {
+        "path": "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Duplicate preview QA 313-2uh8rmms/Copies/Brief.pdf",
+        "sha256": "cbc6dc7f993046e6c4d3257a7bd15adb26fff1f9718f001eabcddc0285dc9fcb",
+        "unchanged": true
+      }
+    ],
+    "installerUnchanged": true
+  },
+  "limits": [
+    "Broad design and brand goal remains open",
+    "No full-suite rerun for this UI-only pass",
+    "No physical frame-rate or whole-app leak guarantee",
+    "Reference parity, ownership gaps and cloud/external drives remain open"
+  ],
+  "storagePreservation": {
+    "losslessCompressionFiles": 56,
+    "preservedComparisonAppsCompressed": 28,
+    "savedAllocatedBytes": 591806464,
+    "removedCompletedBuildAllocatedBytes": 444088320,
+    "removedTemporaryRenderAllocatedBytes": 3723264,
+    "retainedSDKAllocatedBytes": 234967040,
+    "comparisonAppsRemoved": false
+  }
+}

@@ -64,6 +64,17 @@ const terms = {
   activity: ["Activity", "Everything ebb has cleaned. Trashed items can be put back until the Trash is emptied."],
   daemon: ["Background service", "ebb started by macOS at login. It serves this window, follows what changes on disk, updates the last scan while the Mac is idle on power and warns when space runs low. It never cleans anything on its own."],
   web: ["Web access", "Web pages that may talk to ebb on this Mac. A page sees nothing until it is opened once through the link ebb open makes."],
+  used: ["Used space", "Everything on the volume right now: macOS, apps, your files and space ebb could not read."],
+  filesRead: ["Files read", "Total files counted in the latest scan, with how long the scan took."],
+  "settings.threads": ["Parallel readers", "How many folders ebb reads at the same time. Automatic picks a number that fits your Mac without slowing it down."],
+  "settings.staleDays": ["Untouched after", "Projects with no file changes for this many days appear under Untouched projects so you can review old build output."],
+  "settings.largeFile": ["Large file from", "Minimum size for a single file to appear as a Large file finding."],
+  "settings.backgroundScans": ["Keep the last scan fresh", "When on, the background service updates your scan while your Mac is idle on power. Turn off to scan only when you ask."],
+  "duplicates.keep": ["Keep", "This copy stays on disk. Copies marked Extra go to the Trash when you clean this group."],
+  "duplicates.extra": ["Extra", "An identical copy that goes to the Trash when you clean this group. Pick Keep on another copy to swap."],
+  "apps.library": ["Library data", "Preferences, caches, containers and support files an app stores in your Library folder outside /Applications."],
+  "sources.flows": ["Flows", "Shows how disk space connects from top folders to the tools or apps behind it and the kind of data."],
+  "sources.packages": ["Packages", "Packages inside node_modules across your projects and versions kept in Bun's global cache."],
 } as const;
 
 type CategoryId = keyof typeof categories;

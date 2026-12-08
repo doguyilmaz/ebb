@@ -22,15 +22,19 @@ import (
 )
 
 type Options struct {
-	Root           string
-	Threads        int    // 0 → min(8, NumCPU)
-	Gentle         bool   // throttled I/O for background scans
-	SmallThreshold uint64 // 0 → 1 MiB
-	Reader         string // "" picks the fastest reader for the platform; "generic" forces ReadDir+Lstat
-	maxOpen        int64  // directories kept open at once; 0 derives it from the process limit
+	Root                 string
+	ExpectedRootIdentity string // optional, captured by CaptureScanRootIdentity; native reader required
+	Threads              int    // 0 selects the platform reader default
+	Gentle               bool   // throttled I/O for background scans
+	SmallThreshold       uint64 // 0 → 1 MiB
+	Reader               string // "" picks the fastest reader for the platform; "generic" forces ReadDir+Lstat
+	maxOpen              int64  // directories kept open at once; 0 derives it from the process limit
+	inspectionPolicy     *InspectionPolicy
+	inspectionBudget     *inspectionBudget
 }
 
 type Progress struct {
+	Phase                        string
 	Dirs, Files, Bytes, Problems uint64
 	Path                         string
 	Elapsed                      time.Duration
@@ -43,10 +47,13 @@ type Problem struct {
 }
 
 type Result struct {
-	Tree        *tree.Tree
-	Problems    []Problem
-	Elapsed     time.Duration
-	Dirs, Files uint64
+	Tree                 *tree.Tree
+	Problems             []Problem
+	Elapsed              time.Duration
+	Dirs, Files          uint64
+	HasStorageBoundaries bool // a mount, sync root or undownloaded item was observed
+	OnlineOnlyFiles      uint64
+	OnlineOnlyFolders    uint64
 }
 
 const (
@@ -76,12 +83,20 @@ type entry struct {
 	err       syscall.Errno
 }
 
-type batch struct {
-	dir     tree.ID
-	path    string
+type entryBlock struct {
 	entries []entry
 	names   []byte
-	err     error
+}
+
+type batch struct {
+	budget         *inspectionBudget
+	dir            tree.ID
+	path           string
+	entries        []entry
+	names          []byte
+	fullBlocks     []entryBlock
+	err            error
+	directoryMtime int64 // refreshed directory itself; synthetic root stays zero
 	// fd stays open after reading so subfolders open relative to it; the
 	// builder hands it to their jobs.
 	fd            *dirFD
@@ -104,7 +119,26 @@ func (d *dirFD) release() {
 	}
 }
 
-func (b *batch) name(e *entry) []byte { return b.names[e.nameOff : e.nameOff+uint32(e.nameLen)] }
+func (e *entry) nameIn(names []byte) []byte { return names[e.nameOff : e.nameOff+uint32(e.nameLen)] }
+
+// Entries retain the order in which the directory reader observed them.
+func (b *batch) allEntries(yield func(*entry, []byte) bool) {
+	visit := func(entries []entry, names []byte) bool {
+		for i := range entries {
+			e := &entries[i]
+			if !yield(e, e.nameIn(names)) {
+				return false
+			}
+		}
+		return true
+	}
+	for _, block := range b.fullBlocks {
+		if !visit(block.entries, block.names) {
+			return
+		}
+	}
+	visit(b.entries, b.names)
+}
 
 func (b *batch) addName(name string) (uint32, uint16) {
 	off := uint32(len(b.names))
@@ -119,7 +153,8 @@ type reader interface {
 }
 
 type job struct {
-	path   string
+	path   string // complete path, or the shared parent path while a child is queued
+	child  string // subfolder name to append when a reader takes the job
 	dir    tree.ID
 	parent *dirFD // open parent directory, or nil to open by path
 	// refresh lists a folder already in the tree again; deep also lists
@@ -156,77 +191,154 @@ func (q *queue) pop() (job, bool) {
 	if len(q.jobs) == 0 {
 		return job{}, false
 	}
-	j := q.jobs[len(q.jobs)-1]
-	q.jobs = q.jobs[:len(q.jobs)-1]
+	end := len(q.jobs) - 1
+	j := q.jobs[end]
+	// The queue can peak at thousands of jobs after reading one wide folder.
+	// Release the popped slot's path and parent while the scan is still running.
+	q.jobs[end] = job{}
+	q.jobs = q.jobs[:end]
 	return j, true
 }
 
-func (q *queue) close() {
+// close returns the number of jobs it discarded. Popped jobs still belong to
+// their readers, which release those references before reporting completion.
+func (q *queue) close() int {
 	q.mu.Lock()
+	jobs := q.jobs
+	q.jobs = nil
 	q.closed = true
 	q.mu.Unlock()
 	q.cond.Broadcast()
+	for i := range jobs {
+		jobs[i].parent.release()
+	}
+	return len(jobs)
 }
 
 type Session struct {
-	ctx       context.Context
-	opt       Options
-	t         *tree.Tree
-	q         *queue
-	batches   chan *batch
-	pool      sync.Pool
-	threshold uint64
-	start     time.Time
+	ctx            context.Context
+	requestContext context.Context
+	boundRoot      *boundScanRoot
+	boundCancel    context.CancelFunc
+	scanErr        error // builder-owned, read only after done closes
+	opt            Options
+	t              *tree.Tree
+	q              *queue
+	batches        chan *batch
+	pool           sync.Pool
+	threshold      uint64
+	start          time.Time
 
 	dirs, files, bytes, nproblems atomic.Uint64
 	current                       atomic.Pointer[string]
 
-	root, ioRoot string
-	removed      bool // a refresh took nodes out; the arena needs compacting
-	update       bool // an update sorts only the folders it touched
-	touched      []tree.ID
-	openFDs      atomic.Int64
-	fdBudget     int64
-	pending      int
-	problems     []Problem
-	done         chan struct{}
-	elapsed      time.Duration
+	root, ioRoot    string
+	selection       *pathSelection
+	removed         bool // a refresh took nodes out; the arena needs compacting
+	update          bool // an update sorts only the folders it touched
+	storageBoundary bool
+	onlineOnlyFiles uint64
+	onlineOnlyDirs  uint64
+	touched         []tree.ID // successfully listed during this update
+	removedParents  []tree.ID // need new totals even if never listed
+	openFDs         atomic.Int64
+	fdBudget        int64
+	pending         int
+	initialDirs     uint64 // actual initial jobs, including zero for an unchanged update
+	problems        []Problem
+	done            chan struct{}
+	elapsed         time.Duration
 }
 
 // Start validates the root and begins scanning in the background.
 func Start(ctx context.Context, opt Options) (*Session, error) {
+	return start(ctx, opt, nil)
+}
+
+func start(ctx context.Context, opt Options, paths []string) (*Session, error) {
+	if err := ctx.Err(); err != nil && opt.ExpectedRootIdentity != "" {
+		return nil, err
+	}
 	root, err := filepath.Abs(opt.Root)
 	if err != nil {
 		return nil, err
 	}
-	st, err := os.Stat(root)
-	if err != nil {
-		return nil, err
+	var bound *boundScanRoot
+	if opt.ExpectedRootIdentity != "" {
+		if opt.Reader != "" || paths != nil {
+			return nil, ErrScanRootBindingUnsupported
+		}
+		bound, err = openBoundScanRoot(root, opt.ExpectedRootIdentity)
+		if err != nil {
+			return nil, err
+		}
+		// Ownership transfers only after all synchronous setup succeeds.
+		defer func() {
+			if bound != nil {
+				bound.close()
+			}
+		}()
 	}
 	// Reads go through the resolved root so no path component is a symlink;
 	// the tree keeps the name the caller used.
 	ioRoot := root
-	if resolved, err := filepath.EvalSymlinks(root); err == nil {
-		ioRoot = resolved
+	if bound == nil {
+		if err := preventMaterialization(); err != nil {
+			return nil, err
+		}
+		st, err := os.Stat(root)
+		if err != nil {
+			return nil, err
+		}
+		if !st.IsDir() {
+			return nil, fmt.Errorf("%s is not a directory", root)
+		}
+		if statFields(st.Sys().(*syscall.Stat_t)).flags&sfDataless != 0 {
+			return nil, errors.New("download this folder in Finder before scanning it")
+		}
+		if resolved, err := filepath.EvalSymlinks(root); err == nil {
+			ioRoot = resolved
+		}
 	}
-	if !st.IsDir() {
-		return nil, fmt.Errorf("%s is not a directory", root)
+	selection, err := newPathSelection(root, ioRoot, paths)
+	if err != nil {
+		return nil, err
 	}
 	s := newSession(ctx, opt, tree.New(root), root, ioRoot)
+	s.selection = selection
+	if err := s.recordScanNamespace(); err != nil {
+		return nil, err
+	}
+	if bound != nil {
+		s.bind(bound)
+		bound = nil
+	}
+	if selection != nil {
+		flags := tree.FlagInspection
+		if !selection.complete(ioRoot) {
+			flags |= tree.FlagPartial
+		}
+		s.t.Write(func(w *tree.Writer) { w.SetFlags(s.t.Root(), flags) })
+	}
 	s.run([]job{{path: ioRoot, dir: s.t.Root()}})
 	return s, nil
 }
 
 func newSession(ctx context.Context, opt Options, t *tree.Tree, root, ioRoot string) *Session {
 	if opt.Threads <= 0 {
-		opt.Threads = min(8, runtime.NumCPU())
+		limit := 8
+		if runtime.GOOS == "darwin" && runtime.GOARCH == "arm64" && opt.Reader != "generic" {
+			// Extra bulk readers contend during directory opens on Apple Silicon.
+			limit = 4
+		}
+		opt.Threads = min(limit, runtime.NumCPU())
 	}
 	opt.Threads = min(opt.Threads, 64)
 	if opt.SmallThreshold == 0 {
 		opt.SmallThreshold = 1 << 20
 	}
 	s := &Session{
-		ctx: ctx, opt: opt, t: t, q: newQueue(), batches: make(chan *batch, 256),
+		ctx: ctx, requestContext: ctx, opt: opt, t: t, q: newQueue(), batches: make(chan *batch, 256),
 		threshold: opt.SmallThreshold, start: time.Now(), done: make(chan struct{}), root: root, ioRoot: ioRoot,
 	}
 	s.pool.New = func() any { return &batch{} }
@@ -239,9 +351,9 @@ func newSession(ctx context.Context, opt Options, t *tree.Tree, root, ioRoot str
 
 // run queues the first jobs, then starts the readers and the builder.
 func (s *Session) run(jobs []job) {
-	setIOPolicy(s.opt.Gentle)
 	r := newReader(s.opt.Reader)
 	s.pending = len(jobs)
+	s.initialDirs = uint64(len(jobs))
 	for _, j := range jobs {
 		s.q.push(j)
 	}
@@ -260,13 +372,20 @@ func (s *Session) run(jobs []job) {
 }
 
 func (s *Session) work(r reader) {
-	for {
-		j, ok := s.q.pop()
-		if !ok {
-			return
+	j, ok := s.q.pop()
+	if !ok {
+		return
+	}
+	restoreIOPolicy := beginReaderIOPolicy(s.opt.Gentle)
+	defer restoreIOPolicy()
+	for ; ok; j, ok = s.q.pop() {
+		if j.child != "" {
+			j.path = childPath(j.path, []byte(j.child))
 		}
 		b := s.pool.Get().(*batch)
 		b.dir, b.path, b.entries, b.names, b.err, b.fd = j.dir, j.path, b.entries[:0], b.names[:0], nil, nil
+		b.budget = s.opt.inspectionBudget
+		b.directoryMtime = 0
 		b.refresh, b.deep = j.refresh, j.deep
 		if err := s.ctx.Err(); err != nil {
 			b.err = err
@@ -291,24 +410,45 @@ func (s *Session) keep(fd int) (*dirFD, bool) {
 }
 
 func (s *Session) build() {
-	for b := range s.batches {
-		s.apply(b)
-		b.fd.release()
-		b.fd = nil
-		if cap(b.entries) <= maxPooledEntries {
-			s.pool.Put(b)
-		}
-		s.pending--
-		if s.pending == 0 {
-			s.q.close()
+	canceled := s.ctx.Done()
+	for batches := s.batches; batches != nil; {
+		select {
+		case <-canceled:
+			s.pending -= s.q.close()
+			canceled = nil
+		case b, ok := <-batches:
+			if !ok {
+				batches = nil
+				continue
+			}
+			s.apply(b)
+			b.fd.release()
+			b.fd = nil
+			if len(b.fullBlocks) == 0 && cap(b.entries) <= maxPooledEntries {
+				s.pool.Put(b)
+			}
+			s.pending--
+			if s.pending == 0 {
+				s.q.close()
+			}
 		}
 	}
 	if s.update {
-		s.t.FinishDirs(s.touched)
+		s.t.FinishDirs(append(s.touched, s.removedParents...))
 	} else {
 		s.t.Finish()
 	}
 	s.elapsed = time.Since(s.start)
+	if s.boundRoot != nil {
+		if s.requestContext.Err() == nil {
+			observed := s.boundRoot.validate(s.requestContext, s.root)
+			if s.scanErr == nil || (errors.Is(s.scanErr, ErrScanRootChanged) && hasSpecificScanRootReason(observed)) {
+				s.scanErr = observed
+			}
+		}
+		s.boundRoot.close()
+		s.boundCancel()
+	}
 	close(s.done)
 }
 
@@ -345,12 +485,20 @@ func (s *Session) problem(path string, err error) {
 
 func (s *Session) apply(b *batch) {
 	if b.err != nil {
+		if s.boundRoot != nil && s.update && b.dir != s.t.Root() {
+			s.rejectBoundUpdate()
+			return
+		}
+		if s.boundRoot != nil && s.scanErr == nil && (b.dir == s.t.Root() || errors.Is(b.err, ErrScanRootChanged)) && s.requestContext.Err() == nil {
+			s.scanErr = fmt.Errorf("%w: %v", ErrScanRootChanged, b.err)
+			s.boundCancel()
+		}
 		if errors.Is(b.err, context.Canceled) || errors.Is(b.err, context.DeadlineExceeded) {
 			return
 		}
 		if b.refresh && errors.Is(b.err, fs.ErrNotExist) {
 			s.t.Write(func(w *tree.Writer) {
-				s.touched = append(s.touched, w.Node(b.dir).Parent)
+				s.removedParents = append(s.removedParents, w.Node(b.dir).Parent)
 				w.Remove(b.dir)
 			})
 			s.removed = true
@@ -371,16 +519,15 @@ func (s *Session) apply(b *batch) {
 		s.touched = append(s.touched, b.dir)
 	}
 	var files, bytes uint64
+	complete := s.selection == nil || s.selection.complete(b.path)
 	s.t.Write(func(w *tree.Writer) {
 		var smallN uint32
 		var smallAlloc, smallUnique, smallLogical uint64
 		var smallMtime int64
 		var markers uint16
 		// A refresh lists a known folder again: its files are cleared and
-		// added back, its subfolders stay unless they are gone. Copies of
-		// shared data first counted here are this folder's own.
+		// added back, its subfolders stay unless they are gone.
 		var keep map[string]tree.ID
-		var own func(tree.ID) bool
 		if b.refresh {
 			keep = map[string]tree.ID{}
 			for _, c := range w.Children(b.dir) {
@@ -388,45 +535,55 @@ func (s *Session) apply(b *batch) {
 					keep[n.Name] = c
 				}
 			}
-			mine := map[tree.ID]bool{b.dir: true}
-			for _, id := range w.ClearOwn(b.dir) {
-				mine[id] = true
-			}
-			own = func(id tree.ID) bool { return mine[id] }
-		}
-		shared := func(link bool, key uint64) bool {
-			switch {
-			case own != nil:
-				return w.SharedElsewhere(link, key, own)
-			case link:
-				return w.Linked(key)
-			default:
-				return w.Cloned(key)
+			if len(w.ClearOwn(b.dir, b.directoryMtime)) > 0 {
+				s.removed = true
 			}
 		}
-		join := func(link bool, key uint64, n uint32, alloc uint64, at tree.ID) {
-			switch {
-			case own != nil:
-				w.Rejoin(link, key, n, alloc, at, own)
-			case link:
-				w.Link(key, n, alloc, at)
-			default:
-				w.Clone(key, n, alloc, at)
+		for e, name := range b.allEntries {
+			selectedPath := ""
+			if !complete {
+				selectedPath = childPath(b.path, name)
+				if !s.selection.contains(selectedPath) {
+					continue
+				}
 			}
-		}
-		for i := range b.entries {
-			e := &b.entries[i]
-			name := b.name(e)
 			if e.err != 0 {
+				if s.boundRoot != nil && s.update {
+					s.rejectBoundUpdate()
+					return
+				}
 				s.problem(childPath(b.path, name), e.err)
+				w.SetFlags(b.dir, tree.FlagDenied)
 				continue
 			}
+			if s.boundRoot != nil && (e.mount || e.flags&sfDataless != 0 || e.ext&efIsSyncRoot != 0) {
+				s.storageBoundary = true
+				if s.update {
+					s.rejectBoundUpdate()
+					return
+				}
+			}
 			if e.kind == tree.KindDir {
+				if s.opt.inspectionPolicy.excludes(string(name)) || s.opt.inspectionPolicy != nil && s.opt.inspectionPolicy.SkipSyncedDirectories && e.ext&efIsSyncRoot != 0 {
+					flags := tree.FlagPartial
+					if e.ext&efIsSyncRoot != 0 {
+						flags |= tree.FlagSyncRoot
+					}
+					if e.mount {
+						flags |= tree.FlagMount
+					}
+					w.AddDir(b.dir, name, e.mtime, flags)
+					w.SetFlags(b.dir, tree.FlagPartial)
+					continue
+				}
 				if n := string(name); strings.HasSuffix(n, ".xcodeproj") || strings.HasSuffix(n, ".xcworkspace") {
 					markers |= tree.MarkerXcode
 				}
 				if id, ok := keep[string(name)]; ok {
 					delete(keep, string(name))
+					if e.flags&sfDataless != 0 {
+						w.SetFlags(id, tree.FlagDenied)
+					}
 					if b.deep && !e.mount && e.flags&sfDataless == 0 {
 						s.push(b, name, id, true)
 					}
@@ -439,12 +596,20 @@ func (s *Session) apply(b *batch) {
 				if e.flags&sfDataless != 0 {
 					// An iCloud folder whose contents are not on this Mac:
 					// listing it would download it.
-					w.AddDir(b.dir, name, e.mtime, 0)
+					s.onlineOnlyDirs++
+					flags := tree.FlagDenied
+					if s.selection != nil {
+						flags |= tree.FlagPartial
+					}
+					w.AddDir(b.dir, name, e.mtime, flags)
 					continue
 				}
 				var df tree.Flag
+				if !complete && !s.selection.complete(selectedPath) {
+					df |= tree.FlagPartial
+				}
 				if e.ext&efIsSyncRoot != 0 {
-					df = tree.FlagSyncRoot
+					df |= tree.FlagSyncRoot
 				}
 				s.push(b, name, w.AddDir(b.dir, name, e.mtime, df), false)
 				continue
@@ -454,10 +619,24 @@ func (s *Session) apply(b *batch) {
 			var flags tree.Flag
 			if e.flags&sfDataless != 0 {
 				alloc = 0
+				w.SetFlags(b.dir, tree.FlagDenied)
+				if e.kind == tree.KindFile {
+					s.onlineOnlyFiles++
+				}
+				if s.selection != nil {
+					// A placeholder is not complete inspection evidence. Keep
+					// its own node and the containing folder incomplete, so
+					// folding cannot authorize deleting it through a parent.
+					flags |= tree.FlagPartial
+					w.SetFlags(b.dir, tree.FlagPartial)
+				}
 			}
-			big := e.alloc >= s.threshold
+			// Explicitly selected small files need their own evidence nodes.
+			big := e.alloc >= s.threshold || !complete || flags&tree.FlagPartial != 0 ||
+				s.opt.inspectionPolicy != nil && (s.opt.inspectionPolicy.RetainIndividualFiles ||
+					e.kind == tree.KindFile && e.logical != 0 && e.logical == s.opt.inspectionPolicy.RetainLogicalSize)
 			linked := e.nlink > 1 && e.kind == tree.KindFile
-			if linked && shared(true, e.ino) {
+			if linked && w.Linked(e.ino) {
 				alloc = 0
 				flags |= tree.FlagShared
 			}
@@ -466,7 +645,7 @@ func (s *Session) apply(b *batch) {
 			if e.ext&efMayShareBlocks != 0 && alloc > 0 {
 				flags |= tree.FlagClone
 			}
-			if cloned && shared(false, e.cloneID) {
+			if cloned && w.Cloned(e.cloneID) {
 				unique = 0
 			}
 			files++
@@ -478,10 +657,10 @@ func (s *Session) apply(b *batch) {
 				at = w.AddFile(b.dir, name, e.kind, alloc, unique, e.logical, e.mtime, flags)
 			}
 			if linked {
-				join(true, e.ino, e.nlink, e.alloc, at)
+				w.Link(e.ino, e.nlink, e.alloc, at)
 			}
 			if cloned {
-				join(false, e.cloneID, e.cloneRefs, e.alloc, at)
+				w.Clone(e.cloneID, e.cloneRefs, e.alloc, at)
 			}
 			if big {
 				continue
@@ -507,6 +686,13 @@ func (s *Session) apply(b *batch) {
 	s.bytes.Add(bytes)
 }
 
+func (s *Session) rejectBoundUpdate() {
+	if s.scanErr == nil && s.requestContext.Err() == nil {
+		s.scanErr = ErrBoundUpdateNeedsFull
+		s.boundCancel()
+	}
+}
+
 // ownTrash: a disk's .Trashes cannot be listed, but the folder inside it
 // that holds this user's trashed items can, by name.
 func (s *Session) ownTrash(b *batch) bool {
@@ -514,6 +700,10 @@ func (s *Session) ownTrash(b *batch) bool {
 		return false
 	}
 	name := strconv.Itoa(os.Getuid())
+	path := childPath(b.path, []byte(name))
+	if s.selection != nil && !s.selection.contains(path) {
+		return true
+	}
 	// Lstat: a link here (on a disk anyone could have prepared) is not followed.
 	fi, err := os.Lstat(childPath(b.path, []byte(name)))
 	if err != nil || !fi.IsDir() {
@@ -528,7 +718,11 @@ func (s *Session) ownTrash(b *batch) bool {
 				return
 			}
 		}
-		id = w.AddDir(b.dir, []byte(name), fi.ModTime().Unix(), 0)
+		var flags tree.Flag
+		if s.selection != nil && !s.selection.complete(path) {
+			flags |= tree.FlagPartial
+		}
+		id = w.AddDir(b.dir, []byte(name), fi.ModTime().Unix(), flags)
 	})
 	s.push(&batch{path: b.path}, []byte(name), id, known)
 	return true
@@ -536,18 +730,21 @@ func (s *Session) ownTrash(b *batch) bool {
 
 // push queues a subfolder of b's folder; refresh lists one already in the tree again, with everything below.
 func (s *Session) push(b *batch, name []byte, id tree.ID, refresh bool) {
+	if s.ctx.Err() != nil {
+		return
+	}
 	s.pending++
 	s.dirs.Add(1)
 	if b.fd != nil {
 		b.fd.refs.Add(1)
 	}
-	s.q.push(job{path: childPath(b.path, name), dir: id, parent: b.fd, refresh: refresh, deep: refresh})
+	s.q.push(job{path: b.path, child: string(name), dir: id, parent: b.fd, refresh: refresh, deep: refresh})
 }
 
 func (s *Session) Tree() *tree.Tree { return s.t }
 
 func (s *Session) Progress() Progress {
-	p := Progress{Dirs: s.dirs.Load() + 1, Files: s.files.Load(), Bytes: s.bytes.Load(), Problems: s.nproblems.Load(), Elapsed: time.Since(s.start)}
+	p := Progress{Dirs: s.dirs.Load() + s.initialDirs, Files: s.files.Load(), Bytes: s.bytes.Load(), Problems: s.nproblems.Load(), Elapsed: time.Since(s.start)}
 	if c := s.current.Load(); c != nil {
 		p.Path = *c
 	}
@@ -562,8 +759,13 @@ func (s *Session) Progress() Progress {
 // Wait blocks until the scan ends; it returns ctx.Err() when it was cancelled.
 func (s *Session) Wait() (*Result, error) {
 	<-s.done
-	res := &Result{Tree: s.t, Problems: s.problems, Elapsed: s.elapsed, Dirs: s.dirs.Load() + 1, Files: s.files.Load()}
-	return res, s.ctx.Err()
+	if s.scanErr != nil {
+		return nil, s.scanErr
+	}
+	res := &Result{Tree: s.t, Problems: s.problems, Elapsed: s.elapsed, Dirs: s.dirs.Load() + s.initialDirs,
+		Files: s.files.Load(), HasStorageBoundaries: s.storageBoundary,
+		OnlineOnlyFiles: s.onlineOnlyFiles, OnlineOnlyFolders: s.onlineOnlyDirs}
+	return res, s.requestContext.Err()
 }
 
 // Scan runs a whole scan, reporting progress every interval when fn is set.

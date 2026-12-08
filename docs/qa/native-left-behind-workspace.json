@@ -1,0 +1,214 @@
+{
+  "sourceCommits": {
+    "nativeWorkspace": "f0dc469",
+    "executionDiagnosticsAndStrongerProbe": "f43f914"
+  },
+  "branch": "feat/native-workspace",
+  "scope": "App-owned opt-in native presence observer, Apps Left behind workspace, fresh data-only review and lifecycle",
+  "nativeChecks": {
+    "fullSuiteSource": "f0dc469",
+    "xctestDiscovered": 406,
+    "xctestPassed": 405,
+    "xctestSkipped": 1,
+    "swiftTestingPassed": 230,
+    "failures": 0,
+    "normalSuitePassed": 635,
+    "skipReason": "The single real-helper integration test requires explicit isolated fixture environment; it passed separately",
+    "finalRealHelperProbeSource": "f43f914",
+    "finalRealHelperProbeRepetitions": 5,
+    "fullSuiteLog": "/tmp/ebb-native-298-native-final.log",
+    "focusedTestsDiscovered": 28,
+    "focusedTestsPassed": 27,
+    "focusedTestsSkipped": 1,
+    "testExecutableSHA256": "abac5eca3226a6a295afea4fb9bb74ce6ec0c0faf8383c8f7247b3538c9627bc",
+    "ownershipCases": [
+      "cancel before start acknowledgement; captured client/nonce retirement and replacement drain",
+      "weak state during held start/background read; eventual backend owner release",
+      "10000-event burst coalescing; metadata refresh/heartbeat serialization",
+      "external busy lease waits for a store checkpoint without self-retry loop",
+      "partial reads retain rows without ready removal authority; dismissal and explicit forget",
+      "failed release blocks same-client replacement until retry; stale/over-budget history rejected",
+      "unsupported roots remain explicit manual checks; existing private path aliases remain valid",
+      "foreground inspection waits for metadata publication; cancellation releases only that waiter"
+    ],
+    "layout": "Both appearances, 900/1112-point workspace and 569/781-point detail, long names, fixed native outline/status/footer geometry, small overlay scrollers",
+    "realFlow": [
+      "ok    native FSEvents owner, foreground handoff, empty selection, reviewed data-only Trash/Undo and explicit stop"
+    ],
+    "globalScanCreated": false,
+    "fixtureApplicationLaunchedOrRegistered": false,
+    "allRealProbeFixturesRemovedAfterOwnersExit": true
+  },
+  "goChecks": {
+    "source": "f43f914",
+    "fullSuitePackages": 29,
+    "fullSuite": "passed, including cached unchanged packages",
+    "vet": "passed",
+    "fullSuiteLog": "/tmp/ebb-native-298-go-final.log",
+    "vetLog": "/tmp/ebb-native-298-vet-final.log",
+    "raceRepeated": false,
+    "reason": "Only execution error explanations changed; no new shared state or synchronization",
+    "webRepeated": false,
+    "webReason": "No web sources or wire fields changed"
+  },
+  "package": {
+    "version": "0.8.42",
+    "build": 288,
+    "preparedCandidate": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.42-288/ebb Refined.app",
+    "normalTarget": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "normalTargetVersion": "0.8.31",
+    "normalTargetUnchanged": true,
+    "normalObservedRunningBeforePackaging": true,
+    "normalObservedRunningAfterQA": true,
+    "normalObservedPIDs": [
+      94172
+    ],
+    "normalRestartedByAgent": false,
+    "normalInMemoryBuildVerified": false,
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "4dcbd5b6554e71a13a64c12298311e3450dbaee76d5123e56cd92a8ddc003a3a",
+    "candidateDesktopSHA256": "52ddeeb611473e756d2ebada8627aa340d5256823ce7b05aac89e462f4ad32c2",
+    "isolatedQAHelperSHA256": "4dcbd5b6554e71a13a64c12298311e3450dbaee76d5123e56cd92a8ddc003a3a",
+    "isolatedQADesktopSHA256": "88e8b7e334aa473dc6b9453740d7fb200341c1135073dc4195de75c8c7a11776",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "normalTargetStrictDeepSignature": "passed",
+    "isolatedQA": "updated while closed; not launched",
+    "qaIdentityAndEnvironmentPreserved": true,
+    "candidateSourceBytesUnchanged": true,
+    "installedServiceChanged": false,
+    "packagedFrom": "f43f914, before packaging evidence commit"
+  },
+  "finalPackagedProbe": {
+    "helperSHA256": "4dcbd5b6554e71a13a64c12298311e3450dbaee76d5123e56cd92a8ddc003a3a",
+    "liveGUIExercised": false,
+    "nativeStoreChecks": [
+      "ok    native FSEvents owner, foreground handoff, empty selection, reviewed data-only Trash/Undo and explicit stop"
+    ],
+    "globalScanCreated": false,
+    "nativeAppLaunchedOrRegistered": false,
+    "fixtureRemovedAfterOwnersExit": true
+  },
+  "componentRenders": [
+    {
+      "file": "docs/qa/images/native-left-behind-workspace-900-dark.png",
+      "sha256": "79027442a8ae0d6fc23407f66bc583be67bb3567355cc842e3c9b5848cd9d5d7",
+      "bytes": 107012,
+      "kind": "offscreen native component render"
+    },
+    {
+      "file": "docs/qa/images/native-left-behind-workspace-1112-light.png",
+      "sha256": "391bfb9e195ff452060dcff724e39de95e4a2d98af7f28b96de0301805d73c36",
+      "bytes": 109845,
+      "kind": "offscreen native component render"
+    }
+  ],
+  "liveGUI": {
+    "attemptedCandidate": "0.8.41 /287",
+    "result": "Sky Computer Use native pipe startup failed",
+    "actualWindowVerified": false,
+    "qaObservedClosedAfterAttempt": true,
+    "finalCandidateHasSameSwiftUIImplementation": true,
+    "repeatedAfterDiagnosticOnlyRepackage": false
+  },
+  "knownUnresolvedObservation": {
+    "candidate": "0.8.41 /287",
+    "result": "One final-package owner probe returned HTTP409 app-inspection-changed during execution",
+    "scope": "Refusal returned before the executor; no successful operation receipt",
+    "rootCauseEstablished": false,
+    "claimedFixed": false,
+    "laterSamePackagedHelperRepetitionsPassed": 5,
+    "diagnosticStandaloneRepetitionsPassed": 5,
+    "diagnosticBundleRepetitionsPassed": 5,
+    "followup": "Preserved checks; distinguish settings, selected-list, identity/size/action and restriction changes. Probe now asserts initial review is unblocked. No automatic execution retry."
+  },
+  "corrections": [
+    "First new integration-test compile moved awaited execution outside XCTest synchronous autoclosure",
+    "Real native owner probe exposed Foundation normalization rejecting existing private aliases; lexical validation fixed without allowing traversal or widening timeout",
+    "Cleanup stopped after two roots when a foreign compiler disappeared during cwd discovery; remaining roots resumed only after fresh discovery and identity checks"
+  ],
+  "cleanup": {
+    "items": [
+      {
+        "kind": "build",
+        "path": "/private/tmp/ebb-native-298-build",
+        "dev": 16777234,
+        "ino": 435787297,
+        "uid": 501,
+        "allocatedBytes": 1003790336,
+        "regularFiles": 8633,
+        "removed": true
+      },
+      {
+        "kind": "render",
+        "path": "/private/tmp/ebb-native-298-renders",
+        "dev": 16777234,
+        "ino": 435787298,
+        "uid": 501,
+        "allocatedBytes": 34099200,
+        "regularFiles": 391,
+        "removed": true
+      },
+      {
+        "kind": "probe",
+        "path": "/private/tmp/ebb-native-298-probe",
+        "dev": 16777234,
+        "ino": 435857730,
+        "uid": 501,
+        "allocatedBytes": 57581568,
+        "regularFiles": 6,
+        "removed": true
+      },
+      {
+        "kind": "superseded",
+        "path": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.41-287",
+        "dev": 16777234,
+        "ino": 435869184,
+        "uid": 501,
+        "allocatedBytes": 38117376,
+        "regularFiles": 6,
+        "removed": true
+      }
+    ],
+    "freeBefore": 22673985536,
+    "allocatedBytesRemoved": 1133588480,
+    "freeAfter": 23828484096,
+    "cleanupInterruption": "Stopped safely when a foreign compiler disappeared during cwd discovery; resumed remaining identity-checked roots after fresh process discovery",
+    "foreignCompilerWorkingDirectoryCount": 4
+  },
+  "cleanupMeasurement": "Sum of removed artifact st_blocks footprints; APFS snapshots/clones and unrelated activity mean it is not an exact physical free-space guarantee",
+  "preserved": {
+    "normalFingerprintUnchanged": true,
+    "candidateFingerprintUnchanged": true,
+    "qaObservedClosed": true,
+    "fourStrictDeepSignaturesPassed": true,
+    "preservedObservedProcesses": [
+      {
+        "pid": 4392,
+        "command": "/Applications/ebb.app/Contents/MacOS/ebb"
+      },
+      {
+        "pid": 25368,
+        "command": "~/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop"
+      },
+      {
+        "pid": 94172,
+        "command": "~/Developer/FORK/discain/dist/native-refined/ebb Refined.app/Contents/MacOS/EbbDesktop"
+      }
+    ]
+  },
+  "unrelatedUntrackedPreserved": [
+    ".agents",
+    "semantic-review"
+  ],
+  "limits": [
+    "Known indexed/registered locations and matching processes are not exhaustive whole-Mac absence or file-use proof",
+    "Per-item revocation is not an atomic stop/launch/reinstall fence",
+    "Opt-in observations live only while ebb is open; no persisted history, closed-app monitoring or notifications",
+    "Real-owner probe executes EbbStore in XCTest, not the packaged desktop GUI",
+    "No live menu, keyboard, trackpad, frame-rate, whole-app leak freedom, full security audit, complete reference parity or App Store readiness claim",
+    "Original guarded refusal remains unexplained; no timing/performance conclusion is inferred from successful retries",
+    "Full product goal remains active"
+  ]
+}

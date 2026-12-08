@@ -1,0 +1,51 @@
+{
+  "version": "0.8.91",
+  "build": 337,
+  "source": "57d15dd",
+  "os": "macOS 26.7.1 (25G241)",
+  "method": "leaks --noContent; isolated QA with MallocStackLogging=lite",
+  "records": [
+    {
+      "stage": "baseline",
+      "reportedAllocations": 253,
+      "reportedBytes": 17152,
+      "rootAllocationTypes": {
+        "NSXPCConnection": 3,
+        "NSAccessibilityCustomAction": 22,
+        "NSArray": 4
+      },
+      "logSHA256": "e85862d417fb47d5c71fe88a72f3556aae8aef2c06a9618f68a532b2b6f660c7"
+    },
+    {
+      "stage": "after-navigation",
+      "reportedAllocations": 2422,
+      "reportedBytes": 156016,
+      "rootAllocationTypes": {
+        "NSArray": 1212,
+        "NSAccessibilityCustomAction": 487,
+        "NSXPCConnection": 3,
+        "NSMutableArray": 1
+      },
+      "logSHA256": "460d320721812d02341aef0ad9d1002f903d4f6ecafcf20ee2443ea9eeb19e45"
+    },
+    {
+      "stage": "after-observation",
+      "reportedAllocations": 2485,
+      "reportedBytes": 160048,
+      "rootAllocationTypes": {
+        "NSArray": 1213,
+        "NSAccessibilityCustomAction": 518,
+        "NSXPCConnection": 3,
+        "NSMutableArray": 1
+      },
+      "logSHA256": "976fee8313abfa695066bc1f78c5ad7af8da7af708a606a9a06b1b640892dbad"
+    }
+  ],
+  "limits": [
+    "The multi-cycle UI script timed out; no exact navigation-cycle count is claimed.",
+    "After-observation contains exactly three AX reads without navigation or input.",
+    "Instrumentation overhead makes these footprints unsuitable as normal-app memory budgets.",
+    "Framework allocation stacks do not prove the whole app is leak-free; a minimal native toolbar control and other macOS versions remain to be checked."
+  ],
+  "temporaryTracingRemoved": true
+}

@@ -1,0 +1,16 @@
+{
+  "version": "0.8.94",
+  "build": 340,
+  "sourceCommit": "20f42a6",
+  "app": "~/Developer/FORK/discain/dist/native-refined/Prepared/0.8.94-340/ebb Refined.app",
+  "strictSignatureVerified": true,
+  "priorAppsPreserved": 66,
+  "preservedExactFiles": 330,
+  "liveQA": false,
+  "qaRetainedAtBuild": 339,
+  "liveBlocker": "Native control returned cgWindowNotFound before and after compilation; running QA not replaced.",
+  "cleanup": {
+    "allocatedScratchBytesRemoved": 1169166336,
+    "ownersExitedAndNoOpenFiles": true
+  }
+}

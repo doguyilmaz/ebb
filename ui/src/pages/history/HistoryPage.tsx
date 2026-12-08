@@ -1,27 +1,32 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowDown, ArrowUp, ChartLine } from "lucide-react";
+import { useEffect, useId, useState } from "react";
 import { useDiff, useHistory } from "#/api/hooks.ts";
 import { baseName, bytes, count } from "#/lib/format.ts";
 import { PageHead } from "#/ui/PageHead.tsx";
-import { Loading, Problem } from "#/ui/states.tsx";
+import { Select } from "#/ui/Select.tsx";
+import { Empty, Loading, Problem } from "#/ui/states.tsx";
 import { Timeline } from "./Timeline.tsx";
+import { tellApart } from "./timeline.ts";
 
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+const when = (iso: string, seconds: boolean) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: seconds ? "medium" : "short" });
 
 export default function HistoryPage() {
   const history = useHistory();
   const snaps = history.data?.snapshots ?? [];
   const [from, setFrom] = useState<string>();
   const [to, setTo] = useState<string>();
+  const fromId = useId();
+  const toId = useId();
   useEffect(() => {
     if (snaps.length >= 2 && !from && !to) {
       setTo(snaps[0].id);
       setFrom(snaps[1].id);
     }
   }, [snaps, from, to]);
+  const labels = tellApart(snaps.map((s) => s.time), when);
   const diff = useDiff(from ?? "", to ?? "");
-  if (history.error) return <Problem error={history.error} />;
+  if (history.error) return <Problem error={history.error} onRetry={() => history.refetch()} />;
   if (!history.data) return <Loading label="Reading the history…" />;
   const pick = (id: string) => {
     if (id === to || id === from) return;
@@ -38,7 +43,9 @@ export default function HistoryPage() {
     <>
       <PageHead title="History" sub="How the disk filled up over time. Every scan is kept; pick two to see what grew and what shrank between them." />
       {snaps.length < 2 ? (
-        <p className="empty card">After a second scan, this shows how space changed. Scan again any time; it takes seconds.</p>
+        <Empty icon={ChartLine} title="One scan so far">
+          After a second scan, this shows how space changed. Scan again any time; it takes seconds.
+        </Empty>
       ) : (
         <>
           <section className="card">
@@ -53,22 +60,24 @@ export default function HistoryPage() {
             <div className="card-head" style={{ flexWrap: "wrap", gap: 10 }}>
               <h2>What changed</h2>
               <span className="grow" />
-              <label className="row small-text muted">
-                From
-                <select className="input" value={from} onChange={(e) => setFrom(e.target.value)}>
-                  {snaps.map((s) => (
-                    <option key={s.id} value={s.id} disabled={s.id === to}>{when(s.time)}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="row small-text muted">
-                To
-                <select className="input" value={to} onChange={(e) => setTo(e.target.value)}>
-                  {snaps.map((s) => (
-                    <option key={s.id} value={s.id} disabled={s.id === from}>{when(s.time)}</option>
-                  ))}
-                </select>
-              </label>
+              <div className="row small-text muted">
+                <span id={fromId} className="pick-label">From</span>
+                <Select
+                  aria-labelledby={fromId}
+                  value={from}
+                  onChange={setFrom}
+                  options={snaps.map((s, i) => ({ value: s.id, label: labels[i], disabled: s.id === to }))}
+                />
+              </div>
+              <div className="row small-text muted">
+                <span id={toId} className="pick-label">To</span>
+                <Select
+                  aria-labelledby={toId}
+                  value={to}
+                  onChange={setTo}
+                  options={snaps.map((s, i) => ({ value: s.id, label: labels[i], disabled: s.id === from }))}
+                />
+              </div>
             </div>
             {diff.isLoading ? (
               <Loading label="Comparing…" />

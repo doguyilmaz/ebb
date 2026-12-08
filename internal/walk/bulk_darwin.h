@@ -11,6 +11,7 @@ typedef struct {
 
 int ebb_bulk(int fd, char *attrbuf, size_t attrcap, ebb_entry *out, int outcap,
              char *names, size_t namecap, size_t *nameused, int want_clone);
-int ebb_set_iopolicy(int throttle);
+/* Establish and verify the no-download policy; returns errno on failure. */
+int ebb_prevent_materialization(void);
 /* openat; returns the descriptor or -errno. */
 int ebb_openat(int dirfd, const char *name, int flags);
