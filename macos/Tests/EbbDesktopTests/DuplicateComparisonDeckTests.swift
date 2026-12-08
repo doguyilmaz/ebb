@@ -131,7 +131,7 @@ final class DuplicateComparisonDeckTests: XCTestCase {
             XCTAssertEqual(choices.comparison(in: match)?.path, excluded)
             XCTAssertEqual(table.selectedRow, -1)
             XCTAssertEqual(scroll.convert(scroll.bounds, to: host), outlineFrame)
-            let reviewLabels = ["All 32", "In review 30", "Staying 2", "Remove 30 extra copies", "Extra copy 1 of 31", "Locate"]
+            let reviewLabels = ["All 32", "To remove 30", "Staying 2", "Remove 30 extra copies", "Extra copy 1 of 31", "Locate"]
             let review = try RenderedViewText.frames(in: host, labels: reviewLabels, retryMissing: true)
             for label in reviewLabels { XCTAssertNotNil(review[label], label) }
             try captureScope(host, name: "comparison-review-\(dark ? "dark" : "light")")
@@ -162,7 +162,7 @@ final class DuplicateComparisonDeckTests: XCTestCase {
             XCTAssertEqual(choices.comparison(in: match)?.path, third)
             await changeScope(.staying)
             XCTAssertEqual(paths(), [keeper, excluded, third])
-            let scopeLabels = ["All 32", "In review 29", "Staying 3"]
+            let scopeLabels = ["All 32", "To remove 29", "Staying 3"]
             let scopeCounts = try RenderedViewText.frames(in: host, labels: scopeLabels, retryMissing: true)
             for label in scopeLabels { XCTAssertNotNil(scopeCounts[label], label) }
             try captureScope(host, name: "comparison-staying-\(dark ? "dark" : "light")")
@@ -176,8 +176,8 @@ final class DuplicateComparisonDeckTests: XCTestCase {
             choices.include(false, group: match, revision: choices.resultRevision)
             await changeScope(.inReview)
             XCTAssertTrue(paths().isEmpty)
-            let empty = try RenderedViewText.frames(in: host, labels: ["No copies in review"])
-            XCTAssertNotNil(empty["No copies in review"])
+            let empty = try RenderedViewText.frames(in: host, labels: ["No copies to remove"])
+            XCTAssertNotNil(empty["No copies to remove"])
             await changeScope(.staying)
             XCTAssertEqual(paths(), all)
         }
@@ -209,7 +209,7 @@ final class DuplicateComparisonDeckTests: XCTestCase {
                 appearance: NSAppearance(named: dark ? .darkAqua : .aqua))
             defer { window.contentView = nil }
             try captureScope(host, name: "comparison-locate-\(dark ? "dark" : "light")")
-            let inReview = "In review \(1_998.formatted())"
+            let inReview = "To remove \(1_998.formatted())"
             let locate = width < 900 ? "Locate copy" : "Locate"
             let counter = "\(1_998.formatted()) / \(1_999.formatted())"
             let names = [inReview, "Staying 2", locate, "Include match", counter]
@@ -248,8 +248,8 @@ final class DuplicateComparisonDeckTests: XCTestCase {
         choices.showingExpandedCopies = true
         await Task.yield()
         host.layoutSubtreeIfNeeded()
-        let names = ["Back to previews", "Include match in review", "Extra copy 1 of 11"]
-        let scopes = ["All 12", "In review 11", "Staying 1"]
+        let names = ["Back to previews", "Include this match", "Extra copy 1 of 11"]
+        let scopes = ["All 12", "To remove 11", "Staying 1"]
         let labels = try RenderedViewText.frames(in: host, labels: names + scopes, retryMissing: true)
         let frames = try names.map { try XCTUnwrap(labels[$0], $0) }
         for index in 1..<frames.count {
@@ -326,8 +326,8 @@ final class DuplicateComparisonDeckTests: XCTestCase {
             XCTAssertFalse(nextCopy.comparisonMarker.isHidden, "The on-screen native row must update with the comparison")
             await Task.yield(); host.layoutSubtreeIfNeeded()
             let label = "Extra copy 2 of 11"
-            let compact = try RenderedViewText.frames(in: host, labels: [label, "In review"])
-            XCTAssertNotNil(compact[label]); XCTAssertNotNil(compact["In review"])
+            let compact = try RenderedViewText.frames(in: host, labels: [label, "To remove"])
+            XCTAssertNotNil(compact[label]); XCTAssertNotNil(compact["To remove"])
             XCTAssertEqual(scroll.contentView.bounds.origin, readingPosition)
             XCTAssertEqual(scroll.convert(scroll.bounds, to: host), viewport)
 
@@ -342,10 +342,10 @@ final class DuplicateComparisonDeckTests: XCTestCase {
                 try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(
                     to: URL(fileURLWithPath: directory).appendingPathComponent("duplicates-expanded-\(dark ? "dark" : "light").png"))
             }
-            let frames = try RenderedViewText.frames(in: host, labels: [expanded, "In review", "Remove 11 extra copies"])
+            let frames = try RenderedViewText.frames(in: host, labels: [expanded, "To remove", "Remove 11 extra copies"])
             XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[expanded])))
             XCTAssertNotNil(frames["Remove 11 extra copies"])
-            XCTAssertNotNil(frames["In review"])
+            XCTAssertNotNil(frames["To remove"])
             let expandedTable = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
             XCTAssertTrue(expandedTable === table)
             XCTAssertEqual(expandedTable.numberOfRows, match.copies.count)

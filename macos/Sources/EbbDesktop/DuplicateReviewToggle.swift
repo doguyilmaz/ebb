@@ -17,14 +17,14 @@ struct DuplicateReviewToggle: View {
                     .accessibilityLabel("Search again to review")
                     .help("A copy no longer matches this search. Run the search again.")
             } else {
-                Toggle(compact ? "Include match" : "Include match in review", isOn: Binding(
+                Toggle(compact ? "Include match" : "Include this match", isOn: Binding(
                     get: { group.map { !choices.skippedGroups.contains($0.id) } ?? false },
                     set: { value in
                         if let group, enabled { choices.include(value, group: group, revision: revision) }
                     }
                 ))
                 .toggleStyle(.checkbox)
-                .accessibilityLabel("Include match in review")
+                .accessibilityLabel("Include this match")
                 .disabled(!enabled || group == nil)
                 .help(group.map { choices.changedMatches.contains($0.id) } == true
                       ? "This match changed since the last search. Check its copies before including it again."

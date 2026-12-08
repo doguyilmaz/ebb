@@ -238,7 +238,7 @@ struct ExactDuplicatesView: View {
                         }
                     }.buttonStyle(EbbButtonStyle(tone: .primary)).fixedSize()
                         .disabled(presentation.updating || !scope.hasExtras || store.working || !review.canReview)
-                        .help("Review the selected extra copies in the included matches.")
+                        .help("See what happens to the extra copies in the included matches. Nothing changes until you confirm.")
                 }
             }.padding(.horizontal, 24).frame(height: 60).background(EbbTheme.panel)
                 .overlay(alignment: .top) { Rectangle().fill(EbbTheme.line).frame(height: 0.5) }
@@ -293,10 +293,10 @@ struct ExactDuplicatesView: View {
     }
 
     private func reviewTitle(count: Int, filtered: Bool, skipped: Bool, updating: Bool) -> String {
-        guard count > 0, !updating else { return "Review matches" }
+        guard count > 0, !updating else { return "Remove extra copies" }
         let match = count == 1 ? "match" : "matches"
-        if skipped { return "Review \(count.formatted()) included \(match)" }
-        return filtered ? "Review \(count.formatted()) visible \(match)" : "Review \(count.formatted()) \(match)"
+        if skipped { return "Remove extras in \(count.formatted()) included \(match)" }
+        return filtered ? "Remove extras in \(count.formatted()) visible \(match)" : "Remove extras in \(count.formatted()) \(match)"
     }
 
     private func requestReview(_ request: DuplicateProjectionRequest?, groups: Set<String>, draft: DuplicateReviewDraft) {

@@ -341,7 +341,7 @@ struct DuplicateComparisonWorkspace: View {
             copyListFilter: filter.scope == .all ? nil : filter)
         .overlay {
             if filter.scope == .inReview && reviewCount == 0 {
-                Text("No copies in review").font(EbbTheme.body).foregroundStyle(EbbTheme.secondary)
+                Text("No copies to remove").font(EbbTheme.body).foregroundStyle(EbbTheme.secondary)
             }
         }
     }

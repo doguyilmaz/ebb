@@ -125,7 +125,7 @@ final class DuplicateReferenceTests: XCTestCase {
                 host.layoutSubtreeIfNeeded()
                 let scrolls = AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }
                 let frames = scrolls.map { $0.convert($0.bounds, to: host) }
-                let required = ["Search in", "Search again", "Reference file", "Kept copy", "Compare with", "In review", "2 unchecked"]
+                let required = ["Search in", "Search again", "Reference file", "Kept copy", "Compare with", "To remove", "2 unchecked"]
                 let labels = try RenderedViewText.frames(in: host, labels: required)
                 for label in required { XCTAssertNotNil(labels[label], label) }
                 for (index, scroll) in scrolls.enumerated() {

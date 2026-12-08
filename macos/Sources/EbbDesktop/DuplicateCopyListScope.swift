@@ -4,7 +4,7 @@ enum DuplicateCopyListScope: String, CaseIterable {
     var title: String {
         switch self {
         case .all: "All copies"
-        case .inReview: "In review"
+        case .inReview: "To remove"
         case .staying: "Staying"
         }
     }

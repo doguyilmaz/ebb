@@ -32,7 +32,7 @@ final class DuplicatePathInspectionTests: XCTestCase {
         let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 1112, height: 704))
         defer { window.contentView = nil }
         let footer = CGRect(x: 0, y: host.isFlipped ? 642 : 0, width: 1112, height: 62)
-        let labels = ["Check file locations", "Review 1 included match"]
+        let labels = ["Check file locations", "Remove extras in 1 included match"]
         let initial = try RenderedViewText.frames(in: host, labels: labels, region: footer)
         XCTAssertNotNil(initial[labels[0]])
         XCTAssertNil(initial[labels[1]])

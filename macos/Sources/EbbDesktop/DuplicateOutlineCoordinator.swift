@@ -339,7 +339,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             configure(keep, node: node)
             let review = cell.reviewCell.button
             review.action = #selector(includeCopy(_:))
-            review.setAccessibilityLabel("Include copy in review: \(copy.path)")
+            review.setAccessibilityLabel("Remove copy: \(copy.path)")
             review.setAccessibilityIdentifier("duplicates.review-copy:" + copy.path)
             configureReview(cell, node: node)
             let finder = cell.finderCell.button

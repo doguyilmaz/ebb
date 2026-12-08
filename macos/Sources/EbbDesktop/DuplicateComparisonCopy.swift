@@ -79,7 +79,7 @@ struct DuplicateComparisonCopy: View {
                 .toggleStyle(.checkbox).font(EbbTheme.caption)
                 .disabled(!canChangeReview)
                 .help("Clear to leave this copy in place. Changes apply to the review draft.")
-                .accessibilityLabel("Include comparison copy in review: \(copy.path)")
+                .accessibilityLabel("Remove comparison copy: \(copy.path)")
                 .accessibilityIdentifier("duplicates.review-previewed-copy")
         } else {
             HStack(spacing: 6) {
