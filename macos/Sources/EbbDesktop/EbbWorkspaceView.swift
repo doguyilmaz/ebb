@@ -157,7 +157,7 @@ struct EbbWorkspaceView: View {
                 if combined {
                     Text(scope).font(EbbTheme.caption).monospacedDigit().lineLimit(1).accessibilityHidden(true)
                 }
-                Button(store.resumableSelectionReview != nil ? "Resume review…" : combined ? "Review all \(count.formatted()) selected…" : "Review \(scope)…") {
+                Button(store.resumableSelectionReview != nil ? "Resume review…" : combined ? "Remove all \(count.formatted()) selected…" : "Remove \(scope)…") {
                     guard let draft = WorkspaceSelectionReview(store: store, section: store.displayedSection) else { return }
                     Task { await draft.open(in: store) }
                 }.font(.system(size: 13, weight: .semibold)).foregroundStyle(EbbTheme.tide)

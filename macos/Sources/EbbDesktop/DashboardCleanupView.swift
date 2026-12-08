@@ -9,7 +9,7 @@ struct DashboardCleanupView: View {
     private func explanation(count: Int, hasSuggestions: Bool) -> String {
         if hasSuggestions {
             if locationUnavailable { return "\(count.formatted()) saved \(count == 1 ? "suggestion" : "suggestions")" }
-            return "\(count.formatted()) \(count == 1 ? "suggestion" : "suggestions") to review"
+            return "\(count.formatted()) \(count == 1 ? "suggestion" : "suggestions")"
         }
         if locationRemounted { return "You can browse the saved scan now. Rescan this location to review its current files." }
         if locationUnavailable {
@@ -36,7 +36,7 @@ struct DashboardCleanupView: View {
         let draftReady = findings.isEmpty || store.canReviewCleanupFindings
         VStack(alignment: .leading, spacing: 9) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("Cleanup review").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
+                Text("Cleanup suggestions").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
                 if hasDraft && hasSuggestions && (draftReady || locationUnavailable) {
                     Spacer(minLength: 0)
                     Button("All suggestions") {
@@ -48,21 +48,21 @@ struct DashboardCleanupView: View {
                 }
             }
             Group {
-                if hasDraft {
-                    Text("\(selected.formatted()) \(selected == 1 ? "item" : "items") selected")
-                        .font(EbbTheme.title).monospacedDigit().lineLimit(1)
-                } else if hasSuggestions {
+                if hasSuggestions {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(DiskFormat.bytes(reading.reclaimable)).font(EbbTheme.display).monospacedDigit()
                         Text("estimated").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                     }
+                } else if hasDraft {
+                    Text("\(selected.formatted()) \(selected == 1 ? "item" : "items") selected")
+                        .font(EbbTheme.title).monospacedDigit().lineLimit(1)
                 } else {
                     Text(phase == .pending ? "Checking suggestions" : phase.error != nil ? "Suggestions unavailable" : "No suggestions")
                         .font(EbbTheme.title).lineLimit(1)
                 }
             }
             .frame(height: 36, alignment: .leading).accessibilityElement(children: .combine)
-            Text(hasDraft ? draftExplanation(scope: selectionScope, ready: draftReady, phase: phase) :
+            Text(hasDraft ? draftExplanation(scope: hasSuggestions ? "Selected: " + selectionScope : selectionScope, ready: draftReady, phase: phase) :
                 explanation(count: count, hasSuggestions: hasSuggestions))
                 .lineLimit(2).font(.system(size: 14)).foregroundStyle(EbbTheme.secondary)
             Spacer(minLength: 0)
@@ -79,7 +79,7 @@ struct DashboardCleanupView: View {
                 }.buttonStyle(EbbButtonStyle(tone: hasDraft || hasSuggestions ? .secondary : .primary)).fixedSize()
                 Spacer(minLength: 0)
                 if hasDraft {
-                    Button(locationRemounted ? "Rescan location" : locationUnavailable ? "Choose location…" : store.resumableSelectionReview != nil ? "Resume review…" : "Review selection…") {
+                    Button(locationRemounted ? "Rescan location" : locationUnavailable ? "Choose location…" : store.resumableSelectionReview != nil ? "Resume review…" : "Remove selection…") {
                         guard isCurrent(), !store.working else { return }
                         if locationRemounted {
                             Task { await store.rescanRemountedLocation() }
@@ -94,7 +94,7 @@ struct DashboardCleanupView: View {
                         .accessibilityValue(selectionScope)
                         .accessibilityIdentifier("storage.review-selection")
                 } else if hasSuggestions {
-                    Button(locationUnavailable ? "View suggestions" : "Review suggestions") {
+                    Button(locationUnavailable ? "View suggestions" : "See suggestions") {
                         guard isCurrent(), store.overviewPhase(.findings) == .ready, !store.working else { return }
                         store.showCleanup()
                     }.buttonStyle(EbbButtonStyle(tone: .primary)).fixedSize()

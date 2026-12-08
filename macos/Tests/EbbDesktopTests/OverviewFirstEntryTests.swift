@@ -99,7 +99,7 @@ final class OverviewFirstEntryTests: XCTestCase {
         let store = try fixture()
         let (host, window) = AppLibraryFixture.mount(OverviewView(store: store).buttonStyle(EbbButtonStyle()).background(EbbTheme.paper))
         defer { window.contentView = nil }
-        let labels = ["What is taking up space", "How old the data is", "More about this scan"]
+        let labels = ["What is taking up space", "How old the data is", "What changed since the last scan"]
         let initial = try capture(host, labels: labels, stage: "before-read")
         for label in labels { XCTAssertNotNil(initial.labels[label], "Saved scan first frame: \(label)") }
 
@@ -155,7 +155,7 @@ final class OverviewFirstEntryTests: XCTestCase {
         let (host, window) = AppLibraryFixture.mount(OverviewView(store: store)
             .transaction { $0.disablesAnimations = true }.background(EbbTheme.paper))
         defer { window.contentView = nil }
-        let anchors = ["What is taking up space", "How old the data is", "More about this scan"]
+        let anchors = ["What is taking up space", "How old the data is", "What changed since the last scan"]
         let labels = anchors + ["Start scan", "See where"]
         let pending = try capture(host, labels: labels, stage: "mounted-during-read")
         XCTAssertNil(pending.labels["Start scan"])
@@ -199,7 +199,7 @@ final class OverviewFirstEntryTests: XCTestCase {
             await transport.waitUntilHeld()
             await fulfillment(of: [mapReady], timeout: 3)
             observation.cancel()
-            let labels = ["What is taking up space", "How old the data is", "More about this scan"]
+            let labels = ["What is taking up space", "How old the data is", "What changed since the last scan"]
             let waiting = try capture(host, labels: labels + ["Preparing your results"], stage: "first-scan-map-\(scheme)")
             let map = AppLibraryFixture.views(host).compactMap { $0 as? OverviewMapNSView }.first
             let frame = map.map { host.convert($0.bounds, from: $0) }
@@ -367,7 +367,7 @@ final class OverviewFirstEntryTests: XCTestCase {
         XCTAssertNil(store.previousDashboard)
         XCTAssertEqual(store.overviewPhase(.map), .pending)
         await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
-        let labels = ["Scan location", "Reading folder map", "More about this scan"]
+        let labels = ["Scan location", "Reading folder map", "What changed since the last scan"]
         let reading = try capture(host, labels: labels + ["Choose an item to explore"], stage: "same-scan-read-deadline")
         for label in labels { XCTAssertNotNil(reading.labels[label], label) }
         XCTAssertNil(reading.labels["Choose an item to explore"])

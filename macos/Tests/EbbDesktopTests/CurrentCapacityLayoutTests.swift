@@ -23,7 +23,7 @@ final class CurrentCapacityLayoutTests: XCTestCase {
                     }
                 } else { store.capacityState.invalidate() }
                 host.layoutSubtreeIfNeeded()
-                let labels = [live ? "100 GB" : "20 GB", live ? "available on disk" : "free on disk at last scan", "Disk details", "What is taking up space", "More about this scan"]
+                let labels = [live ? "100 GB" : "20 GB", live ? "available on disk" : "free on disk at last scan", "Disk details", "What is taking up space", "What changed since the last scan"]
                 let frames = try RenderedViewText.frames(in: host, labels: labels)
                 for label in labels { XCTAssertNotNil(frames[label], "\(label), live=\(live), dark=\(dark)") }
                 XCTAssertEqual(map.convert(map.bounds, to: host), before)

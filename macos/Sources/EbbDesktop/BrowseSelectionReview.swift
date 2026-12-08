@@ -19,7 +19,7 @@ struct BrowseSelectionReview: View {
                 .foregroundStyle(EbbTheme.secondary).lineLimit(1)
                 .frame(height: 15).help(scope).accessibilityHidden(true)
             Button(action: openReview) {
-                Text(needsLocation ? "Choose location…" : store.resumableSelectionReview != nil ? "Resume review…" : "Review selection…")
+                Text(needsLocation ? "Choose location…" : store.resumableSelectionReview != nil ? "Resume review…" : "Remove selection…")
                     .font(.system(size: 13, weight: .medium)).frame(minWidth: 116)
             }
             .buttonStyle(EbbButtonStyle(tone: .primary))
@@ -28,7 +28,7 @@ struct BrowseSelectionReview: View {
                       store.client == nil || store.working || store.reviewPlan != nil)
             .help(needsLocation ? "Choose the location to use current files again." :
                   !findingsReady ? "Refresh the selected cleanup suggestions before reviewing." :
-                  allowsReview() ? "See the selected items and each proposed action before confirming." :
+                  allowsReview() ? "See what happens to each selected item. Nothing changes until you confirm." :
                   "Use the live list to review the selected files.")
             .accessibilityValue(scope)
             .accessibilityIdentifier(needsLocation ? "browse.choose-location" : "browse.review-selection")

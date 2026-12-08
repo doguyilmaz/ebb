@@ -31,7 +31,9 @@ struct HistoryWorkspacePanel: View {
                 if store.loading && !loadingGate.isVisible {
                     Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    EmptyState(title: store.loading ? "Reading scan history…" : "No saved scans yet", message: "Each completed scan adds a snapshot here.", symbol: "clock") { EmptyView() }
+                    EmptyState(title: store.loading ? "Reading scan history…" : "No saved scans yet", message: "Each completed scan adds a snapshot here.", symbol: "clock") {
+                        if !store.loading { scanButton("Scan now") }
+                    }
                 }
             } else {
                 VStack(spacing: 0) {
@@ -55,7 +57,9 @@ struct HistoryWorkspacePanel: View {
                     }.padding(.horizontal, 24).padding(.top, 14).padding(.bottom, 10)
                     WorkspaceDivider()
                     if snapshots.count < 2 {
-                        EmptyState(title: "One scan saved", message: "Scan this source again to compare what changed.", symbol: "chart.xyaxis.line") { EmptyView() }
+                        EmptyState(title: "One scan saved", message: "Scan this source again to compare what changed.", symbol: "chart.xyaxis.line") {
+                            if let last = store.status?.last, state.source?.contains(last) == true { scanButton("Scan again") }
+                        }
                     } else {
                         HistoryComparisonPanel(store: store, state: state, snapshots: snapshots)
                     }
@@ -67,6 +71,11 @@ struct HistoryWorkspacePanel: View {
         .onAppear { loadingGate.update(loading: snapshots.isEmpty && store.loading) }
         .onChange(of: store.loading) { loadingGate.update(loading: snapshots.isEmpty && $0) }
         .onChange(of: snapshots.isEmpty) { loadingGate.update(loading: $0 && store.loading) }
+    }
+
+    private func scanButton(_ title: String) -> some View {
+        Button(title) { Task { await store.scanCurrentLocation() } }
+            .disabled(store.working || store.scanRunning)
     }
 
     private func folderLabel(for source: HistoryScanSource, in grouped: [HistoryScanSource: [Meta]]) -> String {

@@ -29,9 +29,9 @@ final class OverviewWindowLayoutTests: XCTestCase {
                     XCTAssertGreaterThanOrEqual(row.bounds.width, 200)
                 }
                 try capture(host, name: "storage-\(dense ? "dense" : "default")-\(Int(size.width))-\(appearance)")
-                let labels = ["Scan location", "SampleDisk", "scanned", "Largest items", "Disk details", "free on disk at last scan", "Low at scan", "Cleanup review", "estimated", "suggestions to review", "Review suggestions", "What is taking up space", "How old the data is", "Over 3 years", "More about this scan"]
+                let labels = ["Scan location", "SampleDisk", "scanned", "Largest items", "Disk details", "free on disk at last scan", "Low at scan", "Cleanup suggestions", "estimated", "See suggestions", "What is taking up space", "How old the data is", "Over 3 years", "What changed since the last scan"]
                 var words = try RenderedViewText.frames(in: host, labels: labels)
-                if words["estimated"] == nil, let cleanup = words["Cleanup review"] {
+                if words["estimated"] == nil, let cleanup = words["Cleanup suggestions"] {
                     // The small caption shares a baseline with a much larger amount.
                     // A closer OCR region makes that caption readable to Vision.
                     let top = host.isFlipped ? cleanup.maxY : cleanup.minY - 64
@@ -42,7 +42,7 @@ final class OverviewWindowLayoutTests: XCTestCase {
                     let rect = try XCTUnwrap(words[label], "Visible landing label: \(label), \(appearance), \(size), dense=\(dense)")
                     XCTAssertTrue(host.bounds.insetBy(dx: -1, dy: -1).contains(rect), label)
                 }
-                let headings = ["What is taking up space", "Cleanup review"]
+                let headings = ["What is taking up space", "Cleanup suggestions"]
                 let edges = try RenderedHeadingPixels.topEdges(in: host, headings: headings.map { try XCTUnwrap(words[$0]) })
                 XCTAssertEqual(edges[0], edges[1], accuracy: 1, "Shared heading ink: \(appearance), \(size), dense=\(dense)")
                 if let directory = ProcessInfo.processInfo.environment["EBB_LANDING_RENDER_DIR"] {
@@ -68,7 +68,7 @@ final class OverviewWindowLayoutTests: XCTestCase {
         let store = try OverviewFixture.store(); store.overviewSlice = nil; store.ages = nil; store.findings = []; store.reclaimable = 0
         let (host, window) = AppLibraryFixture.mount(OverviewView(store: store).buttonStyle(EbbButtonStyle()))
         defer { window.contentView = nil }
-        let labels = ["Folder map unavailable", "Browse files", "No suggestions", "No allocated file data", "More about this scan"]
+        let labels = ["Folder map unavailable", "Browse files", "No suggestions", "No allocated file data", "What changed since the last scan"]
         let frames = try RenderedViewText.frames(in: host, labels: labels)
         for label in labels { XCTAssertNotNil(frames[label], label) }
         XCTAssertFalse(AppLibraryFixture.views(host).contains { $0 is NSProgressIndicator || $0 is NSScrollView })
@@ -78,7 +78,7 @@ final class OverviewWindowLayoutTests: XCTestCase {
         for scheme in [ColorScheme.light, .dark] {
             for size in [CGSize(width: 1112, height: 704), CGSize(width: 1292, height: 864)] {
                 let store = try OverviewFixture.store()
-                let heading = "Cleanup review"
+                let heading = "Cleanup suggestions"
                 func measure(_ browse: String, other labels: [String], estimate: Bool = false) throws -> (text: [String: CGRect], browseTop: CGFloat) {
                     let (host, window) = AppLibraryFixture.mount(OverviewView(store: store).environment(\.colorScheme, scheme),
                         size: size, appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
@@ -99,7 +99,7 @@ final class OverviewWindowLayoutTests: XCTestCase {
                     let top = try XCTUnwrap(RenderedHeadingPixels.topEdges(in: host, headings: [firstWord]).first)
                     return (frames, top)
                 }
-                let suggestions = try measure("Browse files", other: ["Review suggestions"], estimate: true)
+                let suggestions = try measure("Browse files", other: ["See suggestions"], estimate: true)
                 store.liveScan.notice = .locationUnavailable("/SampleDisk")
                 let savedSuggestions = try measure("Browse saved map", other: ["View suggestions"]).text
                 XCTAssertLessThan(try XCTUnwrap(savedSuggestions["Browse saved map"]).maxX,
@@ -115,7 +115,7 @@ final class OverviewWindowLayoutTests: XCTestCase {
                 store.liveScan.notice = .locationUnavailable("/SampleDisk")
                 let saved = try measure("Browse saved map", other: ["Choose a location"])
                 let original = try XCTUnwrap(suggestions.text["Browse files"])
-                XCTAssertLessThan(original.maxX, try XCTUnwrap(suggestions.text["Review suggestions"]).minX)
+                XCTAssertLessThan(original.maxX, try XCTUnwrap(suggestions.text["See suggestions"]).minX)
                 for (result, label) in [(manual, "Browse files"), (pending, "Browse files"), (failed, "Browse files"), (saved, "Browse saved map")] {
                     let action = try XCTUnwrap(result.text[label])
                     XCTAssertEqual(try XCTUnwrap(result.text[heading]).minX, try XCTUnwrap(suggestions.text[heading]).minX, accuracy: 1)
@@ -148,20 +148,20 @@ final class OverviewWindowLayoutTests: XCTestCase {
                     .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).environment(\.colorScheme, scheme),
                     size: size, appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
                 defer { window.contentView = nil }
-                let anchors = ["Cleanup review", "How old the data is", "Browse files", "Review selection"]
+                let anchors = ["Cleanup suggestions", "How old the data is", "Browse files", "Remove selection"]
                 let single = try RenderedViewText.frames(in: host, labels: anchors + ["1 item selected", "1 from Browse", "No suggestions"])
                 let browseRect = try XCTUnwrap(single["Browse files"]).insetBy(dx: -1, dy: -1)
                 let browsePixels = try RenderedViewPixels.bytes(in: host, region: browseRect)
                 XCTAssertNotNil(single["1 item selected"])
                 XCTAssertNotNil(single["1 from Browse"])
                 XCTAssertNil(single["No suggestions"])
-                XCTAssertLessThan(try XCTUnwrap(single["Browse files"]).maxX, try XCTUnwrap(single["Review selection"]).minX)
+                XCTAssertLessThan(try XCTUnwrap(single["Browse files"]).maxX, try XCTUnwrap(single["Remove selection"]).minX)
 
                 store.acceptCleanupFindings(.init(findings: suggestions, scanId: scan.id), includesIgnored: false)
                 store.selectedFindings = [try XCTUnwrap(suggestions.first(where: \.canReview)).id]
                 store.selectedPaths = FilePathSet((0..<12_500).map { "/SampleDisk/Projects/Deliverable-\($0).mov" })
                 host.layoutSubtreeIfNeeded()
-                let total = "\(12_501.formatted()) items selected"
+                let total = "Selected:"
                 let sources = ["\(12_500.formatted()) from Browse", "1 suggestion", "All suggestions"]
                 let mixed = try RenderedViewText.frames(in: host, labels: anchors + [total] + sources)
                 for label in anchors + [total] + sources {
@@ -175,9 +175,9 @@ final class OverviewWindowLayoutTests: XCTestCase {
                     XCTAssertEqual(before.minX, after.minX, accuracy: 2, label)
                     XCTAssertEqual(before.minY, after.minY, accuracy: 2, label)
                 }
-                XCTAssertLessThan(try XCTUnwrap(mixed["Cleanup review"]).maxX, try XCTUnwrap(mixed["All suggestions"]).minX)
+                XCTAssertLessThan(try XCTUnwrap(mixed["Cleanup suggestions"]).maxX, try XCTUnwrap(mixed["All suggestions"]).minX)
                 XCTAssertLessThan(try XCTUnwrap(mixed["All suggestions"]).maxY, try XCTUnwrap(mixed["1 suggestion"]).minY)
-                XCTAssertLessThan(try XCTUnwrap(mixed["1 suggestion"]).maxY, try XCTUnwrap(mixed["Review selection"]).minY)
+                XCTAssertLessThan(try XCTUnwrap(mixed["1 suggestion"]).maxY, try XCTUnwrap(mixed["Remove selection"]).minY)
                 XCTAssertFalse(SourcesFixture.views(host).contains { $0 is NSScrollView })
             }
         }
@@ -194,7 +194,7 @@ final class OverviewWindowLayoutTests: XCTestCase {
         store.liveScan.notice = .locationUnavailable("/Volumes/Travel Vault")
         let (recovery, recoveryWindow) = mount()
         defer { recoveryWindow.contentView = nil }
-        let anchors = ["SampleDisk", "scanned", "Largest items", "Cleanup review", "More about this scan"]
+        let anchors = ["SampleDisk", "scanned", "Largest items", "Cleanup suggestions", "What changed since the last scan"]
         let before = try RenderedViewText.frames(in: normal, labels: anchors)
         let after = try RenderedViewText.frames(in: recovery, labels: anchors + ["Showing saved scan", "Choose a location", "Browse files", "Browse saved map", "Check connection"])
         for anchor in anchors {

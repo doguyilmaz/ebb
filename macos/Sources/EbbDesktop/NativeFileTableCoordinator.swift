@@ -174,8 +174,8 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             let tint: NSColor = isDir ? EbbTheme.nativeTide : .secondaryLabelColor
             if cell.symbol.contentTintColor != tint { cell.symbol.contentTintColor = tint }
             cell.check.filePath = item.path
-            cell.check.toolTip = protection == nil ? "Include in cleanup review" : "Remove from cleanup selection"
-            cell.check.setAccessibilityLabel(protection == nil ? "Include \(item.name) in cleanup" : "Remove \(item.name) from cleanup selection")
+            cell.check.toolTip = protection == nil ? "Select for removal" : "Remove from cleanup selection"
+            cell.check.setAccessibilityLabel(protection == nil ? "Select \(item.name) for removal" : "Remove \(item.name) from cleanup selection")
             cell.protectedMark.toolTip = protection?.explanation
             cell.protectedMark.setAccessibilityLabel(protection?.title)
             updateCheck(cell, item: item, selected: selection.wrappedValue.contains(item.path),

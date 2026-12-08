@@ -426,7 +426,7 @@ struct ExploreView: View {
                 .layoutPriority(1)
             }
             if showSelectionHint {
-                Label("Check files to include them", systemImage: "checkmark.square")
+                Label("Tick files to remove them", systemImage: "checkmark.square")
                     .help("Click a checkbox or press Space on a highlighted row. Return opens a folder or file details.")
             }
             Spacer(minLength: 8).frame(maxWidth: 8)
