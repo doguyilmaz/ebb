@@ -52,8 +52,9 @@ enum RenderedViewText {
             for label in labels {
                 let words = label.split(whereSeparator: \.isWhitespace).map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: "\\s*")
                 let pattern = exact ? "^" + words + "$" : words
-                guard let range = text.string.range(of: pattern, options: [.caseInsensitive, .regularExpression]) else { continue }
-                let box = try text.boundingBox(for: range)?.boundingBox ?? observation.boundingBox
+                guard let range = text.string.range(of: pattern, options: [.caseInsensitive, .regularExpression]),
+                      let rectangle = try text.boundingBox(for: range) else { continue }
+                let box = rectangle.boundingBox
                 frames[label] = CGRect(x: bounds.minX + box.minX * bounds.width,
                     y: bounds.minY + (flipped ? 1 - box.maxY : box.minY) * bounds.height,
                     width: box.width * bounds.width, height: box.height * bounds.height)
