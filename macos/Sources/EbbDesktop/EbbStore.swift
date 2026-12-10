@@ -59,6 +59,7 @@ final class EbbStore: ObservableObject {
     private(set) var workspaceVisit = UUID()
     @Published private(set) var displayedSection: SidebarSection = .overview
     var sectionHoldNanoseconds: UInt64 = 300_000_000
+    var connectionPollNanoseconds: UInt64 = 10_000_000_000
     var sectionHoldTask: Task<Void, Never>?
 
     func setDisplayedSection(_ target: SidebarSection) {
@@ -929,10 +930,11 @@ final class EbbStore: ObservableObject {
             }
             if self?.client === client { self?.eventWarning = "Live updates are unavailable. Reconnect to restore them." }
         }
+        let pollInterval = connectionPollNanoseconds
         pollingTask = Task { [weak self] in
             while !Task.isCancelled {
                 do {
-                    try await Task.sleep(nanoseconds: 10_000_000_000)
+                    try await Task.sleep(nanoseconds: pollInterval)
                     guard self?.client === client else { return }
                     await self?.pollConnection(client)
                 } catch { return }

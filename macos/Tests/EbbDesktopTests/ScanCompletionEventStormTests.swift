@@ -184,6 +184,7 @@ struct ScanCompletionEventStormTests {
         let client = try EbbClient(baseURL: #require(URL(string: "http://127.0.0.1:47439/api/v1")), token: token, session: session)
         let store = EbbStore(connectionProvider: { client })
         store.section = .overview
+        store.connectionPollNanoseconds = 600_000_000_000
         var failure: Error?
         do {
             try await bounded("connection") { await store.connect() }
