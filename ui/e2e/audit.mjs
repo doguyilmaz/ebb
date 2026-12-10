@@ -142,8 +142,9 @@ await scenario("a new window shows ebb's mark from its first paint until the pag
     const shown = frames.findIndex((f) => f.shell);
     check(shown > 0, "the page showed");
     const t = Math.round(frames[shown].t);
-    // Relative to the page, which waits at least one slow answer: something is on screen long before it.
-    check(fcp !== undefined && fcp < t - delay / 2, `first contentful paint at ${Math.round(fcp)} ms, well before the page at ${t} ms`);
+    const painted = frames.find((f) => f.t >= fcp);
+    check(fcp !== undefined && fcp < t, `first contentful paint at ${Math.round(fcp)} ms, before the page at ${t} ms`);
+    check(painted?.splash, "the first paint shows the splash");
     const first = frames.findIndex((f) => f.splash);
     check(first >= 0 && first < shown, "the splash showed before the page");
     check(frames.slice(first, shown).every((f) => f.splash), "the splash stayed on every frame until the page");
