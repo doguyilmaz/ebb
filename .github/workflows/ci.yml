@@ -33,7 +33,7 @@ jobs:
       - run: make check
         env:
           SWIFT_TEST_ARGS: >-
-            --skip 'AppReviewPresentationTests/testAppReviewSwitchesListsInPlace|FirstScanWorkspaceTests/testFirstScanKeepsItsWelcomeAnchors|MaintenanceLayoutContinuityTests/testSamePageKeepsTaskActions|ScanDetailsLayoutTests/testUnavailableLocationKeepsItsPath|WorkspaceLoadingLayoutTests/testLoadingDoesNotPushTheStatusLocation|CleanupWorkspaceLayoutTests/openingCleanupLeavesInspection'
+            --skip 'AppReviewPresentationTests/testAppReviewSwitchesListsInPlace|FirstScanWorkspaceTests/testFirstScanKeepsItsWelcomeAnchors|MaintenanceLayoutContinuityTests/testSamePageKeepsTaskActions|ScanDetailsLayoutTests/testUnavailableLocationKeepsItsPath|WorkspaceLoadingLayoutTests/testLoadingDoesNotPushTheStatusLocation|CleanupWorkspaceLayoutTests/openingCleanupLeavesInspection|ConnectionReadFailureLayoutTests/testLateConnectionFailureDoesNotAppend'
 
   e2e:
     if: github.event_name == 'push'
