@@ -228,7 +228,7 @@ final class OverviewWindowLayoutTests: XCTestCase {
             XCTAssertLessThan(scope.maxX, capacity.minX)
             XCTAssertLessThan(try XCTUnwrap(words["Choose a location"]).maxX, capacity.minX)
             let retry = try XCTUnwrap(words["Check connection"])
-            XCTAssertLessThan(try XCTUnwrap(words["Choose a location"]).maxX, retry.midX)
+            XCTAssertLessThan(try XCTUnwrap(words["Choose a location"]).maxX, retry.minX)
             XCTAssertLessThan(retry.maxX, capacity.minX)
             XCTAssertNotNil(words["Browse saved map"])
             XCTAssertNotNil(words["Disk details"])
