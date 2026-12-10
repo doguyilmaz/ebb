@@ -52,24 +52,12 @@ enum RenderedViewText {
             for label in labels {
                 let words = label.split(whereSeparator: \.isWhitespace).map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: "\\s*")
                 let pattern = exact ? "^" + words + "$" : words
-                guard let range = text.string.range(of: pattern, options: [.caseInsensitive, .regularExpression]),
-                      let rectangle = try text.boundingBox(for: range) else { continue }
-                let box = rectangle.boundingBox
+                guard let range = text.string.range(of: pattern, options: [.caseInsensitive, .regularExpression]) else { continue }
+                let box = try text.boundingBox(for: range)?.boundingBox ?? observation.boundingBox
                 frames[label] = CGRect(x: bounds.minX + box.minX * bounds.width,
                     y: bounds.minY + (flipped ? 1 - box.maxY : box.minY) * bounds.height,
                     width: box.width * bounds.width, height: box.height * bounds.height)
             }
-        }
-        if let directory = ProcessInfo.processInfo.environment["EBB_OCR_DUMP_DIR"], labels.contains(where: { frames[$0] == nil }) {
-            let name = UUID().uuidString
-            let url = URL(fileURLWithPath: directory)
-            try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-            if let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) {
-                try? png.write(to: url.appendingPathComponent(name + ".png"))
-            }
-            let read = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
-            let missing = "missing=" + labels.filter { frames[$0] == nil }.joined(separator: " | ")
-            try? ([missing] + read).joined(separator: "\n").write(to: url.appendingPathComponent(name + ".txt"), atomically: true, encoding: .utf8)
         }
         return frames
     }
