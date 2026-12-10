@@ -41,7 +41,7 @@ enum RenderedViewText {
         for observation in request.results ?? [] {
             guard let text = observation.topCandidates(1).first else { continue }
             for label in labels {
-                let words = label.split(separator: " ").map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: "\\s*")
+                let words = label.split(whereSeparator: \.isWhitespace).map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: "\\s*")
                 let pattern = exact ? "^" + words + "$" : words
                 guard let range = text.string.range(of: pattern, options: [.caseInsensitive, .regularExpression]),
                       let rectangle = try text.boundingBox(for: range) else { continue }
