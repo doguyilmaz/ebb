@@ -18,7 +18,7 @@ check:
 	go test ./...
 	@out=$$(gofmt -l $$(find . -name '*.go' -not -path './ui/*')); test -z "$$out" || (echo "$$out"; exit 1)
 	cd ui && bun run typecheck && bun test
-	@if [ -f macos/Package.swift ]; then swift test --package-path macos; fi
+	@if [ -f macos/Package.swift ]; then swift test --package-path macos $(SWIFT_TEST_ARGS); fi
 
 e2e:
 	scripts/e2e.sh

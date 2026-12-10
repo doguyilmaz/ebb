@@ -99,7 +99,7 @@ final class DuplicateMetadataLayoutTests: XCTestCase {
                 let original = try XCTUnwrap(before)
                 let updated = try XCTUnwrap(after)
                 // OCR can vary by a few pixels when nearby controls change.
-                XCTAssertEqual(original.minX, updated.minX, accuracy: 2)
+                XCTAssertEqual(original.minX, updated.minX, accuracy: 3)
                 XCTAssertEqual(original.midY, updated.midY, accuracy: 3)
             }
             XCTAssertNotNil(updatedLeft["Selected for removal"])

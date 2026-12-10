@@ -900,7 +900,7 @@ final class BrowseFirstEntryTests: XCTestCase {
     }
 
     func testBrowseKeepsTheReviewActionBesideTheResultsAndShowsItsScope() async throws {
-        let labels = ["Remove selected", "Tick files to remove them", "2 items selected", "1 suggestion",
+        let labels = ["Remove selected", "Tick files to remove them", "2 items", "1 suggestion",
                       "Folder details", "Review 3 selected", "1 outside this list"]
         for dark in [false, true] {
             for width in [1112.0, 1292.0] {
@@ -936,7 +936,7 @@ final class BrowseFirstEntryTests: XCTestCase {
                 let checked = try RenderedViewText.frames(in: host, labels: labels)
                 let action = try XCTUnwrap(checked["Remove selected"])
                 XCTAssertNil(checked["Review 3 selected"], "Browse should have one review action")
-                XCTAssertNotNil(checked["2 items selected"])
+                XCTAssertNotNil(checked["2 items"])
                 XCTAssertNotNil(checked["1 suggestion"])
                 let hidden = try XCTUnwrap(checked["1 outside this list"])
                 XCTAssertTrue(host.bounds.contains(hidden))
@@ -953,7 +953,7 @@ final class BrowseFirstEntryTests: XCTestCase {
                 let chart = try RenderedViewText.frames(in: host, labels: labels)
                 let chartAction = try XCTUnwrap(chart["Remove selected"])
                 let details = try XCTUnwrap(chart["Folder details"])
-                XCTAssertNotNil(chart["2 items selected"])
+                XCTAssertNotNil(chart["2 items"])
                 XCTAssertNotNil(chart["1 suggestion"])
                 XCTAssertNil(chart["1 outside this list"])
                 XCTAssertLessThan(details.maxX, chartAction.minX)

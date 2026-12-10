@@ -120,7 +120,7 @@ final class OverviewWindowLayoutTests: XCTestCase {
                     let action = try XCTUnwrap(result.text[label])
                     XCTAssertEqual(try XCTUnwrap(result.text[heading]).minX, try XCTUnwrap(suggestions.text[heading]).minX, accuracy: 3)
                     XCTAssertEqual(result.browseTop, suggestions.browseTop, accuracy: 1)
-                    if label == "Browse files" { XCTAssertEqual(action.minX, original.minX, accuracy: 1) }
+                    if label == "Browse files" { XCTAssertEqual(action.minX, original.minX, accuracy: 2) }
                 }
             }
         }

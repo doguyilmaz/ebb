@@ -8,7 +8,9 @@ enum RenderedViewText {
         let bounds = region ?? view.bounds
         let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: bounds))
         view.cacheDisplay(in: bounds, to: bitmap)
-        let image = try XCTUnwrap(bitmap.cgImage)
+        var background = CGColor(gray: 1, alpha: 1)
+        view.effectiveAppearance.performAsCurrentDrawingAppearance { background = NSColor.windowBackgroundColor.cgColor }
+        let image = try flatten(XCTUnwrap(bitmap.cgImage), scale: 1, background: background)
         var result = try recognize(image, labels: labels, bounds: bounds, flipped: view.isFlipped, exact: exact)
         if retryMissing {
             // Vision sometimes merges adjacent glyphs at a particular raster scale. Keep exact
@@ -16,18 +18,25 @@ enum RenderedViewText {
             for scale in [0.8, 1.4] {
                 let missing = labels.filter { result[$0] == nil }
                 guard !missing.isEmpty else { break }
-                let width = max(1, Int(Double(image.width) * scale))
-                let height = max(1, Int(Double(image.height) * scale))
-                let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
-                    bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-                context.interpolationQuality = .high
-                context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-                let recovered = try recognize(XCTUnwrap(context.makeImage()), labels: missing, bounds: bounds,
-                                              flipped: view.isFlipped, exact: exact)
+                let recovered = try recognize(flatten(image, scale: scale, background: background), labels: missing,
+                                              bounds: bounds, flipped: view.isFlipped, exact: exact)
                 result.merge(recovered) { original, _ in original }
             }
         }
         return result
+    }
+
+    private static func flatten(_ image: CGImage, scale: Double, background: CGColor) throws -> CGImage {
+        let width = max(1, Int(Double(image.width) * scale))
+        let height = max(1, Int(Double(image.height) * scale))
+        let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+            bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let rect = CGRect(x: 0, y: 0, width: width, height: height)
+        context.setFillColor(background)
+        context.fill(rect)
+        context.interpolationQuality = .high
+        context.draw(image, in: rect)
+        return try XCTUnwrap(context.makeImage())
     }
 
     private static func recognize(_ image: CGImage, labels: [String], bounds: CGRect, flipped: Bool, exact: Bool) throws -> [String: CGRect] {
@@ -41,7 +50,7 @@ enum RenderedViewText {
         for observation in request.results ?? [] {
             guard let text = observation.topCandidates(1).first else { continue }
             for label in labels {
-                let words = label.split(separator: " ").map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: "\\s*")
+                let words = label.split(whereSeparator: \.isWhitespace).map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: "\\s*")
                 let pattern = exact ? "^" + words + "$" : words
                 guard let range = text.string.range(of: pattern, options: [.caseInsensitive, .regularExpression]),
                       let rectangle = try text.boundingBox(for: range) else { continue }
