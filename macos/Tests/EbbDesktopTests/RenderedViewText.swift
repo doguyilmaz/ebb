@@ -51,6 +51,18 @@ enum RenderedViewText {
                     width: box.width * bounds.width, height: box.height * bounds.height)
             }
         }
+        if let directory = ProcessInfo.processInfo.environment["EBB_OCR_DUMP_DIR"], labels.contains(where: { frames[$0] == nil }) {
+            let name = UUID().uuidString
+            let url = URL(fileURLWithPath: directory)
+            try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            if let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) {
+                try? png.write(to: url.appendingPathComponent(name + ".png"))
+            }
+            let read = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+            let header = "test=\(ProcessInfo.processInfo.environment["XCTestIdentifier"] ?? "") screen=\(NSScreen.main?.frame ?? .zero) scale=\(NSScreen.main?.backingScaleFactor ?? 0) locale=\(Locale.current.identifier) image=\(image.width)x\(image.height)"
+            let missing = "missing=" + labels.filter { frames[$0] == nil }.joined(separator: " | ")
+            try? ([header, missing] + read).joined(separator: "\n").write(to: url.appendingPathComponent(name + ".txt"), atomically: true, encoding: .utf8)
+        }
         return frames
     }
 }
