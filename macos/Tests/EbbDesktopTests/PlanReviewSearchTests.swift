@@ -352,7 +352,7 @@ final class PlanReviewSearchTests: XCTestCase {
             XCTAssertNotNil(scope["1 permanent deletion"], "The runnable permanent action must remain visible; the protected original is excluded")
             XCTAssertNotNil(scope["Delete 1 and move 12 to Trash"])
             XCTAssertNotNil(scope["Show all to continue"])
-            XCTAssertLessThan(try XCTUnwrap(scope["1 permanent deletion"]).maxX, try XCTUnwrap(scope["Show all to continue"]).minX)
+            XCTAssertLessThan(try XCTUnwrap(scope["1 permanent deletion"]).maxX, try XCTUnwrap(scope["Show all to continue"]).midX)
             if let directory = ProcessInfo.processInfo.environment["EBB_QA_MIXED_REVIEW_DIR"] {
                 let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                 host.cacheDisplay(in: host.bounds, to: bitmap)

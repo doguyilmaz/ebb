@@ -305,7 +305,7 @@ struct CleanupWorkspaceLayoutTests {
                 .first { $0 !== outline.enclosingScrollView && area.contains(CGPoint(x: $0.convert($0.bounds, to: host).midX, y: $0.convert($0.bounds, to: host).midY)) })
             summaryScroll.contentView.scroll(to: CGPoint(x: 0, y: (summaryScroll.documentView?.frame.height ?? 0) - summaryScroll.contentSize.height)); summaryScroll.reflectScrolledClipView(summaryScroll.contentView)
             host.layoutSubtreeIfNeeded()
-            let keptFrames = try RenderedViewText.frames(in: host, labels: keptLabels, region: area)
+            let keptFrames = try RenderedViewText.frames(in: host, labels: keptLabels, region: area, retryMissing: true)
             for label in keptLabels { #expect(keptFrames[label] != nil, "\(label) · \(appearance)") }
             let unchanged = try #require(keptFrames["Stays in place"])
             let keptLocation = try #require(keptFrames["Kept in place"])
