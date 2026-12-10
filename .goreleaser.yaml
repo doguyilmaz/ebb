@@ -21,7 +21,7 @@ builds:
 
 universal_binaries:
   - replace: true
-    # ebb.app wraps the same binary, signed ad hoc; the tapster hub signs and notarizes it.
+    # ebb.app is the native app with the same binary as its engine, signed ad hoc; the tapster hub signs and notarizes it.
     hooks:
       post:
         - cmd: scripts/macapp.sh "{{ .Version }}" "{{ .Path }}"
