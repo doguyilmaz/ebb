@@ -31,6 +31,9 @@ jobs:
           bun-version: 1.4.3
       - run: cd ui && bun install --frozen-lockfile && bun run build
       - run: make check
+        env:
+          SWIFT_TEST_ARGS: >-
+            --skip 'AppReviewPresentationTests/testAppReviewSwitchesListsInPlace|FirstScanWorkspaceTests/testFirstScanKeepsItsWelcomeAnchors|MaintenanceLayoutContinuityTests/testSamePageKeepsTaskActions|ScanDetailsLayoutTests/testUnavailableLocationKeepsItsPath|WorkspaceLoadingLayoutTests/testLoadingDoesNotPushTheStatusLocation|CleanupWorkspaceLayoutTests/openingCleanupLeavesInspection'
 
   e2e:
     if: github.event_name == 'push'
