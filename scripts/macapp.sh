@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Builds ebb.app around the universal binary, so macOS shows ebb with its icon
-# in privacy settings, Login Items and notifications, and keeps Full Disk
-# Access across upgrades. GoReleaser runs it once the universal binary exists.
+# Builds the native ebb.app around the universal engine for the release
+# archive. GoReleaser runs it once the universal binary exists.
 #   scripts/macapp.sh VERSION BINARY [local] [BUILD_NUMBER]
 # The app is signed ad hoc: the tapster hub signs it with the Developer ID,
 # notarizes and staples it when it publishes a release. local signs with the
@@ -9,11 +8,11 @@
 set -euo pipefail
 version=${1#v}
 version=${version%%-*}
-bin=$2
+bin=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
 mode=${3:-}
 build=${4:-${BUILD_NUMBER:-}}
 root="$(cd "$(dirname "$0")/.." && pwd)"
-app="$root/dist/macapp/ebb.app"
+out="$root/dist/macapp/ebb.app"
 
 if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
 	echo "version must be MAJOR.MINOR.PATCH: $version" >&2
@@ -31,20 +30,17 @@ if [[ ! "$build" =~ ^[0-9]+$ ]]; then
 	echo "build number must be an integer: $build" >&2
 	exit 2
 fi
-
-rm -rf "$app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$bin" "$app/Contents/MacOS/ebb"
-cp "$root/assets/brand/ebb-spectrum.icns" "$app/Contents/Resources/AppIcon.icns"
-sed -e "s/__VERSION__/$version/g" -e "s/__BUILD__/$build/g" "$root/packaging/Info.plist" >"$app/Contents/Info.plist"
-plutil -lint -s "$app/Contents/Info.plist"
-
 case $mode in
-"") codesign --force --sign - "$app" ;;
-local) codesign --force --options runtime --timestamp --sign "Developer ID Application" "$app" ;;
+"") identity=- ;;
+local) identity="Developer ID Application" ;;
 *)
 	echo "unknown mode $mode" >&2
 	exit 2
 	;;
 esac
-codesign --verify --strict --deep "$app"
+
+EBB_NATIVE_UNIVERSAL_HELPER="$bin" EBB_NATIVE_SIGN_IDENTITY="$identity" "$root/scripts/native-app.sh" "$version" "$build"
+rm -rf "$out"
+mkdir -p "${out%/*}"
+ditto "$root/dist/native-release/$version-$build/ebb.app" "$out"
+codesign --verify --strict --deep "$out"
