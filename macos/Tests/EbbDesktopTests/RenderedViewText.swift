@@ -8,7 +8,9 @@ enum RenderedViewText {
         let bounds = region ?? view.bounds
         let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: bounds))
         view.cacheDisplay(in: bounds, to: bitmap)
-        let image = try XCTUnwrap(bitmap.cgImage)
+        var background = CGColor(gray: 1, alpha: 1)
+        view.effectiveAppearance.performAsCurrentDrawingAppearance { background = NSColor.windowBackgroundColor.cgColor }
+        let image = try flatten(XCTUnwrap(bitmap.cgImage), scale: 1, background: background)
         var result = try recognize(image, labels: labels, bounds: bounds, flipped: view.isFlipped, exact: exact)
         if retryMissing {
             // Vision sometimes merges adjacent glyphs at a particular raster scale. Keep exact
@@ -16,18 +18,25 @@ enum RenderedViewText {
             for scale in [0.8, 1.4] {
                 let missing = labels.filter { result[$0] == nil }
                 guard !missing.isEmpty else { break }
-                let width = max(1, Int(Double(image.width) * scale))
-                let height = max(1, Int(Double(image.height) * scale))
-                let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
-                    bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-                context.interpolationQuality = .high
-                context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-                let recovered = try recognize(XCTUnwrap(context.makeImage()), labels: missing, bounds: bounds,
-                                              flipped: view.isFlipped, exact: exact)
+                let recovered = try recognize(flatten(image, scale: scale, background: background), labels: missing,
+                                              bounds: bounds, flipped: view.isFlipped, exact: exact)
                 result.merge(recovered) { original, _ in original }
             }
         }
         return result
+    }
+
+    private static func flatten(_ image: CGImage, scale: Double, background: CGColor) throws -> CGImage {
+        let width = max(1, Int(Double(image.width) * scale))
+        let height = max(1, Int(Double(image.height) * scale))
+        let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+            bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let rect = CGRect(x: 0, y: 0, width: width, height: height)
+        context.setFillColor(background)
+        context.fill(rect)
+        context.interpolationQuality = .high
+        context.draw(image, in: rect)
+        return try XCTUnwrap(context.makeImage())
     }
 
     private static func recognize(_ image: CGImage, labels: [String], bounds: CGRect, flipped: Bool, exact: Bool) throws -> [String: CGRect] {
@@ -50,18 +59,6 @@ enum RenderedViewText {
                     y: bounds.minY + (flipped ? 1 - box.maxY : box.minY) * bounds.height,
                     width: box.width * bounds.width, height: box.height * bounds.height)
             }
-        }
-        if let directory = ProcessInfo.processInfo.environment["EBB_OCR_DUMP_DIR"], labels.contains(where: { frames[$0] == nil }) {
-            let name = UUID().uuidString
-            let url = URL(fileURLWithPath: directory)
-            try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-            if let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) {
-                try? png.write(to: url.appendingPathComponent(name + ".png"))
-            }
-            let read = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
-            let header = "test=\(ProcessInfo.processInfo.environment["XCTestIdentifier"] ?? "") screen=\(NSScreen.main?.frame ?? .zero) scale=\(NSScreen.main?.backingScaleFactor ?? 0) locale=\(Locale.current.identifier) image=\(image.width)x\(image.height)"
-            let missing = "missing=" + labels.filter { frames[$0] == nil }.joined(separator: " | ")
-            try? ([header, missing] + read).joined(separator: "\n").write(to: url.appendingPathComponent(name + ".txt"), atomically: true, encoding: .utf8)
         }
         return frames
     }
