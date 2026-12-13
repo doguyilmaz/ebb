@@ -68,8 +68,12 @@ func (a *App) item(r *ScanResult, id tree.ID, notes map[string]string) api.Item 
 func (r *ScanResult) itemAtPath(id tree.ID, path string, notes map[string]string) api.Item {
 	t := r.Tree
 	n := t.Node(id)
+	var note string
+	if len(notes) > 0 {
+		note = notes["path:"+path]
+	}
 	return api.Item{Path: path, Name: n.Name, Kind: kindName(n.Kind), Alloc: n.Alloc, Bytes: t.Reclaimable(id), Files: n.Files, Modified: n.MaxMtime,
-		Note: notes["path:"+path]}
+		Note: note}
 }
 
 func (a *App) Slice(path string, depth int, minShare float64, maxNodes int) (api.SliceResponse, error) {

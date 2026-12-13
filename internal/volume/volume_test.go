@@ -69,6 +69,18 @@ func TestFirmlinksDisplay(t *testing.T) {
 	f := filepath.Join(t.TempDir(), "firmlinks")
 	os.WriteFile(f, []byte("/Users\tUsers\n/Applications\tApplications\n/System/Library/Caches\tSystem/Library/Caches\n"), 0o644)
 	fl := LoadFirmlinks(f, "/System/Volumes/Data")
+	for dir, want := range map[string]bool{
+		"/System/Volumes/Data":                       false,
+		"/System/Volumes/Data/System/Library":        false,
+		"/System/Volumes/Data/System/Library/Caches": true,
+		"/System/Volumes/Data/Users/sample":          true,
+		"/System/Volumes/Data/Users2":                true,
+		"/Users/sample":                              true,
+	} {
+		if fl.SharedChildPrefix(dir) != want {
+			t.Errorf("SharedChildPrefix(%q) should be %t", dir, want)
+		}
+	}
 	cases := map[string]string{
 		"/System/Volumes/Data/Users/a":                 "/Users/a",
 		"/System/Volumes/Data/Users":                   "/Users",

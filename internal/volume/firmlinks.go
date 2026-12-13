@@ -44,7 +44,28 @@ func (f Firmlinks) Display(p string) string {
 	if !ok || !f.match(rel) {
 		return p
 	}
-	return "/" + rel
+	return p[len(f.dataRoot):]
+}
+
+// SharedChildPrefix checks whether direct children can be ranked by name.
+// At a firmlink boundary individual children can have different parents.
+func (f Firmlinks) SharedChildPrefix(dir string) bool {
+	if f.dataRoot == "" || len(f.targets) == 0 {
+		return true
+	}
+	if dir == f.dataRoot {
+		return false
+	}
+	rel, under := strings.CutPrefix(dir, f.dataRoot+"/")
+	if !under || f.match(rel) {
+		return true
+	}
+	for _, target := range f.targets {
+		if strings.HasPrefix(target, rel+"/") {
+			return false
+		}
+	}
+	return true
 }
 
 func (f Firmlinks) Real(display string) string {

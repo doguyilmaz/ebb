@@ -29,7 +29,6 @@ func (a *App) directory(ctx context.Context, r *ScanResult, id tree.ID, query st
 	visit func(context.Context, string, func(walk.DirectoryEntry) error) error) (api.DirectoryResponse, error) {
 	real := r.Tree.Path(id)
 	out := api.DirectoryResponse{Path: a.Links.Display(real), Items: []api.Item{}}
-	livePrefix := strings.TrimSuffix(filepath.Clean(out.Path), "/") + "/"
 	query = strings.ToLower(query)
 	children := r.Tree.Children(id)
 	// Unfiltered saved children are certain candidates. Searches and live-only
@@ -58,32 +57,10 @@ func (a *App) directory(ctx context.Context, r *ScanResult, id tree.ID, query st
 			heap.Fix(&kept, 0)
 		}
 	}
-	canRank := func(alloc uint64, onlineOnly bool, issue, liveName string) bool {
-		if kept.Len() < limit {
-			return true
-		}
-		last := kept[0]
-		if (issue == "") != (last.RecordedIssue == "") {
-			return issue == ""
-		}
-		if onlineOnly != last.OnlineOnly {
-			return !onlineOnly
-		}
-		if alloc != last.Alloc {
-			return alloc > last.Alloc
-		}
-		if liveName != "" {
-			// A direct entry's name gives the same path order when both
-			// paths share this prefix. A firmlink can map a stored row
-			// outside it, so those ties still use the full displayed path.
-			if lastName, common := strings.CutPrefix(last.Path, livePrefix); common {
-				return liveName < lastName
-			}
-		}
-		return true
-	}
-	// A direct child's recorded path uses this same prefix. Preserve the
-	// full display-path tie breaker, including firmlinks that start below real.
+	// When every row shares a display prefix, the heap needs only the
+	// name as its tie breaker. Expand paths after applying the limit.
+	byName := filepath.Clean(out.Path) == out.Path && a.Links.SharedChildPrefix(real)
+	livePrefix := strings.TrimSuffix(out.Path, "/") + "/"
 	recordedPrefix := real + "/"
 	if id == r.Tree.Root() {
 		recordedPrefix = strings.TrimSuffix(real, "/") + "/"
@@ -133,12 +110,12 @@ func (a *App) directory(ctx context.Context, r *ScanResult, id tree.ID, query st
 			out.Changed++
 			return nil
 		}
-		alloc := e.Alloc
-		if e.OnlineOnly {
-			alloc = 0
-		}
-		if matches(e.Name) && canRank(alloc, e.OnlineOnly, "", e.Name) {
-			add(liveDirectoryItem(filepath.Join(out.Path, e.Name), e))
+		if matches(e.Name) {
+			path := e.Name
+			if !byName {
+				path = filepath.Join(out.Path, e.Name)
+			}
+			add(liveDirectoryItem(path, e))
 		}
 		return nil
 	})
@@ -152,8 +129,12 @@ func (a *App) directory(ctx context.Context, r *ScanResult, id tree.ID, query st
 		if recorded.issue == directoryChanged || recorded.issue == directoryMissing {
 			out.Changed++
 		}
-		if matches(name) && canRank(recorded.alloc, recorded.onlineOnly, recorded.issue.reason(), "") {
-			add(api.Item{Path: a.Links.Display(recordedPrefix + name), Name: name, Alloc: recorded.alloc, OnlineOnly: recorded.onlineOnly, RecordedIssue: recorded.issue.reason()})
+		if matches(name) {
+			path := name
+			if !byName {
+				path = a.Links.Display(recordedPrefix + name)
+			}
+			add(api.Item{Path: path, Name: name, Alloc: recorded.alloc, OnlineOnly: recorded.onlineOnly, RecordedIssue: recorded.issue.reason()})
 		}
 	}
 	if len(kept) == 0 {
@@ -168,6 +149,9 @@ func (a *App) directory(ctx context.Context, r *ScanResult, id tree.ID, query st
 	for index, item := range out.Items {
 		if err := ctx.Err(); err != nil {
 			return api.DirectoryResponse{}, err
+		}
+		if byName {
+			item.Path = livePrefix + item.Name
 		}
 		entry, saved := stored[item.Name]
 		if !saved {
