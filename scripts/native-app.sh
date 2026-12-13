@@ -44,8 +44,8 @@ case "${EBB_NATIVE_PREPARE_ONLY:-0}" in
   *) echo "EBB_NATIVE_PREPARE_ONLY must be 0 or 1" >&2; exit 2 ;;
 esac
 universal_helper="${EBB_NATIVE_UNIVERSAL_HELPER:-}"
-arm_release="${EBB_NATIVE_RELEASE:-0}"
-case "$arm_release" in
+direct_release="${EBB_NATIVE_RELEASE:-0}"
+case "$direct_release" in
   0|1) ;;
   *) echo "EBB_NATIVE_RELEASE must be 0 or 1." >&2; exit 2 ;;
 esac
@@ -61,19 +61,25 @@ if [[ -n "$universal_helper" ]]; then
   fi
   lipo "$universal_helper" -verify_arch arm64 x86_64
 fi
-if [[ "$arm_release" == 1 || -n "$universal_helper" ]]; then
+if [[ "$direct_release" == 1 || -n "$universal_helper" ]]; then
   if [[ $# -ne 2 || "$variant" != default || "${EBB_NATIVE_PREPARE_ONLY:-0}" != 0 ]]; then
     echo "Distribution packaging requires a version, build number and the default app variant." >&2
     exit 2
   fi
 fi
-if [[ "$arm_release" == 1 ]]; then
+if [[ "$direct_release" == 1 ]]; then
   if [[ -n "$universal_helper" ]]; then
-    echo "EBB_NATIVE_RELEASE builds an arm64 helper and cannot use EBB_NATIVE_UNIVERSAL_HELPER." >&2
+    echo "EBB_NATIVE_RELEASE builds a single-architecture helper and cannot use EBB_NATIVE_UNIVERSAL_HELPER." >&2
     exit 2
   fi
-  swift_args+=(--arch arm64)
-  app="$root/dist/native-release/$version-$build-arm64/ebb.app"
+  release_arch="${EBB_NATIVE_RELEASE_ARCH:-arm64}"
+  case "$release_arch" in
+    arm64) go_arch=arm64 ;;
+    x86_64) go_arch=amd64 ;;
+    *) echo "EBB_NATIVE_RELEASE_ARCH must be arm64 or x86_64." >&2; exit 2 ;;
+  esac
+  swift_args+=(--arch "$release_arch" -Xswiftc -Osize)
+  app="$root/dist/native-release/$version-$build-$release_arch/ebb.app"
 elif [[ -n "$universal_helper" ]]; then
   swift_args+=(--arch arm64 --arch x86_64)
   app="$root/dist/native-release/$version-$build/ebb.app"
@@ -106,28 +112,27 @@ swift build "${swift_args[@]}" --product EbbDesktop
 swift_bin="$(swift build "${swift_args[@]}" --show-bin-path)"
 mkdir -p "$staged_app/Contents/MacOS" "$staged_app/Contents/Helpers" "$staged_app/Contents/Resources"
 cp "$swift_bin/EbbDesktop" "$staged_app/Contents/MacOS/EbbDesktop"
-if [[ "$arm_release" == 1 || -n "$universal_helper" ]]; then
+if [[ "$direct_release" == 1 || -n "$universal_helper" ]]; then
   # Strip only the staged executable, before signing. Keep SwiftPM's symbols
   # and dSYM intact for diagnostics and local profiling.
   xcrun strip -x "$staged_app/Contents/MacOS/EbbDesktop"
 fi
-# The standalone CLI includes the browser frontend. Build the app's API
-# helper separately even when the web bundle is present in the checkout.
+# Homebrew links the universal helper as a command. Direct downloads
+# only need the private socket engine, even with the web assets built.
 helper="$staged_app/Contents/Helpers/ebb"
-helper_ldflags="-X github.com/doguyilmaz/ebb/internal/cli.Version=$version"
-# All engine connections use plain HTTP/1.1 on loopback.
-helper_flags=(-tags ebb_native,nethttpomithttp2)
-if [[ "$arm_release" == 1 || -n "$universal_helper" ]]; then
-  helper_flags+=(-trimpath)
-  helper_ldflags="-s -w $helper_ldflags"
+module="$(go list -m)"
+helper_target=./cmd/ebb-desktop
+helper_flags=(-tags ebb_desktop -trimpath -ldflags "-s -w -X main.version=$version")
+if [[ -n "$universal_helper" ]]; then
+  helper_target=./cmd/ebb
+  helper_flags=(-tags ebb_native,nethttpomithttp2 -trimpath -ldflags "-s -w -X $module/internal/cli.Version=$version")
 fi
-helper_flags+=(-ldflags "$helper_ldflags")
 build_helper() {
   GOOS=darwin GOARCH="$1" CGO_ENABLED=1 \
     MACOSX_DEPLOYMENT_TARGET=12.0 \
     CGO_CFLAGS="${CGO_CFLAGS:--O2 -g} -mmacosx-version-min=12.0" \
     CGO_LDFLAGS="${CGO_LDFLAGS:--O2 -g} -mmacosx-version-min=12.0" \
-    go build "${helper_flags[@]}" -o "$2" ./cmd/ebb
+    go build "${helper_flags[@]}" -o "$2" "$helper_target"
 }
 if [[ -n "$universal_helper" ]]; then
   lipo "$staged_app/Contents/MacOS/EbbDesktop" -verify_arch arm64 x86_64
@@ -135,11 +140,11 @@ if [[ -n "$universal_helper" ]]; then
   build_helper amd64 "$stage_dir/amd64"
   lipo -create "$stage_dir/arm64" "$stage_dir/amd64" -output "$helper"
   lipo "$helper" -verify_arch arm64 x86_64
-elif [[ "$arm_release" == 1 ]]; then
-  build_helper arm64 "$helper"
+elif [[ "$direct_release" == 1 ]]; then
+  build_helper "$go_arch" "$helper"
   for binary in "$staged_app/Contents/MacOS/EbbDesktop" "$staged_app/Contents/Helpers/ebb"; do
-    if [[ "$(lipo -archs "$binary")" != arm64 ]]; then
-      echo "Expected an arm64-only binary at $binary." >&2
+    if [[ "$(lipo -archs "$binary")" != "$release_arch" ]]; then
+      echo "Expected a $release_arch-only binary at $binary." >&2
       exit 1
     fi
   done
@@ -147,6 +152,10 @@ else
   build_helper "$(go env GOARCH)" "$helper"
 fi
 sed -e "s/__VERSION__/$version/g" -e "s/__BUILD__/$build/g" packaging/NativeInfo.plist > "$staged_app/Contents/Info.plist"
+if [[ -z "$universal_helper" ]]; then
+  plutil -insert EbbToolsURL -string "https://$module/releases/latest" "$staged_app/Contents/Info.plist"
+  plutil -insert EbbDesktopEngine -bool true "$staged_app/Contents/Info.plist"
+fi
 # Let macOS apply the icon mask once, including in Finder's small list rows.
 # The Spectrum artwork occupies 824 of 1024 px, so the layer fills the plate at 1.25x.
 sdk_version="$(xcrun --sdk macosx --show-sdk-version)"
@@ -164,7 +173,7 @@ else
   cp assets/brand/ebb-spectrum.icns "$staged_app/Contents/Resources/AppIcon.icns"
 fi
 # Keep local development builds separate from the installed release.
-if [[ "$variant" == default && "$arm_release" == 0 && -z "$universal_helper" ]]; then
+if [[ "$variant" == default && "$direct_release" == 0 && -z "$universal_helper" ]]; then
   plutil -replace CFBundleIdentifier -string com.doguyilmaz.ebb.desktop "$staged_app/Contents/Info.plist"
 fi
 if [[ "$variant" == desktop ]]; then

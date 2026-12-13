@@ -165,10 +165,18 @@ class PackagerTests(unittest.TestCase):
         self.env = os.environ.copy()
         self.env.update(PATH=str(self.root / "mock-bin") + ":/usr/bin:/bin:/usr/sbin:/sbin", EBB_NATIVE_VARIANT="refined", EBB_NATIVE_BUILD_JOBS="1", EBB_NATIVE_PREPARE_ONLY="0", EBB_PACKAGE_FIXTURE_ROOT=str(self.root), PYTHONDONTWRITEBYTECODE="1")
         self.tool("swift", '''if [ "${EBB_PACKAGE_FIXTURE_FAIL-}" = swift ]; then exit 17; fi
+if [ -n "${EBB_NATIVE_RELEASE_ARCH-}" ]; then
+  case " $* " in *" --arch $EBB_NATIVE_RELEASE_ARCH "*) ;; *) exit 25 ;; esac
+fi
 case " $* " in *" --show-bin-path "*) printf '%s\\n' "$EBB_PACKAGE_FIXTURE_ROOT/swift-bin" ;; *) touch "$EBB_PACKAGE_FIXTURE_ROOT/swift-started" ;; esac''')
         self.tool("go", '''if [ "${EBB_PACKAGE_FIXTURE_FAIL-}" = go ]; then exit 18; fi
+if [ "$*" = "list -m" ]; then echo github.com/example/ebb; exit 0; fi
 if [ "$*" = "env GOARCH" ]; then echo arm64; exit 0; fi
-case " $* " in *" -tags ebb_native,nethttpomithttp2 "*) ;; *) exit 23 ;; esac
+if [ -n "${EBB_NATIVE_UNIVERSAL_HELPER-}" ]; then
+  case " $* " in *" -tags ebb_native,nethttpomithttp2 "*" ./cmd/ebb ") ;; *) exit 23 ;; esac
+else
+  case " $* " in *" -tags ebb_desktop "*" ./cmd/ebb-desktop ") ;; *) exit 24 ;; esac
+fi
 echo "$GOARCH" >> "$EBB_PACKAGE_FIXTURE_ROOT/helper-arches"
 while [ "$#" -gt 0 ]; do if [ "$1" = -o ]; then output=$2; shift 2; else shift; fi; done
 /bin/cp /usr/bin/true "$output"
@@ -222,6 +230,7 @@ exec /usr/bin/xcrun "$@"''')
         self.assertEqual(plistlib.loads(local.read_bytes())["CFBundleIdentifier"], "com.doguyilmaz.ebb.desktop")
         self.assertFalse((self.root / "stripped").exists())
         self.assertNotIn("CFBundleIconName", plistlib.loads(local.read_bytes()))
+        self.assertTrue(plistlib.loads(local.read_bytes())["EbbDesktopEngine"])
 
         # The fixture's /usr/bin/true binaries stand in for the universal build.
         self.tool("lipo", '''if [ "$1" = -create ]; then
@@ -238,6 +247,7 @@ fi''')
         info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
         self.assertEqual(info["CFBundleIdentifier"], "com.doguyilmaz.ebb")
         self.assertEqual(info["CFBundleExecutable"], "EbbDesktop")
+        self.assertNotIn("EbbDesktopEngine", info)
         self.assertTrue(os.access(app / "Contents/Helpers/ebb", os.X_OK))
         self.assertTrue((self.root / "stripped").exists())
         self.assertEqual((self.root / "helper-arches").read_text().splitlines(), ["arm64", "arm64", "amd64"])
@@ -247,6 +257,22 @@ fi''')
             self.assertEqual(info["CFBundleIconName"], "AppIcon")
             self.assertIn("Resources/Assets.car", PUBLISH.fingerprint(app)["files"])
         PUBLISH.verify(app)
+
+    def test_direct_release_selects_matching_swift_and_go_architectures(self):
+        self.env.update(EBB_NATIVE_VARIANT="default", EBB_NATIVE_RELEASE="1")
+        self.tool("lipo", 'test "$1" = -archs && echo "$EBB_NATIVE_RELEASE_ARCH"')
+        for arch in ["arm64", "x86_64"]:
+            self.env["EBB_NATIVE_RELEASE_ARCH"] = arch
+            result = self.run_package()
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            app = self.root / f"dist/native-release/0.8.32-278-{arch}/ebb.app"
+            info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+            self.assertTrue(info["EbbDesktopEngine"])
+            self.assertTrue(info["EbbToolsURL"].endswith("/releases/latest"))
+            PUBLISH.verify(app)
+        self.assertEqual((self.root / "helper-arches").read_text().splitlines(), ["arm64", "amd64"])
+        self.env["EBB_NATIVE_RELEASE_ARCH"] = "unknown"
+        self.assertEqual(self.run_package().returncode, 2)
 
     def test_strip_failure_stops_before_publishing(self):
         self.env.update(EBB_NATIVE_VARIANT="default", EBB_NATIVE_RELEASE="1")
