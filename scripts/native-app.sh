@@ -115,10 +115,13 @@ fi
 # helper separately even when the web bundle is present in the checkout.
 helper="$staged_app/Contents/Helpers/ebb"
 helper_ldflags="-X github.com/doguyilmaz/ebb/internal/cli.Version=$version"
-helper_flags=(-tags ebb_native -ldflags "$helper_ldflags")
+# All engine connections use plain HTTP/1.1 on loopback.
+helper_flags=(-tags ebb_native,nethttpomithttp2)
 if [[ "$arm_release" == 1 || -n "$universal_helper" ]]; then
-  helper_flags=(-tags ebb_native -trimpath -ldflags "-s -w $helper_ldflags")
+  helper_flags+=(-trimpath)
+  helper_ldflags="-s -w $helper_ldflags"
 fi
+helper_flags+=(-ldflags "$helper_ldflags")
 build_helper() {
   GOOS=darwin GOARCH="$1" CGO_ENABLED=1 \
     MACOSX_DEPLOYMENT_TARGET=12.0 \

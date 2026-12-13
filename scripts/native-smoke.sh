@@ -30,7 +30,7 @@ cleanup() {
 trap cleanup EXIT
 engine="${NATIVE_SMOKE_ENGINE:-$scratch/ebb}"
 if [[ -z "${NATIVE_SMOKE_ENGINE:-}" ]]; then
-  go build -tags ebb_native -o "$engine" ./cmd/ebb
+  go build -tags ebb_native,nethttpomithttp2 -o "$engine" ./cmd/ebb
 fi
 [[ -x "$engine" ]] || { echo "native smoke engine is not executable" >&2; exit 1; }
 scripts/demo-home.sh "$demo" >/dev/null

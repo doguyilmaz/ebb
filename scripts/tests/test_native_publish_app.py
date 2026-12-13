@@ -168,7 +168,7 @@ class PackagerTests(unittest.TestCase):
 case " $* " in *" --show-bin-path "*) printf '%s\\n' "$EBB_PACKAGE_FIXTURE_ROOT/swift-bin" ;; *) touch "$EBB_PACKAGE_FIXTURE_ROOT/swift-started" ;; esac''')
         self.tool("go", '''if [ "${EBB_PACKAGE_FIXTURE_FAIL-}" = go ]; then exit 18; fi
 if [ "$*" = "env GOARCH" ]; then echo arm64; exit 0; fi
-case " $* " in *" -tags ebb_native "*) ;; *) exit 23 ;; esac
+case " $* " in *" -tags ebb_native,nethttpomithttp2 "*) ;; *) exit 23 ;; esac
 echo "$GOARCH" >> "$EBB_PACKAGE_FIXTURE_ROOT/helper-arches"
 while [ "$#" -gt 0 ]; do if [ "$1" = -o ]; then output=$2; shift 2; else shift; fi; done
 /bin/cp /usr/bin/true "$output"

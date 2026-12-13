@@ -39,7 +39,8 @@ def check(app, cli):
             ui = extract(desktop, cpu, target)
             engine = extract(helper, cpu, target)
             metadata = subprocess.check_output(["go", "version", "-m", target], text=True)
-            require("-tags=ebb_native" in metadata.split(), f"{cpu} helper lacks the native build tag")
+            tags = {tag for flag in metadata.split() if flag.startswith("-tags=") for tag in flag[6:].split(",")}
+            require({"ebb_native", "nethttpomithttp2"} <= tags, f"{cpu} helper lacks the native build tags")
             standalone = extract(cli, cpu, target)
             require(shell in standalone, f"{cpu} standalone CLI has no matching web UI")
             require(shell not in engine and shell not in ui, f"{cpu} app embeds the browser UI")
