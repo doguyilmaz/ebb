@@ -14,8 +14,8 @@ struct CleanupSelectionFooter: View {
     var body: some View {
         let hidden = visibleIDs.map { visible in selected.lazy.filter { !visible.contains($0.id) }.count }
         let cleanupOnly = !store.selectedPaths.isEmpty && !selected.isEmpty
-        let reviewTitle = cleanupOnly ? "Remove \(selected.count.formatted()) cleanup \(selected.count == 1 ? "item" : "items")…" :
-            (hidden ?? selected.count) > 0 && selected.count > 1 ? "Remove all \(selected.count.formatted())…" : "Remove selected…"
+        let reviewTitle = cleanupOnly ? "Review \(selected.count.formatted()) cleanup \(selected.count == 1 ? "item" : "items")…" :
+            (hidden ?? selected.count) > 0 && selected.count > 1 ? "Review all \(selected.count.formatted())…" : "Review selected…"
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 10) {

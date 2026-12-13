@@ -102,6 +102,7 @@ final class ExploreContentsCell: NSTableCellView {
         else { tint = EbbTheme.nativeMapBranchColor(entry.paletteIndex, mode: appearance.mode) }
         let kind = node.kind == 0 ? "\(node.files.formatted()) \(node.files == 1 ? "file" : "files")" : "File"
         let fraction = Double(value) / Double(max(1, appearance.total))
+        labels.setShare(node.isMapSummary || !enabled || appearance.total == 0 ? 0 : min(1, fraction), tint: tint)
         let counts = node.isMapSummary ? "Browse contents" : kind + " · " + fraction.formatted(Self.percent)
         let detail = outsideFilter ? "Outside filter · " + counts : counts
         name.stringValue = node.mapTitle
@@ -148,6 +149,7 @@ final class ExploreContentsCell: NSTableCellView {
         checkbox.representedItem = nil
         activate = nil
         changeSelection = nil
+        labels.setShare(0, tint: .clear)
         highlight.clearItem()
         name.stringValue = message
         name.textColor = .secondaryLabelColor
@@ -194,6 +196,30 @@ final class ExploreContentsCell: NSTableCellView {
             .withSymbolConfiguration(.init(pointSize: size, weight: .medium))
     }
     private final class Labels: NSView {
+        private var share: CGFloat = 0
+        private var color = NSColor.clear
+
+        func setShare(_ value: Double, tint: NSColor) {
+            guard share != value || color != tint else { return }
+            share = value
+            color = tint
+            needsDisplay = true
+        }
+
+        override func draw(_ dirtyRect: NSRect) {
+            guard share > 0, bounds.height >= 60 else { return }
+            let start = ExploreContentsCell.titleStart
+            let end = bounds.width - ExploreContentsCell.trailingInset - ExploreContentsCell.checkWidth - ExploreContentsCell.checkGap
+            guard end > start else { return }
+            let track = NSRect(x: start, y: bounds.height - 7, width: end - start, height: 3)
+            EbbTheme.nativeLine.setFill()
+            NSBezierPath(roundedRect: track, xRadius: 1.5, yRadius: 1.5).fill()
+            color.setFill()
+            var fill = track
+            fill.size.width *= share
+            NSBezierPath(roundedRect: fill, xRadius: 1.5, yRadius: 1.5).fill()
+        }
+
         override var isFlipped: Bool { true }
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }

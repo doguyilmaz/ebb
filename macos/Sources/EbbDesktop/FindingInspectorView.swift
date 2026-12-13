@@ -128,7 +128,7 @@ struct FindingInspectorView: View {
                 if finding.canReview {
                     if store.selectedFindings.isEmpty {
                         CleanupReviewButton(store: store, selection: CleanupReviewSelection([finding]), scope: scope,
-                                            title: showsWholeItemScope ? "Remove whole item…" : "Remove this item…",
+                                            title: showsWholeItemScope ? "Review whole item…" : "Review this item…",
                                             inspectionKey: inspectionKey)
                             .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(ignoring)
                     }

@@ -4,6 +4,8 @@ import SwiftUI
 struct CleanupFindingsSummary: View {
     let findings: [FindingView]
     var showsSelection = false
+    var visibleIDs: Set<String>? = nil
+    var showSelected: (() -> Void)? = nil
     let availability: CleanupReviewAvailability
     let selectedOutcome: CleanupFindingOutcome?
     let toggleOutcome: (CleanupFindingOutcome) -> Void
@@ -11,7 +13,7 @@ struct CleanupFindingsSummary: View {
     @FocusState private var focusedOutcome: CleanupFindingOutcome?
 
     var body: some View {
-        let counts = Counts(findings)
+        let counts = Counts(findings, visibleIDs: visibleIDs)
         let outcomes = counts.outcomes
         let reviewable = outcomes.filter { $0.kind.isReviewable }
         let remaining = outcomes.filter { !$0.kind.isReviewable }
@@ -19,8 +21,7 @@ struct CleanupFindingsSummary: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(showsSelection ? "Your selection" : "Cleanup summary").font(EbbTheme.title).accessibilityAddTraits(.isHeader)
-                Text(showsSelection ? "What happens to the items you ticked. Click an action to list only its items."
-                     : "What removing these suggestions would do. Click an action to list only its items.")
+                Text(showsSelection ? "Includes checked items across all filters." : "Choose an action to see the affected items.")
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -32,6 +33,9 @@ struct CleanupFindingsSummary: View {
             WorkspaceScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     total(counts)
+                    if counts.outsideCount > 0 {
+                        outsideSelection(counts)
+                    }
                     VStack(alignment: .leading, spacing: 12) {
                         if reviewable.isEmpty {
                             Text("No proposed changes")
@@ -66,6 +70,34 @@ struct CleanupFindingsSummary: View {
         .background(WindowKeyboardInput(state: input).frame(width: 0, height: 0).accessibilityHidden(true))
     }
 
+    private func outsideSelection(_ counts: Counts) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 8) {
+                Label("\(counts.outsideCount.formatted()) outside this filter", systemImage: "line.3.horizontal.decrease.circle")
+                    .font(EbbTheme.body.weight(.medium)).foregroundStyle(EbbTheme.warning)
+                Spacer(minLength: 0)
+                if let showSelected {
+                    Button("See all selected", action: showSelected)
+                        .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).fixedSize()
+                }
+            }
+            ForEach(counts.outside, id: \.id) { item in
+                HStack(spacing: 10) {
+                    let action = CleanupFindingOutcome(finding: item)
+                    Image(systemName: action.symbol).foregroundStyle(action.tint).accessibilityHidden(true)
+                    Text(item.title).lineLimit(1).truncationMode(.middle).help(item.title)
+                    Spacer(minLength: 0)
+                    Text(action.title).foregroundStyle(action.tint).fixedSize()
+                    Text(DiskFormat.bytes(item.reviewBytes)).monospacedDigit().fixedSize()
+                }.accessibilityElement(children: .combine)
+            }
+            if counts.outsideCount > counts.outside.count {
+                Text("And \((counts.outsideCount - counts.outside.count).formatted()) more")
+                    .foregroundStyle(EbbTheme.secondary)
+            }
+        }.font(EbbTheme.caption).padding(.horizontal, 8)
+    }
+
     private func group(_ title: String, outcomes: [Outcome]) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title).font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
@@ -77,9 +109,26 @@ struct CleanupFindingsSummary: View {
     private func total(_ counts: Counts) -> some View {
         let count = counts.reviewable
         return VStack(alignment: .leading, spacing: 3) {
-            Text(DiskFormat.bytes(counts.reviewBytes)).font(EbbTheme.number).monospacedDigit()
-            Text("\(showsSelection ? "Estimated total" : availability.summaryLabel) · \(count.formatted()) \(count == 1 ? "suggestion" : "suggestions")")
-                .font(EbbTheme.caption.weight(.medium)).foregroundStyle(EbbTheme.secondary)
+            HStack(alignment: .firstTextBaseline, spacing: 16) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(DiskFormat.bytes(counts.reviewBytes)).font(EbbTheme.number)
+                    Text("\(showsSelection ? "Estimated total" : availability.summaryLabel) · \(count.formatted()) \(count == 1 ? "suggestion" : "suggestions")")
+                        .font(EbbTheme.caption.weight(.medium)).foregroundStyle(EbbTheme.secondary)
+                }
+                Spacer(minLength: 0)
+                if let trash = counts.bytesByAction[.trash] {
+                    let onlyTrash = counts.values[.trash] == count
+                    VStack(alignment: .trailing, spacing: 5) {
+                        Text(onlyTrash ? "0 B" : DiskFormat.bytes(trash)).font(EbbTheme.number)
+                        Text(onlyTrash ? "Freed immediately" : "Held until Trash is emptied")
+                            .font(EbbTheme.caption.weight(.medium)).foregroundStyle(EbbTheme.secondary)
+                    }.fixedSize()
+                }
+            }
+            if counts.values[.trash] == count, let trash = counts.bytesByAction[.trash], trash > 0 {
+                Label("Up to \(DiskFormat.bytes(trash)) after Trash is emptied.", systemImage: "trash")
+                    .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).padding(.top, 8)
+            }
             if counts.keptWithinReview > 0 {
                 let kept = counts.keptWithinReview
                 Label {
@@ -101,7 +150,7 @@ struct CleanupFindingsSummary: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("How removing works").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
             step(1, "Tick items", "in the list. Open one to see its files.")
-            step(2, "Remove selected…", "lists every affected file first.")
+            step(2, "Review selected…", "shows each affected file.")
             step(3, "Confirm.", "Trash items can be put back, permanent deletes cannot.")
         }
         .padding(.horizontal, 8)
@@ -178,10 +227,17 @@ struct CleanupFindingsSummary: View {
             }
         }
 
-        init(_ findings: [FindingView]) {
+        var outsideCount = 0
+        var outside: [FindingView] = []
+
+        init(_ findings: [FindingView], visibleIDs: Set<String>?) {
             for finding in findings {
                 let kind = CleanupFindingOutcome(finding: finding)
                 if kind.isReviewable {
+                    if let visibleIDs, !visibleIDs.contains(finding.id) {
+                        outsideCount += 1
+                        if outside.count < 2 { outside.append(finding) }
+                    }
                     keptWithinReview += finding.keptLocations
                     reviewBytes = reviewBytes.addingBytes(finding.reviewBytes)
                     bytesByAction[kind] = bytesByAction[kind, default: 0].addingBytes(finding.reviewBytes)

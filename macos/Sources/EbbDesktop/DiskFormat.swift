@@ -2,9 +2,15 @@ import Foundation
 
 @MainActor
 enum DiskFormat {
+    private static let byteDisplay: ByteCountFormatter = {
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .decimal
+        return formatter
+    }()
+
     static func bytes<T: BinaryInteger>(_ count: T) -> String {
         guard let signed = Int64(exactly: count) else { return exabytes(Double(count)) }
-        return signed == 0 ? "0 B" : ByteCountFormatter.string(fromByteCount: signed, countStyle: .decimal)
+        return signed == 0 ? "0 B" : byteDisplay.string(fromByteCount: signed)
     }
 
     private static let countDisplay: ByteCountFormatter = {

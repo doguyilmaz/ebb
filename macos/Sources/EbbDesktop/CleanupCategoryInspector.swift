@@ -49,7 +49,7 @@ struct CleanupCategoryInspector: View {
                 } else {
                     let count = group.eligibleIDs.count
                     CleanupReviewButton(store: store, selection: CleanupReviewSelection(group.findings), scope: scope,
-                        title: count == 1 ? "Remove 1 item…" : "Remove all \(count.formatted()) items…",
+                        title: count == 1 ? "Review 1 item…" : "Review all \(count.formatted()) items…",
                         inspectionKey: "category:" + group.category)
                         .buttonStyle(EbbButtonStyle(tone: store.selectedFindings.isEmpty ? .primary : .secondary))
                 }
