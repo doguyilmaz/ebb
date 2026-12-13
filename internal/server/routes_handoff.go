@@ -1,3 +1,5 @@
+//go:build !ebb_desktop
+
 package server
 
 import "net/http"
@@ -31,7 +33,7 @@ func handoffRequest(r *http.Request) (string, error) {
 	var request struct {
 		Ticket string `json:"ticket"`
 	}
-	if err := decode(r, &request); err != nil {
+	if err := decodeHTTP(r, &request); err != nil {
 		return "", err
 	}
 	if request.Ticket == "" {

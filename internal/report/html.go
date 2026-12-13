@@ -1,3 +1,5 @@
+//go:build !ebb_desktop
+
 package report
 
 import (

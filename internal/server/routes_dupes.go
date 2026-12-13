@@ -2,7 +2,6 @@ package server
 
 import (
 	"errors"
-	"net/http"
 
 	"github.com/doguyilmaz/ebb/internal/api"
 	"github.com/doguyilmaz/ebb/internal/app"
@@ -12,11 +11,11 @@ import (
 func (s *Server) dupesRoutes() {
 	s.folderDuplicatesRoutes()
 	s.imageCatalogRoutes()
-	s.api("GET /api/v1/duplicates", func(http.ResponseWriter, *http.Request) (any, error) { return s.app.Duplicates(), nil })
-	s.api("GET /api/v1/duplicates/current", func(http.ResponseWriter, *http.Request) (any, error) { return s.app.DuplicateActivity(), nil })
-	s.api("POST /api/v1/duplicates", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+	s.operation("GET /api/v1/duplicates", func(*request) (any, error) { return s.app.Duplicates(), nil })
+	s.operation("GET /api/v1/duplicates/current", func(*request) (any, error) { return s.app.DuplicateActivity(), nil })
+	s.operation("POST /api/v1/duplicates", func(r *request) (any, error) {
 		var req api.DuplicatesRequest
-		if r.ContentLength != 0 {
+		if r.length != 0 {
 			if err := decode(r, &req); err != nil {
 				return nil, err
 			}
@@ -39,22 +38,22 @@ func (s *Server) dupesRoutes() {
 				s.Notify(api.EventDupesDone, map[string]any{"error": msg})
 			})
 		if errors.Is(err, app.ErrOutsideRoot) || errors.Is(err, app.ErrNotInScan) {
-			return nil, coded(http.StatusBadRequest, "outside-root", err.Error())
+			return nil, coded(statusBadRequest, "outside-root", err.Error())
 		}
 		if errors.Is(err, dupes.ErrReferenceUnavailable) {
-			return nil, coded(http.StatusBadRequest, "invalid-reference", err.Error())
+			return nil, coded(statusBadRequest, "invalid-reference", err.Error())
 		}
 		if errors.Is(err, dupes.ErrExcludedScope) || errors.Is(err, dupes.ErrInvalidScope) {
-			return nil, coded(http.StatusBadRequest, "invalid-duplicate-scope", err.Error())
+			return nil, coded(statusBadRequest, "invalid-duplicate-scope", err.Error())
 		}
 		if err != nil {
 			return nil, pathError(err)
 		}
 		return accepted{s.app.Duplicates()}, nil
 	})
-	s.api("DELETE /api/v1/duplicates/current", func(http.ResponseWriter, *http.Request) (any, error) {
+	s.operation("DELETE /api/v1/duplicates/current", func(*request) (any, error) {
 		if !s.app.StopDuplicates() {
-			return nil, coded(http.StatusConflict, "no-search", "no duplicate search is running")
+			return nil, coded(statusConflict, "no-search", "no duplicate search is running")
 		}
 		return accepted{s.app.Duplicates()}, nil
 	})

@@ -1,3 +1,5 @@
+//go:build !ebb_desktop
+
 // Package server serves the local web app: a token-protected JSON API on the
 // loopback interface plus the embedded single-page frontend.
 package server
@@ -13,7 +15,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/doguyilmaz/ebb/internal/api"
 	"github.com/doguyilmaz/ebb/internal/app"
 	"github.com/doguyilmaz/ebb/internal/server/assets"
 )
@@ -32,14 +33,7 @@ type Server struct {
 
 func New(a *app.App, version, token string) *Server {
 	s := &Server{app: a, token: token, version: version, hub: newHub(), mux: http.NewServeMux(), spa: assets.Handler("/api/"), stopRequested: make(chan struct{})}
-	a.SetExternalReloadHandler(func(r *app.ScanResult) {
-		s.Notify(api.EventScanDone, r.Meta)
-		s.Notify(api.EventFindingsChanged, nil)
-		s.Notify(api.EventHistoryChanged, nil)
-	})
-	a.SetExternalDuplicatesReloadHandler(func() {
-		s.Notify(api.EventDupesDone, map[string]any{"error": ""})
-	})
+	s.observeReloads()
 	s.routes()
 	return s
 }
@@ -85,11 +79,10 @@ func (s *Server) local(pattern string, h func(http.ResponseWriter, *http.Request
 func (s *Server) routes() {
 	s.mux.HandleFunc("GET "+healthPath, s.json(s.health))
 	s.mux.HandleFunc("POST /api/v1/pair", s.json(s.pair))
-	s.local("GET /api/v1/web", s.webAccess)
 	s.local("POST /api/v1/web/allow", s.webAllow)
-	s.local("POST /api/v1/web/deny", s.webDeny)
 	s.api("POST /api/v1/events/ticket", s.eventTicket)
 	s.mux.HandleFunc("GET /api/v1/events", s.streamAuth(s.handleEvents))
+	s.mux.HandleFunc("GET /api/v1/report", s.auth(s.report))
 	s.dataRoutes()
 	s.cleanRoutes()
 	s.daemonRoutes()
@@ -130,59 +123,11 @@ func (s *Server) auth(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-type httpError struct {
-	status int
-	code   string
-	msg    string
-}
-
-func (e *httpError) Error() string { return e.msg }
-
-func badRequest(msg string) error              { return &httpError{http.StatusBadRequest, "", msg} }
-func coded(status int, code, msg string) error { return &httpError{status, code, msg} }
-
 func (s *Server) json(h func(http.ResponseWriter, *http.Request) (any, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		v, err := h(w, r)
 		if err != nil {
-			status, code := http.StatusInternalServerError, ""
-			var he *httpError
-			switch {
-			case errors.As(err, &he):
-				status, code = he.status, he.code
-			case errors.Is(err, app.ErrNeverScanned):
-				status, code = http.StatusConflict, "never-scanned"
-			case errors.Is(err, app.ErrScanRunning):
-				status, code = http.StatusConflict, "scan-running"
-			case errors.Is(err, app.ErrCleaning):
-				status, code = http.StatusConflict, "cleaning"
-			case errors.Is(err, app.ErrSearching):
-				status, code = http.StatusConflict, "searching"
-			case errors.Is(err, app.ErrShuttingDown):
-				status, code = http.StatusServiceUnavailable, "engine-stopping"
-			case errors.Is(err, app.ErrWorkBusy):
-				status, code = http.StatusConflict, "operation-busy"
-			case errors.Is(err, app.ErrHandoffPreparing):
-				status, code = http.StatusConflict, "engine-handoff"
-			case errors.Is(err, app.ErrServiceChanging):
-				status, code = http.StatusConflict, "engine-updating"
-			case errors.Is(err, app.ErrPendingReviews):
-				status, code = http.StatusConflict, "pending-reviews"
-			case errors.Is(err, app.ErrHandoffTicket):
-				status, code = http.StatusGone, "handoff-expired"
-			}
-			body := map[string]string{"error": err.Error()}
-			if code != "" {
-				body["code"] = code
-			}
-			switch failure := v.(type) {
-			case api.PlanExecutionFailure:
-				writeJSON(w, status, failure)
-				return
-			case api.RestoreFailure:
-				writeJSON(w, status, failure)
-				return
-			}
+			status, body := failureResponse(v, err)
 			writeJSON(w, status, body)
 			return
 		}
@@ -206,9 +151,6 @@ func (s *Server) json(h func(http.ResponseWriter, *http.Request) (any, error)) h
 	}
 }
 
-// accepted answers 202: the work goes on after the reply.
-type accepted struct{ v any }
-
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -216,7 +158,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = enc.Encode(v)
 }
 
-func decode(r *http.Request, v any) error {
+func decodeHTTP(r *http.Request, v any) error {
 	if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 1<<20)).Decode(v); err != nil {
 		return badRequest("invalid JSON body: " + err.Error())
 	}
@@ -268,3 +210,13 @@ func serveListener(ctx context.Context, s *Server, ln net.Listener, ready func(u
 	}
 	return nil
 }
+
+func (s *Server) operation(pattern string, h operation) { s.api(pattern, s.adapt(h)) }
+func (s *Server) private(pattern string, h operation)   { s.local(pattern, s.adapt(h)) }
+func (s *Server) adapt(h operation) func(http.ResponseWriter, *http.Request) (any, error) {
+	return func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return h(&request{ctx: r.Context(), query: r.URL.Query(), value: r.PathValue, local: s.master(r), length: r.ContentLength, body: http.MaxBytesReader(nil, r.Body, 1<<20)})
+	}
+}
+
+const supportsHandoff = true

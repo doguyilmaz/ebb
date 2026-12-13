@@ -14,7 +14,7 @@ func TestSearchForwardsRequestCancellation(t *testing.T) {
 	cancel()
 	s := New(&app.App{}, "test", "fixture")
 	r := httptest.NewRequest("GET", "/api/v1/search?q=cache", nil).WithContext(ctx)
-	_, err := s.search(httptest.NewRecorder(), r)
+	_, err := s.adapt(s.search)(httptest.NewRecorder(), r)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("request cancellation not forwarded: %v", err)
 	}
