@@ -106,7 +106,7 @@ func TestInspectSandboxed(t *testing.T) {
 	env := &sys.Fake{HomeDir: t.TempDir(), GOOS: "darwin", RunFn: func(dir, name string, args ...string) ([]byte, error) {
 		return nil, sys.ErrSandbox
 	}}
-	b, err := Inspect(context.Background(), env, t.TempDir())
+	b, err := Inspect(context.Background(), env, t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestInspectReadsSnapshotsWhileAPFSIsPending(t *testing.T) {
 	}
 	done := make(chan result, 1)
 	go func() {
-		volume, err := Inspect(context.Background(), env, root)
+		volume, err := Inspect(context.Background(), env, root, nil)
 		done <- result{volume, err}
 	}()
 	timer := time.NewTimer(2 * time.Second)

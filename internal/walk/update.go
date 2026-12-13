@@ -105,7 +105,7 @@ func UpdateWith(ctx context.Context, t *tree.Tree, dirs, subtrees []string, opt 
 		s.bind(bound)
 	}
 	s.run(jobs)
-	res, err := s.follow(every, fn)
+	res, err := s.Follow(every, fn)
 	if err == nil && shared != nil && !t.FinishSharedRefresh(shared, s.touched, len(res.Problems) > 0) {
 		return nil, ErrSharedUpdateNeedsFull
 	}
