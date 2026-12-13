@@ -69,8 +69,12 @@ final class LiveFolderTests: XCTestCase {
         let query = trail.query
         XCTAssertTrue(query.contains("%2B"))
         trail.accept(root(rows), for: initial)
-        XCTAssertNil(trail.folder)
+        XCTAssertTrue(trail.waitingForMatches)
+        XCTAssertEqual(trail.folder?.bytes, 16_000_000_000)
+        trail.open(rows[0])
+        XCTAssertTrue(trail.path.isEmpty)
         trail.accept(root([rows[2]]), for: query)
+        XCTAssertFalse(trail.waitingForMatches)
         trail.open(rows[2])
         XCTAssertTrue(trail.filter.isEmpty)
         XCTAssertFalse(trail.query.contains("q="))
@@ -81,6 +85,17 @@ final class LiveFolderTests: XCTestCase {
         trail.accept(root(rows, epoch: 2), for: query)
         XCTAssertTrue(trail.filter.isEmpty)
         XCTAssertNil(trail.folder)
+    }
+
+    func testEarlySamplingBacksOffAndPastedSearchFitsTransport() {
+        var trail = LiveFolderTrail()
+        XCTAssertEqual(trail.refreshDelay(attempt: 0), 60_000_000)
+        XCTAssertEqual(trail.refreshDelay(attempt: 3), 800_000_000)
+        trail.accept(root(rows), for: trail.query)
+        XCTAssertEqual(trail.refreshDelay(attempt: 0), 800_000_000)
+        trail.search(String(repeating: "👨‍👩‍👧", count: 300))
+        XCTAssertLessThanOrEqual(trail.filter.utf8.count, 1024)
+        XCTAssertFalse(trail.filter.isEmpty)
     }
 
     func testChangingSizesKeepTargetsInPlace() async {

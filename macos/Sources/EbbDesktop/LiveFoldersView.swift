@@ -31,6 +31,22 @@ struct LiveFolderTrail: Equatable {
     private(set) var folder: LiveFolderResponse.Folder?
     private(set) var filter = ""
     private var epoch: UInt64 = 0
+    private var displayedFilter = ""
+
+    var waitingForMatches: Bool { folder != nil && !filter.utf8.elementsEqual(displayedFilter.utf8) }
+
+    func refreshDelay(attempt: Int) -> UInt64 {
+        // A full walk can finish before the normal refresh interval.
+        if folder == nil || (path.isEmpty && filter.isEmpty && folder?.folders.isEmpty == true) {
+            switch attempt {
+            case 0: return 60_000_000
+            case 1: return 150_000_000
+            case 2: return 350_000_000
+            default: break
+            }
+        }
+        return 800_000_000
+    }
 
     var query: String {
         var parameters: [String: String] = [:]
@@ -42,13 +58,13 @@ struct LiveFolderTrail: Equatable {
     }
 
     mutating func search(_ value: String) {
-        guard !filter.utf8.elementsEqual(value.utf8) else { return }
-        filter = value
-        folder = nil
+        var prefix = value.prefix(255)
+        while prefix.utf8.count > 1024 { prefix = prefix.dropLast() }
+        filter = String(prefix)
     }
 
     mutating func open(_ row: Row) {
-        guard folder?.folders.contains(where: { $0.id == row.id }) == true else { return }
+        guard !waitingForMatches, folder?.folders.contains(where: { $0.id == row.id }) == true else { return }
         path.append(Level(row: row, filter: filter))
         filter = ""
         folder = nil
@@ -74,6 +90,7 @@ struct LiveFolderTrail: Equatable {
                 next.folders.first { $0.id == row.id } ?? pending.popFirst()
             } + pending
         }
+        displayedFilter = filter
         folder = next
     }
 }
@@ -95,7 +112,8 @@ struct LiveFoldersView: View {
         let filtering = !trail.filter.isEmpty
         LiveFolderPanel(root: root, trail: $trail)
             .task(id: request) {
-                if filtering { try? await Task.sleep(nanoseconds: 160_000_000) }
+                if filtering { try? await Task.sleep(nanoseconds: 120_000_000) }
+                var attempt = 0
                 while !Task.isCancelled {
                     do {
                         let sample = try await client.get(request, as: LiveFolderResponse.self, timeout: 2)
@@ -109,7 +127,8 @@ struct LiveFoldersView: View {
                         guard request == trail.query else { return }
                         trail.accept(.init(epoch: 0, folder: nil), for: request)
                     }
-                    try? await Task.sleep(nanoseconds: 800_000_000)
+                    try? await Task.sleep(nanoseconds: trail.refreshDelay(attempt: attempt))
+                    attempt += 1
                 }
             }
     }
@@ -139,14 +158,9 @@ struct LiveFolderPanel: View {
                 Text(trail.folder.map { DiskFormat.bytes($0.bytes) } ?? "…")
                     .font(EbbTheme.heading).monospacedDigit().fixedSize()
             }.frame(height: 26).lineLimit(1)
-            HStack(spacing: 10) {
-                EbbSearchField(prompt: "Find a subfolder", text: Binding(
-                    get: { trail.filter }, set: { trail.search(String($0.prefix(255))) }))
-                if let folder = trail.folder, folder.matches > folder.folders.count {
-                    Text("Top \(folder.folders.count) of \(folder.matches.formatted())")
-                        .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).fixedSize()
-                }
-            }.frame(height: 24)
+            EbbSearchField(prompt: "Find a subfolder", text: Binding(
+                get: { trail.filter }, set: { trail.search($0) }))
+                .frame(height: 24)
             VStack(spacing: 0) {
                 if let folder = trail.folder, !folder.folders.isEmpty {
                     ForEach(folder.folders) { row in
@@ -161,11 +175,16 @@ struct LiveFolderPanel: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }.frame(height: 205, alignment: .top)
+            .disabled(trail.waitingForMatches)
+            .accessibilityHidden(trail.waitingForMatches)
+            .opacity(trail.waitingForMatches ? 0.5 : 1)
             WorkspaceDivider()
             HStack {
                 Label("Read-only", systemImage: "lock")
                 Spacer()
-                if let folder = trail.folder {
+                if let folder = trail.folder, folder.matches > folder.folders.count {
+                    Text("Top \(folder.folders.count) of \(folder.matches.formatted()) folders").monospacedDigit()
+                } else if let folder = trail.folder {
                     Text(folder.files == 1 ? "1 file" : "\(folder.files.formatted()) files").monospacedDigit()
                 }
             }.font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)

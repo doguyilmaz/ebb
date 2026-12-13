@@ -49,7 +49,13 @@ func (t *Tree) Preview(ctx context.Context, id ID, filter string) *FolderPreview
 		}
 		matches++
 		at := count
-		for at > 0 && t.alloc[top[at-1]] < t.alloc[c] {
+		// New children are prepended. Prefer the earlier ID on a tie so
+		// equal-sized arrivals do not replace the targets under the pointer.
+		for at > 0 {
+			prev := top[at-1]
+			if t.alloc[prev] > t.alloc[c] || (t.alloc[prev] == t.alloc[c] && prev < c) {
+				break
+			}
 			at--
 		}
 		if at == len(top) {

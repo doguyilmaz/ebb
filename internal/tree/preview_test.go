@@ -50,3 +50,27 @@ func TestPreviewRanksGrowingFoldersWithoutPublishingFileNames(t *testing.T) {
 		t.Fatal("preview after cancellation")
 	}
 }
+
+func TestPreviewKeepsEarlierFoldersOnTies(t *testing.T) {
+	tr := New("/fixture")
+	add := func(w *Writer, name byte) {
+		id := w.AddDir(0, []byte{name}, 0, 0)
+		w.AddSmall(id, 1, 1, 1, 1, 0)
+	}
+	tr.Write(func(w *Writer) {
+		for i := range 5 {
+			add(w, byte('a'+i))
+		}
+	})
+	before := tr.Preview(t.Context(), 0, "")
+	tr.Write(func(w *Writer) { add(w, 'z') })
+	after := tr.Preview(t.Context(), 0, "")
+	if before.Matches != 5 || after.Matches != 6 || len(after.Folders) != 5 {
+		t.Fatal("wrong match count")
+	}
+	for i, row := range after.Folders {
+		if before.Folders[i] != row {
+			t.Fatal("new tie displaced an existing folder")
+		}
+	}
+}
