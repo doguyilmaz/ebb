@@ -154,6 +154,8 @@ class PackagerTests(unittest.TestCase):
         for name in ["native-app.sh", "native-publish-app.py", "macapp.sh"]:
             shutil.copy2(ROOT / "scripts" / name, self.root / "scripts" / name)
         shutil.copy2(ROOT / "packaging/NativeInfo.plist", self.root / "packaging/NativeInfo.plist")
+        shutil.copy2(ROOT / "packaging/AppIcon.json", self.root / "packaging/AppIcon.json")
+        shutil.copy2(ROOT / "assets/brand/icon-spectrum-1024.png", self.root / "assets/brand/icon-spectrum-1024.png")
         (self.root / "assets/brand/ebb-spectrum.icns").write_bytes(b"owned icon")
         shutil.copyfile("/usr/bin/true", self.root / "swift-bin/EbbDesktop")
         (self.root / "swift-bin/EbbDesktop").chmod(0o755)
@@ -174,6 +176,17 @@ if [ "${EBB_PACKAGE_FIXTURE_FAIL-}" = busy ] || { [ "${EBB_PACKAGE_FIXTURE_FAIL-
 fi''')
         self.tool("codesign", '''if [ "${EBB_PACKAGE_FIXTURE_FAIL-}" = sign ]; then exit 19; fi
 exec /usr/bin/codesign "$@"''')
+        self.tool("xcrun", '''if [ "$1" = strip ]; then
+  test "$2" = -x
+  case "$3" in */.ebb-native-stage.*/ebb.app/Contents/MacOS/EbbDesktop) ;; *) exit 21 ;; esac
+  touch "$EBB_PACKAGE_FIXTURE_ROOT/stripped"
+  if [ "${EBB_PACKAGE_FIXTURE_FAIL-}" = strip ]; then exit 22; fi
+fi
+if [ "$*" = "--sdk macosx --show-sdk-version" ] && [ -z "${EBB_TEST_REAL_SDK-}" ]; then
+  echo 15.5
+  exit 0
+fi
+exec /usr/bin/xcrun "$@"''')
 
     def tearDown(self):
         self.temporary.cleanup()
@@ -204,9 +217,12 @@ exec /usr/bin/codesign "$@"''')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         local = self.root / "dist/native/ebb.app/Contents/Info.plist"
         self.assertEqual(plistlib.loads(local.read_bytes())["CFBundleIdentifier"], "com.doguyilmaz.ebb.desktop")
+        self.assertFalse((self.root / "stripped").exists())
+        self.assertNotIn("CFBundleIconName", plistlib.loads(local.read_bytes()))
 
         # The fixture's /usr/bin/true binaries stand in for the universal build.
         self.tool("lipo", 'test "$2" = -verify_arch')
+        self.env["EBB_TEST_REAL_SDK"] = "1"
         result = subprocess.run(["/bin/bash", "scripts/macapp.sh", "0.2.1", "/usr/bin/true"],
                                 cwd=self.root, env=self.env, capture_output=True, text=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -215,7 +231,19 @@ exec /usr/bin/codesign "$@"''')
         self.assertEqual(info["CFBundleIdentifier"], "com.doguyilmaz.ebb")
         self.assertEqual(info["CFBundleExecutable"], "EbbDesktop")
         self.assertTrue(os.access(app / "Contents/Helpers/ebb", os.X_OK))
+        self.assertTrue((self.root / "stripped").exists())
+        self.assertEqual((self.root / "swift-bin/EbbDesktop").read_bytes(), Path("/usr/bin/true").read_bytes())
+        sdk = subprocess.check_output(["xcrun", "--sdk", "macosx", "--show-sdk-version"], text=True)
+        if int(sdk.split(".")[0]) >= 26 and subprocess.run(["xcrun", "--find", "actool"], capture_output=True).returncode == 0:
+            self.assertEqual(info["CFBundleIconName"], "AppIcon")
+            self.assertIn("Resources/Assets.car", PUBLISH.fingerprint(app)["files"])
         PUBLISH.verify(app)
+
+    def test_strip_failure_stops_before_publishing(self):
+        self.env.update(EBB_NATIVE_VARIANT="default", EBB_NATIVE_RELEASE="1")
+        result = self.run_package("strip")
+        self.assertEqual(result.returncode, 22, result.stdout + result.stderr)
+        self.assertFalse((self.root / "dist/native-release/0.8.32-278-arm64/ebb.app").exists())
 
     def test_compiler_go_and_signing_failures_preserve_the_old_target_and_clean_staging(self):
         for failure in ["swift", "go", "sign"]:

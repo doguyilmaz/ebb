@@ -106,6 +106,11 @@ swift build "${swift_args[@]}" --product EbbDesktop
 swift_bin="$(swift build "${swift_args[@]}" --show-bin-path)"
 mkdir -p "$staged_app/Contents/MacOS" "$staged_app/Contents/Helpers" "$staged_app/Contents/Resources"
 cp "$swift_bin/EbbDesktop" "$staged_app/Contents/MacOS/EbbDesktop"
+if [[ "$arm_release" == 1 || -n "$universal_helper" ]]; then
+  # Strip only the staged executable, before signing. Keep SwiftPM's symbols
+  # and dSYM intact for diagnostics and local profiling.
+  xcrun strip -x "$staged_app/Contents/MacOS/EbbDesktop"
+fi
 if [[ -n "$universal_helper" ]]; then
   lipo "$staged_app/Contents/MacOS/EbbDesktop" -verify_arch arm64 x86_64
   cp "$universal_helper" "$staged_app/Contents/Helpers/ebb"
@@ -129,9 +134,23 @@ if [[ "$arm_release" == 1 ]]; then
     fi
   done
 fi
-cp assets/brand/ebb-spectrum.icns "$staged_app/Contents/Resources/AppIcon.icns"
-
 sed -e "s/__VERSION__/$version/g" -e "s/__BUILD__/$build/g" packaging/NativeInfo.plist > "$staged_app/Contents/Info.plist"
+# Let macOS apply the icon mask once, including in Finder's small list rows.
+# The Spectrum artwork occupies 824 of 1024 px, so the layer fills the plate at 1.25x.
+sdk_version="$(xcrun --sdk macosx --show-sdk-version)"
+if (( ${sdk_version%%.*} >= 26 )) && xcrun --find actool >/dev/null 2>&1; then
+  mkdir -p "$stage_dir/AppIcon.icon/Assets"
+  cp packaging/AppIcon.json "$stage_dir/AppIcon.icon/icon.json"
+  cp assets/brand/icon-spectrum-1024.png "$stage_dir/AppIcon.icon/Assets/ebb.png"
+  xcrun actool "$stage_dir/AppIcon.icon" --platform macosx --target-device mac \
+    --minimum-deployment-target "$(plutil -extract LSMinimumSystemVersion raw "$staged_app/Contents/Info.plist")" \
+    --app-icon AppIcon --compile "$staged_app/Contents/Resources" \
+    --output-partial-info-plist "$stage_dir/icon.plist" --output-format human-readable-text
+  test -s "$staged_app/Contents/Resources/Assets.car"
+  plutil -insert CFBundleIconName -string AppIcon "$staged_app/Contents/Info.plist"
+else
+  cp assets/brand/ebb-spectrum.icns "$staged_app/Contents/Resources/AppIcon.icns"
+fi
 # Keep local development builds separate from the installed release.
 if [[ "$variant" == default && "$arm_release" == 0 && -z "$universal_helper" ]]; then
   plutil -replace CFBundleIdentifier -string com.doguyilmaz.ebb.desktop "$staged_app/Contents/Info.plist"
