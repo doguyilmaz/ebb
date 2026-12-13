@@ -7,6 +7,8 @@ import (
 	"errors"
 )
 
+func nativeDictionaryJSON([]byte) []byte { return nil }
+
 func nativeStringsFile(context.Context, string, []string) (map[string]string, bool, error) {
 	return nil, false, nil
 }

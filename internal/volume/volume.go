@@ -12,7 +12,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/doguyilmaz/ebb/internal/plist"
 	"github.com/doguyilmaz/ebb/internal/sys"
 )
 
@@ -60,11 +59,7 @@ func Inspect(ctx context.Context, env sys.Env, dataRoot string) (Breakdown, erro
 	// The snapshot, capacity and access queries do not depend on APFS layout.
 	var apfs sync.WaitGroup
 	apfs.Go(func() {
-		if raw, err := env.Run(ctx, "", "diskutil", "apfs", "list", "-plist"); err == nil {
-			if js, err := plist.JSON(ctx, env, raw); err == nil {
-				_ = applyAPFS(&b, js, device(&st))
-			}
-		}
+		inspectAPFS(ctx, env, &b, device(&st), apfsContainer(&st))
 	})
 	out, snapshotsErr := env.Run(ctx, "", "tmutil", "listlocalsnapshots", "/")
 	avail, important, hasCapacity := capacity(dataRoot)

@@ -194,3 +194,29 @@ func TestNativePlistComparison(t *testing.T) {
 		fmt.Println(string(result))
 	}
 }
+
+func TestDictionaryJSONPreservesVolumeCapacityAndNestedRoles(t *testing.T) {
+	env := &sys.Fake{RunFn: func(string, string, ...string) ([]byte, error) {
+		t.Fatal("native dictionary conversion launched a tool")
+		return nil, sys.ErrSandbox
+	}}
+	data := []byte(`<plist version="1.0"><dict>
+	<key>Capacity</key><integer>9007199254740993</integer>
+	<key>Volumes</key><array><dict><key>Roles</key><array><string>Data</string></array></dict></array>
+	</dict></plist>`)
+	var result struct {
+		Capacity uint64
+		Volumes  []struct{ Roles []string }
+	}
+	raw, err := DictionaryJSON(t.Context(), env, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &result); err != nil || result.Capacity != 9007199254740993 ||
+		len(result.Volumes) != 1 || !reflect.DeepEqual(result.Volumes[0].Roles, []string{"Data"}) {
+		t.Fatalf("incorrect dictionary: %+v, error: %v", result, err)
+	}
+	if nativeDictionaryJSON([]byte(`<plist version="1.0"><dict><key>Blob</key><data>AQ==</data></dict></plist>`)) != nil {
+		t.Fatal("accepted unsupported JSON data")
+	}
+}

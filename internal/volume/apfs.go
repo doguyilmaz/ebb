@@ -1,10 +1,51 @@
 package volume
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
+	"strings"
+
+	"github.com/doguyilmaz/ebb/internal/plist"
+	"github.com/doguyilmaz/ebb/internal/sys"
 )
+
+// Only a plain APFS volume identifier (diskNsM) gives a container hint.
+// The returned volume list must still contain the exact mounted device.
+func containerHint(dev string) string {
+	id, ok := strings.CutPrefix(dev, "disk")
+	container, volume, split := strings.Cut(id, "s")
+	if !ok || !split || container == "" || volume == "" ||
+		strings.Trim(container, "0123456789") != "" || strings.Trim(volume, "0123456789") != "" {
+		return ""
+	}
+	return "disk" + container
+}
+
+func inspectAPFS(ctx context.Context, env sys.Env, b *Breakdown, dev, hint string) {
+	args := []string{"apfs", "list", "-plist"}
+	query := func(args []string) error {
+		raw, err := env.Run(ctx, "", "diskutil", args...)
+		if err != nil {
+			return err
+		}
+		js, err := plist.DictionaryJSON(ctx, env, raw)
+		if err != nil {
+			return err
+		}
+		return applyAPFS(b, js, dev)
+	}
+	if hint != "" {
+		if err := query(append(args, hint)); err == nil || errors.Is(err, sys.ErrSandbox) {
+			return
+		}
+	}
+	if ctx.Err() == nil {
+		_ = query(args)
+	}
+}
 
 type apfsList struct {
 	Containers []struct {
