@@ -126,6 +126,32 @@ func TestWideInspectionPreservesEveryNameAndItsMetadata(t *testing.T) {
 		}
 	}
 	policy := InspectionPolicy{RetainIndividualFiles: true, MaxEntries: count, MaxNameBytes: count * 255}
+	t.Run("scan across buffer sizes", func(t *testing.T) {
+		f, err := os.Open(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		var listing batch
+		if err := newBulkReader().read(int(f.Fd()), root, &listing); err != nil {
+			t.Fatal(err)
+		}
+		seen := make(map[string]uint64, count)
+		for e, name := range listing.allEntries {
+			if _, duplicate := seen[string(name)]; duplicate || e.err != 0 {
+				t.Fatalf("unexpected record for %q: %+v", name, e)
+			}
+			seen[string(name)] = e.logical
+		}
+		if len(seen) != count {
+			t.Fatalf("got %d records, want %d", len(seen), count)
+		}
+		for i, name := range names {
+			if size, ok := seen[name]; !ok || size != uint64(i%43) {
+				t.Fatalf("file %q: found=%t logical=%d want=%d", name, ok, size, i%43)
+			}
+		}
+	})
 	result, err := InspectWithPolicy(context.Background(), Options{Root: root}, []string{root}, policy, 0, nil)
 	if err != nil {
 		t.Fatal(err)

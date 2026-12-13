@@ -73,7 +73,7 @@ func (r *bulkReader) takeScratch() *scratch {
 		return sc
 	}
 	r.scratchMu.Unlock()
-	return newDirectoryScratch(attrBufSize)
+	return newDirectoryScratch(smallDirectoryBuffer)
 }
 
 func (r *bulkReader) putScratch(sc *scratch) {
@@ -209,6 +209,11 @@ func (r *bulkReader) readContext(ctx context.Context, fd int, path string, b *ba
 				cloneID: uint64(ce.clone_id), cloneRefs: uint32(ce.clone_refs),
 				err: syscall.Errno(ce.err),
 			})
+		}
+		// Amortize larger reads only for workers that encounter very wide
+		// directories. Keep the enlarged buffers for the rest of this scan.
+		if len(sc.attr) == smallDirectoryBuffer && len(b.entries) >= 4096 {
+			*sc = *newDirectoryScratch(attrBufSize)
 		}
 	}
 }

@@ -54,7 +54,8 @@ func checkCleanupDirectory(ctx context.Context, path string, device, inode uint6
 		inode    uint64
 	}
 	pending := []folder{{relative: ".", inode: inode}}
-	var buffers *scratch
+	buffers := smallVisitBuffers.take()
+	defer smallVisitBuffers.put(buffers)
 	readFolder := func(current folder) error {
 		file := root
 		if current.relative != "." {
@@ -75,9 +76,6 @@ func checkCleanupDirectory(ctx context.Context, path string, device, inode uint6
 		}
 		if before.Flags&sfDataless != 0 {
 			return &os.PathError{Op: "check folder", Path: file.Name(), Err: ErrCleanupDirectorySynced}
-		}
-		if buffers == nil {
-			buffers = newDirectoryScratch(attrBufSize)
 		}
 		if err := visit(ctx, file, buffers, false, func(name []byte, entry DirectoryEntry) error {
 			if entry.Err != nil {
