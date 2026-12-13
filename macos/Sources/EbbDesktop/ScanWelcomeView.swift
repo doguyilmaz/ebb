@@ -70,7 +70,28 @@ struct ScanWelcomeView: View {
             }
             .frame(maxWidth: 432, alignment: .leading)
 
+            let active = (store.scanRunning || live.command.isPending || openingResults)
+                && store.engineCapabilities.contains("live-folders-v1")
             ScanWelcomeGuide()
+                .opacity(active ? 0 : 1).accessibilityHidden(active)
+                .overlay {
+                    if active {
+                        Group {
+                            if store.canPreviewScan, !openingResults, let client = store.client {
+                                LiveFoldersView(client: client, root: location)
+                                    .id(ObjectIdentifier(client)).id(location)
+                            } else {
+                                VStack(spacing: 22) {
+                                    Image(nsImage: EbbBrandMark.image(size: 156, bands: true, monochrome: false))
+                                        .frame(width: 156, height: 156).accessibilityHidden(true)
+                                    Text(feedback ?? "Preparing your results…").font(EbbTheme.heading)
+                                }
+                            }
+                        }
+                        .padding(22).frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .modifier(StorageWorkspacePanel())
+                    }
+                }
         }
         .padding(.horizontal, 48)
         .frame(maxWidth: 1032)

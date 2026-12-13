@@ -151,6 +151,9 @@ func TestLocalEngine(t *testing.T) {
 			if sample.Folder == nil || len(sample.Folder.Folders) == 0 {
 				return
 			}
+			if filtered := preview("?q=absent"); filtered.Folder == nil || filtered.Folder.Matches != 0 || filtered.Folder.Bytes != sample.Folder.Bytes {
+				t.Fatal("filter changed folder totals")
+			}
 			row := sample.Folder.Folders[0]
 			if sample.Epoch == 0 || row.Name != "Photos" || row.Bytes == 0 {
 				t.Fatal("missing folder data")

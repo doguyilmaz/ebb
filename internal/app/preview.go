@@ -18,7 +18,7 @@ type ScanPreview struct {
 
 // Only a full walk builds a new tree in isolation. A refresh can reuse
 // nodes from the last saved scan, so it never exposes its working copy.
-func (a *App) ScanPreview(ctx context.Context, epoch uint64, id tree.ID) ScanPreview {
+func (a *App) ScanPreview(ctx context.Context, epoch uint64, id tree.ID, filter string) ScanPreview {
 	a.mu.Lock()
 	walk, current := a.liveWalk, a.workEpoch
 	a.mu.Unlock()
@@ -28,7 +28,7 @@ func (a *App) ScanPreview(ctx context.Context, epoch uint64, id tree.ID) ScanPre
 	if epoch != current && (epoch != 0 || id != 0) {
 		return ScanPreview{Epoch: current}
 	}
-	folder := walk.tree.Preview(ctx, id)
+	folder := walk.tree.Preview(ctx, id, filter)
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if walk != a.liveWalk || walk.ctx.Err() != nil || ctx.Err() != nil {

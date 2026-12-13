@@ -23,7 +23,9 @@ struct WorkspaceContextBar: View {
         return (model.status?.scan.running == true || live.stopped ? model.status?.scan.root : nil) ?? model.status?.last?.root ?? model.status?.defaultRoot ?? ""
     }
     private var subtitle: String {
-        if let activity = live.activityTitle(isRunning: scanRunning) { return activity }
+        if let activity = live.activityTitle(isRunning: scanRunning) {
+            return model.status?.last != nil && store.canPreviewScan ? activity + " · View folders" : activity
+        }
         if let notice = live.displayedNotice { return notice.summary }
         if live.stopped { return model.status?.last == nil ? "Scan stopped" : "Scan stopped · previous results kept" }
         if let summary = model.lastSummary { return summary }

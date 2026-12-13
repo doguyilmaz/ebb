@@ -10,7 +10,7 @@ func TestPreviewRanksGrowingFoldersWithoutPublishingFileNames(t *testing.T) {
 	tr := New("/fixture")
 	var first, file ID
 	tr.Write(func(w *Writer) {
-		if tr.Preview(ctx, 0) != nil {
+		if tr.Preview(ctx, 0, "") != nil {
 			t.Fatal("preview waited on writer")
 		}
 		for i := range 10 {
@@ -22,9 +22,12 @@ func TestPreviewRanksGrowingFoldersWithoutPublishingFileNames(t *testing.T) {
 		}
 		file = w.AddFile(0, []byte("private-file"), KindFile, 1000, 1000, 1000, 0, 0)
 	})
-	prev := tr.Preview(ctx, 0)
-	if prev == nil || len(prev.Folders) != 5 || prev.Bytes != 1045 || prev.Files != 11 {
+	prev := tr.Preview(ctx, 0, "")
+	if prev == nil || prev.Matches != 9 || len(prev.Folders) != 5 || prev.Bytes != 1045 || prev.Files != 11 {
 		t.Fatal(prev)
+	}
+	if found := tr.Preview(ctx, 0, "B"); found.Matches != 1 || found.Bytes != prev.Bytes || found.Folders[0].Name != "b" {
+		t.Fatal("filter did not search beyond the first five entries")
 	}
 	for i, row := range prev.Folders {
 		if row.Bytes != uint64(9-i) {
@@ -32,18 +35,18 @@ func TestPreviewRanksGrowingFoldersWithoutPublishingFileNames(t *testing.T) {
 		}
 	}
 	tr.Write(func(w *Writer) { w.AddSmall(first, 1, 50, 50, 50, 0) })
-	if got := tr.Preview(ctx, 0); got.Folders[0].ID != first || prev.Folders[0].Bytes != 9 {
+	if got := tr.Preview(ctx, 0, ""); got.Folders[0].ID != first || prev.Folders[0].Bytes != 9 {
 		t.Fatal(got)
 	}
-	if got := tr.Preview(ctx, first); got.Bytes != 50 || got.Files != 2 || len(got.Folders) != 0 {
+	if got := tr.Preview(ctx, first, ""); got.Bytes != 50 || got.Files != 2 || len(got.Folders) != 0 {
 		t.Fatal(got)
 	}
-	if tr.Preview(ctx, None) != nil || tr.Preview(ctx, file) != nil {
+	if tr.Preview(ctx, None, "") != nil || tr.Preview(ctx, file, "") != nil {
 		t.Fatal("accepted invalid folder")
 	}
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
-	if tr.Preview(cancelled, 0) != nil {
+	if tr.Preview(cancelled, 0, "") != nil {
 		t.Fatal("preview after cancellation")
 	}
 }

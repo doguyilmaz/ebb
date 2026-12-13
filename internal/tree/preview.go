@@ -1,6 +1,9 @@
 package tree
 
-import "context"
+import (
+	"context"
+	"strings"
+)
 
 // FolderPreview holds only display values from the growing tree. Row IDs
 // are local to this walk and carry no authority to act on a file.
@@ -8,6 +11,7 @@ type FolderPreview struct {
 	ID      ID           `json:"id"`
 	Bytes   uint64       `json:"bytes"`
 	Files   uint32       `json:"files"`
+	Matches int          `json:"matches"`
 	Folders []PreviewRow `json:"folders"`
 }
 
@@ -19,7 +23,10 @@ type PreviewRow struct {
 
 // Preview samples the largest contributing folders without copying the
 // entire listing. Skip a sample when the builder is updating or sorting.
-func (t *Tree) Preview(ctx context.Context, id ID) *FolderPreview {
+func (t *Tree) Preview(ctx context.Context, id ID, filter string) *FolderPreview {
+	needle := []byte(strings.ToLower(filter))
+	ascii := isSearchASCII(needle)
+	var folded []byte
 	if ctx.Err() != nil || !t.mu.TryRLock() {
 		return nil
 	}
@@ -28,7 +35,7 @@ func (t *Tree) Preview(ctx context.Context, id ID) *FolderPreview {
 		return nil
 	}
 	var top [5]ID
-	count, visited := 0, 0
+	count, visited, matches := 0, 0, 0
 	for c := ID(t.first[id]); c != None; c = ID(t.next[c]) {
 		visited++
 		if visited&255 == 0 && ctx.Err() != nil {
@@ -37,6 +44,10 @@ func (t *Tree) Preview(ctx context.Context, id ID) *FolderPreview {
 		if t.kind[c] != KindDir || t.alloc[c] == 0 {
 			continue
 		}
+		if len(needle) > 0 && !searchNameContains(t.name(c), needle, ascii, &folded) {
+			continue
+		}
+		matches++
 		at := count
 		for at > 0 && t.alloc[top[at-1]] < t.alloc[c] {
 			at--
@@ -48,7 +59,7 @@ func (t *Tree) Preview(ctx context.Context, id ID) *FolderPreview {
 		copy(top[at+1:count], top[at:count-1])
 		top[at] = c
 	}
-	out := &FolderPreview{ID: id, Bytes: t.alloc[id], Files: t.files[id], Folders: make([]PreviewRow, count)}
+	out := &FolderPreview{ID: id, Bytes: t.alloc[id], Files: t.files[id], Matches: matches, Folders: make([]PreviewRow, count)}
 	for i, c := range top[:count] {
 		out.Folders[i] = PreviewRow{ID: c, Name: string(t.name(c)), Bytes: t.alloc[c]}
 	}

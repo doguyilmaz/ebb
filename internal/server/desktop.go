@@ -89,15 +89,20 @@ func newDesktop(a *app.App, version, token string) *Server {
 	})
 	s.private("GET /api/v1/daemon", func(*request) (any, error) { return api.Daemon{Supported: false}, nil })
 	s.private("GET /api/v1/scans/preview", func(r *request) (any, error) {
-		if len(r.query) == 0 {
-			return s.app.ScanPreview(r.ctx, 0, 0), nil
+		filter := r.query.Get("q")
+		if len(filter) > 1024 || len(r.query["q"]) > 1 {
+			return nil, badRequest("invalid folder filter")
+		}
+		fields := len(r.query) - len(r.query["q"])
+		if fields == 0 {
+			return s.app.ScanPreview(r.ctx, 0, 0, filter), nil
 		}
 		epoch, err := strconv.ParseUint(r.query.Get("epoch"), 10, 64)
 		folder, folderErr := strconv.ParseUint(r.query.Get("folder"), 10, 32)
-		if err != nil || epoch == 0 || folderErr != nil || len(r.query) != 2 || len(r.query["epoch"]) != 1 || len(r.query["folder"]) != 1 {
+		if err != nil || epoch == 0 || folderErr != nil || fields != 2 || len(r.query["epoch"]) != 1 || len(r.query["folder"]) != 1 {
 			return nil, badRequest("invalid preview folder")
 		}
-		return s.app.ScanPreview(r.ctx, epoch, tree.ID(folder)), nil
+		return s.app.ScanPreview(r.ctx, epoch, tree.ID(folder), filter), nil
 	})
 	s.dataRoutes()
 	s.cleanRoutes()

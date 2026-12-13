@@ -12,9 +12,16 @@ struct ScanDetailsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(DiskFormat.locationName(root)).font(EbbTheme.title)
-            Text(root).font(EbbTheme.mono).foregroundStyle(EbbTheme.muted).textSelection(.enabled)
-            if store.scanRunning || live.command.isPending {
+            let preview = store.status?.last != nil && store.canPreviewScan && store.client != nil
+            if !preview {
+                Text(DiskFormat.locationName(root)).font(EbbTheme.title)
+            }
+            Text(root).lineLimit(preview ? 1 : nil).truncationMode(.middle).help(root).font(EbbTheme.mono).foregroundStyle(EbbTheme.muted).textSelection(.enabled)
+            if preview, let client = store.client {
+                LiveFoldersView(client: client, root: root).id(ObjectIdentifier(client)).id(root)
+                Text(live.progress?.path ?? root).font(EbbTheme.mono).foregroundStyle(EbbTheme.secondary)
+                    .lineLimit(1).truncationMode(.middle)
+            } else if store.scanRunning || live.command.isPending {
                 ProgressView().progressViewStyle(.linear).tint(EbbTheme.tide)
                 Text(live.progress?.phase == "checking-changes" ? "Checking the macOS change history" : live.progress?.phase == "analyzing" ? "Finding files to review and saving your results" : "Reading files and folders")
                     .font(.system(size: 14, weight: .medium))
@@ -88,7 +95,7 @@ struct ScanDetailsView: View {
             } else {
                 Text("Scan this location to see what is taking up space. Nothing is removed by scanning.").font(.system(size: 14))
             }
-            if !store.savedLocationNeedsChoice {
+            if !store.savedLocationNeedsChoice && !store.scanRunning && !live.command.isPending {
                 Divider()
                 let saved = store.status?.last
                 let needsFullScan = saved?.rootIdentity != nil && !store.supportsBoundChangeChecks
