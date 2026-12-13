@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"net"
+	"strings"
 	"testing"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 
 	"github.com/doguyilmaz/ebb/internal/app"
 	"github.com/doguyilmaz/ebb/internal/server"
+	"github.com/doguyilmaz/ebb/internal/server/assets"
 	"github.com/doguyilmaz/ebb/internal/sys"
 )
 
@@ -30,13 +32,16 @@ func TestFailedServeKeepsTheRunningEngineDiscoveryRecord(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	command := &cobra.Command{}
 	command.SetContext(ctx)
-	ready, stopped := make(chan struct{}), make(chan error, 1)
-	go func() { stopped <- serveHere(command, a, port, func(string) { close(ready) }) }()
-	<-ready
+	ready, stopped := make(chan string), make(chan error, 1)
+	go func() { stopped <- serveHere(command, a, port, func(url string) { ready <- url }) }()
+	url := <-ready
 	t.Cleanup(func() { cancel(); <-stopped })
 	before, live := server.Live(env)
 	if !live || before.Port != port {
 		t.Fatal("first server did not publish discovery")
+	}
+	if before.APIOnly != assets.Native || strings.Contains(url, "#token=") == assets.Native {
+		t.Fatal("discovery and readiness must match the running engine's web capability")
 	}
 	other, err := app.New(env)
 	if err != nil {

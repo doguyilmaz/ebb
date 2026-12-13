@@ -17,6 +17,7 @@ import (
 	"github.com/doguyilmaz/ebb/internal/app"
 	"github.com/doguyilmaz/ebb/internal/config"
 	"github.com/doguyilmaz/ebb/internal/server"
+	"github.com/doguyilmaz/ebb/internal/server/assets"
 	"github.com/doguyilmaz/ebb/internal/state"
 	"github.com/doguyilmaz/ebb/internal/svc"
 	"github.com/doguyilmaz/ebb/internal/sys"
@@ -287,6 +288,9 @@ func realExe() string {
 // OpenWindow opens the window connected to the ebb serving it, the way ebb
 // open does: for a notification click or ebb.app opened again.
 func OpenWindow(ctx context.Context, a *app.App) error {
+	if assets.Native {
+		return window.OpenDesktop(ctx, a.Env)
+	}
 	st, ok := server.Live(a.Env)
 	if !ok {
 		return errors.New("ebb is not serving the window")

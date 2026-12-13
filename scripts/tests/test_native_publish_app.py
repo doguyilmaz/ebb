@@ -167,6 +167,9 @@ class PackagerTests(unittest.TestCase):
         self.tool("swift", '''if [ "${EBB_PACKAGE_FIXTURE_FAIL-}" = swift ]; then exit 17; fi
 case " $* " in *" --show-bin-path "*) printf '%s\\n' "$EBB_PACKAGE_FIXTURE_ROOT/swift-bin" ;; *) touch "$EBB_PACKAGE_FIXTURE_ROOT/swift-started" ;; esac''')
         self.tool("go", '''if [ "${EBB_PACKAGE_FIXTURE_FAIL-}" = go ]; then exit 18; fi
+if [ "$*" = "env GOARCH" ]; then echo arm64; exit 0; fi
+case " $* " in *" -tags ebb_native "*) ;; *) exit 23 ;; esac
+echo "$GOARCH" >> "$EBB_PACKAGE_FIXTURE_ROOT/helper-arches"
 while [ "$#" -gt 0 ]; do if [ "$1" = -o ]; then output=$2; shift 2; else shift; fi; done
 /bin/cp /usr/bin/true "$output"
 touch "$EBB_PACKAGE_FIXTURE_ROOT/go-finished"''')
@@ -221,7 +224,12 @@ exec /usr/bin/xcrun "$@"''')
         self.assertNotIn("CFBundleIconName", plistlib.loads(local.read_bytes()))
 
         # The fixture's /usr/bin/true binaries stand in for the universal build.
-        self.tool("lipo", 'test "$2" = -verify_arch')
+        self.tool("lipo", '''if [ "$1" = -create ]; then
+  test "$4" = -output && test -x "$2" && test -x "$3"
+  cp "$2" "$5"
+else
+  test "$2" = -verify_arch
+fi''')
         self.env["EBB_TEST_REAL_SDK"] = "1"
         result = subprocess.run(["/bin/bash", "scripts/macapp.sh", "0.2.1", "/usr/bin/true"],
                                 cwd=self.root, env=self.env, capture_output=True, text=True, timeout=20)
@@ -232,6 +240,7 @@ exec /usr/bin/xcrun "$@"''')
         self.assertEqual(info["CFBundleExecutable"], "EbbDesktop")
         self.assertTrue(os.access(app / "Contents/Helpers/ebb", os.X_OK))
         self.assertTrue((self.root / "stripped").exists())
+        self.assertEqual((self.root / "helper-arches").read_text().splitlines(), ["arm64", "arm64", "amd64"])
         self.assertEqual((self.root / "swift-bin/EbbDesktop").read_bytes(), Path("/usr/bin/true").read_bytes())
         sdk = subprocess.check_output(["xcrun", "--sdk", "macosx", "--show-sdk-version"], text=True)
         if int(sdk.split(".")[0]) >= 26 and subprocess.run(["xcrun", "--find", "actool"], capture_output=True).returncode == 0:

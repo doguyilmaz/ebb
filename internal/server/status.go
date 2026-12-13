@@ -22,6 +22,7 @@ type Status struct {
 	Version  string    `json:"version"`
 	Started  time.Time `json:"started"`
 	Daemon   bool      `json:"daemon"`
+	APIOnly  bool      `json:"apiOnly,omitempty"`
 	Instance string    `json:"instance,omitempty"`
 }
 

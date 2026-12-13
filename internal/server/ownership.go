@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sync"
 
+	"github.com/doguyilmaz/ebb/internal/server/assets"
 	"github.com/doguyilmaz/ebb/internal/state"
 	"github.com/doguyilmaz/ebb/internal/sys"
 )
@@ -88,7 +89,7 @@ func (o *EngineOwner) Serve(ctx context.Context, s *Server, addr string, daemon 
 	}
 	defer listener.Close()
 	status := Status{PID: os.Getpid(), Port: listener.Addr().(*net.TCPAddr).Port,
-		Version: s.version, Started: o.env.Now(), Daemon: daemon, Instance: o.instance}
+		Version: s.version, Started: o.env.Now(), Daemon: daemon, Instance: o.instance, APIOnly: assets.Native}
 	if err := WriteStatus(o.env, status); err != nil {
 		return err
 	}

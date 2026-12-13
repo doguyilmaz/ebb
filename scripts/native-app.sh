@@ -111,28 +111,37 @@ if [[ "$arm_release" == 1 || -n "$universal_helper" ]]; then
   # and dSYM intact for diagnostics and local profiling.
   xcrun strip -x "$staged_app/Contents/MacOS/EbbDesktop"
 fi
-if [[ -n "$universal_helper" ]]; then
-  lipo "$staged_app/Contents/MacOS/EbbDesktop" -verify_arch arm64 x86_64
-  cp "$universal_helper" "$staged_app/Contents/Helpers/ebb"
-else
-  helper_ldflags="-X github.com/doguyilmaz/ebb/internal/cli.Version=$version"
-  helper_flags=(-ldflags "$helper_ldflags")
-  if [[ "$arm_release" == 1 ]]; then
-    export GOOS=darwin GOARCH=arm64 CGO_ENABLED=1
-    helper_flags=(-trimpath -ldflags "-s -w $helper_ldflags")
-  fi
-  MACOSX_DEPLOYMENT_TARGET=12.0 \
+# The standalone CLI includes the browser frontend. Build the app's API
+# helper separately even when the web bundle is present in the checkout.
+helper="$staged_app/Contents/Helpers/ebb"
+helper_ldflags="-X github.com/doguyilmaz/ebb/internal/cli.Version=$version"
+helper_flags=(-tags ebb_native -ldflags "$helper_ldflags")
+if [[ "$arm_release" == 1 || -n "$universal_helper" ]]; then
+  helper_flags=(-tags ebb_native -trimpath -ldflags "-s -w $helper_ldflags")
+fi
+build_helper() {
+  GOOS=darwin GOARCH="$1" CGO_ENABLED=1 \
+    MACOSX_DEPLOYMENT_TARGET=12.0 \
     CGO_CFLAGS="${CGO_CFLAGS:--O2 -g} -mmacosx-version-min=12.0" \
     CGO_LDFLAGS="${CGO_LDFLAGS:--O2 -g} -mmacosx-version-min=12.0" \
-    go build "${helper_flags[@]}" -o "$staged_app/Contents/Helpers/ebb" ./cmd/ebb
-fi
-if [[ "$arm_release" == 1 ]]; then
+    go build "${helper_flags[@]}" -o "$2" ./cmd/ebb
+}
+if [[ -n "$universal_helper" ]]; then
+  lipo "$staged_app/Contents/MacOS/EbbDesktop" -verify_arch arm64 x86_64
+  build_helper arm64 "$stage_dir/arm64"
+  build_helper amd64 "$stage_dir/amd64"
+  lipo -create "$stage_dir/arm64" "$stage_dir/amd64" -output "$helper"
+  lipo "$helper" -verify_arch arm64 x86_64
+elif [[ "$arm_release" == 1 ]]; then
+  build_helper arm64 "$helper"
   for binary in "$staged_app/Contents/MacOS/EbbDesktop" "$staged_app/Contents/Helpers/ebb"; do
     if [[ "$(lipo -archs "$binary")" != arm64 ]]; then
       echo "Expected an arm64-only binary at $binary." >&2
       exit 1
     fi
   done
+else
+  build_helper "$(go env GOARCH)" "$helper"
 fi
 sed -e "s/__VERSION__/$version/g" -e "s/__BUILD__/$build/g" packaging/NativeInfo.plist > "$staged_app/Contents/Info.plist"
 # Let macOS apply the icon mask once, including in Finder's small list rows.

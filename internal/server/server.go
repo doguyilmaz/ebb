@@ -239,7 +239,11 @@ func serveListener(ctx context.Context, s *Server, ln net.Listener, ready func(u
 	srv := &http.Server{Handler: s, ReadHeaderTimeout: 10 * time.Second,
 		BaseContext: func(net.Listener) context.Context { return ctx }}
 	if ready != nil {
-		ready("http://" + ln.Addr().String() + "/#token=" + s.token)
+		url := "http://" + ln.Addr().String()
+		if !assets.Native {
+			url += "/#token=" + s.token
+		}
+		ready(url)
 	}
 	served, stopped := make(chan struct{}), make(chan struct{})
 	go func() {

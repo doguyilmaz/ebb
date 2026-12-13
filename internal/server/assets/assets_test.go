@@ -1,3 +1,5 @@
+//go:build !ebb_native
+
 package assets
 
 import (

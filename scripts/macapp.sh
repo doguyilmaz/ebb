@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds the native ebb.app around the universal engine for the release
-# archive. GoReleaser runs it once the universal binary exists.
+# Build the native app alongside the universal web CLI. Its helper is
+# compiled from the same source without the standalone browser assets.
 #   scripts/macapp.sh VERSION BINARY [local] [BUILD_NUMBER]
 # The app is signed ad hoc: the tapster hub signs it with the Developer ID,
 # notarizes and staples it when it publishes a release. local signs with the

@@ -13,14 +13,18 @@ For a manual install, download the universal macOS archive from [Releases](https
 
 ## Start
 
-The desktop app opens like any other Mac app. The commands below are for the command line and the local web window.
+Opening ebb.app starts the native interface. Homebrew links the command inside the app. In an interactive terminal you can choose how to open ebb.
 
 ```sh
-ebb open    # starts ebb when it is not running and opens the window
-ebb         # the overview in the terminal
+ebb open           # choose Mac app or browser
+ebb open --native  # open the Mac app directly
+ebb open --web     # connect an allowed website to the local engine
+ebb                # print the overview in the terminal
 ```
 
-The first `ebb open` asks whether ebb should keep running in the background. It then starts at login, keeps scans fresh and warns when space runs low. `ebb serve` runs it in a terminal instead, on 127.0.0.1:47340.
+The Mac app includes the local API, CLI and background service. For a self-contained browser interface without installing the app, use the separate `ebb` executable from the release archive. Run `./ebb serve --open` from the extracted folder with the Mac app and its service stopped. Both editions use the same scan history and only one engine can own it at a time.
+
+`ebb daemon install` starts the service at login, keeps scans fresh and warns when space runs low. `ebb serve` runs the engine in a terminal instead, on 127.0.0.1:47340.
 
 The first scan reads the location you choose. A check for changes can reuse the previous scan and read just the folders that changed. Use a full scan to read the whole location again.
 
@@ -83,7 +87,7 @@ Every command takes `--json`.
 
 ## Hosted window
 
-[ebb.apps.doguyilmaz.com](https://ebb.apps.doguyilmaz.com) is the same window served as a static page. It runs in your browser and talks to ebb on your own machine. `ebb open` opens it through a one-time link that connects it. It stays connected after that. It works in Chrome, Edge and Firefox. Safari does not let a hosted page reach loopback, so when Safari is the default browser `ebb open` opens ebb's own window instead. To host your own copy, see [docs/DEPLOY.md](docs/DEPLOY.md).
+[ebb.apps.doguyilmaz.com](https://ebb.apps.doguyilmaz.com) runs in your browser and talks to ebb on your own machine. The Mac app's `ebb open --web` opens an allowed website through a one-time link. It stays connected after that. Use Chrome, Edge or Firefox. Safari users can run the standalone CLI's local web interface. To host your own copy, see [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Files
 

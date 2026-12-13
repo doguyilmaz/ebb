@@ -4,6 +4,9 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 swift_args=(--package-path macos -c release)
+if [[ -n "${EBB_NATIVE_BUILD_PATH:-}" ]]; then
+  swift_args+=(--scratch-path "$EBB_NATIVE_BUILD_PATH")
+fi
 if [[ -n "${EBB_NATIVE_BUILD_JOBS:-}" ]]; then
   if [[ ! "$EBB_NATIVE_BUILD_JOBS" =~ ^[1-9][0-9]*$ ]]; then
     echo "EBB_NATIVE_BUILD_JOBS must be a positive integer" >&2
@@ -27,7 +30,7 @@ cleanup() {
 trap cleanup EXIT
 engine="${NATIVE_SMOKE_ENGINE:-$scratch/ebb}"
 if [[ -z "${NATIVE_SMOKE_ENGINE:-}" ]]; then
-  go build -o "$engine" ./cmd/ebb
+  go build -tags ebb_native -o "$engine" ./cmd/ebb
 fi
 [[ -x "$engine" ]] || { echo "native smoke engine is not executable" >&2; exit 1; }
 scripts/demo-home.sh "$demo" >/dev/null

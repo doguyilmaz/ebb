@@ -6,6 +6,8 @@ The SwiftUI/AppKit client uses the existing Go engine and the same scan, plan, a
 
 The universal release keeps the original `com.doguyilmaz.ebb` identifier. GoReleaser runs `scripts/macapp.sh` to package the SwiftUI executable at `Contents/MacOS/EbbDesktop` and the CLI at `Contents/Helpers/ebb`. Tapster signs and notarizes the app. The hub entry must link the CLI from the helper path.
 
+All app variants build the Go helper with `-tags ebb_native`. This excludes the browser assets and static file server while keeping the loopback API, CLI, MCP and daemon. The standalone release binary retains the frontend. The release check verifies both architectures and reports component sizes before archiving.
+
 The default local build uses `com.doguyilmaz.ebb.desktop`. On first launch the release copies missing display, filter and Homebrew installation preferences from this local build, leaving the original settings intact. Review approvals and background monitoring stay separate.
 
 ## Local comparison build
@@ -56,7 +58,7 @@ The output filenames end in `-macos-arm64.dmg` and `-macos-x86_64.dmg`. Omitting
 
 ### Universal candidate
 
-Use the universal Go executable from a fresh GoReleaser build of the same version as the SwiftUI bundle. Pass its absolute path and the explicit version and build number.
+Pass the absolute path of the matching universal standalone CLI to verify its architectures, along with the version and build number. The app helper builds separately from source.
 
 ```sh
 EBB_NATIVE_UNIVERSAL_HELPER="/absolute/path/to/ebb" scripts/native-app.sh 0.8.697 943
