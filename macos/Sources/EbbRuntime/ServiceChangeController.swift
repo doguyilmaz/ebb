@@ -41,6 +41,9 @@ public actor ServiceChangeController {
     }
 
     public func status() async throws -> DaemonState {
+        if EngineLauncher.usesDesktopHelper(in: bundleURL) {
+            return DaemonState(supported: false, installed: false, running: false)
+        }
         if environment["EBB_SANDBOX"] == "1" { return DaemonState(supported: true, installed: false, running: false) }
         return try JSONDecoder().decode(DaemonState.self, from: await run(arguments: ["daemon", "status", "--json"], timeout: reviewTimeout))
     }

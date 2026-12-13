@@ -11,7 +11,7 @@ public enum EbbClientError: Error, Sendable, LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .invalidEndpoint:
-            return "ebb endpoint must be a loopback /api/v1 URL"
+            return "Invalid local ebb connection"
         case .invalidToken:
             return "ebb token is empty"
         case let .transport(error):
@@ -19,7 +19,7 @@ public enum EbbClientError: Error, Sendable, LocalizedError, Equatable {
         case let .http(_, message, _):
             return message
         case .invalidResponse:
-            return "ebb returned an invalid HTTP response"
+            return "ebb returned an invalid response"
         case let .decoding(message):
             return "ebb response could not be decoded: \(message)"
         }
