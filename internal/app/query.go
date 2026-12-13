@@ -179,6 +179,7 @@ func (a *App) FilesContext(ctx context.Context, path string, minSize uint64, old
 	notes := a.Notes()
 	protection := a.browseProtection()
 	out := api.FilesResponse{Path: a.Links.Display(r.Tree.Path(id)), Items: make([]api.Item, 0, len(ids))}
+	protection.cloud = protection.cloud.ForDirectory(out.Path)
 	for _, f := range ids {
 		if err := ctx.Err(); err != nil {
 			return api.FilesResponse{}, err
@@ -230,6 +231,7 @@ func (a *App) ChildrenContext(ctx context.Context, path string, limit int, small
 	}
 	visible := children[:min(len(children), limit)]
 	out := api.ChildrenResponse{Path: a.Links.Display(t.Path(id)), Items: make([]api.Item, 0, len(visible))}
+	protection.cloud = protection.cloud.ForDirectory(out.Path)
 	for _, c := range visible {
 		if err := ctx.Err(); err != nil {
 			return api.ChildrenResponse{}, err
@@ -281,6 +283,7 @@ func (a *App) Search(ctx context.Context, q string, limit int) (api.SearchRespon
 	}
 	notes := a.Notes()
 	protection := a.browseProtection()
+	protection.cloud = protection.cloud.ForDirectory(a.Links.Display(r.Tree.RootPath()))
 	for _, id := range ids {
 		if err := ctx.Err(); err != nil {
 			return api.SearchResponse{}, err
