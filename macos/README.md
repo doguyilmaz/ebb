@@ -2,6 +2,12 @@
 
 The SwiftUI/AppKit client uses the existing Go engine and the same scan, plan, approval and undo rules. There is no embedded web view. The `feat/native-workspace` branch reorganizes the native workspace around storage decisions rather than copying the web layout. It retains system typography, real window chrome and custom navigation, tables and disk maps. Previous comparisons remain on `feat/native-macos`, `feat/native-web-ui` and `feat/native-craft`.
 
+## Release identity
+
+The universal release keeps the original `com.doguyilmaz.ebb` identifier. GoReleaser runs `scripts/macapp.sh` to package the SwiftUI executable at `Contents/MacOS/EbbDesktop` and the CLI at `Contents/Helpers/ebb`. Tapster signs and notarizes the app. The hub entry must link the CLI from the helper path.
+
+The default local build uses `com.doguyilmaz.ebb.desktop`. On first launch the release copies missing display, filter and Homebrew installation preferences from this local build, leaving the original settings intact. Review approvals and background monitoring stay separate.
+
 ## Local comparison build
 
 Build with a Swift 6 toolchain, Xcode command line tools and the project’s Go toolchain:
@@ -16,7 +22,7 @@ The `studio` variant writes `dist/native-studio/ebb Studio.app`, the `craft` var
 
 ## Apple Silicon distribution candidate
 
-The first SwiftUI release targets Apple Silicon. The release build compiles both the desktop and its bundled helper for arm64 and checks both before signing. Pass the version and build number explicitly.
+For a local Apple Silicon distribution candidate, the release build compiles both the desktop and its bundled helper for arm64 and checks both before signing. Pass the version and build number explicitly.
 
 ```sh
 EBB_NATIVE_RELEASE=1 scripts/native-app.sh 0.8.698 944
@@ -35,7 +41,7 @@ Build 944's DMG was accepted by Apple's notary service and the ticket was staple
 
 The copied helper passed eight packaged checks covering fresh scan and rescan, exact duplicate search, mixed review and discard, and removable APFS volume replacement. The source test run passed 1,470 Go tests, 1,411 XCTest cases with 9 skipped, and 405 Swift Testing cases. Gatekeeper and copy verification used a temporary Applications directory on the build Mac. The fresh-user permission and foreground accessibility checks are tracked separately.
 
-The first public SwiftUI release uses a Developer ID signed, notarized DMG. Validate a fresh install, including the first scan and Full Disk Access prompt, before making the DMG public. The existing tag workflow builds the CLI and its earlier shell. Homebrew support for the SwiftUI app is a separate distribution task.
+Validate a fresh install, including the first scan and Full Disk Access prompt, before making a DMG public. The tag workflow distributes a universal archive through Tapster.
 
 ### Earlier universal candidate
 
