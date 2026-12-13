@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -20,6 +21,7 @@ import (
 	"github.com/doguyilmaz/ebb/internal/api"
 	"github.com/doguyilmaz/ebb/internal/app"
 	"github.com/doguyilmaz/ebb/internal/sys"
+	"github.com/doguyilmaz/ebb/internal/tree"
 )
 
 // Each connection carries one operation. Closing it cancels the operation,
@@ -86,6 +88,17 @@ func newDesktop(a *app.App, version, token string) *Server {
 		return api.Health{OK: true, Allowed: true, Version: version, Capabilities: engineCapabilities()}, nil
 	})
 	s.private("GET /api/v1/daemon", func(*request) (any, error) { return api.Daemon{Supported: false}, nil })
+	s.private("GET /api/v1/scans/preview", func(r *request) (any, error) {
+		if len(r.query) == 0 {
+			return s.app.ScanPreview(r.ctx, 0, 0), nil
+		}
+		epoch, err := strconv.ParseUint(r.query.Get("epoch"), 10, 64)
+		folder, folderErr := strconv.ParseUint(r.query.Get("folder"), 10, 32)
+		if err != nil || epoch == 0 || folderErr != nil || len(r.query) != 2 || len(r.query["epoch"]) != 1 || len(r.query["folder"]) != 1 {
+			return nil, badRequest("invalid preview folder")
+		}
+		return s.app.ScanPreview(r.ctx, epoch, tree.ID(folder)), nil
+	})
 	s.dataRoutes()
 	s.cleanRoutes()
 	s.dupesRoutes()
@@ -246,4 +259,5 @@ func (s *Server) events(ctx context.Context, c net.Conn) {
 	}
 }
 
+const supportsScanPreview = true
 const supportsHandoff = false

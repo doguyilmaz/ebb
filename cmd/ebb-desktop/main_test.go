@@ -5,7 +5,9 @@ package main
 import (
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"os"
@@ -17,6 +19,7 @@ import (
 	"github.com/doguyilmaz/ebb/internal/server"
 	"github.com/doguyilmaz/ebb/internal/state"
 	"github.com/doguyilmaz/ebb/internal/sys"
+	"github.com/doguyilmaz/ebb/internal/walk"
 )
 
 func TestLocalEngine(t *testing.T) {
@@ -77,6 +80,11 @@ func TestLocalEngine(t *testing.T) {
 		status, kind      uint16
 	}{
 		{"wrong credential", "invalid", "GET /api/v1/health", 0, 0},
+		{"idle folder preview", owner.Token(), "GET /api/v1/scans/preview", 200, 0},
+		{"incomplete folder query", owner.Token(), "GET /api/v1/scans/preview?folder=1", 400, 0},
+		{"invalid folder", owner.Token(), "GET /api/v1/scans/preview?epoch=1&folder=4294967296", 400, 0},
+		{"ambiguous folder", owner.Token(), "GET /api/v1/scans/preview?epoch=1&folder=1&folder=2", 400, 0},
+		{"no preview by path", owner.Token(), "GET /api/v1/scans/preview?path=other", 400, 0},
 		{"health", owner.Token(), "GET /api/v1/health", 200, 0},
 		{"escaped traversal", owner.Token(), "GET /api/v1/reviews/%2e%2e", 400, 0},
 		{"encoded slash", owner.Token(), "GET /api/v1/reviews/a%2Fb", 400, 0},
@@ -108,6 +116,54 @@ func TestLocalEngine(t *testing.T) {
 			}
 		})
 	}
+	t.Run("navigate only during the active walk", func(t *testing.T) {
+		root := filepath.Join(home, "scan")
+		if err := os.MkdirAll(filepath.Join(root, "Photos"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, "Photos", "one"), []byte("image"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		preview := func(query string) app.ScanPreview {
+			t.Helper()
+			c := dial()
+			defer c.Close()
+			data := []byte(owner.Token() + "\nGET /api/v1/scans/preview" + query + "\n")
+			header := binary.LittleEndian.AppendUint32([]byte("EBB1"), uint32(len(data)))
+			if _, err := c.Write(append(header, data...)); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := io.ReadFull(c, header); err != nil || binary.LittleEndian.Uint16(header[4:]) != 200 {
+				t.Fatal("could not read live folder")
+			}
+			var result app.ScanPreview
+			if err := json.NewDecoder(io.LimitReader(c, int64(binary.LittleEndian.Uint32(header)))).Decode(&result); err != nil {
+				t.Fatal(err)
+			}
+			return result
+		}
+		var child string
+		_, err := a.Scan(ctx, app.ScanOptions{Root: root, Full: true}, func(p walk.Progress) {
+			if p.Files == 0 || child != "" || p.Phase == "analyzing" {
+				return
+			}
+			sample := preview("")
+			if sample.Folder == nil || len(sample.Folder.Folders) == 0 {
+				return
+			}
+			row := sample.Folder.Folders[0]
+			if sample.Epoch == 0 || row.Name != "Photos" || row.Bytes == 0 {
+				t.Fatal("missing folder data")
+			}
+			child = fmt.Sprintf("?epoch=%d&folder=%d", sample.Epoch, row.ID)
+			if next := preview(child); next.Folder == nil || next.Folder.Files != 1 || next.Folder.Bytes != row.Bytes {
+				t.Error("missing child contents")
+			}
+		})
+		if err != nil || child == "" || preview(child).Folder != nil {
+			t.Fatalf("preview lifecycle failed: %v", err)
+		}
+	})
 	idle := dial()
 	defer idle.Close()
 	cancel()

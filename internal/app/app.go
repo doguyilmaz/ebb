@@ -81,6 +81,7 @@ type App struct {
 	watchCtx     context.Context
 	stopWatching context.CancelFunc
 	watchers     sync.WaitGroup // live streams, including replaced streams that are draining
+	liveWalk     *liveWalk
 	scanRoot     string
 	scanErr      error
 	stoppedSave  os.FileInfo // last.json when Stop took effect, including a yet-unloaded save

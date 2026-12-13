@@ -113,7 +113,13 @@ func (a *App) scan(ctx context.Context, opt ScanOptions, progress func(walk.Prog
 		query = volume.StartAPFSQuery(ctx, a.Env, root)
 		defer query.Close()
 	}
+	a.mu.Lock()
+	a.liveWalk = &liveWalk{ctx: ctx, tree: session.Tree()}
+	a.mu.Unlock()
 	res, err := session.Follow(100*time.Millisecond, progress)
+	a.mu.Lock()
+	a.liveWalk = nil
+	a.mu.Unlock()
 	timing.record("fullWalk", start)
 	if err != nil {
 		return nil, err

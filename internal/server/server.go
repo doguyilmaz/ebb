@@ -219,4 +219,5 @@ func (s *Server) adapt(h operation) func(http.ResponseWriter, *http.Request) (an
 	}
 }
 
+const supportsScanPreview = false
 const supportsHandoff = true
