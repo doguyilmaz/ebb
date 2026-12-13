@@ -26,7 +26,7 @@ func (t *Tree) Save(w io.Writer) error {
 		}
 	}
 	zw, _ := gzip.NewWriterLevel(w, gzip.BestSpeed)
-	bw := bufio.NewWriterSize(zw, 1<<20)
+	bw := bufio.NewWriterSize(zw, 128<<10)
 	put := func(v any) error { return binary.Write(bw, le, v) }
 	if _, err := bw.WriteString(magic); err != nil {
 		return err
@@ -193,6 +193,9 @@ func writeColumn(w *bufio.Writer, column any) error {
 func encodeColumn[T columnValue](w *bufio.Writer, values []T) error {
 	var zero T
 	width := binary.Size(zero)
+	if w.Size() < width {
+		return io.ErrShortBuffer
+	}
 	for len(values) > 0 {
 		if w.Available() < width {
 			if err := w.Flush(); err != nil {
@@ -201,8 +204,23 @@ func encodeColumn[T columnValue](w *bufio.Writer, values []T) error {
 		}
 		count := min(len(values), w.Available()/width)
 		data := w.AvailableBuffer()[:count*width]
-		if _, err := binary.Encode(data, le, values[:count]); err != nil {
-			return err
+		switch width {
+		case 1:
+			for i, v := range values[:count] {
+				data[i] = byte(v)
+			}
+		case 2:
+			for i, v := range values[:count] {
+				le.PutUint16(data[i*2:], uint16(v))
+			}
+		case 4:
+			for i, v := range values[:count] {
+				le.PutUint32(data[i*4:], uint32(v))
+			}
+		case 8:
+			for i, v := range values[:count] {
+				le.PutUint64(data[i*8:], uint64(v))
+			}
 		}
 		if _, err := w.Write(data); err != nil {
 			return err
@@ -247,8 +265,23 @@ func decodeColumn[T columnValue](r *bufio.Reader, values []T) error {
 		if err != nil {
 			return err
 		}
-		if _, err := binary.Decode(data, le, values[:count]); err != nil {
-			return err
+		switch width {
+		case 1:
+			for i, v := range data {
+				values[i] = T(v)
+			}
+		case 2:
+			for i := range values[:count] {
+				values[i] = T(le.Uint16(data[i*2:]))
+			}
+		case 4:
+			for i := range values[:count] {
+				values[i] = T(le.Uint32(data[i*4:]))
+			}
+		case 8:
+			for i := range values[:count] {
+				values[i] = T(le.Uint64(data[i*8:]))
+			}
 		}
 		if _, err := r.Discard(size); err != nil {
 			return err

@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"reflect"
 	"slices"
 	"testing"
@@ -36,6 +37,24 @@ func TestWriteColumnMatchesLegacyEncodingAcrossBufferBoundaries(t *testing.T) {
 	}
 	if !bytes.Equal(want.Bytes(), got.Bytes()) {
 		t.Fatalf("tree column bytes changed: got %x, want %x", got.Bytes(), want.Bytes())
+	}
+	reader := bufio.NewReaderSize(&want, 17)
+	for _, column := range columns {
+		n := reflect.ValueOf(column).Len()
+		decoded := reflect.MakeSlice(reflect.TypeOf(column), n, n).Interface()
+		if err := readColumn(reader, decoded); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(column, decoded) {
+			t.Fatalf("decoded %v, want %v", decoded, column)
+		}
+	}
+}
+
+func TestColumnRejectsBufferSmallerThanOneValue(t *testing.T) {
+	w := bufio.NewWriterSize(io.Discard, 4)
+	if err := writeColumn(w, []uint64{1}); !errors.Is(err, io.ErrShortBuffer) {
+		t.Fatalf("expected a short buffer error, got %v", err)
 	}
 }
 
