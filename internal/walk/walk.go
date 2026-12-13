@@ -96,7 +96,39 @@ type smallFiles struct {
 	mtime          int64
 }
 
+// A descriptor-relative read only needs the last component. Keep the
+// parent chain immutable so progress can render it after the descriptor
+// closes or the reader reuses its batch.
+type scanPath struct {
+	parent *scanPath
+	name   string
+}
+
+func (p *scanPath) full() string {
+	if p.parent == nil {
+		return p.name
+	}
+	var parts [24]string
+	names := parts[:0]
+	n := 0
+	for p.parent != nil {
+		names = append(names, p.name)
+		n += 1 + len(p.name)
+		p = p.parent
+	}
+	root := strings.TrimSuffix(p.name, "/")
+	var path strings.Builder
+	path.Grow(len(root) + n)
+	path.WriteString(root)
+	for i := len(names) - 1; i >= 0; i-- {
+		path.WriteByte('/')
+		path.WriteString(names[i])
+	}
+	return path.String()
+}
+
 type batch struct {
+	parentPath     *scanPath
 	foldBelow      uint64
 	folded         smallFiles
 	budget         *inspectionBudget
@@ -113,13 +145,22 @@ type batch struct {
 	refresh, deep bool
 }
 
+// Resolve once when a path is needed for an error or for all child jobs.
+func (b *batch) resolvePath() {
+	if b.parentPath != nil {
+		b.path = (&scanPath{b.parentPath, b.path}).full()
+		b.parentPath = nil
+	}
+}
+
 // dirFD is an open directory shared by the jobs of its subfolders. Opening a
 // child with openat skips the kernel's lookup of every path component, which
 // was the largest part of a scan.
 type dirFD struct {
-	fd   int
-	refs atomic.Int32
-	open *atomic.Int64
+	location *scanPath
+	fd       int
+	refs     atomic.Int32
+	open     *atomic.Int64
 }
 
 func (d *dirFD) release() {
@@ -163,7 +204,7 @@ type reader interface {
 }
 
 type job struct {
-	path     string // complete path, or the shared parent path while a child is queued
+	path     string // queued parent path, then full path or name relative to parent.fd
 	child    string // subfolder name to append when a reader takes the job
 	dir      tree.ID
 	children uint32
@@ -246,7 +287,7 @@ type Session struct {
 	start          time.Time
 
 	dirs, files, bytes, nproblems atomic.Uint64
-	current                       atomic.Pointer[string]
+	current                       atomic.Pointer[scanPath]
 
 	root, ioRoot    string
 	selection       *pathSelection
@@ -399,10 +440,14 @@ func (s *Session) work(r reader) {
 	restoreIOPolicy := beginReaderIOPolicy(s.opt.Gentle)
 	defer restoreIOPolicy()
 	for ; ok; j, ok = s.q.pop() {
-		if j.child != "" {
-			j.path = childPath(j.path, []byte(j.child))
-		}
 		b := s.pool.Get().(*batch)
+		if j.child != "" {
+			if j.parent != nil && j.parent.location != nil {
+				b.parentPath, j.path = j.parent.location, j.child
+			} else {
+				j.path = childPath(j.path, []byte(j.child))
+			}
+		}
 		b.dir, b.path, b.entries, b.names, b.err, b.fd = j.dir, j.path, b.entries[:0], b.names[:0], nil, nil
 		b.foldBelow, b.folded = foldBelow, smallFiles{}
 		b.budget = s.opt.inspectionBudget
@@ -445,6 +490,7 @@ func (s *Session) build() {
 			s.apply(b)
 			b.fd.release()
 			b.fd = nil
+			b.parentPath = nil
 			if len(b.fullBlocks) == 0 && cap(b.entries) <= maxPooledEntries {
 				s.pool.Put(b)
 			}
@@ -526,16 +572,17 @@ func (s *Session) apply(b *batch) {
 			return
 		}
 		s.t.Write(func(w *tree.Writer) { w.SetFlags(b.dir, tree.FlagDenied) })
+		b.resolvePath()
 		if !s.ownTrash(b) {
 			s.problem(b.path, b.err)
 		}
 		return
 	}
-	p := b.path
-	if rest, ok := strings.CutPrefix(p, s.ioRoot); ok && s.ioRoot != s.root {
-		p = s.root + rest
+	location := &scanPath{b.parentPath, b.path}
+	s.current.Store(location)
+	if b.fd != nil && b.foldBelow != 0 {
+		b.fd.location = location
 	}
-	s.current.Store(&p)
 	if s.update {
 		s.touched = append(s.touched, b.dir)
 	}
@@ -572,6 +619,7 @@ func (s *Session) apply(b *batch) {
 					s.rejectBoundUpdate()
 					return
 				}
+				b.resolvePath()
 				s.problem(childPath(b.path, name), e.err)
 				w.SetFlags(b.dir, tree.FlagDenied)
 				continue
@@ -757,6 +805,9 @@ func (s *Session) push(b *batch, name []byte, id tree.ID, refresh bool, children
 	s.dirs.Add(1)
 	if b.fd != nil {
 		b.fd.refs.Add(1)
+	} else {
+		// Children beyond the descriptor budget must reopen by path.
+		b.resolvePath()
 	}
 	s.q.push(job{path: b.path, child: string(name), children: children, dir: id, parent: b.fd, refresh: refresh, deep: refresh})
 }
@@ -766,7 +817,10 @@ func (s *Session) Tree() *tree.Tree { return s.t }
 func (s *Session) Progress() Progress {
 	p := Progress{Dirs: s.dirs.Load() + s.initialDirs, Files: s.files.Load(), Bytes: s.bytes.Load(), Problems: s.nproblems.Load(), Elapsed: time.Since(s.start)}
 	if c := s.current.Load(); c != nil {
-		p.Path = *c
+		p.Path = c.full()
+		if rest, ok := strings.CutPrefix(p.Path, s.ioRoot); ok && s.ioRoot != s.root {
+			p.Path = s.root + rest
+		}
 	}
 	select {
 	case <-s.done:

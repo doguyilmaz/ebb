@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -315,5 +316,27 @@ func TestQueueKeepsWidestDirectoryReady(t *testing.T) {
 	}
 	if n := q.close(); n != 0 {
 		t.Fatalf("extra jobs: %d", n)
+	}
+}
+
+func TestDescriptorErrorsKeepFullDisplayPaths(t *testing.T) {
+	s := newSession(context.Background(), Options{}, tree.New("/visible"), "/visible", "/actual")
+	parent := &scanPath{parent: &scanPath{name: "/actual"}, name: "parent"}
+	s.apply(&batch{parentPath: parent, path: "child", err: os.ErrNotExist})
+	listing := &batch{parentPath: parent, path: "other", names: []byte("one.two"), entries: []entry{
+		{nameLen: 3, err: syscall.EIO}, {nameOff: 4, nameLen: 3, err: syscall.EIO},
+	}}
+	s.apply(listing)
+	want := []string{"/visible/parent/child", "/visible/parent/other/one", "/visible/parent/other/two"}
+	if len(s.problems) != len(want) {
+		t.Fatal(s.problems)
+	}
+	for i, path := range want {
+		if s.problems[i].Path != path {
+			t.Fatalf("got %q, want %q", s.problems[i].Path, path)
+		}
+	}
+	if got := s.Progress().Path; got != "/visible/parent/other" {
+		t.Fatal(got)
 	}
 }

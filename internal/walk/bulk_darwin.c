@@ -10,13 +10,12 @@
 #include <sys/vnode.h>
 #include <unistd.h>
 
-/* TAKE copies the next field, or stops parsing the entry when it would read
-   past the entry's end. */
-#define TAKE(dst, p)                                          \
-	do {                                                      \
-		if ((p) + sizeof(dst) > end) goto truncated;          \
-		memcpy(&(dst), (p), sizeof(dst));                     \
-		(p) += sizeof(dst);                                   \
+/* Reject incomplete records rather than publishing zero-filled metadata. */
+#define TAKE(dst, p)                                                \
+	do {                                                               \
+		if ((size_t)(end - (p)) < sizeof(dst)) return -EIO;               \
+		memcpy(&(dst), (p), sizeof(dst));                                 \
+		(p) += sizeof(dst);                                               \
 	} while (0)
 
 /* The FAT driver can report valid but zero bulk allocation for a nonempty
@@ -44,7 +43,7 @@ static int ebb_fat_allocation(int fd, const char *name, size_t len, ebb_entry *e
    kernel skips the group that does not apply to the entry's type. Fields are
    only 4-byte aligned, hence memcpy. */
 int ebb_bulk(int fd, char *buf, size_t cap, ebb_entry *out, int outcap,
-             char *names, size_t namecap, size_t *nameused, int want_clone, int want_counts) {
+             size_t *nameused, int want_clone, int want_counts) {
 	struct attrlist al;
 	memset(&al, 0, sizeof al);
 	al.bitmapcount = ATTR_BIT_MAP_COUNT;
@@ -67,10 +66,10 @@ int ebb_bulk(int fd, char *buf, size_t cap, ebb_entry *out, int outcap,
 		memset(e, 0, sizeof *e);
 		char *p = entry;
 		uint32_t length;
-		if (p + sizeof length > bufend) return -EIO;
+		if ((size_t)(bufend - p) < sizeof length) return -EIO;
 		memcpy(&length, p, sizeof length);
 		p += sizeof length;
-		if (length < sizeof length || entry + length > bufend) return -EIO;
+		if (length < sizeof length || length > (size_t)(bufend - entry)) return -EIO;
 		char *end = entry + length;
 		attribute_set_t ret;
 		TAKE(ret, p);
@@ -86,9 +85,10 @@ int ebb_bulk(int fd, char *buf, size_t cap, ebb_entry *out, int outcap,
 		    nref.attr_length > (size_t)(end - nbase - nref.attr_dataoffset)) return -EIO;
 		const char *name = nbase + nref.attr_dataoffset;
 		uint32_t nlen = nref.attr_length > 0 ? nref.attr_length - 1 : 0;
-		if (*nameused + nlen > namecap) return -ENOBUFS;
-		memcpy(names + *nameused, name, nlen);
-		e->name_off = (uint32_t)*nameused;
+		/* The caller consumes these offsets before refilling buf. */
+		if (nlen > UINT16_MAX || (nref.attr_length && name[nlen] != '\0')) return -EIO;
+		if (!e->err && (!nlen || !(ret.commonattr & ATTR_CMN_NAME))) return -EIO;
+		e->name_off = (uint32_t)(name - buf);
 		e->name_len = (uint16_t)nlen;
 		*nameused += nlen;
 		if (e->err != 0) {
@@ -154,7 +154,6 @@ int ebb_bulk(int fd, char *buf, size_t cap, ebb_entry *out, int outcap,
 			e->clone_id = cid;
 			e->clone_refs = refs;
 		}
-	truncated:
 		entry += length;
 	}
 	return n;

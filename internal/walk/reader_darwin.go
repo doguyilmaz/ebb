@@ -40,11 +40,10 @@ const (
 )
 
 type scratch struct {
-	attr  []byte
-	names []byte
-	out   []C.ebb_entry
-	name  []byte   // NUL-terminated child name for openat
-	used  C.size_t // name bytes returned by the current native batch
+	attr []byte
+	out  []C.ebb_entry
+	name []byte   // NUL-terminated child name for openat
+	used C.size_t // name bytes returned by the current native batch
 }
 
 type bulkReader struct {
@@ -182,7 +181,7 @@ func (r *bulkReader) readContext(ctx context.Context, fd int, path string, b *ba
 			wantCounts = 1
 		}
 		n := C.ebb_bulk(C.int(fd), (*C.char)(unsafe.Pointer(&sc.attr[0])), C.size_t(len(sc.attr)),
-			&sc.out[0], C.int(len(sc.out)), (*C.char)(unsafe.Pointer(&sc.names[0])), C.size_t(len(sc.names)), &sc.used, wantClone, wantCounts)
+			&sc.out[0], C.int(len(sc.out)), &sc.used, wantClone, wantCounts)
 		if wantCounts != 0 && (n == -C.int(syscall.EINVAL) || n == -C.int(syscall.ENOTSUP)) {
 			r.childCounts.Store(false)
 			continue
@@ -209,16 +208,14 @@ func (r *bulkReader) readContext(ctx context.Context, fd int, path string, b *ba
 			b.fullBlocks = append(b.fullBlocks, entryBlock{entries: b.entries, names: b.names})
 			b.entries, b.names = nil, nil
 		}
-		names := sc.names[:sc.used]
-		base := uint32(len(b.names))
 		if b.foldBelow == 0 {
 			b.entries = slices.Grow(b.entries, int(n))
-			b.names = append(b.names, names...)
+			b.names = slices.Grow(b.names, int(sc.used))
 		}
 		for i := range int(n) {
 			ce := &sc.out[i]
 			kind := tree.Kind(ce.kind)
-			name := names[uint32(ce.name_off) : uint32(ce.name_off)+uint32(ce.name_len)]
+			name := sc.attr[uint32(ce.name_off) : uint32(ce.name_off)+uint32(ce.name_len)]
 			// Only ordinary single-owner files can be counted without the builder's sharing tables.
 			if uint64(ce.alloc) < b.foldBelow && kind == tree.KindFile && ce.err == 0 && ce.nlink == 1 &&
 				uint32(ce.flags)&sfDataless == 0 && uint32(ce.ext)&(efMayShareBlocks|efIsSyncRoot) == 0 {
@@ -229,11 +226,9 @@ func (r *bulkReader) readContext(ctx context.Context, fd int, path string, b *ba
 				b.folded.markers |= tree.MarkerBit(string(name))
 				continue
 			}
-			off := base + uint32(ce.name_off)
-			if b.foldBelow != 0 {
-				off = uint32(len(b.names))
-				b.names = append(b.names, name...)
-			}
+			// Only names retained past the next kernel read need an owned copy.
+			off := uint32(len(b.names))
+			b.names = append(b.names, name...)
 			hasChildDirectory = hasChildDirectory || kind == tree.KindDir && ce.err == 0 && ce.mount == 0 && uint32(ce.flags)&sfDataless == 0
 			b.entries = append(b.entries, entry{
 				children: uint32(ce.children), nameOff: off, nameLen: uint16(ce.name_len), kind: kind, mount: ce.mount != 0,

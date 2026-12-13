@@ -98,7 +98,7 @@ func readDirectoryEntries(ctx context.Context, f *os.File, directorySize int64, 
 
 func newDirectoryScratch(size int) *scratch {
 	// Reserve the same output slots per attribute byte at either batch size.
-	return &scratch{attr: make([]byte, size), names: make([]byte, size), out: make([]C.ebb_entry, size*maxEntries/attrBufSize)}
+	return &scratch{attr: make([]byte, size), out: make([]C.ebb_entry, size*maxEntries/attrBufSize)}
 }
 
 // Name bytes are borrowed for the duration of the callback.
@@ -113,7 +113,7 @@ func visitDirectoryMetadata(ctx context.Context, f *os.File, sc *scratch, readCl
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		n := C.ebb_bulk(C.int(f.Fd()), (*C.char)(unsafe.Pointer(&sc.attr[0])), C.size_t(len(sc.attr)), &sc.out[0], C.int(len(sc.out)), (*C.char)(unsafe.Pointer(&sc.names[0])), C.size_t(len(sc.names)), &sc.used, wantClone, 0)
+		n := C.ebb_bulk(C.int(f.Fd()), (*C.char)(unsafe.Pointer(&sc.attr[0])), C.size_t(len(sc.attr)), &sc.out[0], C.int(len(sc.out)), &sc.used, wantClone, 0)
 		if n == -C.int(syscall.EINVAL) && wantClone == 1 {
 			wantClone = 0
 			continue
@@ -137,7 +137,8 @@ func visitDirectoryMetadata(ctx context.Context, f *os.File, sc *scratch, readCl
 				e.Err = syscall.Errno(ce.err)
 			}
 			start := int(ce.name_off)
-			name := sc.names[start : start+int(ce.name_len)]
+			end := start + int(ce.name_len)
+			name := sc.attr[start:end:end]
 			if err := visit(name, e); err != nil {
 				return err
 			}
