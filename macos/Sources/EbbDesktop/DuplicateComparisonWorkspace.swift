@@ -111,8 +111,8 @@ struct DuplicateComparisonWorkspace: View {
                         DuplicateMatchReadout(fileBytes: group.size, recoverable: recoverable)
                             .frame(width: DuplicateMatchReadoutView.width, height: headingHeight)
                         let reviewTitle = reviewCount == 0 ? "No copies selected"
-                            : "Remove \(reviewCount.formatted()) \(reviewCount == 1 ? "extra copy" : "extra copies")…"
-                        let reviewButtonTitle = stackedTools && reviewCount > 1 ? "Remove \(reviewCount.formatted()) copies…" : reviewTitle
+                            : "Review \(reviewCount.formatted()) \(reviewCount == 1 ? "extra copy" : "extra copies")…"
+                        let reviewButtonTitle = stackedTools && reviewCount > 1 ? "Review \(reviewCount.formatted()) copies…" : reviewTitle
                         Button { reviewMatch(group) } label: {
                             Text(reviewButtonTitle).monospacedDigit().lineLimit(1).fixedSize(horizontal: true, vertical: false)
                                 .frame(minWidth: stackedTools ? 132 : 150)
@@ -129,7 +129,7 @@ struct DuplicateComparisonWorkspace: View {
                             let kept = column == 0
                             let copy = kept ? keeper : other
                             DuplicateComparisonCopy(copy: copy, root: result.root, disposition: kept ? .keeper : comparedDisposition,
-                                comparedWith: kept ? other.path : keeper.path,
+                                comparedWith: kept ? other : keeper,
                                 showsFullLocation: showLocations, compactActions: previewWidth < 260,
                                 review: supportsCopyReview && !kept && !matchSkipped ? reviewBinding(copy.path, in: group, revision: revision) : nil,
                                 canChangeReview: canChangeReviewScope && !needsSearch, reveal: reveal, showDetails: {

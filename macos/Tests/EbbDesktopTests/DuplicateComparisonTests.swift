@@ -659,10 +659,10 @@ final class DuplicateComparisonTests: XCTestCase {
                 // The disabled native button is visible but whole-window OCR can
                 // drop its last glyph. Recognize the unchanged label in its footer.
                 let footer = CGRect(x: 0, y: host.bounds.height - 80, width: host.bounds.width, height: 80)
-                words.merge(try RenderedViewText.frames(in: host, labels: ["Remove extras in 30 matches"], region: footer)) { _, new in new }
+                words.merge(try RenderedViewText.frames(in: host, labels: ["Review extras in 30 matches"], region: footer)) { _, new in new }
                 let heading = CGRect(x: 335, y: 178, width: size.width - 359, height: 48)
-                words.merge(try RenderedViewText.frames(in: host, labels: ["Remove 2 extra copies"], region: heading)) { _, new in new }
-                for label in ["Duplicates", "Matching files", "Kept copy", "Compare with", "Show all copies", "Remove 2 extra copies", "Remove extras in 30 matches"] { XCTAssertNotNil(words[label], label) }
+                words.merge(try RenderedViewText.frames(in: host, labels: ["Review 2 extra copies"], region: heading)) { _, new in new }
+                for label in ["Duplicates", "Matching files", "Kept copy", "Compare with", "Show all copies", "Review 2 extra copies", "Review extras in 30 matches"] { XCTAssertNotNil(words[label], label) }
                 XCTAssertFalse(AppLibraryFixture.views(host).contains { $0 is DuplicateOutlineView })
                 let keptHeading = try XCTUnwrap(words["Kept copy"])
                 let media = AppLibraryFixture.views(host).compactMap { $0 as? DuplicateImageInspectionView }

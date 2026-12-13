@@ -5,7 +5,7 @@ struct DuplicateComparisonCopy: View {
     let copy: DuplicateCopy
     let root: String
     let disposition: DuplicateCopyDisposition
-    let comparedWith: String
+    let comparedWith: DuplicateCopy
     let showsFullLocation: Bool
     let compactActions: Bool
     var review: Binding<Bool>?

@@ -15,6 +15,14 @@ final class AppFileInventoryTests: XCTestCase {
         InstalledApp(name: "Example", bundleId: "com.example.app", path: bundle, bytes: 100, alloc: 100, apple: apple, rootOwned: false, executable: "Example", leftovers: targets ?? [Target(path: cache, bytes: 20, alloc: 20), Target(path: data, bytes: 30, alloc: 30), Target(path: shared, bytes: 40, alloc: 40)], sharedPaths: [shared], requiresAuthorization: authorized)
     }
 
+    func testSelectedSizeExcludesProtectedAndUnknownLocationsAndDoesNotWrap() {
+        let inventory = AppFileInventory(app: app())
+        XCTAssertEqual(inventory.bytes(in: [bundle, data, shared, "/Unknown"]), 130)
+        let large = AppFileInventory(app: app(targets: [Target(path: cache, bytes: .max, alloc: .max)]))
+        XCTAssertEqual(large.bytes(in: [bundle, cache]), UInt64.max)
+        XCTAssertNil(large.measuredBytes(in: [bundle, cache]))
+    }
+
     func testResetAndCacheSelectionsNeverContainBundleOrSharedData() {
         let inventory = AppFileInventory(app: app())
         XCTAssertEqual(inventory.removablePaths, [bundle, cache, data])

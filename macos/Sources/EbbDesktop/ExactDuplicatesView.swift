@@ -293,10 +293,10 @@ struct ExactDuplicatesView: View {
     }
 
     private func reviewTitle(count: Int, filtered: Bool, skipped: Bool, updating: Bool) -> String {
-        guard count > 0, !updating else { return "Remove extra copies" }
+        guard count > 0, !updating else { return "Review extra copies" }
         let match = count == 1 ? "match" : "matches"
-        if skipped { return "Remove extras in \(count.formatted()) included \(match)" }
-        return filtered ? "Remove extras in \(count.formatted()) visible \(match)" : "Remove extras in \(count.formatted()) \(match)"
+        if skipped { return "Review extras in \(count.formatted()) included \(match)" }
+        return filtered ? "Review extras in \(count.formatted()) visible \(match)" : "Review extras in \(count.formatted()) \(match)"
     }
 
     private func requestReview(_ request: DuplicateProjectionRequest?, groups: Set<String>, draft: DuplicateReviewDraft) {

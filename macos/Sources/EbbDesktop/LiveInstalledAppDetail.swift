@@ -27,7 +27,6 @@ struct LiveInstalledAppDetail: View {
         }
     }
     private var selection: Set<String> { inspection.selected.intersection(phase.displayed?.inventory.removablePaths ?? []) }
-    private var selectedBytes: UInt64 { phase.displayed?.inventory.bytes(in: selection) ?? 0 }
     private var canChooseFiles: Bool {
         phase.ready != nil && !store.working && store.client != nil && store.reviewPlan == nil
     }
@@ -83,6 +82,7 @@ struct LiveInstalledAppDetail: View {
 
     private func fileWorkspace(covered: Bool, inspect: @escaping (AppFileEvidenceRoute) -> Void, openHelpers: @escaping () -> Void) -> some View {
         let checkID = phase.ready?.id
+        let selection = self.selection
         return VStack(spacing: 0) {
             header(openHelpers: openHelpers)
             WorkspaceDivider()
@@ -103,7 +103,7 @@ struct LiveInstalledAppDetail: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             WorkspaceDivider()
-            footer
+            footer(selection: selection)
         }
     }
 
@@ -123,7 +123,7 @@ struct LiveInstalledAppDetail: View {
                 }
             AppBackgroundHelpersButton(open: openHelpers)
             if let ready = phase.ready, !ready.inventory.resetPaths.isEmpty {
-                Button("Reset app…") {
+                Button("Review reset…") {
                     review(ready, paths: ready.inventory.resetPaths)
                 }.disabled(activity.isChecking || running || !canChooseFiles)
                     .help("Review app settings and data. The app, helpers, browser connections and recent document history stay in place.")
@@ -170,15 +170,16 @@ struct LiveInstalledAppDetail: View {
         EbbMotion.disclose(reduceMotion: reduceMotion) { evidencePage = page }
     }
 
-    private var footer: some View {
+    private func footer(selection: Set<String>) -> some View {
+        let selectedBytes = phase.displayed?.inventory.bytes(in: selection) ?? 0
         let emptyReview = phase.ready?.emptyReviewMessage != nil
         let hidden = phase.displayed.map { fileNavigation.filter.hiddenSelectionCount(in: $0.inventory, selection: selection) } ?? 0
-        return AppRemovalDecisionBar(title: selectionIntent, blocked: emptyReview || activity.isChecking || running || phase.ready == nil,
+        return AppRemovalDecisionBar(title: selectionIntent(selection), blocked: emptyReview || activity.isChecking || running || phase.ready == nil,
             includesApp: selection.contains(app.path), selectedCount: selection.count, bytes: selectedBytes,
             selectionLink: fileNavigation.selectionLink(hiddenCount: hidden), toggleSelection: { fileNavigation.toggleSelectionView() },
             previous: phase.ready == nil && phase.displayed != nil,
             reviewEnabled: !selection.isEmpty && !activity.isChecking && !running && canChooseFiles,
-            review: { if let ready = phase.ready { review(ready, paths: selection) } }) {
+            review: { if let ready = phase.ready, self.selection == selection { review(ready, paths: selection) } }) {
             if running && !emptyReview { Button("Quit app") { activity.requestQuit(path: app.path) }.controlSize(.large).disabled(store.working) }
         } evidence: {
             if let result = phase.displayed, result.keptCount > 0 || !result.report.complete || !result.report.issues.isEmpty {
@@ -187,7 +188,7 @@ struct LiveInstalledAppDetail: View {
         }
     }
 
-    private var selectionIntent: String {
+    private func selectionIntent(_ selection: Set<String>) -> String {
         if let empty = phase.ready?.emptyReviewMessage { return empty }
         if activity.isChecking { return "Checking which apps are running…" }
         if running { return "Quit this app before reviewing removal" }
@@ -226,7 +227,7 @@ struct LiveInstalledAppDetail: View {
         guard canChooseFiles, !paths.isEmpty, let owner = store.client, inspection.phase.ready?.id == ready.id, !activity.isChecking, !running else { return }
         let request = PlanRequest(app: app.path, appPaths: paths.sorted(), appInspection: ready.id, source: paths.contains(app.path) ? "native-apps" : "native-app-reset")
         Task {
-            guard store.client === owner, canChooseFiles, !activity.isChecking, !running else { return }
+            guard store.client === owner, canChooseFiles, phase.ready?.id == ready.id, !activity.isChecking, !running else { return }
             await store.plan(request, appEntry: .live(app))
         }
     }

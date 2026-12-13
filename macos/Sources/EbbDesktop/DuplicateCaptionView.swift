@@ -32,7 +32,7 @@ final class DuplicateCaptionView: NSView {
 
     override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 58) }
 
-    func configure(copy: DuplicateCopy, root: String?, disposition: DuplicateCopyDisposition, comparedWith: String? = nil) {
+    func configure(copy: DuplicateCopy, root: String?, disposition: DuplicateCopyDisposition, comparedWith: String? = nil, otherDate: Int64? = nil) {
         path = copy.path
         let url = URL(fileURLWithPath: copy.path)
         name.stringValue = url.lastPathComponent
@@ -45,14 +45,22 @@ final class DuplicateCaptionView: NSView {
         } else {
             recoverableSize = nil
         }
-        size.stringValue = recoverableSize?.full ?? (disposition == .retained ? disposition.title : "")
+        var timeHint = ""
+        if disposition == .keeper, let otherDate, otherDate != copy.mtime,
+           DiskFormat.hasFileDate(copy.mtime), DiskFormat.hasFileDate(otherDate) {
+            timeHint = copy.mtime > otherDate ? "Newer" : "Older"
+        }
+        size.stringValue = recoverableSize?.full ?? (disposition == .retained ? disposition.title : timeHint)
+        size.textColor = timeHint.isEmpty ? .secondaryLabelColor : EbbTheme.nativeTide
         size.isHidden = size.stringValue.isEmpty
         modified.stringValue = DiskFormat.fileDate(copy.mtime)
         toolTip = copy.path
         name.toolTip = copy.path; location.toolTip = url.deletingLastPathComponent().path
-        size.setAccessibilityLabel(disposition.showsSavings ? "Recoverable space" : "Review choice")
-        size.toolTip = disposition.showsSavings ? "Estimated space freed when this copy is removed and Trash is emptied." : nil
-        modified.toolTip = "Modified: " + modified.stringValue
+        size.setAccessibilityLabel(disposition.showsSavings ? "Recoverable space" : timeHint.isEmpty ? "Review choice" : "Compared modification time")
+        size.toolTip = disposition.showsSavings ? "Estimated space freed when this copy is removed and Trash is emptied." : timeHint.isEmpty ? nil : timeHint + " than the other copy by modification time."
+        modified.toolTip = DiskFormat.hasFileDate(copy.mtime)
+            ? "Modified: " + DiskFormat.dateWithSeconds(Date(timeIntervalSince1970: Double(copy.mtime)))
+            : "Modified: Not recorded"
         location.setAccessibilityHelp(url.deletingLastPathComponent().path)
         modified.setAccessibilityLabel("Modified")
         needsLayout = true

@@ -54,7 +54,7 @@ final class AppFileInventory {
             guard let files = groups[group], !files.isEmpty else { return nil }
             let sorted = files.sorted { $0.bytes == $1.bytes ? $0.key < $1.key : ($0.bytes ?? 0) > ($1.bytes ?? 0) }
             let kept = sorted.allSatisfy { $0.removablePaths.isEmpty } ? "These locations are kept" : nil
-            return AppFileNode(key: "group:" + group.rawValue, title: group.rawValue, detail: "\(files.count.formatted()) \(files.count == 1 ? "location" : "locations")", symbol: group.symbol, bytes: files.reduce(0) { $0 + ($1.bytes ?? 0) }, keptReason: kept, children: sorted)
+            return AppFileNode(key: "group:" + group.rawValue, title: group.rawValue, detail: "\(files.count.formatted()) \(files.count == 1 ? "location" : "locations")", symbol: group.symbol, bytes: files.reduce(UInt64.zero) { $0.addingBytes($1.bytes ?? 0) }, keptReason: kept, children: sorted)
         }
         removablePaths = roots.reduce(into: Set<String>()) { $0.formUnion($1.removablePaths) }
         // Saved size inventories carry no per-location discovery evidence.
@@ -89,7 +89,7 @@ final class AppFileInventory {
         roots = applications + AppFileGroup.allCases.compactMap { group in
             guard let files = groups[group], !files.isEmpty else { return nil }
             let sorted = files.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
-            let bytes: UInt64? = files.allSatisfy { $0.bytes != nil } ? files.reduce(0) { $0 + ($1.bytes ?? 0) } : nil
+            let bytes: UInt64? = files.allSatisfy { $0.bytes != nil } ? files.reduce(UInt64.zero) { $0.addingBytes($1.bytes ?? 0) } : nil
             let kept = files.allSatisfy { $0.removablePaths.isEmpty } ? "These locations are kept" : nil
             return AppFileNode(key: "group:" + group.rawValue, title: group.rawValue, detail: "\(files.count.formatted()) \(files.count == 1 ? "location" : "locations")", symbol: group.symbol, bytes: bytes, keptReason: kept, children: sorted)
         }
@@ -119,7 +119,9 @@ final class AppFileInventory {
     }
 
     func bytes(in selection: Set<String>) -> UInt64 {
-        selection.intersection(removablePaths).reduce(0) { $0 + (bytesByPath[$1] ?? 0) }
+        selection.reduce(0) { total, path in
+            removablePaths.contains(path) ? total.addingBytes(bytesByPath[path] ?? 0) : total
+        }
     }
 
     func measuredBytes(in paths: Set<String>) -> UInt64? {
