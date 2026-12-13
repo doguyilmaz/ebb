@@ -7,10 +7,11 @@ typedef struct {
 	uint32_t nlink, flags, ext, name_off, err, clone_refs;
 	uint16_t name_len;
 	uint8_t kind, mount;
+	uint32_t children;
 } ebb_entry;
 
 int ebb_bulk(int fd, char *attrbuf, size_t attrcap, ebb_entry *out, int outcap,
-             char *names, size_t namecap, size_t *nameused, int want_clone);
+             char *names, size_t namecap, size_t *nameused, int want_clone, int want_counts);
 /* Establish and verify the no-download policy; returns errno on failure. */
 int ebb_prevent_materialization(void);
 /* openat; returns the descriptor or -errno. */

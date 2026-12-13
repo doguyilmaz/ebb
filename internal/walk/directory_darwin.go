@@ -113,7 +113,7 @@ func visitDirectoryMetadata(ctx context.Context, f *os.File, sc *scratch, readCl
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		n := C.ebb_bulk(C.int(f.Fd()), (*C.char)(unsafe.Pointer(&sc.attr[0])), C.size_t(len(sc.attr)), &sc.out[0], C.int(len(sc.out)), (*C.char)(unsafe.Pointer(&sc.names[0])), C.size_t(len(sc.names)), &sc.used, wantClone)
+		n := C.ebb_bulk(C.int(f.Fd()), (*C.char)(unsafe.Pointer(&sc.attr[0])), C.size_t(len(sc.attr)), &sc.out[0], C.int(len(sc.out)), (*C.char)(unsafe.Pointer(&sc.names[0])), C.size_t(len(sc.names)), &sc.used, wantClone, 0)
 		if n == -C.int(syscall.EINVAL) && wantClone == 1 {
 			wantClone = 0
 			continue

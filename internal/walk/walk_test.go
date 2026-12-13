@@ -292,3 +292,28 @@ func scanFiles(t *testing.T, root string, budget int64) uint64 {
 	}
 	return res.Files
 }
+
+func TestQueueKeepsWidestDirectoryReady(t *testing.T) {
+	q := newQueue()
+	for _, j := range []job{{child: "small", children: 50}, {child: "wide", children: 20000}, {child: "larger", children: 30000}, {child: "unknown"}, {child: "other", children: 1024}} {
+		q.push(j)
+	}
+	first, ok := q.pop()
+	if !ok || first.child != "larger" {
+		t.Fatalf("first job = %+v", first)
+	}
+	remaining := map[string]bool{"small": true, "wide": true, "unknown": true, "other": true}
+	for len(remaining) > 0 {
+		if len(q.jobs) == 0 {
+			t.Fatalf("lost jobs: %v", remaining)
+		}
+		j, _ := q.pop()
+		if !remaining[j.child] {
+			t.Fatalf("unexpected job: %+v", j)
+		}
+		delete(remaining, j.child)
+	}
+	if n := q.close(); n != 0 {
+		t.Fatalf("extra jobs: %d", n)
+	}
+}

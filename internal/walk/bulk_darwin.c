@@ -44,13 +44,13 @@ static int ebb_fat_allocation(int fd, const char *name, size_t len, ebb_entry *e
    kernel skips the group that does not apply to the entry's type. Fields are
    only 4-byte aligned, hence memcpy. */
 int ebb_bulk(int fd, char *buf, size_t cap, ebb_entry *out, int outcap,
-             char *names, size_t namecap, size_t *nameused, int want_clone) {
+             char *names, size_t namecap, size_t *nameused, int want_clone, int want_counts) {
 	struct attrlist al;
 	memset(&al, 0, sizeof al);
 	al.bitmapcount = ATTR_BIT_MAP_COUNT;
 	al.commonattr = ATTR_CMN_RETURNED_ATTRS | ATTR_CMN_NAME | ATTR_CMN_ERROR | ATTR_CMN_OBJTYPE |
 	                ATTR_CMN_MODTIME | ATTR_CMN_FLAGS | ATTR_CMN_FILEID;
-	al.dirattr = ATTR_DIR_MOUNTSTATUS;
+	al.dirattr = ATTR_DIR_MOUNTSTATUS | (want_counts ? ATTR_DIR_ENTRYCOUNT : 0);
 	al.fileattr = ATTR_FILE_LINKCOUNT | ATTR_FILE_TOTALSIZE | ATTR_FILE_ALLOCSIZE;
 	al.forkattr = ATTR_CMNEXT_EXT_FLAGS | (want_clone ? (ATTR_CMNEXT_CLONEID | ATTR_CMNEXT_CLONE_REFCNT) : 0);
 
@@ -117,6 +117,11 @@ int ebb_bulk(int fd, char *buf, size_t cap, ebb_entry *out, int outcap,
 		}
 
 		if (type == VDIR) {
+			if (want_counts) {
+				uint32_t count;
+				TAKE(count, p);
+				if (ret.dirattr & ATTR_DIR_ENTRYCOUNT) e->children = count;
+			}
 			uint32_t mstatus;
 			TAKE(mstatus, p);
 			if ((ret.dirattr & ATTR_DIR_MOUNTSTATUS) && (mstatus & DIR_MNTSTATUS_MNTPOINT)) e->mount = 1;

@@ -478,3 +478,62 @@ func TestRefreshAPFSCloneMembership(t *testing.T) {
 		})
 	}
 }
+
+func TestFoldedBatchPreservesMixedListing(t *testing.T) {
+	root := t.TempDir()
+	for i := range 600 {
+		mkfile(t, filepath.Join(root, strings.Repeat("x", 96)+strconv.Itoa(i)), 0)
+	}
+	mkfile(t, filepath.Join(root, "package.json"), 200)
+	mkfile(t, filepath.Join(root, "large"), 2<<20)
+	mkfile(t, filepath.Join(root, "original"), 100)
+	if err := os.Link(filepath.Join(root, "original"), filepath.Join(root, "hardlink")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("original", filepath.Join(root, "link")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(root, "folder"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	read := func(fold bool) (tree.Node, Progress) {
+		t.Helper()
+		f, err := os.Open(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		s := newSession(context.Background(), Options{}, tree.New(root), root, root)
+		b := &batch{path: root, dir: s.t.Root()}
+		if fold {
+			b.foldBelow = s.threshold
+		}
+		r := newBulkReader()
+		r.childCounts.Store(fold)
+		if err := r.read(int(f.Fd()), root, b); err != nil {
+			t.Fatal(err)
+		}
+		if fold {
+			if b.folded.count < 600 || b.folded.markers&tree.MarkerBit("package.json") == 0 {
+				t.Fatalf("small files and project marker: %+v", b.folded)
+			}
+			kept := map[string]bool{}
+			for _, name := range b.allEntries {
+				kept[string(name)] = true
+			}
+			for _, name := range []string{"folder", "original", "hardlink", "large", "link"} {
+				if !kept[name] {
+					t.Fatalf("%q missing from retained entries", name)
+				}
+			}
+		}
+		s.apply(b)
+		s.q.close()
+		return s.t.Node(s.t.Root()), s.Progress()
+	}
+	want, wp := read(false)
+	got, gp := read(true)
+	if got != want || gp.Bytes != wp.Bytes || gp.Files != wp.Files || gp.Problems != 0 || gp.Dirs != wp.Dirs {
+		t.Fatalf("folded %+v (%+v), full %+v (%+v)", got, gp, want, wp)
+	}
+}

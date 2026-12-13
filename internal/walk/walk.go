@@ -75,6 +75,7 @@ type entry struct {
 	logical   uint64
 	mtime     int64
 	nlink     uint32
+	children  uint32
 	ino       uint64
 	flags     uint32
 	ext       uint32
@@ -88,7 +89,16 @@ type entryBlock struct {
 	names   []byte
 }
 
+type smallFiles struct {
+	count          uint64
+	markers        uint16
+	alloc, logical uint64
+	mtime          int64
+}
+
 type batch struct {
+	foldBelow      uint64
+	folded         smallFiles
 	budget         *inspectionBudget
 	dir            tree.ID
 	path           string
@@ -153,10 +163,11 @@ type reader interface {
 }
 
 type job struct {
-	path   string // complete path, or the shared parent path while a child is queued
-	child  string // subfolder name to append when a reader takes the job
-	dir    tree.ID
-	parent *dirFD // open parent directory, or nil to open by path
+	path     string // complete path, or the shared parent path while a child is queued
+	child    string // subfolder name to append when a reader takes the job
+	dir      tree.ID
+	children uint32
+	parent   *dirFD // open parent directory, or nil to open by path
 	// refresh lists a folder already in the tree again; deep also lists
 	// everything below it again.
 	refresh, deep bool
@@ -177,6 +188,11 @@ func newQueue() *queue {
 
 func (q *queue) push(j job) {
 	q.mu.Lock()
+	// Keep a wide directory ready for the next reader while its siblings queue.
+	// Counts are hints only. Every job is read through EOF.
+	if i := len(q.jobs) - 1; i >= 0 && q.jobs[i].children >= 1024 && q.jobs[i].children > j.children {
+		q.jobs[i], j = j, q.jobs[i]
+	}
 	q.jobs = append(q.jobs, j)
 	q.mu.Unlock()
 	q.cond.Signal()
@@ -376,6 +392,10 @@ func (s *Session) work(r reader) {
 	if !ok {
 		return
 	}
+	var foldBelow uint64
+	if s.selection == nil && !s.update && s.opt.inspectionPolicy == nil {
+		foldBelow = s.threshold
+	}
 	restoreIOPolicy := beginReaderIOPolicy(s.opt.Gentle)
 	defer restoreIOPolicy()
 	for ; ok; j, ok = s.q.pop() {
@@ -384,6 +404,7 @@ func (s *Session) work(r reader) {
 		}
 		b := s.pool.Get().(*batch)
 		b.dir, b.path, b.entries, b.names, b.err, b.fd = j.dir, j.path, b.entries[:0], b.names[:0], nil, nil
+		b.foldBelow, b.folded = foldBelow, smallFiles{}
 		b.budget = s.opt.inspectionBudget
 		b.directoryMtime = 0
 		b.refresh, b.deep = j.refresh, j.deep
@@ -518,13 +539,12 @@ func (s *Session) apply(b *batch) {
 	if s.update {
 		s.touched = append(s.touched, b.dir)
 	}
-	var files, bytes uint64
+	files, bytes := b.folded.count, b.folded.alloc
 	complete := s.selection == nil || s.selection.complete(b.path)
 	s.t.Write(func(w *tree.Writer) {
-		var smallN uint32
-		var smallAlloc, smallUnique, smallLogical uint64
-		var smallMtime int64
-		var markers uint16
+		smallN, markers := uint32(b.folded.count), b.folded.markers
+		smallAlloc, smallUnique := b.folded.alloc, b.folded.alloc
+		smallLogical, smallMtime := b.folded.logical, b.folded.mtime
 		// A refresh lists a known folder again: its files are cleared and
 		// added back, its subfolders stay unless they are gone.
 		var keep map[string]tree.ID
@@ -585,7 +605,7 @@ func (s *Session) apply(b *batch) {
 						w.SetFlags(id, tree.FlagDenied)
 					}
 					if b.deep && !e.mount && e.flags&sfDataless == 0 {
-						s.push(b, name, id, true)
+						s.push(b, name, id, true, 0)
 					}
 					continue
 				}
@@ -611,7 +631,7 @@ func (s *Session) apply(b *batch) {
 				if e.ext&efIsSyncRoot != 0 {
 					df |= tree.FlagSyncRoot
 				}
-				s.push(b, name, w.AddDir(b.dir, name, e.mtime, df), false)
+				s.push(b, name, w.AddDir(b.dir, name, e.mtime, df), false, e.children)
 				continue
 			}
 			markers |= tree.MarkerBit(string(name))
@@ -724,12 +744,12 @@ func (s *Session) ownTrash(b *batch) bool {
 		}
 		id = w.AddDir(b.dir, []byte(name), fi.ModTime().Unix(), flags)
 	})
-	s.push(&batch{path: b.path}, []byte(name), id, known)
+	s.push(&batch{path: b.path}, []byte(name), id, known, 0)
 	return true
 }
 
 // push queues a subfolder of b's folder; refresh lists one already in the tree again, with everything below.
-func (s *Session) push(b *batch, name []byte, id tree.ID, refresh bool) {
+func (s *Session) push(b *batch, name []byte, id tree.ID, refresh bool, children uint32) {
 	if s.ctx.Err() != nil {
 		return
 	}
@@ -738,7 +758,7 @@ func (s *Session) push(b *batch, name []byte, id tree.ID, refresh bool) {
 	if b.fd != nil {
 		b.fd.refs.Add(1)
 	}
-	s.q.push(job{path: b.path, child: string(name), dir: id, parent: b.fd, refresh: refresh, deep: refresh})
+	s.q.push(job{path: b.path, child: string(name), children: children, dir: id, parent: b.fd, refresh: refresh, deep: refresh})
 }
 
 func (s *Session) Tree() *tree.Tree { return s.t }

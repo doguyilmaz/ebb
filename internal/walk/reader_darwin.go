@@ -18,6 +18,7 @@ import (
 	"unsafe"
 
 	"github.com/doguyilmaz/ebb/internal/tree"
+	"golang.org/x/sys/unix"
 )
 
 // benchReader overrides the reader in benchmarks.
@@ -53,7 +54,8 @@ type bulkReader struct {
 	freeScratch []*scratch
 	// noClones is set when the kernel rejects the clone attributes (older
 	// macOS); scans then fall back to the basic attribute set.
-	noClones atomic.Bool
+	noClones    atomic.Bool
+	childCounts atomic.Bool
 }
 
 // oNoFollowAny refuses a symlink anywhere in the path (macOS 11+).
@@ -138,6 +140,10 @@ func (r *bulkReader) readDir(s *Session, j job, b *batch) error {
 		}
 		b.directoryMtime = statFields(&st).mtime
 	}
+	if b.foldBelow != 0 && j.dir == s.t.Root() && s.opt.Threads > 1 {
+		var fs unix.Statfs_t
+		r.childCounts.Store(unix.Fstatfs(fd, &fs) == nil && fs.Flags&unix.MNT_LOCAL != 0 && unix.ByteSliceToString(fs.Fstypename[:]) == "apfs")
+	}
 	hasChildDirectory, err := r.readContext(s.ctx, fd, path, b, sc)
 	if err != nil {
 		syscall.Close(fd)
@@ -171,8 +177,16 @@ func (r *bulkReader) readContext(ctx context.Context, fd int, path string, b *ba
 		if r.noClones.Load() {
 			wantClone = 0
 		}
+		var wantCounts C.int
+		if r.childCounts.Load() {
+			wantCounts = 1
+		}
 		n := C.ebb_bulk(C.int(fd), (*C.char)(unsafe.Pointer(&sc.attr[0])), C.size_t(len(sc.attr)),
-			&sc.out[0], C.int(len(sc.out)), (*C.char)(unsafe.Pointer(&sc.names[0])), C.size_t(len(sc.names)), &sc.used, wantClone)
+			&sc.out[0], C.int(len(sc.out)), (*C.char)(unsafe.Pointer(&sc.names[0])), C.size_t(len(sc.names)), &sc.used, wantClone, wantCounts)
+		if wantCounts != 0 && (n == -C.int(syscall.EINVAL) || n == -C.int(syscall.ENOTSUP)) {
+			r.childCounts.Store(false)
+			continue
+		}
 		if n == -C.int(syscall.EINVAL) && wantClone == 1 {
 			r.noClones.Store(true)
 			continue
@@ -195,15 +209,34 @@ func (r *bulkReader) readContext(ctx context.Context, fd int, path string, b *ba
 			b.fullBlocks = append(b.fullBlocks, entryBlock{entries: b.entries, names: b.names})
 			b.entries, b.names = nil, nil
 		}
-		b.entries = slices.Grow(b.entries, int(n))
+		names := sc.names[:sc.used]
 		base := uint32(len(b.names))
-		b.names = append(b.names, sc.names[:sc.used]...)
+		if b.foldBelow == 0 {
+			b.entries = slices.Grow(b.entries, int(n))
+			b.names = append(b.names, names...)
+		}
 		for i := range int(n) {
 			ce := &sc.out[i]
 			kind := tree.Kind(ce.kind)
+			name := names[uint32(ce.name_off) : uint32(ce.name_off)+uint32(ce.name_len)]
+			// Only ordinary single-owner files can be counted without the builder's sharing tables.
+			if uint64(ce.alloc) < b.foldBelow && kind == tree.KindFile && ce.err == 0 && ce.nlink == 1 &&
+				uint32(ce.flags)&sfDataless == 0 && uint32(ce.ext)&(efMayShareBlocks|efIsSyncRoot) == 0 {
+				b.folded.count++
+				b.folded.alloc += uint64(ce.alloc)
+				b.folded.logical += uint64(ce.logical)
+				b.folded.mtime = max(b.folded.mtime, int64(ce.mtime))
+				b.folded.markers |= tree.MarkerBit(string(name))
+				continue
+			}
+			off := base + uint32(ce.name_off)
+			if b.foldBelow != 0 {
+				off = uint32(len(b.names))
+				b.names = append(b.names, name...)
+			}
 			hasChildDirectory = hasChildDirectory || kind == tree.KindDir && ce.err == 0 && ce.mount == 0 && uint32(ce.flags)&sfDataless == 0
 			b.entries = append(b.entries, entry{
-				nameOff: base + uint32(ce.name_off), nameLen: uint16(ce.name_len), kind: kind, mount: ce.mount != 0,
+				children: uint32(ce.children), nameOff: off, nameLen: uint16(ce.name_len), kind: kind, mount: ce.mount != 0,
 				alloc: uint64(ce.alloc), logical: uint64(ce.logical),
 				mtime: int64(ce.mtime), nlink: uint32(ce.nlink), ino: uint64(ce.ino), flags: uint32(ce.flags), ext: uint32(ce.ext),
 				cloneID: uint64(ce.clone_id), cloneRefs: uint32(ce.clone_refs),
@@ -212,7 +245,7 @@ func (r *bulkReader) readContext(ctx context.Context, fd int, path string, b *ba
 		}
 		// Amortize larger reads only for workers that encounter very wide
 		// directories. Keep the enlarged buffers for the rest of this scan.
-		if len(sc.attr) == smallDirectoryBuffer && len(b.entries) >= 4096 {
+		if len(sc.attr) == smallDirectoryBuffer && len(b.entries)+int(b.folded.count) >= 4096 {
 			*sc = *newDirectoryScratch(attrBufSize)
 		}
 	}
