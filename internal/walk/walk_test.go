@@ -340,3 +340,47 @@ func TestDescriptorErrorsKeepFullDisplayPaths(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+type oversizedListing struct {
+	read chan struct{}
+}
+
+func (r oversizedListing) readDir(_ *Session, _ job, b *batch) error {
+	b.names = make([]byte, 0, maxPooledNames+1)
+	b.folded = smallFiles{count: 1, alloc: 4096, logical: 15}
+	close(r.read)
+	return nil
+}
+
+func TestLargeListingHandoffDrainsOnStop(t *testing.T) {
+	for _, stop := range []bool{false, true} {
+		ctx, cancel := context.WithCancel(t.Context())
+		s := newSession(ctx, Options{Threads: 1}, tree.New("/root"), "/root", "/root")
+		s.pending = 1
+		s.q.push(job{path: "/root", dir: s.t.Root()})
+		r := oversizedListing{read: make(chan struct{})}
+		go func() {
+			s.work(r)
+			close(s.batches)
+		}()
+		<-r.read
+		if stop {
+			cancel()
+		}
+		go s.build()
+		select {
+		case <-s.done:
+		case <-time.After(5 * time.Second):
+			t.Fatal("builder did not drain the direct handoff")
+		}
+		res, err := s.Wait()
+		cancel()
+		if stop {
+			if !errors.Is(err, context.Canceled) {
+				t.Fatalf("stop: %v", err)
+			}
+		} else if err != nil || res.Files != 1 || res.Tree.Node(0).Alloc != 4096 || s.Progress().Path != "/root" {
+			t.Fatalf("handoff: %v, %+v", err, s.Progress())
+		}
+	}
+}

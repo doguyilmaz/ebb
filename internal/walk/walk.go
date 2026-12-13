@@ -59,7 +59,9 @@ type Result struct {
 const (
 	// Batches from huge directories are dropped instead of pooled so a few
 	// outliers do not pin their buffers for the whole scan.
-	maxPooledEntries = 16 << 10
+	maxPooledEntries = 4 << 10
+	maxPooledNames   = 256 << 10
+	maxBlockEntries  = 16 << 10
 
 	efMayShareBlocks = 0x1
 	efIsSyncRoot     = 0x4
@@ -282,12 +284,14 @@ type Session struct {
 	t              *tree.Tree
 	q              *queue
 	batches        chan *batch
+	largeBatches   chan *batch
 	pool           sync.Pool
 	threshold      uint64
 	start          time.Time
 
 	dirs, files, bytes, nproblems atomic.Uint64
-	current                       atomic.Pointer[scanPath]
+	currentMu                     sync.Mutex
+	current                       scanPath
 
 	root, ioRoot    string
 	selection       *pathSelection
@@ -395,7 +399,8 @@ func newSession(ctx context.Context, opt Options, t *tree.Tree, root, ioRoot str
 		opt.SmallThreshold = 1 << 20
 	}
 	s := &Session{
-		ctx: ctx, requestContext: ctx, opt: opt, t: t, q: newQueue(), batches: make(chan *batch, 256),
+		ctx: ctx, requestContext: ctx, opt: opt, t: t, q: newQueue(),
+		batches: make(chan *batch, 256), largeBatches: make(chan *batch),
 		threshold: opt.SmallThreshold, start: time.Now(), done: make(chan struct{}), root: root, ioRoot: ioRoot,
 	}
 	s.pool.New = func() any { return &batch{} }
@@ -437,6 +442,12 @@ func (s *Session) work(r reader) {
 	if s.selection == nil && !s.update && s.opt.inspectionPolicy == nil {
 		foldBelow = s.threshold
 	}
+	// Lease shared buffers only after this worker has received a job.
+	if owner, ok := r.(interface{ lease() (reader, func()) }); ok && s.selection == nil {
+		var release func()
+		r, release = owner.lease()
+		defer release()
+	}
 	restoreIOPolicy := beginReaderIOPolicy(s.opt.Gentle)
 	defer restoreIOPolicy()
 	for ; ok; j, ok = s.q.pop() {
@@ -459,7 +470,13 @@ func (s *Session) work(r reader) {
 			b.err = r.readDir(s, j, b)
 		}
 		j.parent.release()
-		s.batches <- b
+		// Ordinary listings can run ahead of the builder. Hand off large
+		// ones directly so the backlog cannot hold hundreds of them.
+		if b.large() {
+			s.largeBatches <- b
+		} else {
+			s.batches <- b
+		}
 	}
 }
 
@@ -475,29 +492,38 @@ func (s *Session) keep(fd int) (*dirFD, bool) {
 	return d, true
 }
 
+func (b *batch) large() bool {
+	return len(b.fullBlocks) != 0 || cap(b.entries) > maxPooledEntries || cap(b.names) > maxPooledNames
+}
+
 func (s *Session) build() {
 	canceled := s.ctx.Done()
-	for batches := s.batches; batches != nil; {
+read:
+	for {
+		var b *batch
 		select {
 		case <-canceled:
 			s.pending -= s.q.close()
 			canceled = nil
-		case b, ok := <-batches:
-			if !ok {
-				batches = nil
-				continue
+			continue
+		case b = <-s.largeBatches:
+		case b = <-s.batches:
+			// The buffered channel closes after all readers, including
+			// senders on the direct handoff, have returned.
+			if b == nil {
+				break read
 			}
-			s.apply(b)
-			b.fd.release()
-			b.fd = nil
-			b.parentPath = nil
-			if len(b.fullBlocks) == 0 && cap(b.entries) <= maxPooledEntries {
-				s.pool.Put(b)
-			}
-			s.pending--
-			if s.pending == 0 {
-				s.q.close()
-			}
+		}
+		s.apply(b)
+		b.fd.release()
+		b.fd = nil
+		b.parentPath = nil
+		if !b.large() {
+			s.pool.Put(b)
+		}
+		s.pending--
+		if s.pending == 0 {
+			s.q.close()
 		}
 	}
 	if s.update {
@@ -578,10 +604,13 @@ func (s *Session) apply(b *batch) {
 		}
 		return
 	}
-	location := &scanPath{b.parentPath, b.path}
-	s.current.Store(location)
+	// A leaf needs no persistent path object. Copy its two components
+	// for progress and allocate a parent link only for child jobs.
+	s.currentMu.Lock()
+	s.current = scanPath{b.parentPath, b.path}
+	s.currentMu.Unlock()
 	if b.fd != nil && b.foldBelow != 0 {
-		b.fd.location = location
+		b.fd.location = &scanPath{b.parentPath, b.path}
 	}
 	if s.update {
 		s.touched = append(s.touched, b.dir)
@@ -816,7 +845,10 @@ func (s *Session) Tree() *tree.Tree { return s.t }
 
 func (s *Session) Progress() Progress {
 	p := Progress{Dirs: s.dirs.Load() + s.initialDirs, Files: s.files.Load(), Bytes: s.bytes.Load(), Problems: s.nproblems.Load(), Elapsed: time.Since(s.start)}
-	if c := s.current.Load(); c != nil {
+	s.currentMu.Lock()
+	c := s.current
+	s.currentMu.Unlock()
+	if c.name != "" {
 		p.Path = c.full()
 		if rest, ok := strings.CutPrefix(p.Path, s.ioRoot); ok && s.ioRoot != s.root {
 			p.Path = s.root + rest

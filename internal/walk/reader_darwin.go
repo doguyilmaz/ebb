@@ -108,8 +108,21 @@ func (sc *scratch) open(s *Session, j job) (int, error) {
 	return fd, nil
 }
 
+type bulkWorker struct {
+	*bulkReader
+	sc *scratch
+}
+
+func (r *bulkReader) lease() (reader, func()) {
+	sc := r.takeScratch()
+	return bulkWorker{r, sc}, func() { r.putScratch(sc) }
+}
+
+func (w bulkWorker) readDir(s *Session, j job, b *batch) error {
+	return w.readWithScratch(s, j, b, w.sc)
+}
+
 func (r *bulkReader) readDir(s *Session, j job, b *batch) error {
-	path := j.path
 	var sc *scratch
 	if s.selection != nil {
 		// A selected-file inspection creates a short-lived session. Reuse
@@ -120,24 +133,30 @@ func (r *bulkReader) readDir(s *Session, j job, b *batch) error {
 		sc = r.takeScratch()
 		defer r.putScratch(sc)
 	}
+	return r.readWithScratch(s, j, b, sc)
+}
+
+func (r *bulkReader) readWithScratch(s *Session, j job, b *batch, sc *scratch) error {
+	path := j.path
 	fd, err := sc.open(s, j)
 	if err != nil {
 		return &os.PathError{Op: "open", Path: path, Err: err}
 	}
-	if s.boundRoot != nil {
+	refresh := j.refresh && j.dir != s.t.Root()
+	if s.boundRoot != nil || refresh {
 		var st syscall.Stat_t
-		if syscall.Fstat(fd, &st) != nil || uint64(st.Dev) != s.boundRoot.device || st.Flags&sfDataless != 0 {
+		err := syscall.Fstat(fd, &st)
+		if s.boundRoot != nil && (err != nil || uint64(st.Dev) != s.boundRoot.device || st.Flags&sfDataless != 0) {
 			syscall.Close(fd)
 			return ErrScanRootChanged
 		}
-	}
-	if j.refresh && j.dir != s.t.Root() {
-		var st syscall.Stat_t
-		if err := syscall.Fstat(fd, &st); err != nil {
+		if err != nil {
 			syscall.Close(fd)
 			return &os.PathError{Op: "fstat", Path: path, Err: err}
 		}
-		b.directoryMtime = statFields(&st).mtime
+		if refresh {
+			b.directoryMtime = statFields(&st).mtime
+		}
 	}
 	if b.foldBelow != 0 && j.dir == s.t.Root() && s.opt.Threads > 1 {
 		var fs unix.Statfs_t
@@ -202,8 +221,8 @@ func (r *bulkReader) readContext(ctx context.Context, fd int, path string, b *ba
 		// A wide directory spans kernel reads. Keep completed records in
 		// place instead of copying its entire listing on every slice growth.
 		// Keep ordinary directories in one reusable buffer. Once the listing
-		// outgrows that pool, coalesce short reads to avoid tiny blocks.
-		wide := len(b.entries)+int(n) > maxPooledEntries || len(b.fullBlocks) > 0
+		// outgrows one block, coalesce short reads to avoid tiny blocks.
+		wide := len(b.entries)+int(n) > maxBlockEntries || len(b.fullBlocks) > 0
 		if wide && len(b.entries) >= 512 && (int(n) > cap(b.entries)-len(b.entries) || int(sc.used) > cap(b.names)-len(b.names)) {
 			b.fullBlocks = append(b.fullBlocks, entryBlock{entries: b.entries, names: b.names})
 			b.entries, b.names = nil, nil

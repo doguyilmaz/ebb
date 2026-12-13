@@ -109,10 +109,10 @@ func TestBulkMatchesGeneric(t *testing.T) {
 
 func TestWideInspectionPreservesEveryNameAndItsMetadata(t *testing.T) {
 	root := t.TempDir()
-	// Cross the pool limit, then read several more native batches. Hard
+	// Cross the block limit, then read several more native batches. Hard
 	// links keep fixture setup small while varying the recorded file sizes.
 	prefix := "潮-" + strings.Repeat("frame-", 12)
-	const count = maxPooledEntries + 3500
+	const count = maxBlockEntries + 3500
 	names := make([]string, count)
 	for i := range names {
 		names[i] = prefix + strconv.Itoa(i)
