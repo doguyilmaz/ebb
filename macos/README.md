@@ -43,7 +43,18 @@ The copied helper passed eight packaged checks covering fresh scan and rescan, e
 
 Validate a fresh install, including the first scan and Full Disk Access prompt, before making a DMG public. The tag workflow distributes a universal archive through Tapster.
 
-### Earlier universal candidate
+### Separate DMGs from a universal build
+
+One Developer ID signed universal build can supply both DMGs. The packager extracts the requested architecture from the app and helper in a temporary directory and verifies their signatures before creating the image. The original bundle stays intact.
+
+```sh
+scripts/packaging/make-dmg.sh --arch arm64 "$signed_universal_app"
+scripts/packaging/make-dmg.sh --arch x86_64 "$signed_universal_app"
+```
+
+The output filenames end in `-macos-arm64.dmg` and `-macos-x86_64.dmg`. Omitting `--arch` selects arm64. Notarize, staple and validate each DMG separately. This local packaging step does not change the public Tapster feed.
+
+### Universal candidate
 
 Use the universal Go executable from a fresh GoReleaser build of the same version as the SwiftUI bundle. Pass its absolute path and the explicit version and build number.
 

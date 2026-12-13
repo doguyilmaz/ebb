@@ -245,6 +245,43 @@ exec /usr/bin/xcrun "$@"''')
         self.assertEqual(result.returncode, 22, result.stdout + result.stderr)
         self.assertFalse((self.root / "dist/native-release/0.8.32-278-arm64/ebb.app").exists())
 
+    def test_dmg_stages_only_the_requested_architecture_and_preserves_the_source(self):
+        app = self.root / "Universal.app"
+        bundle(app)
+        desktop = app / "Contents/MacOS/EbbDesktop"
+        helper = app / "Contents/Helpers/ebb"
+        source = self.root / "main.c"
+        source.write_text("int main(void) { return 0; }\n")
+        subprocess.run(["xcrun", "clang", "-arch", "arm64", "-arch", "x86_64",
+                        "-mmacosx-version-min=12.0", source, "-o", desktop], check=True)
+        shutil.copyfile(desktop, helper)
+        sign(app)
+        original = PUBLISH.fingerprint(app)
+        # Use real signature verification and thinning, with no signing key or mount.
+        self.tool("codesign", '''if [ "$1" = -dvv ]; then
+  echo "Authority=Developer ID Application: Test"
+  echo "TeamIdentifier=ABCDEFGHIJ"
+  echo "flags=0x10000(runtime)"
+  echo "Timestamp=test"
+  exit 0
+fi
+exec /usr/bin/codesign "$@"''')
+        self.tool("hdiutil", '''test "$1" = create
+while [ "$1" != -srcfolder ]; do shift; done
+test "$(readlink "$2/Applications")" = /Applications
+for bin in MacOS/EbbDesktop Helpers/ebb; do
+  test "$(lipo -archs "$2/ebb.app/Contents/$bin")" = "$EXPECTED_ARCH"
+done
+exit 42''')
+        self.env["EBB_NATIVE_SIGN_IDENTITY"] = "test"
+        script = ROOT / "scripts/packaging/make-dmg.sh"
+        for arch, status in [("arm64", 42), ("x86_64", 42), ("unknown", 2)]:
+            with self.subTest(arch=arch):
+                result = subprocess.run(["/bin/bash", script, "--arch", arch, app], capture_output=True,
+                                        env=dict(self.env, EXPECTED_ARCH=arch), timeout=20)
+                self.assertEqual(result.returncode, status, result.stderr)
+                self.assertEqual(PUBLISH.fingerprint(app), original)
+
     def test_compiler_go_and_signing_failures_preserve_the_old_target_and_clean_staging(self):
         for failure in ["swift", "go", "sign"]:
             with self.subTest(failure=failure):
