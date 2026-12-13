@@ -280,7 +280,11 @@ func (g Guard) protectedLists() (subs, exact, tops []string) {
 }
 
 // TopFolders holds the locations whose direct child folders are kept whole.
-type TopFolders struct{ parents []string }
+type TopFolders struct {
+	parents []string
+	dir     string
+	guarded bool
+}
 
 func (g Guard) TopFolders() TopFolders {
 	_, _, tops := g.protectedLists()
@@ -291,8 +295,18 @@ func (g Guard) TopFolders() TopFolders {
 	return TopFolders{parents: parents}
 }
 
+func (t TopFolders) ForDirectory(dir string) TopFolders {
+	t.dir = filepath.Clean(dir)
+	t.guarded = slices.Contains(t.parents, normalizedGuardPath(t.dir))
+	return t
+}
+
 func (t TopFolders) ContainsFolder(path string) bool {
-	return slices.Contains(t.parents, normalizedGuardPath(filepath.Dir(path)))
+	parent := filepath.Dir(path)
+	if parent == t.dir {
+		return t.guarded
+	}
+	return slices.Contains(t.parents, normalizedGuardPath(parent))
 }
 
 type guardNameRules struct {

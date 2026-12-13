@@ -160,8 +160,7 @@ func (a *App) directory(ctx context.Context, r *ScanResult, id tree.ID, query st
 		return out, ctx.Err()
 	}
 	notes := a.Notes()
-	protection := a.browseProtection()
-	protection.cloud = protection.cloud.ForDirectory(out.Path)
+	protection := a.browseProtection().forDirectory(out.Path)
 	// Finish rows in place. Group the recorded rows first so findings are
 	// attached only to the scan entries that supplied that evidence.
 	out.Items = kept

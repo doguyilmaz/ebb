@@ -16,5 +16,10 @@ func TestTopFoldersCoverOnlyDirectChildrenOfGuardedParents(t *testing.T) {
 		if got := tops.ContainsFolder(path); got != want {
 			t.Errorf("ContainsFolder(%q) = %v, want %v", path, got, want)
 		}
+		for _, dir := range []string{"/Users/sample", "/Users/sample/Pictures", "/System/Volumes/Data/Users/sample", "/Volumes/Backup"} {
+			if got := tops.ForDirectory(dir).ContainsFolder(path); got != want {
+				t.Errorf("ForDirectory(%q).ContainsFolder(%q) = %v, want %v", dir, path, got, want)
+			}
+		}
 	}
 }
