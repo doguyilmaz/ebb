@@ -151,7 +151,7 @@ class PackagerTests(unittest.TestCase):
         self.root = Path(self.temporary.name).resolve()
         for directory in ["scripts", "packaging", "assets/brand", "mock-bin", "swift-bin"]:
             (self.root / directory).mkdir(parents=True)
-        for name in ["native-app.sh", "native-publish-app.py"]:
+        for name in ["native-app.sh", "native-publish-app.py", "macapp.sh"]:
             shutil.copy2(ROOT / "scripts" / name, self.root / "scripts" / name)
         shutil.copy2(ROOT / "packaging/NativeInfo.plist", self.root / "packaging/NativeInfo.plist")
         (self.root / "assets/brand/ebb-spectrum.icns").write_bytes(b"owned icon")
@@ -192,9 +192,30 @@ exec /usr/bin/codesign "$@"''')
     def test_success_publishes_a_complete_signed_version(self):
         result = self.run_package()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(plistlib.loads((self.target / "Contents/Info.plist").read_bytes())["CFBundleShortVersionString"], "0.8.32")
+        info = plistlib.loads((self.target / "Contents/Info.plist").read_bytes())
+        self.assertEqual(info["CFBundleShortVersionString"], "0.8.32")
+        self.assertEqual(info["CFBundleIdentifier"], "com.doguyilmaz.ebb.desktop.refined")
         PUBLISH.verify(self.target)
         self.assertEqual(list(self.target.parent.glob(".ebb-native-stage.*")), [])
+
+    def test_distribution_keeps_ebb_identity_while_local_build_is_separate(self):
+        self.env["EBB_NATIVE_VARIANT"] = "default"
+        result = self.run_package()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        local = self.root / "dist/native/ebb.app/Contents/Info.plist"
+        self.assertEqual(plistlib.loads(local.read_bytes())["CFBundleIdentifier"], "com.doguyilmaz.ebb.desktop")
+
+        # The fixture's /usr/bin/true binaries stand in for the universal build.
+        self.tool("lipo", 'test "$2" = -verify_arch')
+        result = subprocess.run(["/bin/bash", "scripts/macapp.sh", "0.2.1", "/usr/bin/true"],
+                                cwd=self.root, env=self.env, capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        app = self.root / "dist/macapp/ebb.app"
+        info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+        self.assertEqual(info["CFBundleIdentifier"], "com.doguyilmaz.ebb")
+        self.assertEqual(info["CFBundleExecutable"], "EbbDesktop")
+        self.assertTrue(os.access(app / "Contents/Helpers/ebb", os.X_OK))
+        PUBLISH.verify(app)
 
     def test_compiler_go_and_signing_failures_preserve_the_old_target_and_clean_staging(self):
         for failure in ["swift", "go", "sign"]:

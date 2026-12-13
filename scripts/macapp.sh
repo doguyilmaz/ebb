@@ -40,7 +40,12 @@ local) identity="Developer ID Application" ;;
 esac
 
 EBB_NATIVE_UNIVERSAL_HELPER="$bin" EBB_NATIVE_SIGN_IDENTITY="$identity" "$root/scripts/native-app.sh" "$version" "$build"
+release="$root/dist/native-release/$version-$build/ebb.app"
+if [[ "$(plutil -extract CFBundleIdentifier raw "$release/Contents/Info.plist")" != com.doguyilmaz.ebb || ! -x "$release/Contents/Helpers/ebb" ]]; then
+	echo "Unexpected ebb release identity or missing CLI helper." >&2
+	exit 1
+fi
 rm -rf "$out"
 mkdir -p "${out%/*}"
-ditto "$root/dist/native-release/$version-$build/ebb.app" "$out"
+ditto "$release" "$out"
 codesign --verify --strict --deep "$out"

@@ -3,7 +3,7 @@ import Foundation
 /// The app attaches to an engine that is already running. An older background
 /// service lacks features and checks this app expects, and nothing else says so.
 enum OutdatedEngine {
-    static let appVersion: String? = Bundle.main.bundleIdentifier?.hasPrefix("com.doguyilmaz.ebb.desktop") == true
+    static let appVersion: String? = EbbAppIdentity.isDesktopApp(Bundle.main.bundleIdentifier)
         ? Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String : nil
 
     static func version(engine: String?, app: String?) -> String? {

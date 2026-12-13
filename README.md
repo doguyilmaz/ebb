@@ -3,19 +3,13 @@
 <p align="center">See where space goes. Decide what stays.</p>
 <p align="center"><a href="https://ebb.doguyilmaz.com">ebb.doguyilmaz.com</a></p>
 
-ebb is a native Mac app for finding what takes up space and reviewing what you could remove. Scan your Mac or a folder you choose, explore its largest files and see what would happen before you confirm a cleanup. Scan data stays on your Mac. Requires macOS 12 or later on a Mac with Apple silicon. The command line, MCP server and local web window use the same engine and background service.
+ebb is a native Mac app for finding what takes up space and reviewing what you could remove. Scan your Mac or a folder you choose, explore its largest files and see what would happen before you confirm a cleanup. Scan data stays on your Mac. The universal app supports Apple silicon and Intel Macs running macOS 12 or later. The command line, MCP server and local web window use the same engine and background service.
 
 ## Install
 
-1. Download the Apple silicon DMG from [Releases](https://github.com/doguyilmaz/ebb/releases/latest).
-2. Open the DMG and drag ebb to Applications.
-3. Open ebb from Applications. Choose a location and click **Start scan**.
+Install the app and the `ebb` command with `brew install doguyilmaz/tap/ebb`. To update, quit ebb and run `brew upgrade doguyilmaz/tap/ebb`.
 
-To update, quit ebb, download the newest DMG from [Releases](https://github.com/doguyilmaz/ebb/releases) and replace ebb in Applications.
-
-### Command line
-
-For the `ebb` command, MCP server and local web window, see the CLI instructions below. The command is available through Homebrew with `brew install doguyilmaz/tap/ebb`.
+For a manual install, download the universal macOS archive from [Releases](https://github.com/doguyilmaz/ebb/releases/latest), extract it and drag `ebb.app` into Applications. Open ebb, choose a location and click **Start scan**.
 
 ## Start
 
@@ -112,6 +106,6 @@ make e2e      # the window in Chrome against a sandboxed demo home
 make native   # builds the SwiftUI desktop app in dist/native/ebb.app
 ```
 
-The [native macOS preview](macos/README.md) has its own SwiftUI window and uses the same Go engine and cleanup protections.
+The [native macOS build guide](macos/README.md) covers local previews and distribution builds.
 
 [API](docs/API.md) · [Performance](docs/PERF.md) · [Deploy](docs/DEPLOY.md) · MIT License

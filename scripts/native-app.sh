@@ -132,6 +132,10 @@ fi
 cp assets/brand/ebb-spectrum.icns "$staged_app/Contents/Resources/AppIcon.icns"
 
 sed -e "s/__VERSION__/$version/g" -e "s/__BUILD__/$build/g" packaging/NativeInfo.plist > "$staged_app/Contents/Info.plist"
+# Keep local development builds separate from the installed release.
+if [[ "$variant" == default && "$arm_release" == 0 && -z "$universal_helper" ]]; then
+  plutil -replace CFBundleIdentifier -string com.doguyilmaz.ebb.desktop "$staged_app/Contents/Info.plist"
+fi
 if [[ "$variant" == desktop ]]; then
   plutil -replace CFBundleIdentifier -string com.doguyilmaz.ebb.desktop.webui "$staged_app/Contents/Info.plist"
   plutil -replace CFBundleName -string 'ebb Desktop' "$staged_app/Contents/Info.plist"
