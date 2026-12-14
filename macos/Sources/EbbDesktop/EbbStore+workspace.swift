@@ -61,6 +61,7 @@ extension EbbStore {
 
     func openLargeFiles(sortedBy column: String, defaults: UserDefaults = .standard) async {
         guard let root = status?.last?.root, !Task.isCancelled else { return }
+        exploreState.largeFileKind = .all
         exploreState.tableSortColumn = column
         exploreState.tableSortAscending = false
         exploreState.requestedDirectory = nil

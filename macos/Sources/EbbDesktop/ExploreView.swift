@@ -53,11 +53,13 @@ struct ExploreView: View {
     private var directoryQuery: DirectoryQuery? { store.directoryQuery(mode: mode) }
     private var directoryResponse: DirectoryListing? { state.directory.response(for: directoryQuery) }
     private var directoryError: String? { state.directory.error(for: directoryQuery) }
+    private var supportsFileKinds: Bool { store.engineCapabilities.contains("large-file-kinds-v1") }
+    private var fileKind: LargeFileKind { supportsFileKinds ? state.largeFileKind : .all }
     private var largeFilesQuery: LargeFilesQuery? {
         guard mode == .files, store.expandedChart == nil, !targetPath.isEmpty,
               let last = store.status?.last, let client = store.client else { return nil }
         return LargeFilesQuery(path: targetPath, scanID: last.id, revision: store.resultsRevision, client: ObjectIdentifier(client),
-                               minimumBytes: fileMinimum == 1000 ? 1 << 30 : fileMinimum << 20, olderThanDays: fileAge)
+                               minimumBytes: fileMinimum == 1000 ? 1 << 30 : fileMinimum << 20, olderThanDays: fileAge, kind: fileKind)
     }
     private var largeFiles: [FileItem]? { state.largeFiles.items(for: largeFilesQuery) }
     private var retainedFilePath: String? {
@@ -66,7 +68,7 @@ struct ExploreView: View {
         }
         if let query = largeFilesQuery, let verified = state.cachedLargeFiles?.query,
            query.scanID == verified.scanID, query.revision == verified.revision, query.client == verified.client,
-           query.minimumBytes == verified.minimumBytes, query.olderThanDays == verified.olderThanDays {
+           query.minimumBytes == verified.minimumBytes, query.olderThanDays == verified.olderThanDays, query.kind == verified.kind {
             return verified.path
         }
         return nil
@@ -324,10 +326,11 @@ struct ExploreView: View {
             if let error = state.largeFiles.failure(for: largeFilesQuery) {
                 fileReadFailure(title: "Couldn’t read large files", message: error) { largeFilesRetry &+= 1 }
             } else if fileResultsReady && visible.isEmpty {
-                if state.fileFilter(at: path).isEmpty, fileMinimum > 1 || fileAge > 0 {
+                if state.fileFilter(at: path).isEmpty, fileMinimum > 1 || fileAge > 0 || fileKind != .all {
                     VStack(spacing: 10) {
-                        Text("No files match the size and age filters.").foregroundStyle(EbbTheme.secondary)
-                        Button("Show all sizes and ages") {
+                        Text(fileKind == .all ? "No files match the size and age filters." : "No files match these filters.").foregroundStyle(EbbTheme.secondary)
+                        Button(fileKind == .all ? "Show all sizes and ages" : "Reset filters") {
+                            state.largeFileKind = .all
                             fileMinimum = 1
                             fileAge = 0
                         }
@@ -406,6 +409,11 @@ struct ExploreView: View {
                 Text("1 year+").tag(365)
                 Text("2 years+").tag(730)
             }.pickerStyle(.segmented).labelsHidden().frame(width: 330)
+            if supportsFileKinds {
+                Picker("File type", selection: $state.largeFileKind) {
+                    ForEach(LargeFileKind.allCases, id: \.self) { Text($0.title).tag($0) }
+                }.labelsHidden().frame(width: 190).help("Match file extensions before sorting the largest files")
+            }
             Spacer()
             if fileResultsReady, let largeFiles {
                 Text("\(largeFiles.count) \(largeFiles.count == 1 ? "file" : "files")")
