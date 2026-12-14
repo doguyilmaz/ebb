@@ -12,7 +12,7 @@ struct FindingDetailView: View {
     let changeIgnore: (() async -> Void)?
     let sourceUnavailable: Bool
     @State private var ignoring = false
-    @State private var showsModels = false
+    @State private var modelStore: ModelStore?
     @State private var showsNote = false
 
     init(store: EbbStore, finding: FindingView, context: FindingDetailContext = .inline, showLocations: (() -> Void)? = nil,
@@ -52,10 +52,14 @@ struct FindingDetailView: View {
                     FindingImpactSummary(finding: finding)
                     if hasExplanation { explanation(expanded: false) }
                 }
-                if finding.ruleId == "models.local", !sourceUnavailable, store.canUseSavedLocation,
-                   finding.targets.contains(where: { FilePathKey.matches($0.path, LocalModelInventory.location) }) {
-                    Button("Compare Ollama models…") { showsModels = true }
-                        .buttonStyle(EbbButtonStyle()).sheet(isPresented: $showsModels) { LocalModelsView() }
+                if ["models.local", "huggingface.cache"].contains(finding.ruleId), !sourceUnavailable, store.canUseSavedLocation {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(ModelStore.allCases.filter { source in
+                            finding.targets.contains { FilePathKey.matches($0.path, source.location) }
+                        }) { source in
+                            Button("Compare \(source.name) models…") { modelStore = source }.buttonStyle(EbbButtonStyle())
+                        }
+                    }.sheet(item: $modelStore) { source in LocalModelsView(source: source) }
                 }
                 if finding.canReview, finding.alloc > finding.bytes {
                     Label("\(DiskFormat.bytes(finding.alloc - finding.bytes)) shared with other copies stays on disk", systemImage: "square.on.square")

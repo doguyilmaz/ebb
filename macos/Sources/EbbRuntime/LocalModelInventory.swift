@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 
-/// A snapshot of local Ollama references. Layer lengths are logical file sizes,
+/// A snapshot of local model references. Layer lengths are logical file sizes,
 /// never an estimate of space a filesystem or model manager will release.
 public struct LocalModelInventory: Sendable {
     public struct Model: Sendable, Identifiable {
@@ -32,10 +32,17 @@ public struct LocalModelInventory: Sendable {
     }
 
     public static var location: String {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".ollama/models").path
+        ModelStore.ollama.location
     }
 
-    public static func read() throws -> Self { try read(at: location) }
+    public static func read() throws -> Self { try ModelStore.ollama.read() }
+
+    init(records: [String: Set<String>], layers: [String: (bytes: UInt64, owners: Int)]) {
+        self.layers = layers
+        models = records.map { id, files in
+            Model(id: id, bytes: files.reduce(0) { $0 + (layers[$1]?.bytes ?? 0) }, layers: files)
+        }.sorted { $0.bytes == $1.bytes ? $0.id < $1.id : $0.bytes > $1.bytes }
+    }
 
     private struct Manifest: Decodable {
         struct Layer: Decodable {
@@ -51,7 +58,7 @@ public struct LocalModelInventory: Sendable {
 
     static func read(at root: String) throws -> Self {
         let blobs = try ArchitecturePath(path: root + "/blobs")
-        var models: [Model] = []
+        var models: [String: Set<String>] = [:]
         var layers: [String: (bytes: UInt64, owners: Int)] = [:]
         var entries = 0, remaining = 8 * 1024 * 1024
         var total: UInt64 = 0
@@ -93,7 +100,7 @@ public struct LocalModelInventory: Sendable {
                 try file.validate()
                 let manifest = try JSONDecoder().decode(Manifest.self, from: data)
                 guard manifest.schemaVersion == 2, !manifest.layers.isEmpty else { throw Failure.incomplete }
-                var keys = Set<String>(), length: UInt64 = 0
+                var keys = Set<String>()
                 for layer in manifest.layers + [manifest.config] {
                     let digest = layer.digest
                     guard digest.hasPrefix("sha256:"), digest.utf8.count == 71,
@@ -113,16 +120,16 @@ public struct LocalModelInventory: Sendable {
                     }
                     if keys.insert(digest).inserted {
                         layers[digest]?.owners += 1
-                        length += layer.size
                     }
                 }
-                models.append(Model(id: names.joined(separator: "/") + ":" + name, bytes: length, layers: keys))
+                let id = names.joined(separator: "/") + ":" + name
+                guard models.updateValue(keys, forKey: id) == nil else { throw Failure.incomplete }
             }
             try directory.validate()
             guard fstat(fd, &after) == 0, BackgroundFileIdentity(before) == BackgroundFileIdentity(after) else { throw Failure.incomplete }
         }
         try inspect(root + "/manifests", [])
         try blobs.validate()
-        return Self(models: models.sorted { $0.bytes == $1.bytes ? $0.id < $1.id : $0.bytes > $1.bytes }, layers: layers)
+        return Self(records: models, layers: layers)
     }
 }
