@@ -246,7 +246,7 @@ final class DiskMapNSView: NSView {
             }
         }
         for (key, shape) in previous where layersByPath[key] == nil { shape.removeAllAnimations(); shape.removeFromSuperlayer() }
-        if !animate { lens.finish(regions, layers: regionLayers, suppressed: configuration.mode == .sunburst || configuration.age) }
+        if !animate { lens.finish(regions, layers: regionLayers, mode: configuration.age ? nil : configuration.mode) }
         CATransaction.commit()
         updateAccessibility()
         if clearedHover { hover(nil) }
@@ -282,7 +282,7 @@ final class DiskMapNSView: NSView {
             }
         }
         if pathMorph == nil {
-            lens.finish(regions, layers: regionLayers, suppressed: configuration.mode == .sunburst || configuration.age)
+            lens.finish(regions, layers: regionLayers, mode: configuration.age ? nil : configuration.mode)
             updateLens(animated: false)
         }
         CATransaction.commit()
@@ -457,7 +457,7 @@ final class DiskMapNSView: NSView {
         pathMorph = nil
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        lens.finish(regions, layers: regionLayers, suppressed: configuration?.mode == .sunburst || configuration?.age == true)
+        lens.finish(regions, layers: regionLayers, mode: configuration?.age == true ? nil : configuration?.mode)
         updateLens(animated: false)
         CATransaction.commit()
     }

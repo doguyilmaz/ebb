@@ -13,8 +13,7 @@ struct DiskMapRectangularPalette {
 
     // Keep the first groups familiar, then spread sibling tints across the palette.
     private static let folderAccents = [0, 1, 2, 4, 3, 6, 8, 11, 5, 7, 9, 10]
-    private static let folderFileShades: [CGFloat] = [0.04, 0.15, 0.27, 0.10]
-    private static let branchFileSwatches: [(accent: Int, shade: CGFloat)] = [(0, 0.04), (2, 0.22), (5, 0.11), (3, 0.32)]
+    private static let fileShades: [CGFloat] = [0.03, 0.22, 0.11, 0.32, 0.06, 0.18]
     private var fills: [Key: NSColor] = [:]
     private let mode: ExplorerMode
 
@@ -33,7 +32,7 @@ struct DiskMapRectangularPalette {
         } else if part.depth == 1 {
             treatment = .topLevel
         } else {
-            treatment = .file(part.siblingIndex % Self.branchFileSwatches.count)
+            treatment = .file(part.siblingIndex % Self.fileShades.count)
         }
         let folder = part.nestedFolderSlot.map { $0 % Self.folderAccents.count }
         let key = Key(branch: part.colorIndex, folder: folder, treatment: treatment)
@@ -42,7 +41,7 @@ struct DiskMapRectangularPalette {
         let branch = EbbTheme.nativeMapBranchColor(part.colorIndex, mode: mode)
         let base = folder.map {
             let accent = EbbTheme.nativeMapBranchColor(part.colorIndex + Self.folderAccents[$0], mode: mode)
-            return branch.blended(withFraction: 0.54, of: accent) ?? branch
+            return branch.blended(withFraction: 0.76, of: accent) ?? branch
         } ?? branch
         let fill: NSColor
         switch treatment {
@@ -53,13 +52,7 @@ struct DiskMapRectangularPalette {
         case .summary:
             fill = againstPanel(base, fraction: 0.62)
         case .file(let index):
-            if folder != nil {
-                fill = againstPanel(base, fraction: Self.folderFileShades[index])
-            } else {
-                let swatch = Self.branchFileSwatches[index]
-                let accent = EbbTheme.nativeMapBranchColor(part.colorIndex + swatch.accent, mode: mode)
-                fill = againstPanel(base.blended(withFraction: 0.38, of: accent) ?? base, fraction: swatch.shade)
-            }
+            fill = againstPanel(base, fraction: Self.fileShades[index])
         }
         fills[key] = fill
         return fill

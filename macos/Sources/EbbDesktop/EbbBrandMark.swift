@@ -25,10 +25,7 @@ enum EbbBrandMark {
         return image
     }
 
-    private static func drawCrescent(_ context: CGContext, color: NSColor) {
-        context.saveGState()
-        defer { context.restoreGState() }
-        let circle = CGRect(x: 406, y: 406, width: 212, height: 212)
+    static func crescentPath() -> CGPath {
         // Join the two circle intersections directly. An even-odd fill clipped
         // by another antialiased circle leaves a hairline around the cutout.
         let outer = CGPoint(x: 512, y: 512), inner = CGPoint(x: 538.5, y: 538.5)
@@ -42,14 +39,27 @@ enum EbbBrandMark {
         crescent.addArc(center: outer, radius: 106, startAngle: low, endAngle: high + 2 * .pi, clockwise: false)
         crescent.addArc(center: inner, radius: 84.8, startAngle: atan2(last.y - inner.y, last.x - inner.x), endAngle: atan2(first.y - inner.y, first.x - inner.x), clockwise: true)
         crescent.closeSubpath()
+        return crescent
+    }
+
+    static func wavePath() -> CGPath {
+        let wave = CGMutablePath()
+        wave.move(to: CGPoint(x: 455.8, y: 508.8))
+        wave.addCurve(to: CGPoint(x: 538.9, y: 508.8), control1: CGPoint(x: 484.1, y: 497.7), control2: CGPoint(x: 510.7, y: 497.7))
+        wave.addCurve(to: CGPoint(x: 622, y: 508.8), control1: CGPoint(x: 567.1, y: 519.9), control2: CGPoint(x: 593.7, y: 520))
+        return wave
+    }
+
+    private static func drawCrescent(_ context: CGContext, color: NSColor) {
+        context.saveGState()
+        defer { context.restoreGState() }
+        let circle = CGRect(x: 406, y: 406, width: 212, height: 212)
         context.setFillColor(color.cgColor)
-        context.addPath(crescent)
+        context.addPath(crescentPath())
         context.fillPath()
         context.addEllipse(in: circle)
         context.clip()
-        context.move(to: CGPoint(x: 455.8, y: 508.8))
-        context.addCurve(to: CGPoint(x: 538.9, y: 508.8), control1: CGPoint(x: 484.1, y: 497.7), control2: CGPoint(x: 510.7, y: 497.7))
-        context.addCurve(to: CGPoint(x: 622, y: 508.8), control1: CGPoint(x: 567.1, y: 519.9), control2: CGPoint(x: 593.7, y: 520))
+        context.addPath(wavePath())
         context.setStrokeColor(color.cgColor)
         context.setLineWidth(19.6)
         context.setLineCap(.round)

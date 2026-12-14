@@ -1,11 +1,10 @@
 import AppKit
 
-/// A small set of reflections for the largest surfaces and one moving highlight.
-/// The label layers stay above the light. No per-frame redraw or hit testing.
+/// Static branch relief and a single moving highlight.
 @MainActor
 final class DiskMapLens {
     private let light = Reflection()
-    private var facets: [Reflection] = []
+    private(set) var facets: [CALayer] = []
     var attachedLayer: CALayer? { light.gradient.superlayer }
     var facetCount: Int { facets.count }
 
@@ -14,27 +13,10 @@ final class DiskMapLens {
         !NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
     }
 
-    func finish(_ regions: [DiskMapRegion], layers: [DiskMapLayer], suppressed: Bool) {
+    func finish(_ regions: [DiskMapRegion], layers: [DiskMapLayer], mode: ExplorerMode?) {
         clearFacets()
-        guard !suppressed, allowed else { return }
-        // Bound the total mask area even on a maximized Retina window.
-        var pixelsLeft: CGFloat = 4_000_000
-        for (region, layer) in zip(regions, layers) {
-            let rect = region.shapeBounds
-            guard rect.width >= 64, rect.height >= 44, !region.isBranch else { continue }
-            let pixels = rect.width * rect.height * layer.contentsScale * layer.contentsScale
-            guard pixels <= pixelsLeft else { continue }
-            pixelsLeft -= pixels
-            let facet = Reflection()
-            let gradient = facet.gradient
-            gradient.startPoint = CGPoint(x: 0.2, y: 0)
-            gradient.endPoint = CGPoint(x: 0.76, y: 1)
-            gradient.locations = [0, 0.025, 0.32, 0.322, 0.72, 1]
-            facet.tint(layer, stops: [0.32, 0.18, 0.12, 0.045, 0, 0.08])
-            facet.mount(region, on: layer, frame: rect)
-            facets.append(facet)
-            if facets.count == 10 { break }
-        }
+        guard let mode, mode == .treemap || mode == .icicle, allowed else { return }
+        facets = DiskMapRelief.layers(for: regions, shapes: layers, mode: mode)
     }
 
     func show(_ region: DiskMapRegion, on shape: DiskMapLayer, animated: Bool) {
@@ -67,7 +49,7 @@ final class DiskMapLens {
     }
 
     func clearFacets() {
-        for facet in facets { facet.gradient.removeFromSuperlayer() }
+        for facet in facets { facet.removeFromSuperlayer() }
         facets.removeAll(keepingCapacity: true)
     }
 

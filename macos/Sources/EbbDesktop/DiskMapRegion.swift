@@ -8,10 +8,13 @@ struct DiskMapRegion {
     let isBranch: Bool
     let rotation: CGFloat
     let shapeBounds: CGRect
+    let columnGaps: [CGRect]
 
-    init(part: DiskChartPart, shape: CGPath, labelRect: CGRect, showsSize: Bool, rotation: CGFloat = 0, isBranch: Bool = false) {
+    init(part: DiskChartPart, shape: CGPath, labelRect: CGRect, showsSize: Bool, rotation: CGFloat = 0, isBranch: Bool = false,
+         columnGaps: [CGRect] = []) {
         self.part = part; self.shape = shape; self.labelRect = labelRect
         self.isBranch = isBranch
+        self.columnGaps = columnGaps
         self.showsSize = showsSize; self.rotation = rotation; shapeBounds = shape.boundingBoxOfPath
     }
     func contains(_ point: CGPoint) -> Bool {

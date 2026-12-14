@@ -63,6 +63,7 @@ enum DiskMapGeometry {
         // Leave the widest lane to terminal items. Byte share still maps to
         // height, and short branches can fill the remaining width.
         let ancestorWidth = min(204, bounds.width / CGFloat(deepest + 1))
+        var partialEnds = [Double](repeating: -.infinity, count: deepest + 1)
         return parts.indices.map { index in
             let part = parts[index]
             let y = points(part.start + .pi / 2)
@@ -72,11 +73,39 @@ enum DiskMapGeometry {
             let isBranch = next < parts.endIndex && parts[next].depth > part.depth
             let left = CGFloat(part.depth - 1) * ancestorWidth
             let right = isBranch ? CGFloat(part.depth) * ancestorWidth : bounds.maxX
-            let rect = CGRect(x: left, y: y, width: right - left, height: height).insetBy(dx: inset, dy: inset)
-            // Thin lanes keep their existing tile gaps and use a tighter text inset.
+            var rect = CGRect(x: left, y: y, width: right - left, height: height).insetBy(dx: inset, dy: inset)
+            if !isBranch, height < 14, part.start < partialEnds[part.depth] {
+                let top = index > 0 && parts[index - 1].end == part.start ? 0.4 : inset
+                let bottom = next < parts.count && parts[next].start == part.end && part.end < partialEnds[part.depth] ? 0.4 : inset
+                rect.origin.y = y + top
+                rect.size.height = height - top - bottom
+            }
             let labelInset: CGFloat = rect.height < 24 ? 1 : rect.height < 36 ? 2 : 8
-            return DiskMapRegion(part: part, shape: CGPath(roundedRect: rect, cornerWidth: 4, cornerHeight: 4, transform: nil),
-                                 labelRect: rect.insetBy(dx: 10, dy: labelInset), showsSize: rect.height > 50, isBranch: isBranch)
+            let shape = CGMutablePath()
+            shape.addRoundedRect(in: rect, cornerWidth: 4, cornerHeight: 4)
+            var gaps: [CGRect] = []
+            if isBranch {
+                // A run of children too thin to draw belongs to their enclosing folder.
+                var cursor = part.start
+                func includeGap(until end: Double) {
+                    let height = points(end - cursor)
+                    guard height > inset * 2 + 1 else { return }
+                    let gap = CGRect(x: right, y: points(cursor + .pi / 2), width: bounds.maxX - right,
+                                     height: height).insetBy(dx: inset, dy: inset)
+                    gaps.append(gap)
+                    shape.addRoundedRect(in: gap, cornerWidth: 4, cornerHeight: 4)
+                }
+                for child in parts[next...] {
+                    if child.depth <= part.depth { break }
+                    guard child.depth == part.depth + 1 else { continue }
+                    includeGap(until: child.start)
+                    cursor = child.end
+                }
+                includeGap(until: part.end)
+                if !gaps.isEmpty { partialEnds[part.depth + 1] = part.end }
+            }
+            return DiskMapRegion(part: part, shape: shape, labelRect: rect.insetBy(dx: 10, dy: labelInset),
+                                 showsSize: rect.height > 50, isBranch: isBranch, columnGaps: gaps)
         }
     }
 }

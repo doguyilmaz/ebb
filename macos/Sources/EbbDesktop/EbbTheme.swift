@@ -33,7 +33,12 @@ enum EbbTheme {
     static let rose = color(0xcc667f, 0xf18fa6)
     static let nativePalette = [native(0x5d8be9, 0x79abff), native(0x37a99d, 0x58cdb9), native(0x9380d7, 0xb09beb), native(0xd7a15b, 0xeab878), native(0xd77e94, 0xf19bb0), native(0x64a7bc, 0x81c6d9), native(0x89ad73, 0xadc993), native(0x8193b0, 0xa2b2ce)]
     static let palette = nativePalette.map { Color(nsColor: $0) }
-    private static let rectangularMapPalette = nativePalette + [native(0xc56854, 0xf69780), native(0x998535, 0xcbbd67), native(0x447d9c, 0x72a6cd), native(0xa568a8, 0xd192d3)]
+    private static let rectangularMapPalette = [
+        native(0x168e88, 0x38dac1), native(0x4776dc, 0x668eff), native(0x8862d8, 0xac8afa),
+        native(0xd88040, 0xffab64), native(0xd6577f, 0xf47da4), native(0x2696b8, 0x55ccec),
+        native(0x5a9d65, 0x80d396), native(0x695fcf, 0x8c8eff), native(0xd56556, 0xff856f),
+        native(0xb18b26, 0xeec667), native(0x2489b5, 0x66b3ff), native(0x19967b, 0x3fcbb6)
+    ]
     static let display = Font.system(size: 28, weight: .medium)
     static let title = Font.system(size: 22, weight: .semibold)
     static let heading = Font.system(size: 16, weight: .semibold)
