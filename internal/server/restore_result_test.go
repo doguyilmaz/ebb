@@ -52,3 +52,50 @@ func TestRestoreReceiptFailureReturnsMatchingCompletedResultAndTemporaryHistory(
 		t.Fatalf("temporary receipt missing: %+v", ops)
 	}
 }
+
+func TestReviewedRestoreMustMatchTheActualReceipt(t *testing.T) {
+	c, home := cleanClient(t)
+	path := filepath.Join(home, "w", "cache", "b")
+	p, err := c.app.Plan(clean.Request{Paths: []string{path}, Source: "ui"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = c.app.Approve(p.ID); err != nil {
+		t.Fatal(err)
+	}
+	result, err := c.app.Execute(context.Background(), p.ID, nil)
+	if err != nil || result.Done != 1 {
+		t.Fatalf("trash: %v", err)
+	}
+	op := result.Ops[0]
+	request := func(expected clean.Op) int {
+		data, err := json.Marshal(expected)
+		if err != nil {
+			t.Fatal(err)
+		}
+		code, _ := c.post("/api/v1/ops/"+op.ID+"/restore-reviewed", "", true, string(data))
+		return code
+	}
+	for _, change := range []func(*clean.Op){
+		func(o *clean.Op) { o.PlanID = "other" },
+		func(o *clean.Op) { o.TrashIdentity = "changed" },
+		func(o *clean.Op) { o.TrashURL += ".old" },
+		func(o *clean.Op) { o.Path += ".old" },
+		func(o *clean.Op) { o.Bytes++ },
+	} {
+		expected := op
+		change(&expected)
+		if code := request(expected); code != 409 {
+			t.Fatalf("changed record returned %d", code)
+		}
+		if _, err := os.Lstat(path); !os.IsNotExist(err) {
+			t.Fatalf("unexpected destination: %v", err)
+		}
+	}
+	if code := request(op); code != 204 {
+		t.Fatalf("restore: %d", code)
+	}
+	if _, err := os.Lstat(path); err != nil {
+		t.Fatal(err)
+	}
+}

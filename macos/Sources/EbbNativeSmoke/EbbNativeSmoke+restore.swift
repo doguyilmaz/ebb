@@ -20,7 +20,7 @@ extension EbbNativeSmoke {
             let cleaned = try await client.executePlan(plan.id)
             guard let op = cleaned.result.ops.first, cleaned.result.done == 1 else { throw failure("Restore attention fixture was not trashed") }
             try manager.setAttributes([.posixPermissions: receiptFailure ? NSNumber(value: 0o400) : NSNumber(value: 0o500)], ofItemAtPath: receiptFailure ? log.path : state.path)
-            let outcome = try await client.restoreOperation(op)
+            let outcome = try await client.restoreOperation(op, requireReviewedReceipt: receiptFailure)
             guard case .needsAttention(let restored) = outcome else { throw failure("Completed restore followup was not retained") }
             try check(restored.receiptSaved == !receiptFailure && restored.needsScan == !receiptFailure, "Restore followup flags are wrong")
             try check(try Data(contentsOf: URL(fileURLWithPath: path)) == original, "Restore followup changed original bytes")

@@ -86,19 +86,17 @@ func (s *Server) cleanRoutes() {
 		}
 	})
 	s.operation("POST /api/v1/ops/{id}/undo", func(r *request) (any, error) {
-		if err := s.app.Undo(r.value("id")); err != nil {
-			var attention *app.RestoreAttentionError
-			if errors.As(err, &attention) {
-				s.Notify(api.EventFindingsChanged, nil)
-				return api.RestoreFailure{Error: err.Error(), Code: "restore-incomplete", Result: attention.Result}, coded(statusInternalServerError, "restore-incomplete", err.Error())
-			}
-			if operationUnavailable(err) {
-				return nil, err
-			}
-			return nil, badRequest(err.Error())
+		return s.restoreResult(s.app.Undo(r.value("id")))
+	})
+	s.private("POST /api/v1/ops/{id}/restore-reviewed", func(r *request) (any, error) {
+		var expected clean.Op
+		if err := decode(r, &expected); err != nil {
+			return nil, err
 		}
-		s.Notify(api.EventFindingsChanged, nil)
-		return nil, nil
+		if expected.ID != r.value("id") {
+			return nil, badRequest("cleanup record does not match the requested item")
+		}
+		return s.restoreResult(s.app.UndoReviewed(expected))
 	})
 	s.operation("GET /api/v1/presets", func(*request) (any, error) { return s.app.Presets(), nil })
 	s.operation("GET /api/v1/notes", func(*request) (any, error) { return s.app.Notes(), nil })
@@ -255,4 +253,23 @@ func (s *Server) localPlanOwner(r *request) error {
 		return coded(statusForbidden, "local-only", "private inspection reviews require ebb on this machine")
 	}
 	return nil
+}
+
+func (s *Server) restoreResult(err error) (any, error) {
+	if errors.Is(err, clean.ErrReceiptChanged) {
+		return nil, coded(statusConflict, "history-changed", err.Error())
+	}
+	if err != nil {
+		var attention *app.RestoreAttentionError
+		if errors.As(err, &attention) {
+			s.Notify(api.EventFindingsChanged, nil)
+			return api.RestoreFailure{Error: err.Error(), Code: "restore-incomplete", Result: attention.Result}, coded(statusInternalServerError, "restore-incomplete", err.Error())
+		}
+		if operationUnavailable(err) {
+			return nil, err
+		}
+		return nil, badRequest(err.Error())
+	}
+	s.Notify(api.EventFindingsChanged, nil)
+	return nil, nil
 }
