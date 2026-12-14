@@ -18,13 +18,11 @@ extension EbbStore {
     }
 
     func showLargeFiles() {
-        let folder = status?.last?.root ?? path
-        UserDefaults.standard.set(ExplorerMode.files.rawValue, forKey: "explore.mode")
-        UserDefaults.standard.set(0, forKey: "explore.fileAge")
-        exploreState.tableSortColumn = "size"
-        exploreState.tableSortAscending = false
-        exploreState.setFileFilter("", at: folder)
-        Task { await openFolder(folder) }
+        let source = client, visit = workspaceVisit
+        Task {
+            guard source === client, workspaceVisit == visit else { return }
+            await openLargeFiles(sortedBy: "size")
+        }
     }
 
     func showCleanup(category: String? = nil) {
@@ -58,8 +56,12 @@ extension EbbStore {
     }
 
     func showNewestLargeFiles(defaults: UserDefaults = .standard) async {
-        guard let root = status?.last?.root else { return }
-        exploreState.tableSortColumn = "modified"
+        await openLargeFiles(sortedBy: "modified", defaults: defaults)
+    }
+
+    func openLargeFiles(sortedBy column: String, defaults: UserDefaults = .standard) async {
+        guard let root = status?.last?.root, !Task.isCancelled else { return }
+        exploreState.tableSortColumn = column
         exploreState.tableSortAscending = false
         exploreState.requestedDirectory = nil
         exploreState.setFileFilter("", at: root)

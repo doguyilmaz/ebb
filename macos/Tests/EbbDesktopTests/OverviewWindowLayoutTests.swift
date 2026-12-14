@@ -99,7 +99,7 @@ final class OverviewWindowLayoutTests: XCTestCase {
                     let top = try XCTUnwrap(RenderedHeadingPixels.topEdges(in: host, headings: [firstWord]).first)
                     return (frames, top)
                 }
-                let suggestions = try measure("Browse files", other: ["See suggestions"], estimate: true)
+                let suggestions = try measure("Browse files", other: ["See suggestions", "Large files"], estimate: true)
                 store.liveScan.notice = .locationUnavailable("/SampleDisk")
                 let savedSuggestions = try measure("Browse saved map", other: ["View suggestions"]).text
                 XCTAssertLessThan(try XCTUnwrap(savedSuggestions["Browse saved map"]).maxX,

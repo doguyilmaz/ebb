@@ -64,6 +64,12 @@ struct DuplicateComparisonCopy: View {
             .frame(maxWidth: .infinity)
             .frame(height: 70)
             .background(EbbTheme.paper, in: RoundedRectangle(cornerRadius: 10))
+            .overlay {
+                if kept {
+                    RoundedRectangle(cornerRadius: 10).strokeBorder(EbbTheme.tide.opacity(0.55), lineWidth: 1)
+                        .allowsHitTesting(false)
+                }
+            }
             if showsFullLocation {
                 Text(copy.path).font(.system(size: 12, design: .monospaced)).foregroundStyle(EbbTheme.secondary)
                     .textSelection(.enabled).lineLimit(3).truncationMode(.middle)

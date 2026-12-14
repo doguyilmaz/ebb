@@ -71,6 +71,11 @@ final class DiskMapRowHighlightView: NSView, DiskMapHoverReceiver {
         let rect = bounds.insetBy(dx: 0.5, dy: 0.5), shape = NSBezierPath(roundedRect: rect, xRadius: 8, yRadius: 8)
         if selected { NSColor(EbbTheme.tide).withAlphaComponent(0.08).setFill(); shape.fill() }
         else if active { color.withAlphaComponent(0.10).setFill(); shape.fill() }
+        if selected || active {
+            let edge = NSRect(x: rect.minX + 1, y: rect.midY - 10, width: 2.5, height: 20)
+            (selected ? NSColor(EbbTheme.tide) : color).setFill()
+            NSBezierPath(roundedRect: edge, xRadius: 1.25, yRadius: 1.25).fill()
+        }
         if active {
             (keyboardFocused ? NSColor(EbbTheme.tide) : color.withAlphaComponent(0.35)).setStroke()
             shape.lineWidth = 1; shape.stroke()
