@@ -429,6 +429,7 @@ struct PlanReviewView: View {
                 } else if canOfferConfirmation, let hidden = actions.actionsOutsideSearch(filter) {
                     Text(hiddenActionsMessage(hidden)).font(EbbTheme.caption).lineLimit(2).layoutPriority(1)
                         .foregroundStyle(hidden.blocksConfirmation ? EbbTheme.warning : EbbTheme.secondary)
+                        .padding(.trailing, 8)
                     clearItemSearch(requiredForConfirmation: hidden.blocksConfirmation)
                 }
                 Spacer(minLength: 0)
@@ -507,8 +508,8 @@ struct PlanReviewView: View {
             return "\(hidden.total.formatted()) \(hidden.total == 1 ? "action" : "actions") outside search"
         }
         let consequence = hidden.withoutUndo == hidden.permanent
-            ? "\(hidden.permanent.formatted()) permanent \(hidden.permanent == 1 ? "deletion" : "deletions")"
-            : "\(hidden.withoutUndo.formatted()) without Undo"
+            ? "\(hidden.permanent.formatted())\u{00a0}permanent \(hidden.permanent == 1 ? "deletion" : "deletions")"
+            : "\(hidden.withoutUndo.formatted())\u{00a0}without Undo"
         return "\(hidden.total.formatted()) hidden · \(consequence)"
     }
 
