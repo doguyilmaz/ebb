@@ -9,6 +9,7 @@ struct CleanupFindingsSummary: View {
     let availability: CleanupReviewAvailability
     let selectedOutcome: CleanupFindingOutcome?
     let toggleOutcome: (CleanupFindingOutcome) -> Void
+    @State private var showsHelp = false
     @StateObject private var input = WindowKeyboardInput.State()
     @FocusState private var focusedOutcome: CleanupFindingOutcome?
 
@@ -19,11 +20,21 @@ struct CleanupFindingsSummary: View {
         let remaining = outcomes.filter { !$0.kind.isReviewable }
         let inset = CleanupWorkspaceMetrics.inspectorInset
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(showsSelection ? "Your selection" : "Cleanup summary").font(EbbTheme.title).accessibilityAddTraits(.isHeader)
-                Text(showsSelection ? "Includes checked items across all filters." : "Choose an action to see the affected items.")
-                    .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 12) {
+                ReviewActionMark(symbol: showsSelection ? "checklist" : "list.bullet", tint: EbbTheme.tide)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(showsSelection ? "Your selection" : "Cleanup summary").font(EbbTheme.title).accessibilityAddTraits(.isHeader)
+                    Text(showsSelection ? "Checked items across all filters." : "Choose an action to filter the list.")
+                        .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Button { showsHelp.toggle() } label: {
+                    Image(systemName: "questionmark.circle").font(.system(size: 16)).frame(width: 28, height: 28)
+                }
+                .buttonStyle(.borderless).foregroundStyle(EbbTheme.secondary)
+                .help("How cleanup works").accessibilityLabel("How cleanup works")
+                .popover(isPresented: $showsHelp) { steps.padding(16).frame(width: 305) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, inset)
@@ -49,10 +60,6 @@ struct CleanupFindingsSummary: View {
                             WorkspaceDivider()
                             group("Stays in place", outcomes: remaining)
                         }
-                    }
-                    if !showsSelection, availability == .available, !reviewable.isEmpty {
-                        WorkspaceDivider()
-                        steps
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -126,7 +133,7 @@ struct CleanupFindingsSummary: View {
                 }
             }
             if counts.values[.trash] == count, let trash = counts.bytesByAction[.trash], trash > 0 {
-                Label("Up to \(DiskFormat.bytes(trash)) after Trash is emptied.", systemImage: "trash")
+                Label("Empty Trash later to free up to \(DiskFormat.bytes(trash)).", systemImage: "trash")
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).padding(.top, 8)
             }
             if counts.keptWithinReview > 0 {
@@ -149,9 +156,9 @@ struct CleanupFindingsSummary: View {
     private var steps: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("How removing works").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
-            step(1, "Tick items", "in the list. Open one to see its files.")
-            step(2, "Review selected…", "shows each affected file.")
-            step(3, "Confirm.", "Trash items can be put back, permanent deletes cannot.")
+            step(1, "Choose items.", "Open a row to check its files.")
+            step(2, "Review.", "See every location and the proposed action.")
+            step(3, "Confirm.", "Only moves to Trash can be undone.")
         }
         .padding(.horizontal, 8)
     }

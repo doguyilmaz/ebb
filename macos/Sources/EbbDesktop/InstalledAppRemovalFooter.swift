@@ -45,7 +45,7 @@ struct InstalledAppRemovalFooter: View {
         if checkingActivity { return "Checking which apps are running…" }
         if running { return "Quit this app before reviewing removal" }
         if selected.isEmpty { return "Select files to review" }
-        if !selected.contains(app.path) { return "App stays · selected data to Trash" }
-        return selected.count == 1 ? "App only to Trash" : "App and selected data to Trash"
+        if !selected.contains(app.path) { return "Keep app · selected data to Trash" }
+        return selected.count == 1 ? "App to Trash · keep related files" : "Move app and selected data to Trash"
     }
 }

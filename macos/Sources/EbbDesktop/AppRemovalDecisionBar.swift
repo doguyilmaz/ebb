@@ -5,7 +5,7 @@ struct AppRemovalDecisionBar<Extras: View, Evidence: View>: View {
     let blocked: Bool
     let includesApp: Bool
     let selectedCount: Int
-    let bytes: UInt64
+    let bytes: UInt64?
     var selectionLink: String? = nil
     var toggleSelection: () -> Void = {}
     var previous = false
@@ -16,15 +16,13 @@ struct AppRemovalDecisionBar<Extras: View, Evidence: View>: View {
 
     private var scope: String {
         guard selectedCount > 0 else { return "Nothing selected" }
-        return "\(selectedCount.formatted()) selected · \(DiskFormat.bytes(bytes))"
+        return "\(selectedCount.formatted()) selected · \(bytes.map(DiskFormat.bytes) ?? "Size unavailable")"
     }
 
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: blocked ? "lock" : includesApp ? "trash" : "checklist")
-                .font(.system(size: 16, weight: .medium)).frame(width: 24)
-                .foregroundStyle(blocked ? EbbTheme.muted : EbbTheme.tide)
-                .accessibilityHidden(true)
+        HStack(spacing: 12) {
+            ReviewActionMark(symbol: blocked ? "lock" : includesApp ? "trash" : "checklist",
+                             tint: blocked ? EbbTheme.muted : EbbTheme.tide)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(EbbTheme.heading).lineLimit(2)
                     .foregroundStyle(blocked ? EbbTheme.secondary : EbbTheme.ink)
@@ -51,6 +49,6 @@ struct AppRemovalDecisionBar<Extras: View, Evidence: View>: View {
                 .buttonStyle(EbbButtonStyle(tone: .primary)).controlSize(.large)
                 .accessibilityHint("Shows the selected locations and their outcomes before any files move.")
                 .disabled(!reviewEnabled)
-        }.padding(.horizontal, 20).frame(height: AppWorkspaceMetrics.footerHeight).background(EbbTheme.panel)
+        }.padding(.horizontal, 16).frame(height: AppWorkspaceMetrics.footerHeight).background(EbbTheme.panel)
     }
 }

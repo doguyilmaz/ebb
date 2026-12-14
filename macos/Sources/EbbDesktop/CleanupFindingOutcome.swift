@@ -73,3 +73,42 @@ enum CleanupFindingOutcome: String, CaseIterable {
         }
     }
 }
+
+struct CleanupSelectionImpact {
+    let bytes: UInt64
+    let permanent: Int
+    let tools: Int
+    let trash: Int
+
+    init(_ selected: [FindingView]) {
+        var bytes: UInt64 = 0
+        var permanent = 0, tools = 0, trash = 0
+        for item in selected {
+            switch CleanupFindingOutcome(finding: item) {
+            case .permanent: permanent += 1
+            case .tool: tools += 1
+            case .trash: trash += 1
+            case .other: break
+            case .kept, .guidance, .ignored: continue
+            }
+            bytes = bytes.addingBytes(item.reviewBytes)
+        }
+        self.bytes = bytes
+        self.permanent = permanent
+        self.tools = tools
+        self.trash = trash
+    }
+
+    var caption: String {
+        if permanent > 0 { return "\(permanent.formatted()) permanent" + (tools > 0 ? " · \(tools.formatted()) by tool" : "") }
+        if tools > 0 { return "\(tools.formatted()) by tool · no undo" }
+        if trash > 0 { return "\(trash.formatted()) to Trash" }
+        return "Check actions in review"
+    }
+
+    var detail: String {
+        if permanent + tools > 0 { return "Ebb can’t undo permanent deletions or tool actions." }
+        if trash > 0 { return "Files still use space until you empty the Trash." }
+        return "Review the action for each item before confirming."
+    }
+}

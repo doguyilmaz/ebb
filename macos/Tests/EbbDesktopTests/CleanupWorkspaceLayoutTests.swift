@@ -346,8 +346,8 @@ struct CleanupWorkspaceLayoutTests {
             #expect(store.selectedFindings == [build.id])
             #expect(outlineScroll.frame == before)
             let footer = CGRect(x: 24, y: host.bounds.height - 93, width: 420, height: 80)
-            let after = try RenderedViewText.frames(in: host, labels: ["Includes permanent deletion", "Review selected"], region: footer)
-            let warning = try #require(after["Includes permanent deletion"])
+            let after = try RenderedViewText.frames(in: host, labels: ["1 permanent", "Review selected"], region: footer)
+            let warning = try #require(after["1 permanent"])
             let review = try #require(after["Review selected"])
             #expect(footer.contains(warning))
             #expect(warning.maxX < review.minX)
@@ -364,7 +364,7 @@ struct CleanupWorkspaceLayoutTests {
             for label in ["Delete permanently", "App-generated", "Old build output"] {
                 #expect(inRow[label] != nil, "Complete \(label) must fit within the \(appearance) outline row")
             }
-            let filteredLabels = ["All actions", "Review all 2", "1 outside filter", "Includes permanent deletion"]
+            let filteredLabels = ["All actions", "Review all 2", "1 outside filter", "1 permanent"]
             let filtered = try RenderedViewText.frames(in: host, labels: filteredLabels)
             for label in filteredLabels { #expect(filtered[label] != nil, "\(label) · \(appearance)") }
             #expect(store.selectedFindings == [build.id, "cache-previews"])

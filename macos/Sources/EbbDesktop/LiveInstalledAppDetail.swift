@@ -171,7 +171,7 @@ struct LiveInstalledAppDetail: View {
     }
 
     private func footer(selection: Set<String>) -> some View {
-        let selectedBytes = phase.displayed?.inventory.bytes(in: selection) ?? 0
+        let selectedBytes = phase.displayed?.inventory.measuredBytes(in: selection)
         let emptyReview = phase.ready?.emptyReviewMessage != nil
         let hidden = phase.displayed.map { fileNavigation.filter.hiddenSelectionCount(in: $0.inventory, selection: selection) } ?? 0
         return AppRemovalDecisionBar(title: selectionIntent(selection), blocked: emptyReview || activity.isChecking || running || phase.ready == nil,
@@ -196,11 +196,17 @@ struct LiveInstalledAppDetail: View {
         if case .checking = phase { return "Checking which files can be reviewed" }
         if phase.ready == nil { return "Check files before reviewing removal" }
         if selection.isEmpty { return "Select files to review" }
-        if !selection.contains(app.path) { return "App stays · selected data to Trash" }
+        if !selection.contains(app.path) {
+            if phase.ready?.report.applicationMissing == true { return "Selected leftovers to Trash" }
+            if let inventory = phase.ready?.inventory, selection.isSubset(of: inventory.cachePaths) {
+                return "Clear caches · keep app and settings"
+            }
+            return "Keep app · selected data to Trash"
+        }
         if phase.ready?.report.steamShortcut != nil {
             return selection.count == 1 ? "Steam shortcut to Trash" : "Shortcut and selected data to Trash"
         }
-        return selection.count == 1 ? "App only to Trash" : "App and selected data to Trash"
+        return selection.count == 1 ? "App to Trash · keep related files" : "Move app and selected data to Trash"
     }
 
     private var statusColor: Color {

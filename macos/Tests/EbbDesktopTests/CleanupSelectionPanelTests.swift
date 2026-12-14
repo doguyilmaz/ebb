@@ -11,6 +11,19 @@ final class CleanupSelectionPanelTests: XCTestCase {
               bytes: 100, alloc: 100, why: "Fixture", impact: "Review", actions: [.init(kind: action)])
     }
 
+    func testSelectionImpactFollowsTheReviewedActionAndExcludesProtectedItems() {
+        let (_, kept) = CleanupWorkspaceFixture.protectedFindings()
+        let selected = [finding("permanent", action: "delete"), finding("tool", action: "command"),
+                        finding("user", action: "delete", safety: "user-data"), kept]
+        let impact = CleanupSelectionImpact(selected)
+        XCTAssertEqual(impact.bytes, 300)
+        XCTAssertEqual(impact.permanent, 1)
+        XCTAssertEqual(impact.tools, 1)
+        XCTAssertEqual(impact.trash, 1)
+        XCTAssertEqual(impact.caption, "1 permanent · 1 by tool")
+        XCTAssertEqual(CleanupSelectionImpact([selected[2]]).caption, "1 to Trash")
+    }
+
     func testPresetsCountOnlyNewReviewableItemsAndTheirRecordedActions() {
         let (mixed, kept) = CleanupWorkspaceFixture.protectedFindings()
         let permanent = finding("permanent", action: "delete")

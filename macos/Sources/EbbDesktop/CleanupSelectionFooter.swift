@@ -12,6 +12,7 @@ struct CleanupSelectionFooter: View {
     let toggleSelectionView: () -> Void
 
     var body: some View {
+        let impact = CleanupSelectionImpact(selected)
         let hidden = visibleIDs.map { visible in selected.lazy.filter { !visible.contains($0.id) }.count }
         let cleanupOnly = !store.selectedPaths.isEmpty && !selected.isEmpty
         let reviewTitle = cleanupOnly ? "Review \(selected.count.formatted()) cleanup \(selected.count == 1 ? "item" : "items")…" :
@@ -19,7 +20,7 @@ struct CleanupSelectionFooter: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 10) {
-                    Text(selected.isEmpty ? "Nothing selected" : "\(selected.count) selected · \(DiskFormat.bytes(selected.reduce(UInt64.zero) { $0.addingBytes($1.reviewBytes) }))")
+                    Text(selected.isEmpty ? "Nothing selected" : "\(selected.count) selected · \(DiskFormat.bytes(impact.bytes))")
                         .font(.system(size: 14, weight: .semibold)).monospacedDigit().lineLimit(1)
                     if !store.selectedFindings.isEmpty {
                         Button("Clear") { store.selectedFindings.removeAll() }
@@ -38,9 +39,12 @@ struct CleanupSelectionFooter: View {
                             .foregroundStyle(EbbTheme.muted)
                     }
                 }.font(.system(size: 12)).lineLimit(2)
-                if selected.contains(where: { FindingRemovalPresentation(finding: $0).permanent }) {
-                    Label("Includes permanent deletion", systemImage: "trash.slash")
-                        .font(EbbTheme.caption).foregroundStyle(EbbTheme.warning).lineLimit(1)
+                if !selected.isEmpty {
+                    let irreversible = impact.permanent + impact.tools > 0
+                    Label(impact.caption, systemImage: irreversible ? "exclamationmark.triangle" : "list.bullet")
+                        .font(EbbTheme.caption.weight(.medium)).monospacedDigit().lineLimit(1)
+                        .foregroundStyle(irreversible ? EbbTheme.warning : EbbTheme.secondary)
+                        .help(impact.detail).accessibilityHint(impact.detail)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
             if let issue = availability.locationIssue {
