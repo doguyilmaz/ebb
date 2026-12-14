@@ -149,6 +149,8 @@ struct OverviewView: View {
         let source = SavedScanSource(client: store.client, scan: snapshot)
         let canOpen = { store.section == .overview && source.owns(store) && store.resultsRevision == reading.revision }
         let current = canOpen()
+        let previous = current ? store.comparablePreviousScan(before: snapshot) : nil
+        let changes = DashboardChanges(snapshot: snapshot, previous: previous, comparison: store.latestDiff)
         let issue = savedLocationIssue.flatMap { $0.root == snapshot.root ? $0 : nil }
         let needsLocationChoice = issue != nil || scanNotice?.needsLocationChoice == true
         let sourceUnavailable = issue != nil || scanNotice?.unavailableLocation == snapshot.root
@@ -162,8 +164,7 @@ struct OverviewView: View {
                                     retry: canCheckConnection ? SavedLocationRetryButton(live: store.liveScan, recheck: store.recheckSavedLocation) : nil,
                                     rescanRemountedLocation: current && locationRemounted
                                         ? { Task { await store.rescanRemountedLocation() } } : nil,
-                                    previous: current ? store.comparablePreviousScan(before: snapshot) : nil,
-                                    mainChange: current ? mainChange(in: snapshot) : nil,
+                                    previous: previous,
                                     openChanges: { if canOpen() { openDetails() } })
                 StorageCapacitySummary(disk: reading.disk, snapshot: snapshot, readPhase: reading.capacityPhase, state: store.capacityState) {
                     if canOpen() { store.expandedChart = .capacity }
@@ -193,18 +194,12 @@ struct OverviewView: View {
                     .accessibilityIdentifier("storage.open-scan-details")
                     .disabled(!current)
                 Spacer(minLength: 12)
-                if current { retryDetails }
+                if current {
+                    DashboardChangeStrip(changes: changes) { if canOpen() { openDetails() } }
+                    retryDetails
+                }
             }.frame(height: StorageWorkspaceLayout.footerHeight)
         }.padding(.horizontal, StorageWorkspaceLayout.inset).padding(.bottom, StorageWorkspaceLayout.bottomInset)
-    }
-
-    private func mainChange(in snapshot: Meta) -> String? {
-        guard let previous = store.comparablePreviousScan(before: snapshot), let diff = store.latestDiff,
-              diff.to.id == snapshot.id, diff.from?.id == previous.id else { return nil }
-        let rows = HistoryChangeListing.rows(in: diff, filter: snapshot.scanned > previous.scanned ? .grew : .shrank)
-        guard let largest = rows.max(by: { $0.delta.magnitude < $1.delta.magnitude }) else { return nil }
-        let prefix = snapshot.root == "/" ? "/" : snapshot.root + "/"
-        return largest.path.hasPrefix(prefix) ? String(largest.path.dropFirst(prefix.count)) : URL(fileURLWithPath: largest.path).lastPathComponent
     }
 
     private func openDetails() {
