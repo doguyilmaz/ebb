@@ -9,7 +9,7 @@ struct DashboardMapView: View {
     let phase: OverviewReadPhase
     @AppStorage("storage.mapStyle") private var savedStyle: OverviewStyle?
     @AppStorage("storage.flow") private var legacyFlow = true
-    private var style: OverviewStyle { savedStyle ?? (legacyFlow ? .mosaic : .rings) }
+    private var style: OverviewStyle { savedStyle ?? (legacyFlow ? .orbit : .rings) }
     var expanded = false
     var overviewHeight: CGFloat = 368
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -60,7 +60,7 @@ struct DashboardMapView: View {
                     if expanded && style == .rings {
                         SunburstChart(root: root, base: snapshot.root, unique: false, age: false, now: DiskFormat.timestamp(snapshot.time), canGoUp: false, open: enter, cleanupSelection: $store.selectedPaths, inspect: details, escape: { store.expandedChart = nil }, showContents: contents, allowsLiveFileActions: allowsFiles)
                     } else {
-                        OverviewMapSurface(configuration: DiskMapConfiguration(root: root, base: snapshot.root, mode: .sunburst, unique: false, age: false, now: DiskFormat.timestamp(snapshot.time), canGoUp: false, reduceMotion: reduceMotion, overviewStyle: style), open: enter, cleanupSelection: $store.selectedPaths, inspect: details, showContents: contents, allowsLiveFileActions: allowsFiles)
+                        OverviewMapSurface(configuration: DiskMapConfiguration(root: root, base: snapshot.root, mode: .sunburst, unique: false, age: false, now: DiskFormat.timestamp(snapshot.time), canGoUp: false, reduceMotion: reduceMotion, overviewStyle: style).overview(expanded: expanded), open: enter, cleanupSelection: $store.selectedPaths, inspect: details, showContents: contents, allowsLiveFileActions: allowsFiles)
                             .onAppear { StartupTiming.mark(.folderMapAppeared) }
                     }
                 }.disabled(!current).frame(maxWidth: .infinity, maxHeight: .infinity)

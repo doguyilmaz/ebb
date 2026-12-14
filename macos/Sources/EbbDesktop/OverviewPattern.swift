@@ -1,8 +1,8 @@
 import AppKit
 
 enum OverviewStyle: String, CaseIterable {
-    case mosaic = "Mosaic"
     case orbit = "Orbit"
+    case mosaic = "Mosaic"
     case rings = "Rings"
     case flow = "Flow"
 
@@ -11,7 +11,7 @@ enum OverviewStyle: String, CaseIterable {
     var help: String {
         switch self {
         case .orbit: "Each arc shows one item's share of this scan."
-        case .mosaic: "Each tile is sized by disk usage. Open a tile to explore its contents."
+        case .mosaic: "Tile area shows disk usage. Expand the map to see smaller items."
         case .rings: "Follow each folder outwards to see its contents."
         case .flow: "Compare the five largest items by the width of each band at the bottom."
         }
@@ -26,7 +26,7 @@ enum OverviewPattern {
     static func regions(_ config: DiskMapConfiguration, size: CGSize) -> [DiskMapRegion] {
         guard min(size.width, size.height) >= 48 else { return [] }
         var parts = OverviewFlow.topLevel(config)
-        parts.sort { $0.node.alloc > $1.node.alloc }
+        if config.overviewSlots.isEmpty { parts.sort { $0.node.alloc > $1.node.alloc } }
         if config.overviewStyle == .mosaic {
             var weights = parts.map { Double($0.node.alloc) }
             let remainder = Double(config.root.alloc) - weights.reduce(0, +)
@@ -46,7 +46,7 @@ enum OverviewPattern {
         var angle = -Double.pi / 2
         return parts.compactMap { item in
             let span = item.end - item.start
-            let gap = min(2 / outer, span * 0.12)
+            let gap = min((parts.count > 18 ? 1 : 2) / outer, span * 0.12)
             let part = DiskChartPart(node: item.node, path: item.path, start: angle + gap,
                                      end: angle + span - gap, depth: 1, colorIndex: item.colorIndex,
                                      siblingIndex: item.siblingIndex)
@@ -64,7 +64,8 @@ enum OverviewPattern {
         let color = part.node.isMapSummary ? NSColor.secondaryLabelColor :
             EbbTheme.nativePalette[part.colorIndex % EbbTheme.nativePalette.count]
         let contrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
-        shape.fillColor = color.withAlphaComponent(style == .orbit ? 0.17 : 0.10).cgColor
+        let background: CGFloat = style == .orbit ? 0.17 : 0.10
+        shape.fillColor = color.withAlphaComponent(part.node.isMapSummary ? 0.045 : background).cgColor
         shape.configureOutline(idle: color.withAlphaComponent(contrast ? 0.8 : 0.22).cgColor, focus: nil, focused: false)
         shape.nameText?.isHidden = true
         shape.sizeText?.isHidden = true
@@ -80,7 +81,9 @@ enum OverviewPattern {
             let layer = CAShapeLayer()
             layer.contentsScale = scale
             layer.path = path
-            layer.fillColor = color.withAlphaComponent(contrast ? 1 : 0.42 + CGFloat(level) * 0.145).cgColor
+            let intensity = 0.42 + CGFloat(level) * 0.145
+            let opacity = part.node.isMapSummary ? intensity * 0.42 : intensity
+            layer.fillColor = color.withAlphaComponent(contrast ? 1 : opacity).cgColor
             detail.addSublayer(layer)
         }
         if detail.sublayers?.isEmpty == false { shape.mapDetail = detail }

@@ -22,15 +22,16 @@ enum OverviewFlow {
         for (slot, child) in children.enumerated() where child.alloc > 0 {
             let start = angle
             angle += 2 * .pi * Double(child.alloc) / total
+            let color = config.overviewSlots.indices.contains(slot) ? config.overviewSlots[slot] : slot
             result.append(DiskChartPart(node: child, path: prefix + child.name, start: start, end: angle,
-                                        depth: 1, colorIndex: slot, siblingIndex: slot))
+                                        depth: 1, colorIndex: color, siblingIndex: slot))
         }
         return result
     }
 
     static func largest(_ config: DiskMapConfiguration) -> [DiskChartPart] {
         var result: [DiskChartPart] = []
-        for part in topLevel(config) {
+        for part in topLevel(config) where config.overviewSlots.isEmpty || !part.node.isMapSummary {
             let rank = result.firstIndex { $0.node.alloc < part.node.alloc } ?? result.count
             guard rank < 5 else { continue }
             result.insert(part, at: rank)
