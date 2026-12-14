@@ -108,7 +108,7 @@ struct FindingsView: View {
                             locationsState: state.locations, scope: scope, sourceUnavailable: sourceIssue != nil,
                             inspectionKey: inspected.key, showSummary: showSummary).id(finding.id)
                     case .category(let group):
-                        if group.findings.count == 1, let finding = group.findings.first {
+                        if group.category != "stale-project", group.findings.count == 1, let finding = group.findings.first {
                             FindingInspectorView(store: store, finding: finding, page: $state.inspectorPage,
                                 locationsState: state.locations, scope: scope, sourceUnavailable: sourceIssue != nil,
                                 inspectionKey: inspected.key, showSummary: showSummary).id(finding.id)

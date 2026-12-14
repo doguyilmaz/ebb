@@ -84,3 +84,21 @@ final class CleanupSelectionPanelTests: XCTestCase {
         }
     }
 }
+
+extension CleanupSelectionPanelTests {
+    func testProjectBreakdownPreservesDistinctSpellingsAndCountsEachFolderOnce() {
+        func project(_ path: String, _ bytes: UInt64) -> FindingView {
+            .init(id: path, ruleId: "stale", title: path, category: "stale-project", safety: "regenerable",
+                  bytes: bytes, alloc: bytes, targets: [.init(path: path, bytes: bytes, alloc: bytes)],
+                  why: "Build output", impact: "Rebuild")
+        }
+        let results = CleanupProject.grouped([
+            project("/Projects/Café/.build", 100), project("/Projects/Café/.build", 100),
+            project("/Projects/Café/node_modules", 200), project("/Projects/Cafe\u{301}/.build", 40),
+            project("relative/build", 30), finding("other", action: "trash")
+        ])
+        XCTAssertEqual(results.map(\.bytes), [300, 40])
+        XCTAssertEqual(results.first?.artifacts, [".build", "node_modules"])
+        XCTAssertNotEqual(results.first?.id, results.last?.id)
+    }
+}
