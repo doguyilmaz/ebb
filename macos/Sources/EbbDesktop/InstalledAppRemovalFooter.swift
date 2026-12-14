@@ -4,7 +4,8 @@ import SwiftUI
 struct InstalledAppRemovalFooter: View {
     let app: InstalledApp
     let selected: Set<String>
-    let hasReviewableFiles: Bool
+    let inventory: AppFileInventory
+    private var hasReviewableFiles: Bool { !inventory.removablePaths.isEmpty }
     let bytes: UInt64
     let running: Bool
     let working: Bool
@@ -34,6 +35,13 @@ struct InstalledAppRemovalFooter: View {
                 Button("Connection details") { showsConnectionHelp = true }.buttonStyle(.borderless)
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.tide).accessibilityLabel("Why app removal is unavailable")
                     .popover(isPresented: $showsConnectionHelp) { AppRemovalConnectionHelp(version: engineVersion) }
+            } else if !app.apple, supportsRemoval, !selected.isEmpty {
+                HStack(spacing: 12) {
+                    AppUncheckedCount(inventory: inventory, selection: selected)
+                    if inventory.protectedCount > 0 {
+                        Label("\(inventory.protectedCount.formatted()) protected", systemImage: "lock")
+                    }
+                }.font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
             }
         }
     }

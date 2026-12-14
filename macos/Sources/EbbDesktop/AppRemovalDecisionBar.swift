@@ -52,3 +52,18 @@ struct AppRemovalDecisionBar<Extras: View, Evidence: View>: View {
         }.padding(.horizontal, 16).frame(height: AppWorkspaceMetrics.footerHeight).background(EbbTheme.panel)
     }
 }
+
+struct AppUncheckedCount: View {
+    let inventory: AppFileInventory
+    let selection: Set<String>
+
+    var body: some View {
+        let count = inventory.removablePaths.count - selection.count
+        if count > 0 {
+            Text("\(count.formatted()) unchecked")
+                .font(EbbTheme.caption).monospacedDigit().foregroundStyle(EbbTheme.secondary)
+                .help("Unchecked locations stay on this Mac.")
+                .accessibilityHint("Unchecked locations stay on this Mac.")
+        }
+    }
+}

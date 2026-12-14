@@ -44,7 +44,7 @@ final class InstalledAppDetailLayoutTests: XCTestCase {
                     XCTAssertGreaterThanOrEqual(table.numberOfRows, 4)
                     XCTAssertLessThanOrEqual(table.rect(ofRow: 3).maxY, table.visibleRect.maxY,
                         "Four complete file rows must fit in a 610 × 540-point inspector")
-                    let labels = ["From your disk scan", "Shared data stays on your Mac", "Show in Finder", "Review reset"]
+                    let labels = ["From your disk scan", "Shared data stays on your Mac", "Show in Finder", "Review reset", "16 unchecked", "1 protected"]
                     let frames = try RenderedViewText.frames(in: host, labels: labels)
                     for label in labels { XCTAssertNotNil(frames[label], label) }
                     let footerHeight = AppWorkspaceMetrics.footerHeight
@@ -69,7 +69,7 @@ final class InstalledAppDetailLayoutTests: XCTestCase {
         let app = InstalledApp(name: "Archive Studio", bundleId: "com.example.studio", path: "/Applications/Archive Studio.app", bytes: 734_003_200, alloc: 734_003_200, apple: false, rootOwned: false, executable: "Studio")
         for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
             for (name, selection) in [("data-only", Set(["/Users/sample/Library/Caches/com.example.studio"])), ("empty", Set<String>())] {
-                let view = InstalledAppRemovalFooter(app: app, selected: selection, hasReviewableFiles: true, bytes: selection.isEmpty ? 0 : 142_606_336, running: false, working: false, supportsRemoval: true, canReconnect: true, engineVersion: "0.8.15", review: {}, quit: {}, reconnect: {})
+                let view = InstalledAppRemovalFooter(app: app, selected: selection, inventory: AppFileInventory(app: app), bytes: selection.isEmpty ? 0 : 142_606_336, running: false, working: false, supportsRemoval: true, canReconnect: true, engineVersion: "0.8.15", review: {}, quit: {}, reconnect: {})
                 let host = NSHostingView(rootView: view.frame(width: 610).environment(\.colorScheme, scheme).background(EbbTheme.paper))
                 XCTAssertEqual(host.fittingSize.height, 88, accuracy: 1)
                 try render(host, name: "app-footer-\(name)-\(appearance)", appearance: appearance)
@@ -82,9 +82,10 @@ final class InstalledAppDetailLayoutTests: XCTestCase {
     }
 
     func testFullyKeptFilesExplainWhyThereIsNoRemovalEvenWhenTheAppIsRunning() throws {
-        let app = AppLibraryFixture.app(0)
+        let app = InstalledApp(name: "Studio", bundleId: "com.example.studio", path: "/Applications/Studio.app",
+            bytes: 1024, alloc: 1024, apple: false, rootOwned: true, executable: "Studio")
         for appearance in [NSAppearance.Name.aqua, .darkAqua] {
-            let footer = InstalledAppRemovalFooter(app: app, selected: [], hasReviewableFiles: false, bytes: 0,
+            let footer = InstalledAppRemovalFooter(app: app, selected: [], inventory: AppFileInventory(app: app), bytes: 0,
                 running: true, working: false, supportsRemoval: true, canReconnect: false, engineVersion: "0.8.636",
                 review: {}, quit: {}, reconnect: {})
             let (host, window) = AppLibraryFixture.mount(footer, size: CGSize(width: 610, height: AppWorkspaceMetrics.footerHeight),

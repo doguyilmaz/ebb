@@ -90,8 +90,8 @@ final class AppInspectionWorkspaceTests: XCTestCase {
             defer { window.contentView = nil }
             let title = complete ? "Files checked" : "Partial result"
             let message = complete ? "All checked files stay on your Mac" : "No files available for removal"
-            let labels = try RenderedViewText.frames(in: host, labels: [title, message, "1 kept", "Quit app", "Ready to review"])
-            for text in [title, message, "1 kept"] { XCTAssertNotNil(labels[text], text) }
+            let labels = try RenderedViewText.frames(in: host, labels: [title, message, "1 protected", "Quit app", "Ready to review"])
+            for text in [title, message, "1 protected"] { XCTAssertNotNil(labels[text], text) }
             XCTAssertNil(labels["Quit app"])
             XCTAssertNil(labels["Ready to review"])
             XCTAssertTrue(store.appInspection.selected.isEmpty)
@@ -611,7 +611,7 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         let scroll = try XCTUnwrap(table.enclosingScrollView)
         let frame = scroll.convert(scroll.bounds, to: host)
         let footer = CGRect(x: 0, y: host.isFlipped ? 452 : 0, width: 610, height: 88)
-        let labels = ["1 selected", "2 kept", "Partial check", "Review data"]
+        let labels = ["1 selected", "2 protected", "Partial check", "Review data"]
         let visible = try RenderedViewText.frames(in: host, labels: labels, region: footer)
         for label in labels { XCTAssertNotNil(visible[label], label) }
 
@@ -637,7 +637,7 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         XCTAssertTrue(outline(in: host) === table)
         XCTAssertEqual(scroll.convert(scroll.bounds, to: host), frame)
         XCTAssertFalse(try XCTUnwrap(table.dataSource as? AppFilesOutlineCoordinator).selectionEnabled)
-        let failureLabels = ["Check failed", "Previous selection", "2 kept", "Partial check", "Details"]
+        let failureLabels = ["Check failed", "Previous selection", "2 protected", "Partial check", "Details"]
         let failedText = try RenderedViewText.frames(in: host, labels: failureLabels)
         for label in failureLabels { XCTAssertNotNil(failedText[label], label) }
 

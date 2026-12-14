@@ -14,6 +14,7 @@ final class AppFileInventory {
     let cachePaths: Set<String>
     let personalHistoryPaths: Set<String>
     var ordinarySelection: Set<String> { applicationPaths.union(resetPaths) }
+    let protectedCount: Int
     let bytesByPath: [String: UInt64]
 
     init(app: InstalledApp) {
@@ -57,6 +58,7 @@ final class AppFileInventory {
             return AppFileNode(key: "group:" + group.rawValue, title: group.rawValue, detail: "\(files.count.formatted()) \(files.count == 1 ? "location" : "locations")", symbol: group.symbol, bytes: files.reduce(UInt64.zero) { $0.addingBytes($1.bytes ?? 0) }, keptReason: kept, children: sorted)
         }
         removablePaths = roots.reduce(into: Set<String>()) { $0.formUnion($1.removablePaths) }
+        protectedCount = listed.count - removablePaths.count
         // Saved size inventories carry no per-location discovery evidence.
         applicationPaths = application.removablePaths
         initialSelection = applicationPaths
@@ -70,7 +72,9 @@ final class AppFileInventory {
         var groups: [AppFileGroup: [AppFileNode]] = [:]
         var applications: [AppFileNode] = []
         var sizes: [String: UInt64] = [:]
+        var protected = 0
         for location in report.locations {
+            if !location.canSelectForRemoval { protected += 1 }
             let presentation = InspectedAppFilePresentation(location: location)
             let group = presentation.group
             let reason = location.canSelectForRemoval ? nil : location.reason ?? location.keptBecause ?? "Not fully checked · kept"
@@ -94,6 +98,7 @@ final class AppFileInventory {
             return AppFileNode(key: "group:" + group.rawValue, title: group.rawValue, detail: "\(files.count.formatted()) \(files.count == 1 ? "location" : "locations")", symbol: group.symbol, bytes: bytes, keptReason: kept, children: sorted)
         }
         removablePaths = roots.reduce(into: Set<String>()) { $0.formUnion($1.removablePaths) }
+        protectedCount = protected
         applicationPaths = Set(applications.flatMap(\.removablePaths)).intersection([report.application.path])
         let reset = Set(roots.dropFirst(applications.count).lazy.flatMap(\.groupSelectionPaths))
         initialSelection = report.applicationMissing ? [] : applicationPaths

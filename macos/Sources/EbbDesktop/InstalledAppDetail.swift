@@ -80,7 +80,7 @@ struct InstalledAppDetail: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             WorkspaceDivider()
             let hidden = fileNavigation.filter.hiddenSelectionCount(in: removal.inventory, selection: selected)
-            InstalledAppRemovalFooter(app: app, selected: selected, hasReviewableFiles: !removal.inventory.removablePaths.isEmpty, bytes: removal.inventory.bytes(in: selected), running: running, working: store.working, supportsRemoval: store.supportsAppRemovalSelection, canReconnect: store.canReconnect, engineVersion: store.status?.version ?? "unknown",
+            InstalledAppRemovalFooter(app: app, selected: selected, inventory: removal.inventory, bytes: removal.inventory.bytes(in: selected), running: running, working: store.working, supportsRemoval: store.supportsAppRemovalSelection, canReconnect: store.canReconnect, engineVersion: store.status?.version ?? "unknown",
                 selectionLink: fileNavigation.selectionLink(hiddenCount: hidden), toggleSelection: { fileNavigation.toggleSelectionView() }, checkingActivity: activity.isChecking, review: {
                 guard selected == self.selected else { return }
                 prepareReview(paths: selected, source: selected.contains(app.path) ? "native-apps" : "native-app-reset")

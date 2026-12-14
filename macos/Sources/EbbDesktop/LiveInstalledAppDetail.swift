@@ -182,8 +182,15 @@ struct LiveInstalledAppDetail: View {
             review: { if let ready = phase.ready, self.selection == selection { review(ready, paths: selection) } }) {
             if running && !emptyReview { Button("Quit app") { activity.requestQuit(path: app.path) }.controlSize(.large).disabled(store.working) }
         } evidence: {
-            if let result = phase.displayed, result.keptCount > 0 || !result.report.complete || !result.report.issues.isEmpty {
-                AppInspectionReviewEvidence(result: result, focus: $evidenceFocus) { showEvidence($0) }
+            if let result = phase.displayed {
+                HStack(spacing: 12) {
+                    if phase.ready != nil, !selection.isEmpty, !running {
+                        AppUncheckedCount(inventory: result.inventory, selection: selection)
+                    }
+                    if result.keptCount > 0 || !result.report.complete || !result.report.issues.isEmpty {
+                        AppInspectionReviewEvidence(result: result, focus: $evidenceFocus) { showEvidence($0) }
+                    }
+                }
             }
         }
     }
