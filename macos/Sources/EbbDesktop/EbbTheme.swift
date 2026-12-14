@@ -47,18 +47,27 @@ enum EbbTheme {
         return colors[index % colors.count]
     }
 
-    static func ageColor(modified: Int64?, now: Double) -> Color { Color(nsColor: nativeAgeColor(modified: modified, now: now)) }
-    static func nativeAgeColor(modified: Int64?, now: Double) -> NSColor {
-        guard let modified, modified > 0 else { return .tertiaryLabelColor }
-        let days = max(0, (now - Double(modified)) / 86_400)
-        let old = min(1, log10(days + 1) / log10(731))
-        return NSColor(name: nil) { appearance in
-            var resolved = NSColor.systemTeal
-            appearance.performAsCurrentDrawingAppearance {
-                resolved = nativePalette[1].blended(withFraction: 0.65 * (1 - old), of: nativePanel) ?? nativePalette[1]
+    // Upper bounds in days, matching the saved scan's age distribution.
+    static let ageCuts = [7, 30, 91, 365, 730]
+    static let ageSwatches: [NSColor] = (0...ageCuts.count).map { index in
+        let amount = 0.22 + 0.78 * Double(index) / Double(ageCuts.count)
+        func mix(_ background: UInt32, _ tide: UInt32) -> UInt32 {
+            var rgb: UInt32 = 0
+            for shift in [16, 8, 0] {
+                let start = Double((background >> shift) & 255)
+                let end = Double((tide >> shift) & 255)
+                rgb |= UInt32((start + (end - start) * amount).rounded()) << shift
             }
-            return resolved
+            return rgb
         }
+        return native(mix(0xffffff, 0x0b7f8a), mix(0x141416, 0x3cc4cd))
+    }
+    private static let undated = native(0xb8b8b4, 0x46464c)
+
+    static func nativeAgeColor(modified: Int64?, now: Double) -> NSColor {
+        guard let modified, modified > 0, now.isFinite, now > 0 else { return undated }
+        let days = (now - Double(modified)) / 86_400
+        return ageSwatches[ageCuts.firstIndex { days < Double($0) } ?? ageCuts.count]
     }
 
     static func resolved(_ color: NSColor, dark: Bool) -> NSColor {

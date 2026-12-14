@@ -14,9 +14,9 @@ final class DiskMapLens {
         !NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
     }
 
-    func finish(_ regions: [DiskMapRegion], layers: [DiskMapLayer], rings: Bool) {
+    func finish(_ regions: [DiskMapRegion], layers: [DiskMapLayer], suppressed: Bool) {
         clearFacets()
-        guard !rings, allowed else { return }
+        guard !suppressed, allowed else { return }
         // Bound the total mask area even on a maximized Retina window.
         var pixelsLeft: CGFloat = 4_000_000
         for (region, layer) in zip(regions, layers) {

@@ -5,6 +5,8 @@ final class OverviewMapNSView: NSView {
     let map = DiskMapNSView()
     let hoverState = DiskMapHoverState()
     private let heading = NSTextField(labelWithString: "Largest items")
+    private let amount = NSTextField(labelWithString: "")
+    private let fraction = NSTextField(labelWithString: "")
     private(set) var rows: [OverviewMapItemButton] = []
     private var configuration: DiskMapConfiguration?
     private(set) var isDetached = false
@@ -13,6 +15,10 @@ final class OverviewMapNSView: NSView {
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         addSubview(map); addSubview(heading)
+        addSubview(amount); addSubview(fraction)
+        amount.font = .monospacedDigitSystemFont(ofSize: 26, weight: .medium)
+        fraction.font = .systemFont(ofSize: 13)
+        fraction.textColor = .secondaryLabelColor
         heading.font = .systemFont(ofSize: 13, weight: .medium)
         heading.textColor = .secondaryLabelColor
         setAccessibilityRole(.group)
@@ -25,16 +31,17 @@ final class OverviewMapNSView: NSView {
         let changed = configuration?.layoutKey != value.layoutKey
         configuration = value
         hoverState.configure(root: value.root, base: value.base)
-        map.setInteractive(enabled); map.configure(value); map.connectHover(hoverState)
+        map.setInteractive(enabled)
         if changed {
             for row in rows { row.detach(); row.removeFromSuperview() }
-            // Keep the map's original palette slots when ranking by size. Synthetic
-            // aggregates remain aggregates; they can only open the parent listing.
-            let parts = SunburstLayout.parts(root: value.root, base: value.base, unique: false)
-                .filter { $0.depth == 1 }
-                .enumerated().sorted {
-                    $0.element.node.alloc == $1.element.node.alloc ? $0.offset < $1.offset : $0.element.node.alloc > $1.element.node.alloc
-                }.prefix(5).map(\.element)
+            let parts = OverviewFlow.largest(value)
+            let bytes = parts.reduce(UInt64(0)) { sum, part in
+                let result = sum.addingReportingOverflow(part.node.alloc)
+                return result.overflow ? UInt64.max : result.partialValue
+            }
+            let share = parts.reduce(0.0) { $0 + ($1.end - $1.start) / (2 * .pi) }
+            amount.stringValue = DiskFormat.bytes(bytes)
+            fraction.stringValue = share.formatted(.percent.precision(.fractionLength(0...1))) + " of scan · " + (parts.count == 1 ? "Largest item" : "Top \(parts.count)")
             rows = parts.map { part in
                 let row = OverviewMapItemButton(part: part)
                 row.activate = { [weak self] in self?.activate(part) }
@@ -42,17 +49,29 @@ final class OverviewMapNSView: NSView {
                 return row
             }
         }
+        updateMap()
         let context = hoverState.contextID(root: value.root, base: value.base)
         for row in rows { row.connect(state: hoverState, context: context, enabled: enabled) }
         needsLayout = true
     }
 
+    private var showList: Bool {
+        bounds.width >= 580 && OverviewFlow.listTop(height: bounds.height, count: rows.count) >= 0 && !rows.isEmpty
+    }
+
+    private func updateMap() {
+        guard var value = configuration else { return }
+        value.overviewFlow = value.overviewFlow && showList
+        map.configure(value)
+        map.connectHover(hoverState)
+    }
+
     override func layout() {
         super.layout()
-        let rowStep: CGFloat = 62
-        let headerHeight: CGFloat = 30
-        let listHeight = headerHeight + CGFloat(rows.count) * rowStep
-        let showList = bounds.width >= 580 && bounds.height >= listHeight && !rows.isEmpty
+        if map.configuration?.overviewFlow != (configuration?.overviewFlow == true && showList) { updateMap() }
+        let flow = map.configuration?.overviewFlow == true
+        amount.isHidden = !flow
+        fraction.isHidden = !flow
         heading.isHidden = !showList
         for row in rows {
             if !showList, !row.isHidden {
@@ -62,14 +81,17 @@ final class OverviewMapNSView: NSView {
             row.isHidden = !showList
         }
         let listWidth = showList ? min(240, max(200, bounds.width * 0.32)) : 0
-        let gap: CGFloat = showList ? 20 : 0
+        let gap: CGFloat = showList ? (flow ? 6 : 20) : 0
         map.frame = NSRect(x: 0, y: 0, width: max(0, bounds.width - listWidth - gap), height: bounds.height)
         guard showList else { return }
         let x = bounds.width - listWidth
-        let top = (bounds.height - listHeight) / 2
+        let top = OverviewFlow.listTop(height: bounds.height, count: rows.count, flow: flow)
+        let step = OverviewFlow.step(height: bounds.height, count: rows.count, flow: flow)
+        amount.frame = NSRect(x: 8, y: 15, width: map.bounds.width * 0.56, height: 34)
+        fraction.frame = NSRect(x: 8, y: 51, width: map.bounds.width * 0.56, height: 20)
         heading.frame = NSRect(x: x + 10, y: top, width: listWidth - 20, height: 20)
         for (index, row) in rows.enumerated() {
-            row.frame = NSRect(x: x, y: top + headerHeight + CGFloat(index) * rowStep, width: listWidth, height: 58)
+            row.frame = NSRect(x: x, y: top + OverviewFlow.header + (CGFloat(index) + 0.5) * step - 29, width: listWidth, height: 58)
         }
     }
 

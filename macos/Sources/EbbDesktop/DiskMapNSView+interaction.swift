@@ -9,7 +9,7 @@ extension DiskMapNSView {
     }
 
     func updateLens(animated: Bool) {
-        guard configuration?.mode != .sunburst, pathMorph == nil, let hovered, regions.indices.contains(hovered) else {
+        guard configuration?.mode != .sunburst, configuration?.age == false, pathMorph == nil, let hovered, regions.indices.contains(hovered) else {
             lens.clear()
             return
         }

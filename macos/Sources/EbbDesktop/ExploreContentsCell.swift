@@ -97,7 +97,7 @@ final class ExploreContentsCell: NSTableCellView {
             releaseFocus(from: checkbox)
         }
         let tint: NSColor
-        if node.isMapSummary || value == 0 { tint = .secondaryLabelColor }
+        if value == 0 || (node.isMapSummary && !appearance.age) { tint = .secondaryLabelColor }
         else if appearance.age { tint = EbbTheme.nativeAgeColor(modified: node.modified, now: appearance.now) }
         else { tint = EbbTheme.nativeMapBranchColor(entry.paletteIndex, mode: appearance.mode) }
         let kind = node.kind == 0 ? "\(node.files.formatted()) \(node.files == 1 ? "file" : "files")" : "File"

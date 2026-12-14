@@ -4,6 +4,12 @@ import QuartzCore
 final class DiskMapLayer: CAShapeLayer {
     private(set) var nameText: CATextLayer?
     private(set) var sizeText: CATextLayer?
+    var streamDetail: CALayer? {
+        didSet {
+            oldValue?.removeFromSuperlayer()
+            if let streamDetail { addSublayer(streamDetail) }
+        }
+    }
     private var idleOutline: CGColor?
     private var focusOutline: CGColor?
 

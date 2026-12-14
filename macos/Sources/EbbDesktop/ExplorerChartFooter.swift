@@ -25,10 +25,14 @@ struct ExplorerChartFooter: View {
                 Text(unique ? "Unique data" : "On-disk size")
                 if age {
                     HStack(spacing: 6) {
-                        Circle().fill(EbbTheme.ageColor(modified: Int64(now), now: now)).frame(width: 6, height: 6)
                         Text("Recent")
-                        LinearGradient(colors: [EbbTheme.ageColor(modified: Int64(now), now: now), EbbTheme.ageColor(modified: Int64(now - 731 * 86_400), now: now)], startPoint: .leading, endPoint: .trailing)
-                            .frame(width: 65, height: 4).clipShape(Capsule())
+                        HStack(spacing: 2) {
+                            ForEach(EbbTheme.ageSwatches.indices, id: \.self) { index in
+                                RoundedRectangle(cornerRadius: 1.5)
+                                    .fill(Color(nsColor: EbbTheme.ageSwatches[index])).frame(width: 10, height: 7)
+                            }
+                        }
+                        .help("Last changed at scan time · under 7, 30, 91, 365 or 730 days, then 2+ years")
                         Text("2+ years")
                     }
                 }

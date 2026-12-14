@@ -9,11 +9,12 @@ struct DiskMapConfiguration: Equatable {
     let now: Double
     let canGoUp: Bool
     let reduceMotion: Bool
+    var overviewFlow = false
     var interactionRevision = 0
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.age == rhs.age && lhs.now == rhs.now && lhs.canGoUp == rhs.canGoUp &&
             lhs.reduceMotion == rhs.reduceMotion && lhs.interactionRevision == rhs.interactionRevision && lhs.layoutKey == rhs.layoutKey
     }
 
-    var layoutKey: DiskMapLayoutKey { DiskMapLayoutKey(root: root, base: base, mode: mode, unique: unique) }
+    var layoutKey: DiskMapLayoutKey { DiskMapLayoutKey(root: root, base: base, mode: mode, unique: unique, overviewFlow: overviewFlow) }
 }
