@@ -77,7 +77,10 @@ func (s *Server) dataRoutes() {
 	s.operation("GET /api/v1/files", func(r *request) (any, error) {
 		q := r.query
 		min, _ := strconv.ParseUint(q.Get("minSize"), 10, 64)
-		out, err := s.app.FilesContext(r.ctx, q.Get("path"), max(min, 1<<20), intParam(r, "olderThanDays", 0, 0, 36500), intParam(r, "limit", 200, 1, 5000))
+		out, err := s.app.FilesByKind(r.ctx, q.Get("path"), max(min, 1<<20), intParam(r, "olderThanDays", 0, 0, 36500), intParam(r, "limit", 200, 1, 5000), q.Get("kind"))
+		if errors.Is(err, app.ErrFileKind) {
+			return nil, badRequest(err.Error())
+		}
 		return out, pathError(err)
 	})
 	s.operation("GET /api/v1/search", s.search)
@@ -189,8 +192,8 @@ func (s *Server) startScanRequest(r *request, requireIdentity bool) (any, error)
 
 // StartScan runs a scan in the background and tells every open window how it
 // goes, for a click in the window and for the background service alike.
-// done, unless nil, is called once the scan ended, with its error.
-func (s *Server) StartScan(opt app.ScanOptions, done func(error)) error {
+// done, unless nil, is called with the result of this scan, even if another scan starts.
+func (s *Server) StartScan(opt app.ScanOptions, done func(*app.ScanResult, error)) error {
 	var mu sync.Mutex
 	var last time.Time
 	return s.app.StartScan(opt,
@@ -204,7 +207,7 @@ func (s *Server) StartScan(opt app.ScanOptions, done func(error)) error {
 		},
 		func(res *app.ScanResult, err error) {
 			if done != nil {
-				defer done(err)
+				defer done(res, err)
 			}
 			if err != nil {
 				s.Notify(api.EventScanDone, map[string]any{"error": err.Error(), "stopped": errors.Is(err, app.ErrScanStopped)})

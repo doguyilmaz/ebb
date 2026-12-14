@@ -36,7 +36,8 @@ type MCP struct {
 
 type Daemon struct {
 	// Scans lets the background service keep the last scan fresh on its own.
-	Scans bool `toml:"scans"`
+	Scans             bool `toml:"scans"`
+	NotifySuggestions bool `toml:"notify_suggestions,omitempty"`
 	// LowSpaceGB is the free space below which it warns; 0 never warns.
 	LowSpaceGB int `toml:"low_space_gb"`
 }

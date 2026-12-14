@@ -8,7 +8,7 @@ import (
 )
 
 func engineCapabilities() []string {
-	capabilities := []string{"selective-app-removal-v1", "verified-duplicate-removal-v1", "duplicate-copy-selection-v1", "duplicate-reference-search-v1", "shared-heavy-operations-v1", "engine-owner-v1", "review-lifecycle-v1", "cleanup-results-v1", "directory-list-v1", "operation-pages-v1"}
+	capabilities := []string{"selective-app-removal-v1", "verified-duplicate-removal-v1", "duplicate-copy-selection-v1", "duplicate-reference-search-v1", "shared-heavy-operations-v1", "engine-owner-v1", "review-lifecycle-v1", "cleanup-results-v1", "directory-list-v1", "large-file-kinds-v1", "operation-pages-v1"}
 	if supportsScanPreview {
 		capabilities = append(capabilities, "live-folders-v1")
 	}

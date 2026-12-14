@@ -26,6 +26,8 @@ The Mac app includes the local API, CLI and background service. For a self-conta
 
 `ebb daemon install` starts the service at login, keeps scans fresh and warns when space runs low. `ebb daemon stop` pauses the installed service until your next login. Resume it sooner with `ebb daemon start`. To remove it from login, use `ebb daemon uninstall`.
 
+For a notification when a scheduled scan finds new cleanup suggestions, set `notify_suggestions = true` under `[daemon]` in `config.toml`. Alerts are off by default and include no filenames. Nothing is removed automatically.
+
 `ebb serve` runs the engine in a terminal instead, on 127.0.0.1:47340.
 
 The first scan reads the location you choose. A check for changes can reuse the previous scan and read just the folders that changed. Use a full scan to read the whole location again.

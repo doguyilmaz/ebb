@@ -472,3 +472,30 @@ func TestPendingPlansWaitForThePerson(t *testing.T) {
 		t.Fatal("approving touches nothing")
 	}
 }
+
+func TestFileKindsApplyBeforeLimitInsideScannedFolder(t *testing.T) {
+	c, root := scanned(t)
+	files := map[string]string{"archives": "backup.tar.GZ", "installers": "Setup.dmg", "photos": "IMG.HEIC", "videos": "video.mov", "pdf": "design.PDF"}
+	folder := filepath.Join(root, "a")
+	for _, name := range files {
+		if err := os.WriteFile(filepath.Join(folder, name), make([]byte, 1500<<10), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(root, "outside.zip"), make([]byte, 4<<20), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.app.Scan(context.Background(), app.ScanOptions{Root: root, Full: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	query := "/api/v1/files?limit=1&path=" + url.QueryEscape(folder) + "&kind="
+	for kind, name := range files {
+		var response api.FilesResponse
+		if code, body := c.get(query+kind, &response); code != 200 || len(response.Items) != 1 || response.Items[0].Name != name {
+			t.Fatalf("%s: %d %s", kind, code, body)
+		}
+	}
+	if code, _ := c.get(query+"other", nil); code != 400 {
+		t.Fatalf("unknown type: %d", code)
+	}
+}
