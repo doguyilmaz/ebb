@@ -480,12 +480,16 @@ final class BrewState: ObservableObject {
     private func rebuild(resetPosition: Bool) {
         if resetPosition { listContext = UUID(); position = 0 }
         let words = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let filter = filter, updateScope = updateScope
         if filter == .all && words.isEmpty {
             visiblePackages = installed
         } else {
             visiblePackages = BrewPackageRows(installed.packages.filter { package in
-                filter.includes(package) && (filter != .updates || updateScope.includes(package)) &&
-                    (words.isEmpty || ([package.name, package.token, package.summary] + package.installed + [package.available ?? ""]).contains { $0.localizedCaseInsensitiveContains(words) })
+                guard filter.includes(package), filter != .updates || updateScope.includes(package) else { return false }
+                return words.isEmpty || package.name.localizedCaseInsensitiveContains(words) ||
+                    package.token.localizedCaseInsensitiveContains(words) || package.summary.localizedCaseInsensitiveContains(words) ||
+                    package.installed.contains { $0.localizedCaseInsensitiveContains(words) } ||
+                    package.available?.localizedCaseInsensitiveContains(words) == true
             })
         }
         if keepsInspection, let selectedID, inspectablePackage(selectedID) != nil { return }

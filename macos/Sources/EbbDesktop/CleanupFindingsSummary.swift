@@ -2,7 +2,7 @@ import EbbCore
 import SwiftUI
 
 struct CleanupFindingsSummary: View {
-    private let counts: Counts
+    let counts: Counts
     let showsSelection: Bool
     let showSelected: (() -> Void)?
     let availability: CleanupReviewAvailability
@@ -12,17 +12,6 @@ struct CleanupFindingsSummary: View {
     @State private var showsHelp = false
     @StateObject private var input = WindowKeyboardInput.State()
     @FocusState private var focusedOutcome: CleanupFindingOutcome?
-
-    init(findings: [FindingView], showsSelection: Bool, visibleIDs: Set<String>?, showSelected: (() -> Void)?,
-         availability: CleanupReviewAvailability, selectedOutcome: CleanupFindingOutcome?,
-         toggleOutcome: @escaping (CleanupFindingOutcome) -> Void) {
-        counts = Counts(findings, visibleIDs: visibleIDs)
-        self.showsSelection = showsSelection
-        self.showSelected = showSelected
-        self.availability = availability
-        self.selectedOutcome = selectedOutcome
-        self.toggleOutcome = toggleOutcome
-    }
 
     var body: some View {
         let outcomes = counts.outcomes
@@ -257,14 +246,14 @@ struct CleanupFindingsSummary: View {
         .accessibilityIdentifier("cleanup.summary.\(outcome.kind.rawValue)")
     }
 
-    private struct Outcome: Identifiable {
+    struct Outcome: Identifiable {
         let kind: CleanupFindingOutcome
         let count: Int
         let reviewBytes: UInt64
         var id: CleanupFindingOutcome { kind }
     }
 
-    private struct Counts {
+    struct Counts {
         var values: [CleanupFindingOutcome: Int] = [:]
         var bytesByAction: [CleanupFindingOutcome: UInt64] = [:]
         var keptWithinReview = 0
@@ -289,8 +278,9 @@ struct CleanupFindingsSummary: View {
                         if outside.count < 2 { outside.append(finding) }
                     }
                     keptWithinReview += finding.keptLocations
-                    reviewBytes = reviewBytes.addingBytes(finding.reviewBytes)
-                    bytesByAction[kind] = bytesByAction[kind, default: 0].addingBytes(finding.reviewBytes)
+                    let bytes = finding.reviewBytes
+                    reviewBytes = reviewBytes.addingBytes(bytes)
+                    bytesByAction[kind] = bytesByAction[kind, default: 0].addingBytes(bytes)
                 }
                 values[kind, default: 0] += 1
             }

@@ -5,6 +5,7 @@ import SwiftUI
 struct FindingsView: View {
     @ObservedObject var store: EbbStore
     @ObservedObject private var state: FindingsState
+    @StateObject private var listing = CleanupListing()
     @StateObject private var loadingGate = DelayedLoadingGate()
     @State private var savedLocationIssue: SavedLocationIssue?
     @State private var checkingSavedLocation: Bool
@@ -25,16 +26,13 @@ struct FindingsView: View {
 
     var body: some View {
         let all = state.showIgnored ? state.all : store.findings
-        let selected = state.selectedItems(store.findings, ids: store.selectedFindings)
         let scope = store.cleanupReviewScope
         let pathRequest = scope.locationQuery.map { CleanupPathSearchRequest(readID: state.read.id, query: $0, findings: all) }
         let matches = pathRequest.flatMap(state.locationMatches)
         let findingLocations = pathRequest != nil && matches == nil
-        let summary = state.showsSelection ? selected : state.visible(all, category: store.findingCategory,
-                                                                       locationMatches: pathRequest == nil ? nil : matches ?? [])
-        let listed = state.matchingOutcome(summary)
-        let visibleIDs: Set<String>? = findingLocations ? nil : (selected.isEmpty ? [] : Set(listed.lazy.map(\.id)))
-        let groups = CleanupGroup.grouped(listed)
+        let rows = listing.rows(in: store, matches: matches)
+        let selected = rows.selected, summary = rows.summary, listed = rows.listed
+        let groups = rows.groups, visibleIDs = rows.visibleIDs
         let inspected = inspection(groups: groups, findings: listed)
         let client = store.client
         let availability = checkingSavedLocation && sourceIssue == nil ? .checkingLocation : CleanupReviewAvailability(store: store)
@@ -120,7 +118,7 @@ struct FindingsView: View {
                     }
                 } else if !summary.isEmpty {
                     let showsChecked = state.showsSelection || (!selected.isEmpty && availability == .available)
-                    CleanupFindingsSummary(findings: showsChecked ? selected : summary, showsSelection: showsChecked, visibleIDs: showsChecked ? visibleIDs : nil,
+                    CleanupFindingsSummary(counts: rows.totals(checked: showsChecked), showsSelection: showsChecked,
                         showSelected: state.showsSelection ? nil : { state.showsSelection = true }, availability: availability,
                         selectedOutcome: scope.outcome) { outcome in
                         guard scope == store.cleanupReviewScope else { return }
