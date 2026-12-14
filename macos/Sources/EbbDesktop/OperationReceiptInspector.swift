@@ -10,13 +10,7 @@ struct OperationReceiptInspector: View {
     @State private var trashResult: EbbCore.Operation?
     @State private var duplicateReview: DuplicateReviewRequest?
     @State private var configurationCheck: ConfigurationCheckRequest?
-    @State private var planRestore: PlanRestoreRequest?
-
-    private struct PlanRestoreRequest: Identifiable {
-        let scope: OperationPlanRestore
-        let owner: EbbClient
-        var id: String { scope.planID }
-    }
+    private let reviewRestore: ((OperationPlanRestore, EbbClient) -> Void)?
 
     private struct ConfigurationCheckRequest: Identifiable {
         let operation: EbbCore.Operation
@@ -31,7 +25,8 @@ struct OperationReceiptInspector: View {
         var id: String { operation.id }
     }
 
-    init(store: EbbStore, receipt: OperationReceipt?) {
+    init(store: EbbStore, receipt: OperationReceipt?, reviewRestore: ((OperationPlanRestore, EbbClient) -> Void)? = nil) {
+        self.reviewRestore = reviewRestore
         self.store = store
         history = store.operationHistory
         self.receipt = receipt
@@ -110,11 +105,6 @@ struct OperationReceiptInspector: View {
                     configurationCheck = nil
                 }
             }
-            .sheet(item: $planRestore) { request in
-                OperationPlanRestoreView(store: store, owner: request.owner, scope: request.scope) {
-                    planRestore = nil
-                }
-            }
     }
 
     private func recordedTime(_ title: String, time: String) -> some View {
@@ -140,17 +130,15 @@ struct OperationReceiptInspector: View {
     }
 
     @ViewBuilder private func planRestoreEntry(_ receipt: OperationReceipt) -> some View {
-        if store.engineCapabilities.contains("reviewed-restore-v1"), let client = store.client, let scope = history.planRestore(for: receipt.operation.planId) {
+        if let reviewRestore, history.resultPlanID == nil, store.engineCapabilities.contains("reviewed-restore-v1"), let client = store.client, let scope = history.planRestore(for: receipt.operation.planId) {
             let run = history.planRestoreRun.flatMap { $0.planID == scope.planID ? $0 : nil }
-            let others = scope.eligible.count - (scope.includes(receipt) ? 1 : 0)
-            if run != nil || others > 0 {
+            if run != nil || (scope.total > 1 && !scope.eligible.isEmpty) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(run.map { $0.finished ? "Restore from this cleanup finished" : "Putting back items from this cleanup…" }
                          ?? "From this cleanup · \(scope.eligible.count.formatted()) of \(scope.total.formatted()) eligible")
                         .font(EbbTheme.caption.weight(.semibold))
                     Button(run == nil ? "Review items to put back…" : "View restore results…") {
-                        if history.planRestoreRun?.planID != scope.planID { history.dismissPlanRestore() }
-                        planRestore = PlanRestoreRequest(scope: scope, owner: client)
+                        reviewRestore(scope, client)
                     }
                     .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
                     .help("Review every item from this cleanup before anything is put back")
@@ -304,6 +292,9 @@ struct OperationReceiptInspector: View {
         }
         if receipt.operation.result != "done" { return "The cleanup could not finish for this item." }
         if receipt.restored { return "Back at its original location." }
+        if receipt.canRestore, receipt.operation.appContext?.serviceLabel != nil {
+            return "Put back the service file. This won’t restart the helper or replace existing files."
+        }
         if receipt.canRestore { return "Put this item back from the Trash. Existing files stay in place." }
         if receipt.trashLocation != nil { return "Open the Trash in Finder to check whether this item can be put back." }
         if receipt.operation.action == "delete" || receipt.operation.action == "empty-trash" { return "This action permanently removed the files." }

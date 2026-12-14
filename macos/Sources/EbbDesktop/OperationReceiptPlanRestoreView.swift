@@ -7,12 +7,14 @@ struct OperationPlanRestoreView: View {
     let owner: EbbClient
     let scope: OperationPlanRestore
     let close: () -> Void
+    @State private var selected: Set<String>
 
     init(store: EbbStore, owner: EbbClient, scope: OperationPlanRestore, close: @escaping () -> Void) {
         self.store = store
         history = store.operationHistory
         self.owner = owner
         self.scope = scope
+        _selected = State(initialValue: scope.initialSelection)
         self.close = close
     }
 
@@ -25,7 +27,7 @@ struct OperationPlanRestoreView: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 7) {
                 Text("Put back from this cleanup").font(EbbTheme.title).accessibilityAddTraits(.isHeader)
-                Text("ebb checks each item before putting it back. If the original location is occupied, ebb skips that item. Nothing is replaced.")
+                Text("Choose items from the cleanup record. ebb checks the Trash again before restoring each file and skips occupied locations.")
                     .font(EbbTheme.body).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 24).padding(.vertical, 18)
@@ -64,8 +66,8 @@ struct OperationPlanRestoreView: View {
                         Text("Nothing from this cleanup can be put back automatically.")
                             .font(EbbTheme.body).foregroundStyle(EbbTheme.secondary).padding(.vertical, 14)
                     } else {
-                        section("To put back", count: scope.eligible.count) {
-                            ForEach(scope.eligible) { receipt in row(receipt, status: nil) }
+                        section("Recorded Trash moves", count: scope.eligible.count, detail: "Unchecked items won’t be restored.") {
+                            ForEach(scope.eligible) { receipt in row(receipt, status: nil, selectable: true) }
                         }
                     }
                     ForEach(scope.exclusions) { group in
@@ -108,12 +110,12 @@ struct OperationPlanRestoreView: View {
                 Spacer(minLength: 8)
                 Button("Cancel", action: finish).keyboardShortcut(.cancelAction)
                 if current, !scope.eligible.isEmpty {
-                    let count = scope.eligible.count
+                    let count = selected.count
                     Button(count == 1 ? "Put Back 1 Item" : "Put Back \(count.formatted()) Items") {
-                        Task { await store.restorePlanReceipts(scope, from: owner) }
+                        Task { [selected] in await store.restorePlanReceipts(scope, selecting: selected, from: owner) }
                     }
                     .buttonStyle(EbbButtonStyle(tone: .primary)).keyboardShortcut(.defaultAction)
-                    .disabled(store.working || !history.canRestorePlan(scope, client: owner))
+                    .disabled(selected.isEmpty || store.working || !history.canRestorePlan(scope, client: owner))
                     .help(store.working ? "Wait while ebb finishes its current task." : "Put these items back from the Trash.")
                     .accessibilityIdentifier("history.plan-restore.confirm")
                 }
@@ -127,8 +129,11 @@ struct OperationPlanRestoreView: View {
     }
 
     private func scopeSummary(_ scope: OperationPlanRestore) -> String {
-        let size = DiskFormat.bytes(scope.eligibleBytes)
-        let left = scope.excluded.count
+        let bytes = scope.eligible.reduce(UInt64.zero) { total, receipt in
+            selected.contains(receipt.id) ? total.addingBytes(receipt.operation.bytes) : total
+        }
+        let left = scope.total - selected.count
+        let size = DiskFormat.bytes(bytes)
         return left == 0 ? "\(size) recorded" : "\(size) recorded · \(left.formatted()) not included"
     }
 
@@ -165,13 +170,28 @@ struct OperationPlanRestoreView: View {
         }
     }
 
-    private func row(_ receipt: OperationReceipt, status: (title: String, message: String?, warning: Bool)?) -> some View {
+    private func row(_ receipt: OperationReceipt, status: (title: String, message: String?, warning: Bool)?, selectable: Bool = false) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: receipt.symbol).foregroundStyle(EbbTheme.secondary).frame(width: 16).accessibilityHidden(true)
+            if selectable {
+                Toggle(isOn: Binding(get: { selected.contains(receipt.id) }, set: { checked in
+                    if checked { selected.insert(receipt.id) } else { selected.remove(receipt.id) }
+                })) {
+                    Text("Put back \(receipt.name)")
+                }
+                .toggleStyle(.checkbox).labelsHidden()
+                .accessibilityLabel("Put back \(receipt.operation.path)")
+                .accessibilityIdentifier("history.restore.item." + receipt.id)
+            } else {
+                Image(systemName: receipt.symbol).foregroundStyle(EbbTheme.secondary).frame(width: 16).accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 4) {
                 Text(receipt.name).font(EbbTheme.body).lineLimit(1).truncationMode(.middle).help(receipt.name)
                 Text(receipt.operation.path).font(EbbTheme.mono).foregroundStyle(EbbTheme.secondary)
                     .lineLimit(1).truncationMode(.middle).textSelection(.enabled).help(receipt.operation.path)
+                if selectable, receipt.operation.appContext?.serviceLabel != nil {
+                    Label("Restoring the file won’t restart the helper.", systemImage: "gearshape")
+                        .font(EbbTheme.caption).foregroundStyle(EbbTheme.warning)
+                }
                 if let message = status?.message {
                     Text(message).font(EbbTheme.caption).foregroundStyle(EbbTheme.orange)
                         .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)

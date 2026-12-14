@@ -85,20 +85,21 @@ struct OperationPlanRestore: Equatable {
     }
 
     var total: Int { eligible.count + excluded.count }
-    var eligibleBytes: UInt64 {
-        eligible.reduce(UInt64(0)) { total, receipt in
-            let (sum, overflow) = total.addingReportingOverflow(receipt.operation.bytes)
-            return overflow ? .max : sum
-        }
+    var initialSelection: Set<String> {
+        Set(eligible.lazy.filter { $0.operation.appContext?.serviceLabel == nil }.map(\.id))
     }
+
+    func selectedReceipts(_ ids: Set<String>) -> [OperationReceipt] {
+        let selected = eligible.filter { ids.contains($0.id) }
+        return selected.count == ids.count ? selected : []
+    }
+
     var exclusions: [ExclusionGroup] {
         Exclusion.allCases.compactMap { reason in
             let receipts = excluded.filter { $0.reason == reason }.map(\.receipt)
             return receipts.isEmpty ? nil : ExclusionGroup(reason: reason, receipts: receipts)
         }
     }
-
-    func includes(_ receipt: OperationReceipt) -> Bool { eligible.contains { $0.id == receipt.id } }
 
     private static func exclusion(for receipt: OperationReceipt, reversed: Set<String>) -> Exclusion? {
         if receipt.restored { return .restored }

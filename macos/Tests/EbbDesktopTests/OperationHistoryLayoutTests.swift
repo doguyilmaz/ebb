@@ -9,12 +9,21 @@ struct OperationHistoryLayoutTests {
     @Test func restoreSheetSeparatesEligibleItemsFromOtherActions() throws {
         let store = OperationHistoryFixture.store("long")
         store.operations.append(OperationHistoryFixture.operation("other"))
-        let scope = try #require(store.operationHistory.planRestore(for: "review-123"))
+        store.operations.append(EbbCore.Operation(id: "helper", planId: "review-123", path: "/SampleDisk/helper.plist",
+            action: "trash", time: "2026-11-14T12:00:00Z", result: "done", trashUrl: "/SampleDisk/.Trash/helper.plist",
+            trashIdentity: "helper-file", appContext: .init(name: "Sample", role: "helper", serviceLabel: "test.worker")))
         let owner = try #require(store.client)
+        let recorded = store.operations
+        store.engineCapabilities.insert("reviewed-restore-v1")
+        let result = PlanResult(planId: "review-123", ops: [OperationHistoryFixture.operation("other")])
+        #expect(store.operationHistory.showResult(result, client: owner))
+        store.operations = recorded
+        let scope = try #require(store.operationHistory.planRestore(for: "review-123"))
+        #expect(store.operationHistory.canRestorePlan(scope, client: owner))
         let sheet = OperationPlanRestoreView(store: store, owner: owner, scope: scope) {}
         let (host, window) = AppLibraryFixture.mount(sheet, size: CGSize(width: 680, height: 520))
         defer { window.contentView = nil }
-        let labels = ["Put back from this cleanup", "To put back", "Not included", "Put Back 2 Items"]
+        let labels = ["Put back from this cleanup", "Recorded Trash moves", "restart the helper", "Not included", "Put Back 2 Items"]
         let frames = try RenderedViewText.frames(in: host, labels: labels, retryMissing: true)
         for label in labels { #expect(frames[label] != nil) }
         if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
@@ -46,6 +55,7 @@ struct OperationHistoryLayoutTests {
                         await store.operationHistory.load(client: client, paged: false)
                         store.operationHistory.selectedID = selection ?? store.operationHistory.selectedID
                         if variant == "scoped", let operation = seed.first(where: { $0.id == "b" }) {
+                            store.engineCapabilities.insert("reviewed-restore-v1")
                             store.operationHistory.showResult(.init(planId: operation.planId, ops: [operation]), client: client)
                         }
                     } else {
@@ -67,6 +77,11 @@ struct OperationHistoryLayoutTests {
                 window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua); window.contentView = host
                 defer { window.contentView = nil }
                 window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
+                if variant == "scoped" {
+                    let labels = ["This cleanup", "Put back from Trash", "All history"]
+                    let frames = try RenderedViewText.frames(in: host, labels: labels, retryMissing: true)
+                    for label in labels { #expect(frames[label] != nil) }
+                }
                 let native = try #require(OperationHistoryFixture.views(host).compactMap { $0 as? OperationHistoryContainer }.first)
                 let frame = host.convert(native.scroll.bounds, from: native.scroll)
                 #expect(frame.height >= 400 && frame.width >= 680)

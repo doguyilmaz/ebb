@@ -1,8 +1,16 @@
+import EbbCore
 import SwiftUI
 
 struct ActivityView: View {
     @ObservedObject var store: EbbStore
     @ObservedObject var state: OperationHistoryState
+    private struct RestoreRequest: Identifiable {
+        let scope: OperationPlanRestore
+        let owner: EbbClient
+        let id = UUID()
+    }
+
+    @State private var restore: RestoreRequest?
     @StateObject private var loadingGate = DelayedLoadingGate()
     init(store: EbbStore) { self.store = store; self.state = store.operationHistory }
     private var isWaiting: Bool { state.phase.loading || store.loading }
@@ -13,9 +21,18 @@ struct ActivityView: View {
                 EbbPageHeading(title: "Removed files", subtitle: state.resultPlanID == nil
                     ? "See what changed and put files back from the Trash."
                     : "See which files moved, were deleted, or still need attention.")
-                if state.resultPlanID != nil {
+                if let planID = state.resultPlanID {
                     Label("This cleanup", systemImage: "clock.arrow.circlepath")
                         .font(EbbTheme.body.weight(.medium)).foregroundStyle(EbbTheme.tide)
+                    if store.engineCapabilities.contains("reviewed-restore-v1"), let client = store.client,
+                       let scope = state.planRestore(for: planID) {
+                        let hasRun = state.planRestoreRun?.planID == planID
+                        if hasRun || !scope.eligible.isEmpty {
+                            Button(hasRun ? "Restore results…" : "Put back from Trash…") {
+                                reviewRestore(scope, client)
+                            }.accessibilityIdentifier("history.cleanup.restore")
+                        }
+                    }
                     Button("All history") { state.showAllHistory() }
                 }
                 Button { refresh() } label: { Image(systemName: "arrow.clockwise") }.help("Refresh cleanup history").accessibilityLabel("Refresh cleanup history")
@@ -31,7 +48,7 @@ struct ActivityView: View {
                             .disabled(store.client == nil)
                             .overlay { listMessage(rows: rows) }
                         WorkspaceDivider(axis: .vertical)
-                        OperationReceiptInspector(store: store, receipt: rows.first { $0.id == state.selectedID })
+                        OperationReceiptInspector(store: store, receipt: rows.first { $0.id == state.selectedID }, reviewRestore: reviewRestore)
                             .frame(width: width)
                     }
                 }
@@ -41,8 +58,18 @@ struct ActivityView: View {
                 .padding(.horizontal, StorageWorkspaceLayout.inset)
                 .padding(.bottom, StorageWorkspaceLayout.bottomInset)
         }
+        .sheet(item: $restore) { request in
+            OperationPlanRestoreView(store: store, owner: request.owner, scope: request.scope) {
+                restore = nil
+            }
+        }
         .onAppear { loadingGate.update(loading: isWaiting) }
         .onChange(of: isWaiting) { loadingGate.update(loading: $0) }
+    }
+
+    private func reviewRestore(_ scope: OperationPlanRestore, _ client: EbbClient) {
+        if state.planRestoreRun?.planID != scope.planID { state.dismissPlanRestore() }
+        restore = RestoreRequest(scope: scope, owner: client)
     }
 
     private var filters: some View {

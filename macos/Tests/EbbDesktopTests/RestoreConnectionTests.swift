@@ -223,6 +223,28 @@ extension RestoreConnectionTests {
         #expect(history.planRestore(for: "") == nil)
     }
 
+    @Test func restoreSendsOnlyCheckedRecordsAndRequiresExplicitHelperSelection() async throws {
+        try await fixture { store, _, token, _ in
+            let client = try #require(store.client)
+            let helper = EbbCore.Operation(id: "helper", planId: "plan", path: "/SampleDisk/worker.plist",
+                action: "trash", time: operation.time, result: "done", trashUrl: "/SampleDisk/.Trash/worker.plist",
+                trashIdentity: "fixture-helper", appContext: .init(name: "Sample", role: "helper", serviceLabel: "test.worker"))
+            let transport = ReviewFixtureTransport.shared
+            await transport.setOperations(token, operations: [operation, helper, item("cache", "/SampleDisk/Cache")])
+            await store.operationHistory.load(client: client, paged: false)
+            let scope = try #require(store.operationHistory.planRestore(for: "plan"))
+            #expect(scope.initialSelection == ["receipt", "cache"])
+            #expect(scope.selectedReceipts(["helper"]).map(\.id) == ["helper"])
+            await store.restorePlanReceipts(scope, selecting: [], from: client)
+            await store.restorePlanReceipts(scope, selecting: ["receipt", "unknown"], from: client)
+            #expect(await transport.writes(token).isEmpty)
+            await store.restorePlanReceipts(scope, selecting: ["receipt"], from: client)
+            #expect(await transport.writes(token) == ["restore-reviewed"])
+            #expect(store.operationHistory.planRestoreRun?.items.map(\.id) == ["receipt"])
+            #expect(store.operationHistory.planRestore(for: "plan")?.eligible.map(\.id) == ["helper", "cache"])
+        }
+    }
+
     @Test(arguments: [400, 503])
     func planRestoreContinuesOnlyPastAnIndividualRefusal(_ status: Int) async throws {
         try await fixture { store, _, token, _ in
@@ -235,7 +257,7 @@ extension RestoreConnectionTests {
                                         data: Data(#"{"error":"Destination occupied"}"#.utf8))
             await history.load(client: client, paged: false)
             let scope = try #require(history.planRestore(for: "plan"))
-            await store.restorePlanReceipts(scope, from: client)
+            await store.restorePlanReceipts(scope, selecting: scope.initialSelection, from: client)
             let run = try #require(history.planRestoreRun)
             #expect(run.finished && run.failedCount == 1)
             #expect(run.restoredCount == (status == 400 ? 1 : 0))
@@ -258,7 +280,7 @@ extension RestoreConnectionTests {
             await history.load(client: client, paged: false)
             let scope = try #require(history.planRestore(for: "plan"))
             let gate = await transport.hold(token, endpoint: "restore-reviewed")
-            let task = Task { await store.restorePlanReceipts(scope, from: client) }
+            let task = Task { await store.restorePlanReceipts(scope, selecting: scope.initialSelection, from: client) }
             await gate.waitUntilHeld()
             history.requestPlanRestoreStop()
             await gate.release()
@@ -279,11 +301,11 @@ extension RestoreConnectionTests {
             await history.load(client: client, paged: false)
             let preview = try #require(history.planRestore(for: "plan"))
             history.operations.append(item("second", "/SampleDisk/Second"))
-            await store.restorePlanReceipts(preview, from: client)
+            await store.restorePlanReceipts(preview, selecting: preview.initialSelection, from: client)
             #expect(await transport.writes(token).isEmpty)
             let scope = try #require(history.planRestore(for: "plan"))
             let gate = await transport.hold(token, endpoint: "restore-reviewed")
-            let task = Task { await store.restorePlanReceipts(scope, from: client) }
+            let task = Task { await store.restorePlanReceipts(scope, selecting: scope.initialSelection, from: client) }
             await gate.waitUntilHeld()
             store.connection = .ready(newer)
             let revision = store.resultsRevision

@@ -132,8 +132,8 @@ final class OperationHistoryState: ObservableObject {
             restoring == nil && planRestoreRun?.finished != false && !scope.eligible.isEmpty && planRestore(for: scope.planID) == scope
     }
 
-    func beginPlanRestore(_ scope: OperationPlanRestore) {
-        planRestoreRun = OperationPlanRestoreRun(planID: scope.planID, items: scope.eligible)
+    func beginPlanRestore(planID: String, items: [OperationReceipt]) {
+        planRestoreRun = OperationPlanRestoreRun(planID: planID, items: items)
         restoreFailure = nil
     }
 
