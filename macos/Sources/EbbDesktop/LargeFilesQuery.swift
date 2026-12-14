@@ -12,7 +12,7 @@ enum LargeFileKind: String, CaseIterable {
     }
 }
 
-struct LargeFilesQuery: Equatable {
+struct LargeFilesQuery: Hashable {
     let path: String
     let scanID: String
     let revision: Int
@@ -20,6 +20,16 @@ struct LargeFilesQuery: Equatable {
     let minimumBytes: Int
     let olderThanDays: Int
     var kind: LargeFileKind = .all
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(FilePathKey(path: path))
+        hasher.combine(scanID)
+        hasher.combine(client)
+        hasher.combine(revision)
+        hasher.combine(minimumBytes)
+        hasher.combine(olderThanDays)
+        hasher.combine(kind)
+    }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         FilePathKey.matches(lhs.path, rhs.path) && lhs.client == rhs.client && lhs.scanID == rhs.scanID &&

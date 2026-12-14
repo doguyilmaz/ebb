@@ -10,6 +10,7 @@ struct ExploreView: View {
     @AppStorage("explore.age") private var age = false
     @AppStorage("explore.fileMinimum") private var fileMinimum = 100
     @AppStorage("explore.fileAge") private var fileAge = 0
+    @State private var gallery = false
     @State private var largeFilesRetry = 0
     @State private var directoryRetry = 0
     @State private var savedLocationIssue: SavedLocationIssue?
@@ -290,13 +291,23 @@ struct ExploreView: View {
         let query = directoryQuery
         let recorded = viewingSavedList
         let items = visible
-        return NativeFileTable(items: items, state: state, contextKey: path + "|" + mode.rawValue, basePath: path,
-            filter: state.fileFilter(at: path), showsFileCount: mode != .files, selection: $store.selectedPaths, open: open, inspect: { item in
-            guard recorded == viewingSavedList, items.sharesFileStorage(with: visible) else { return }
-            state.detailTarget = PathDetailTarget(item: item, recorded: recorded)
-        }, reveal: store.revealSavedPath, isUpdating: !fileResultsReady,
-            showsRows: fileResultsReady || keepsEarlierFileFolder || state.directory.hasRetainedRows(for: query),
-            allowsLiveFileActions: { !recorded && !viewingSavedList && store.canUseSavedLocation }, directoryQuery: query)
+        return Group {
+            if mode == .files, gallery, let query = largeFilesQuery {
+                LargeFileGallery(items: items, allowsLive: fileResultsReady && store.canUseSavedLocation,
+                                 selection: $store.selectedPaths) { item in
+                    guard largeFilesQuery == query, items.sharesFileStorage(with: visible) else { return }
+                    state.detailTarget = PathDetailTarget(item: item, recorded: !store.canUseSavedLocation || item.usesRecordedDetails)
+                }.id(query)
+            } else {
+                NativeFileTable(items: items, state: state, contextKey: path + "|" + mode.rawValue, basePath: path,
+                    filter: state.fileFilter(at: path), showsFileCount: mode != .files, selection: $store.selectedPaths, open: open, inspect: { item in
+                    guard recorded == viewingSavedList, items.sharesFileStorage(with: visible) else { return }
+                    state.detailTarget = PathDetailTarget(item: item, recorded: recorded)
+                }, reveal: store.revealSavedPath, isUpdating: !fileResultsReady,
+                    showsRows: fileResultsReady || keepsEarlierFileFolder || state.directory.hasRetainedRows(for: query),
+                    allowsLiveFileActions: { !recorded && !viewingSavedList && store.canUseSavedLocation }, directoryQuery: query)
+            }
+        }
             .disabled(!fileResultsReady)
             .overlay { fileListFeedback }
             .task(id: DirectoryTaskID(query: query, retry: directoryRetry)) {
@@ -415,6 +426,11 @@ struct ExploreView: View {
                 }.labelsHidden().frame(width: 190).help("Match file extensions before sorting the largest files")
             }
             Spacer()
+            Picker("View", selection: $gallery) {
+                Image(systemName: "list.bullet").accessibilityLabel("List").tag(false)
+                Image(systemName: "square.grid.2x2").accessibilityLabel("Gallery").tag(true)
+            }.pickerStyle(.segmented).labelsHidden().frame(width: 76)
+                .help("Switch between the list and local photo and video previews")
             if fileResultsReady, let largeFiles {
                 Text("\(largeFiles.count) \(largeFiles.count == 1 ? "file" : "files")")
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
