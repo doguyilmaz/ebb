@@ -10,6 +10,13 @@ struct OperationReceiptInspector: View {
     @State private var trashResult: EbbCore.Operation?
     @State private var duplicateReview: DuplicateReviewRequest?
     @State private var configurationCheck: ConfigurationCheckRequest?
+    @State private var planRestore: PlanRestoreRequest?
+
+    private struct PlanRestoreRequest: Identifiable {
+        let scope: OperationPlanRestore
+        let owner: EbbClient
+        var id: String { scope.planID }
+    }
 
     private struct ConfigurationCheckRequest: Identifiable {
         let operation: EbbCore.Operation
@@ -64,6 +71,7 @@ struct OperationReceiptInspector: View {
                         WorkspaceDivider()
                         location(receipt)
                         outcome(receipt)
+                        planRestoreEntry(receipt)
                         duplicateLocations(receipt)
                         configurationReferences(receipt)
                         details(receipt)
@@ -102,6 +110,11 @@ struct OperationReceiptInspector: View {
                     configurationCheck = nil
                 }
             }
+            .sheet(item: $planRestore) { request in
+                OperationPlanRestoreView(store: store, owner: request.owner, scope: request.scope) {
+                    planRestore = nil
+                }
+            }
     }
 
     private func recordedTime(_ title: String, time: String) -> some View {
@@ -123,6 +136,27 @@ struct OperationReceiptInspector: View {
             .disabled(store.client == nil)
             .help("Find settings files that mention this app’s earlier location")
             .accessibilityIdentifier("history.app.configuration-references")
+        }
+    }
+
+    @ViewBuilder private func planRestoreEntry(_ receipt: OperationReceipt) -> some View {
+        if store.engineCapabilities.contains("reviewed-restore-v1"), let client = store.client, let scope = history.planRestore(for: receipt.operation.planId) {
+            let run = history.planRestoreRun.flatMap { $0.planID == scope.planID ? $0 : nil }
+            let others = scope.eligible.count - (scope.includes(receipt) ? 1 : 0)
+            if run != nil || others > 0 {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(run.map { $0.finished ? "Restore from this cleanup finished" : "Putting back items from this cleanup…" }
+                         ?? "From this cleanup · \(scope.eligible.count.formatted()) of \(scope.total.formatted()) eligible")
+                        .font(EbbTheme.caption.weight(.semibold))
+                    Button(run == nil ? "Review items to put back…" : "View restore results…") {
+                        if history.planRestoreRun?.planID != scope.planID { history.dismissPlanRestore() }
+                        planRestore = PlanRestoreRequest(scope: scope, owner: client)
+                    }
+                    .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                    .help("Review every item from this cleanup before anything is put back")
+                    .accessibilityIdentifier("history.plan-restore")
+                }
+            }
         }
     }
 

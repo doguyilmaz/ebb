@@ -32,6 +32,66 @@ extension EbbStore {
         await undo(receipt.operation, inHistory: true)
     }
 
+    func restorePlanReceipts(_ scope: OperationPlanRestore, from client: EbbClient) async {
+        guard self.client === client, section == .activity, !working,
+              engineCapabilities.contains("reviewed-restore-v1"), operationHistory.canRestorePlan(scope, client: client) else { return }
+        let request = UUID(); restoreRequest = request
+        busyAction = "Restoring files…"
+        operationHistory.beginPlanRestore(scope)
+        defer {
+            if restoreRequest == request {
+                restoreRequest = nil
+                if busyAction == "Restoring files…" { busyAction = nil }
+            }
+        }
+        var restoredAny = false
+        var stopReason: String?
+        items: for receipt in scope.eligible {
+            guard self.client === client, restoreRequest == request, section == .activity,
+                  operationHistory.planRestoreRun?.stopRequested == false, !Task.isCancelled else {
+                stopReason = "The restore stopped before every item was tried."
+                break items
+            }
+            do {
+                let outcome = try await client.restoreOperation(receipt.operation, requireReviewedReceipt: true)
+                guard self.client === client, restoreRequest == request else {
+                    stopReason = "The restore stopped before every item was tried."
+                    break items
+                }
+                restoredAny = true
+                switch outcome {
+                case .completed:
+                    operationHistory.recordPlanRestore(receipt.operation, result: .restored, client: client)
+                case .needsAttention(let result):
+                    restoreNotice = RestoreNotice(client: client, result: result)
+                    showRestoreNotice = false
+                    let message = result.receiptSaved ? "Scan again to refresh space totals." : "The file is back. This session holds its restore record."
+                    operationHistory.recordPlanRestore(receipt.operation, result: .restoredWithAttention(message), client: client)
+                    if !result.receiptSaved {
+                        stopReason = "History couldn’t save a restore record, so ebb stopped."
+                        break items
+                    }
+                }
+            } catch {
+                guard self.client === client, restoreRequest == request else {
+                    stopReason = "The restore stopped before every item was tried."
+                    break items
+                }
+                operationHistory.recordPlanRestore(receipt.operation, result: .failed(error.localizedDescription), client: client)
+                guard case let EbbClientError.http(status, _, _) = error, status == 400 else {
+                    stopReason = "ebb stopped after an unexpected error. Review the results in Finder."
+                    break items
+                }
+            }
+        }
+        operationHistory.finishPlanRestore(client: client, stopReason: stopReason)
+        guard restoredAny, self.client === client, restoreRequest == request else { return }
+        await appInspection.invalidateFileReports()
+        guard self.client === client, restoreRequest == request else { return }
+        invalidateResults()
+        if !Task.isCancelled { await refresh() }
+    }
+
     func undo(_ operation: EbbCore.Operation, inHistory: Bool = false) async {
         guard let client, !working else { return }
         let request = UUID(); restoreRequest = request

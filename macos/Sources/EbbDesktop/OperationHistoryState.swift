@@ -25,6 +25,7 @@ final class OperationHistoryState: ObservableObject {
     @Published private(set) var selectionRevealRequest: UUID?
     @Published private(set) var restoring: EbbCore.Operation?
     @Published private(set) var restoreFailure: (operation: EbbCore.Operation, message: String)?
+    @Published private(set) var planRestoreRun: OperationPlanRestoreRun?
     var position: CGFloat = 0
     var positionContext = ""
     private var request = UUID()
@@ -34,6 +35,7 @@ final class OperationHistoryState: ObservableObject {
     private var requestedResultOperation: EbbCore.Operation?
     private var fullHistory: (query: String, filter: OperationHistoryFilter, selectedID: String?, position: CGFloat, context: String)?
     private var acknowledgedRestores: [String: EbbCore.Operation] = [:]
+    private var cachedPlan: OperationPlanRestore?
     private var receipts: [OperationReceipt] = []
     private var groupedRestoreIDs: [String: String] = [:]
     private var task: Task<Void, Never>?
@@ -116,6 +118,45 @@ final class OperationHistoryState: ObservableObject {
             receipt.canRestore && selection == receipt
     }
 
+    func planRestore(for planID: String) -> OperationPlanRestore? {
+        guard !planID.isEmpty else { return nil }
+        let limited = nextCursor != nil || legacyLimited
+        if let cachedPlan, cachedPlan.planID == planID, cachedPlan.historyLimited == limited { return cachedPlan }
+        let scope = OperationPlanRestore(planID: planID, receipts: receipts, historyLimited: limited)
+        cachedPlan = scope.total == 0 ? nil : scope
+        return scope.total == 0 ? nil : scope
+    }
+
+    func canRestorePlan(_ scope: OperationPlanRestore, client: EbbClient) -> Bool {
+        owner === client && (resultPlanID == nil || resultClient === client) && !phase.loading && !phase.needsRefresh &&
+            restoring == nil && planRestoreRun?.finished != false && !scope.eligible.isEmpty && planRestore(for: scope.planID) == scope
+    }
+
+    func beginPlanRestore(_ scope: OperationPlanRestore) {
+        planRestoreRun = OperationPlanRestoreRun(planID: scope.planID, items: scope.eligible)
+        restoreFailure = nil
+    }
+
+    func recordPlanRestore(_ operation: EbbCore.Operation, result: OperationPlanRestoreRun.ItemResult, client: EbbClient) {
+        guard owner === client, planRestoreRun?.record(operation, result) == true else { return }
+        if result.putBack { acknowledgedRestores[operation.id] = operation }
+    }
+
+    func finishPlanRestore(client: EbbClient, stopReason: String?) {
+        guard owner === client, var run = planRestoreRun, !run.finished else { return }
+        run.finish(stopReason: stopReason)
+        if run.restoredCount > 0 { updateReceipts() }
+        planRestoreRun = run
+    }
+
+    func requestPlanRestoreStop() {
+        if planRestoreRun?.finished == false { planRestoreRun?.stopRequested = true }
+    }
+
+    func dismissPlanRestore() {
+        if planRestoreRun?.finished == true { planRestoreRun = nil }
+    }
+
     func beginRestore(_ operation: EbbCore.Operation) {
         restoring = operation
         restoreFailure = nil
@@ -147,6 +188,7 @@ final class OperationHistoryState: ObservableObject {
     }
 
     private func updateReceipts() {
+        cachedPlan = nil
         var undo: [String: EbbCore.Operation] = [:]
         for operation in operations where operation.action == "undo" && operation.result == "done" && operation.id.hasPrefix("undo-") {
             undo[String(operation.id.dropFirst(5))] = operation
@@ -174,6 +216,7 @@ final class OperationHistoryState: ObservableObject {
         session = UUID()
         restoring = nil
         restoreFailure = nil
+        planRestoreRun = nil
         acknowledgedRestores.removeAll()
         operations = []
         nextCursor = nil

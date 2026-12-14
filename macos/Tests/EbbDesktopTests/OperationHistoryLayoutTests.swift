@@ -6,6 +6,25 @@ import Testing
 
 @MainActor
 struct OperationHistoryLayoutTests {
+    @Test func restoreSheetSeparatesEligibleItemsFromOtherActions() throws {
+        let store = OperationHistoryFixture.store("long")
+        store.operations.append(OperationHistoryFixture.operation("other"))
+        let scope = try #require(store.operationHistory.planRestore(for: "review-123"))
+        let owner = try #require(store.client)
+        let sheet = OperationPlanRestoreView(store: store, owner: owner, scope: scope) {}
+        let (host, window) = AppLibraryFixture.mount(sheet, size: CGSize(width: 680, height: 520))
+        defer { window.contentView = nil }
+        let labels = ["Put back from this cleanup", "To put back", "Not included", "Put Back 2 Items"]
+        let frames = try RenderedViewText.frames(in: host, labels: labels, retryMissing: true)
+        for label in labels { #expect(frames[label] != nil) }
+        if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            let data = try #require(bitmap.representation(using: .png, properties: [:]))
+            try data.write(to: URL(fileURLWithPath: directory).appendingPathComponent("plan-restore.png"))
+        }
+    }
+
     @Test func receiptStatesKeepTheNativeTableAndReadableInspectorAtMinimumSize() async throws {
         for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
             var listFrame: CGRect?
