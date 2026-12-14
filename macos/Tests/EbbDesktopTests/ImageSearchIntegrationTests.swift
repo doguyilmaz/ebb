@@ -68,7 +68,8 @@ final class ImageSearchIntegrationTests: XCTestCase {
         let wipe = try await store.imageSearch.loadPhotoPair(wipeRequest)
         XCTAssertEqual(wipe.count, 2)
         XCTAssertEqual(wipe.map(\.detail), [try XCTUnwrap(dimensions[referencePath]), try XCTUnwrap(dimensions[comparison.path])])
-        let (host, window) = AppLibraryFixture.mount(DuplicatesView(store: store).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, .light).background(EbbTheme.paper))
+        let (host, window) = AppLibraryFixture.mount(DuplicatesView(store: store).buttonStyle(EbbButtonStyle())
+            .background(EbbTheme.paper), appearance: NSAppearance(named: .aqua))
         defer { window.contentView = nil }
         let deadline = Date().addingTimeInterval(5)
         while AppLibraryFixture.views(host).compactMap({ $0 as? DuplicateImageInspectionView }).count != 2, Date() < deadline {
