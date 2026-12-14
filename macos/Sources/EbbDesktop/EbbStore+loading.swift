@@ -372,6 +372,7 @@ extension EbbStore {
         exploreState.invalidateLargeFiles()
         exploreState.invalidateDirectory()
         exploreState.folderFailure = nil
+        historyState.clearComparison()
         resultsRevision += 1
         findingsState.read.error = nil
         pages.loadedSections.removeAll()

@@ -122,10 +122,6 @@ enum DiskFormat {
         return timeDisplay.string(from: date)
     }
 
-    static func sharesMinute(_ values: [String]) -> Bool {
-        values.count > 1 && Set(values.map(date)).count < values.count
-    }
-
     private static let fileDisplay: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium

@@ -14,6 +14,7 @@ final class EbbStore: ObservableObject {
             if case .ready(let oldClient) = oldValue, oldClient !== client {
                 appRemovalHistoryPlanID = nil
                 previousDashboard = nil
+                historyState.clearComparison()
                 paletteSearch.retireConnection()
                 unmountedScanVolumes.removeAll()
                 resetSavedLocationCheck()

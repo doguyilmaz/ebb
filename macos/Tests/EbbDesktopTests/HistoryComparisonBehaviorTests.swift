@@ -31,4 +31,32 @@ struct HistoryComparisonBehaviorTests {
         await gate.release(.failure(CancellationError())); await task.value
         #expect(state.diff == nil && state.error == nil && !state.loading)
     }
+
+    @Test func onlyCompletedSmallComparisonsSurviveAVisitAndResultsInvalidationClearsThem() async {
+        let store = HistoryWorkspaceFixture.store(variant: "normal")
+        let state = store.historyState
+        let key = store.historyComparisonKey
+        let result = state.diff
+        state.leaveComparison()
+        await state.loadComparison(for: key) {
+            Issue.record("Returning to an unchanged pair should not request the same comparison again")
+            throw CancellationError()
+        }
+        #expect(state.comparison(for: key) == result)
+        store.invalidateResults()
+        #expect(state.diff == nil && state.comparisonKey == nil)
+        state.diff = HistoryWorkspaceFixture.diff(count: 1_001)
+        state.leaveComparison()
+        #expect(state.diff == nil)
+    }
+
+    @Test func leavingDuringAReadRejectsItsLateResult() async {
+        let state = HistoryState(), gate = HistoryComparisonReadGate()
+        let task = Task { await state.loadComparison { try await gate.read() } }
+        await gate.waitUntilHeld()
+        state.leaveComparison()
+        await gate.release(.success(HistoryWorkspaceFixture.diff()))
+        await task.value
+        #expect(state.diff == nil && !state.loading)
+    }
 }
