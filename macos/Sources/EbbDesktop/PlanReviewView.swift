@@ -235,6 +235,16 @@ struct PlanReviewView: View {
                                 .lineLimit(1).truncationMode(.middle).help(retainedApplication)
                         }
                         .accessibilityElement(children: .combine)
+                    } else if finished, result != nil, !approveOnly, let scope = plan.appReview, !scope.outside.isEmpty {
+                        HStack(spacing: 12) {
+                            Text(subtitle).foregroundStyle(EbbTheme.secondary).lineLimit(2)
+                            Spacer(minLength: 0)
+                            Button(readingAppLocations ? "Back to results" : "Outside this review (\(scope.outside.count.formatted()))") {
+                                selectAppReviewPage(readingAppLocations ? .items : .outside)
+                            }
+                            .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).fixedSize()
+                            .disabled(busy || readingDetails)
+                        }
                     } else {
                         Text(subtitle).foregroundStyle(EbbTheme.secondary).lineLimit(2)
                     }
@@ -361,6 +371,8 @@ struct PlanReviewView: View {
                             "Review expired. Close it and prepare a new review from your selection.",
                           systemImage: "clock")
                         .foregroundStyle(EbbTheme.warning)
+                } else if readingAppLocations && finished {
+                    Text("These locations weren’t part of this cleanup.")
                 } else if showingKeptCopies && result != nil {
                     Text("These locations come from the review. The cleanup left them out.")
                 } else if let result {
@@ -387,7 +399,8 @@ struct PlanReviewView: View {
                     PlanReviewConsequences(effects: actions.mixedRecoveryEffects)
                 }
             }.font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
-                .lineLimit(2).frame(height: 36, alignment: .leading)
+                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: 36, alignment: .leading)
 
             if needsAcknowledgement && actions.runnableCount > 0 && !finished && !approvedElsewhere {
                 HStack(spacing: 10) {

@@ -20,8 +20,20 @@ final class CleanupSelectionPanelTests: XCTestCase {
         XCTAssertEqual(impact.permanent, 1)
         XCTAssertEqual(impact.tools, 1)
         XCTAssertEqual(impact.trash, 1)
-        XCTAssertEqual(impact.caption, "1 permanent · 1 by tool")
+        XCTAssertEqual(impact.caption, "1 permanent · 1 by tool · 1 to Trash")
+        XCTAssertTrue(impact.detail.contains("empty the Trash"))
+        XCTAssertTrue(impact.detail.contains("can’t undo"))
+        XCTAssertEqual(CleanupSelectionImpact([finding("unknown", action: "future"), selected[2]]).caption, "1 to Trash · 1 other")
         XCTAssertEqual(CleanupSelectionImpact([selected[2]]).caption, "1 to Trash")
+    }
+
+    func testSizeRingIgnoresProtectedAndUnmeasuredActionsAndPreservesRelativeArea() {
+        XCTAssertTrue(CleanupSizeSlice.distribution([(.permanent, 0), (.kept, 400)]).isEmpty)
+        let slices = CleanupSizeSlice.distribution([(.permanent, 100), (.tool, 0), (.kept, 200), (.trash, 300)])
+        XCTAssertEqual(slices.map(\.kind), [.permanent, .trash])
+        XCTAssertEqual(slices.map(\.start), [0, 0.25])
+        XCTAssertEqual(slices.map(\.end), [0.25, 1])
+        XCTAssertEqual(CleanupSizeSlice.distribution([(.tool, .max), (.trash, .max)]).map(\.end), [0.5, 1])
     }
 
     func testPresetsCountOnlyNewReviewableItemsAndTheirRecordedActions() {

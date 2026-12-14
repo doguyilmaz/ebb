@@ -364,7 +364,7 @@ struct CleanupWorkspaceLayoutTests {
             for label in ["Delete permanently", "App-generated", "Old build output"] {
                 #expect(inRow[label] != nil, "Complete \(label) must fit within the \(appearance) outline row")
             }
-            let filteredLabels = ["All actions", "Review all 2", "1 outside filter", "1 permanent"]
+            let filteredLabels = ["All actions", "Review all 2", "1 outside filter", "1 permanent", "1 to Trash"]
             let filtered = try RenderedViewText.frames(in: host, labels: filteredLabels)
             for label in filteredLabels { #expect(filtered[label] != nil, "\(label) · \(appearance)") }
             #expect(store.selectedFindings == [build.id, "cache-previews"])

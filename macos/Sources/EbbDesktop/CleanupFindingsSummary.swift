@@ -2,26 +2,36 @@ import EbbCore
 import SwiftUI
 
 struct CleanupFindingsSummary: View {
-    let findings: [FindingView]
-    var showsSelection = false
-    var visibleIDs: Set<String>? = nil
-    var showSelected: (() -> Void)? = nil
+    private let counts: Counts
+    let showsSelection: Bool
+    let showSelected: (() -> Void)?
     let availability: CleanupReviewAvailability
     let selectedOutcome: CleanupFindingOutcome?
     let toggleOutcome: (CleanupFindingOutcome) -> Void
+    @State private var hoveredOutcome: CleanupFindingOutcome?
     @State private var showsHelp = false
     @StateObject private var input = WindowKeyboardInput.State()
     @FocusState private var focusedOutcome: CleanupFindingOutcome?
 
+    init(findings: [FindingView], showsSelection: Bool, visibleIDs: Set<String>?, showSelected: (() -> Void)?,
+         availability: CleanupReviewAvailability, selectedOutcome: CleanupFindingOutcome?,
+         toggleOutcome: @escaping (CleanupFindingOutcome) -> Void) {
+        counts = Counts(findings, visibleIDs: visibleIDs)
+        self.showsSelection = showsSelection
+        self.showSelected = showSelected
+        self.availability = availability
+        self.selectedOutcome = selectedOutcome
+        self.toggleOutcome = toggleOutcome
+    }
+
     var body: some View {
-        let counts = Counts(findings, visibleIDs: visibleIDs)
         let outcomes = counts.outcomes
         let reviewable = outcomes.filter { $0.kind.isReviewable }
         let remaining = outcomes.filter { !$0.kind.isReviewable }
         let inset = CleanupWorkspaceMetrics.inspectorInset
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                ReviewActionMark(symbol: showsSelection ? "checklist" : "list.bullet", tint: EbbTheme.tide)
+                actionRing(reviewable)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(showsSelection ? "Your selection" : "Cleanup summary").font(EbbTheme.title).accessibilityAddTraits(.isHeader)
                     Text(showsSelection ? "Checked items across all filters." : "Choose an action to filter the list.")
@@ -54,7 +64,7 @@ struct CleanupFindingsSummary: View {
                                 .accessibilityAddTraits(.isHeader)
                                 .padding(.horizontal, 8)
                         } else {
-                            group("What happens", outcomes: reviewable)
+                            group("What happens", outcomes: reviewable, total: counts.reviewBytes)
                         }
                         if !remaining.isEmpty {
                             WorkspaceDivider()
@@ -105,11 +115,11 @@ struct CleanupFindingsSummary: View {
         }.font(EbbTheme.caption).padding(.horizontal, 8)
     }
 
-    private func group(_ title: String, outcomes: [Outcome]) -> some View {
+    private func group(_ title: String, outcomes: [Outcome], total: UInt64 = 0) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title).font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, 8)
-            ForEach(outcomes, content: row)
+            ForEach(outcomes) { row($0, total: total) }
         }
     }
 
@@ -175,7 +185,27 @@ struct CleanupFindingsSummary: View {
         }
     }
 
-    private func row(_ outcome: Outcome) -> some View {
+    private func actionRing(_ outcomes: [Outcome]) -> some View {
+        let slices = CleanupSizeSlice.distribution(outcomes.map { ($0.kind, $0.reviewBytes) })
+        let active = input.usesKeyboard ? focusedOutcome : hoveredOutcome
+        let highlight = slices.first { $0.kind == active }?.kind
+        return ZStack {
+            Circle().stroke(EbbTheme.line, lineWidth: 4)
+            ForEach(slices) { slice in
+                Circle().trim(from: slice.start, to: slice.end)
+                    .stroke(slice.kind.tint, lineWidth: highlight == slice.kind ? 6 : 4)
+                    .rotationEffect(.degrees(-90))
+            }
+            Image(systemName: highlight?.symbol ?? (showsSelection ? "checklist" : "list.bullet"))
+                .font(.system(size: 15, weight: .medium)).foregroundStyle(highlight?.tint ?? EbbTheme.ink)
+        }
+        .frame(width: 40, height: 40)
+        .padding(3)
+        .accessibilityHidden(true)
+        .help("Share of estimated size by action")
+    }
+
+    private func row(_ outcome: Outcome, total: UInt64) -> some View {
         let selected = selectedOutcome == outcome.kind
         return Button { toggleOutcome(outcome.kind) } label: {
             HStack(spacing: 9) {
@@ -188,13 +218,22 @@ struct CleanupFindingsSummary: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                if total > 0 {
+                    let share = min(1, CGFloat(outcome.reviewBytes) / CGFloat(total))
+                    Capsule().fill(EbbTheme.line)
+                        .overlay(alignment: .leading) {
+                            Capsule().fill(outcome.kind.tint).frame(width: 72 * share)
+                        }
+                        .frame(width: 72, height: 5)
+                        .accessibilityHidden(true)
+                }
                 VStack(alignment: .trailing, spacing: 1) {
                     if outcome.kind.isReviewable {
                         Text(DiskFormat.bytes(outcome.reviewBytes)).font(EbbTheme.body.weight(.semibold)).monospacedDigit()
                     }
                     Text("\(outcome.count.formatted()) \(outcome.count == 1 ? "suggestion" : "suggestions")")
                         .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
-                }.fixedSize()
+                }.fixedSize().frame(minWidth: 106, alignment: .trailing)
                 Image(systemName: selected ? "checkmark" : "line.3.horizontal.decrease")
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(selected ? outcome.kind.tint : EbbTheme.muted)
@@ -206,6 +245,10 @@ struct CleanupFindingsSummary: View {
         }
         .buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 6, selected: selected, tint: outcome.kind.tint,
                                            focused: input.usesKeyboard && focusedOutcome == outcome.kind))
+        .onHover { inside in
+            if inside { hoveredOutcome = outcome.kind }
+            else if hoveredOutcome == outcome.kind { hoveredOutcome = nil }
+        }
         .focused($focusedOutcome, equals: outcome.kind).modifier(QuietFocusStyle())
         .accessibilityLabel(outcome.kind.title)
         .accessibilityValue("\(outcome.count.formatted()) \(showsSelection ? "checked" : "suggested") · \(DiskFormat.bytes(outcome.reviewBytes)) estimated · \(outcome.kind.detail)")

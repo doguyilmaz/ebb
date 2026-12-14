@@ -192,7 +192,7 @@ struct PlanActionSummary {
         if let count = itemIndices[.trash]?.count {
             let subject = count == 1 ? "1 item moves" : "\(count.formatted()) items move"
             let message = helperStops > 0 ? "\(subject) to Trash. Loaded helpers stop. Undo restores files only." :
-                "\(subject) to Trash and still \(count == 1 ? "uses" : "use") space."
+                "\(count.formatted()) to Trash · Uses space · Restore in Removed files"
             effects.append(.init(message: message, symbol: "tray.and.arrow.down", caution: helperStops > 0))
         }
         switch kinds.subtracting(["delete", "empty-trash", "trash"]) {

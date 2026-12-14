@@ -40,7 +40,7 @@ enum CleanupFindingOutcome: String, CaseIterable {
     var detail: String {
         switch self {
         case .permanent: "Cannot be undone"
-        case .trash: "Still uses disk space in Trash"
+        case .trash: "Still uses disk space · Restore from Removed files"
         case .tool: "Ebb cannot undo tool changes"
         case .other: "Check the effect before confirming"
         case .kept: "Protected locations"
@@ -79,16 +79,17 @@ struct CleanupSelectionImpact {
     let permanent: Int
     let tools: Int
     let trash: Int
+    let other: Int
 
     init(_ selected: [FindingView]) {
         var bytes: UInt64 = 0
-        var permanent = 0, tools = 0, trash = 0
+        var permanent = 0, tools = 0, trash = 0, other = 0
         for item in selected {
             switch CleanupFindingOutcome(finding: item) {
             case .permanent: permanent += 1
             case .tool: tools += 1
             case .trash: trash += 1
-            case .other: break
+            case .other: other += 1
             case .kept, .guidance, .ignored: continue
             }
             bytes = bytes.addingBytes(item.reviewBytes)
@@ -97,18 +98,42 @@ struct CleanupSelectionImpact {
         self.permanent = permanent
         self.tools = tools
         self.trash = trash
+        self.other = other
     }
 
     var caption: String {
-        if permanent > 0 { return "\(permanent.formatted()) permanent" + (tools > 0 ? " · \(tools.formatted()) by tool" : "") }
-        if tools > 0 { return "\(tools.formatted()) by tool · no undo" }
-        if trash > 0 { return "\(trash.formatted()) to Trash" }
-        return "Check actions in review"
+        var parts: [String] = []
+        if permanent > 0 { parts.append("\(permanent.formatted()) permanent") }
+        if tools > 0 { parts.append("\(tools.formatted()) by tool") }
+        if trash > 0 { parts.append("\(trash.formatted()) to Trash") }
+        if other > 0 { parts.append("\(other.formatted()) other") }
+        if tools > 0 && parts.count == 1 { parts.append("no undo") }
+        return parts.isEmpty ? "Check actions in review" : parts.joined(separator: " · ")
     }
 
     var detail: String {
-        if permanent + tools > 0 { return "Ebb can’t undo permanent deletions or tool actions." }
-        if trash > 0 { return "Files still use space until you empty the Trash." }
-        return "Review the action for each item before confirming."
+        var notes: [String] = []
+        if permanent + tools > 0 { notes.append("Ebb can’t undo permanent deletions or tool actions.") }
+        if trash > 0 { notes.append("Check Removed files for restore options before you empty the Trash.") }
+        if other > 0 || notes.isEmpty { notes.append("Review the action for each item before confirming.") }
+        return notes.joined(separator: " ")
+    }
+}
+
+struct CleanupSizeSlice: Identifiable {
+    let kind: CleanupFindingOutcome
+    let start: CGFloat
+    let end: CGFloat
+    var id: CleanupFindingOutcome { kind }
+
+    static func distribution(_ values: [(CleanupFindingOutcome, UInt64)]) -> [Self] {
+        let measured = values.filter { $0.0.isReviewable && $0.1 > 0 }
+        let total = measured.reduce(CGFloat.zero) { $0 + CGFloat($1.1) }
+        var offset: CGFloat = 0
+        return measured.map { kind, bytes in
+            let start = offset
+            offset = min(1, offset + CGFloat(bytes) / total)
+            return Self(kind: kind, start: start, end: offset)
+        }
     }
 }
