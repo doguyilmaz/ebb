@@ -80,10 +80,17 @@ extension EbbStore {
                     break restore
                 }
                 operationHistory.recordPlanRestore(receipt.operation, result: .failed(error.localizedDescription), client: client)
-                guard case let EbbClientError.http(status, _, _) = error, status == 400 else {
+                switch error {
+                case EbbClientError.http(400, _, _):
+                    continue restore
+                case let EbbClientError.http(409, _, code?) where ["scan-running", "searching", "cleaning", "operation-busy"].contains(code):
+                    stopReason = "ebb is busy. Try the remaining items when the other task finishes."
+                case EbbClientError.http(409, _, "history-changed"):
+                    stopReason = "This cleanup changed. Review the latest records before trying again."
+                default:
                     stopReason = "ebb stopped after an unexpected error. Review the results in Finder."
-                    break restore
                 }
+                break restore
             }
         }
         operationHistory.finishPlanRestore(client: client, stopReason: stopReason)

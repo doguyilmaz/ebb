@@ -271,6 +271,30 @@ extension RestoreConnectionTests {
         }
     }
 
+    @Test(arguments: ["scan-running", "searching", "cleaning", "operation-busy", "history-changed"])
+    func aConflictDuringRestorePreservesProgressAndStopsFurtherWrites(_ code: String) async throws {
+        try await fixture { store, _, token, _ in
+            let client = try #require(store.client)
+            let history = store.operationHistory
+            let transport = ReviewFixtureTransport.shared
+            let items = [operation, item("second", "/SampleDisk/Second"), item("third", "/SampleDisk/Third")]
+            await transport.setOperations(token, operations: items)
+            await history.load(client: client, paged: false)
+            let scope = try #require(history.planRestore(for: "plan"))
+            try #require(scope.eligible.count == 3)
+            let blocked = scope.eligible[1].id
+            let data = try JSONSerialization.data(withJSONObject: ["code": code, "error": "Conflict"])
+            await transport.respondWith(token, method: "POST", path: "/ops/\(blocked)/restore-reviewed", status: 409, data: data)
+            await store.restorePlanReceipts(scope, selecting: scope.initialSelection, from: client)
+            let run = try #require(history.planRestoreRun)
+            #expect(run.finished && run.restoredCount == 1 && run.failedCount == 1 && run.untriedCount == 1)
+            #expect(run.stopReason?.contains(code == "history-changed" ? "cleanup changed" : "ebb is busy") == true)
+            #expect(await transport.writes(token) == ["restore-reviewed", "restore-reviewed"])
+            #expect(history.planRestore(for: "plan")?.eligible.map(\.id) == scope.eligible.dropFirst().map(\.id))
+            #expect(store.busyAction == nil)
+        }
+    }
+
     @Test func stoppingAPlanRecordsTheInFlightSuccessAndLeavesTheNextItemUntouched() async throws {
         try await fixture { store, _, token, _ in
             let client = try #require(store.client)

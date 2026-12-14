@@ -265,7 +265,9 @@ func (s *Server) restoreResult(err error) (any, error) {
 			s.Notify(api.EventFindingsChanged, nil)
 			return api.RestoreFailure{Error: err.Error(), Code: "restore-incomplete", Result: attention.Result}, coded(statusInternalServerError, "restore-incomplete", err.Error())
 		}
-		if operationUnavailable(err) {
+		// A busy engine blocks the whole batch. A bad request only skips one item.
+		if operationUnavailable(err) || errors.Is(err, app.ErrScanRunning) ||
+			errors.Is(err, app.ErrCleaning) || errors.Is(err, app.ErrSearching) {
 			return nil, err
 		}
 		return nil, badRequest(err.Error())

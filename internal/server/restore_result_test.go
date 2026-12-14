@@ -3,15 +3,39 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
 
 	"github.com/doguyilmaz/ebb/internal/api"
+	"github.com/doguyilmaz/ebb/internal/app"
 	"github.com/doguyilmaz/ebb/internal/clean"
 	"github.com/doguyilmaz/ebb/internal/sys"
 )
+
+func TestRestoreDistinguishesBusyEngineFromItemRefusal(t *testing.T) {
+	s := &Server{}
+	for _, tc := range []struct {
+		err    error
+		status int
+		code   string
+	}{
+		{app.ErrScanRunning, 409, "scan-running"},
+		{app.ErrSearching, 409, "searching"},
+		{app.ErrCleaning, 409, "cleaning"},
+		{app.ErrWorkBusy, 409, "operation-busy"},
+		{clean.ErrReceiptChanged, 409, "history-changed"},
+		{errors.New("destination occupied"), 400, ""},
+	} {
+		status, body := failureResponse(s.restoreResult(tc.err))
+		payload, ok := body.(map[string]string)
+		if !ok || status != tc.status || payload["code"] != tc.code || payload["error"] != tc.err.Error() {
+			t.Errorf("restore %v: got %d %v", tc.err, status, body)
+		}
+	}
+}
 
 func TestRestoreReceiptFailureReturnsMatchingCompletedResultAndTemporaryHistory(t *testing.T) {
 	if os.Geteuid() == 0 || runtime.GOOS == "windows" {
