@@ -23,8 +23,9 @@ struct StoragePickerDetail: View {
                     Text(source.path).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
                         .lineLimit(2).truncationMode(.middle).textSelection(.enabled).help(source.path)
                 }
-                Text(availability.title ?? source.summary).font(.system(size: 13, weight: .medium))
+                Text(availability.title ?? source.detailSummary).font(.system(size: 13, weight: .medium))
                     .foregroundStyle(availability == .listed && source.canScan ? EbbTheme.tide : EbbTheme.orange)
+                    .lineLimit(1)
                     .frame(height: 20, alignment: .leading)
                 Text(source.explanation(for: availability))
                     .font(.system(size: 14)).foregroundStyle(EbbTheme.ink)
