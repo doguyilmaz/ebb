@@ -194,6 +194,7 @@ struct NativeLaunchProbe {
         let engine = FixtureEngine(app: app, port: port)
         var arguments = ["-ApplePersistenceIgnoreState", "YES"]
         if browseList { arguments += ["-explore.mode", "List"] }
+        if duplicateNavigation || backgroundNavigation { arguments += ["-duplicates.comparison", "YES"] }
         if windowIdle { arguments += ["-showMenuBar", "YES"] }
         let environment = ProcessInfo.processInfo.environment.merging([
             "EBB_HOME": home.path, "EBB_SANDBOX": "1", "EBB_PORT": String(port), "TMPDIR": args[5],
