@@ -64,6 +64,17 @@ def seed_duplicate_photos(source):
     return paths
 
 
+def fixture_cli(helper, scratch):
+    # The private desktop engine only accepts the desktop command.
+    info = helper.parents[1] / "Info.plist"
+    if not plistlib.loads(info.read_bytes()).get("EbbDesktopEngine"):
+        return helper
+    cli = scratch / "fixture-cli"
+    run_command("go", "build", "-tags", "ebb_native,nethttpomithttp2", "-o", cli, "./cmd/ebb",
+                cwd=Path(__file__).resolve().parents[1], timeout=180)
+    return cli
+
+
 def seed_fixture(home, leaves, helper, scratch, navigation_route="browse"):
     home.mkdir(mode=0o700)
     if not leaves:
@@ -301,7 +312,7 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
         scripts = Path(__file__).parent
         run_command("/usr/bin/xcrun", "swiftc", "-parse-as-library", "-O",
                     scripts / "native-launch-probe.swift", scripts / "native-navigation-probe.swift",
-                    scripts / "qa/native-window-frames.swift", "-o", probe, timeout=120)
+                    scripts / "qa/native-window-frames.swift", scripts / "qa/native-fixture-engine.swift", "-o", probe, timeout=120)
         if not without_accessibility:
             run_command(probe, "check-foreground", timeout=10)
 
@@ -309,6 +320,8 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
         timed_copies = {app for app, _ in staged[:timed_apps]}
         helper = staged[0][0] / "Contents/Helpers/ebb"
 
+        if any(SCENARIOS[name] for name in scenarios):
+            helper = fixture_cli(helper, scratch)
         homes = {scenario: scratch / scenario for scenario in SCENARIOS}
         baseline = {}
         for scenario in scenarios:

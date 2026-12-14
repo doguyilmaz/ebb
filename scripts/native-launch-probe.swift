@@ -191,6 +191,7 @@ struct NativeLaunchProbe {
         let record = home.appendingPathComponent(".local/state/ebb/server.json")
         guard !FileManager.default.fileExists(atPath: record.path) else { throw Failure.helperAlreadyRunning }
 
+        let engine = FixtureEngine(app: app, port: port)
         var arguments = ["-ApplePersistenceIgnoreState", "YES"]
         if browseList { arguments += ["-explore.mode", "List"] }
         if windowIdle { arguments += ["-showMenuBar", "YES"] }
@@ -246,7 +247,7 @@ struct NativeLaunchProbe {
                 try await Task.sleep(for: .seconds(3))
             }
             while process.isRunning, ProcessInfo.processInfo.systemUptime < deadline {
-                if let pid = recordedHelper(at: record, port: port) {
+                if let pid = engine.pid(at: record) {
                     helperPID = pid
                     completeAt = ProcessInfo.processInfo.systemUptime
                     break
@@ -255,7 +256,7 @@ struct NativeLaunchProbe {
             }
         }
         while let accessibility, process.isRunning, ProcessInfo.processInfo.systemUptime < deadline {
-            if helperPID == nil, let pid = recordedHelper(at: record, port: port) {
+            if helperPID == nil, let pid = engine.pid(at: record) {
                 helperPID = pid
                 sample.helperRecordMS = elapsed(since: start)
             }
@@ -407,13 +408,6 @@ struct NativeLaunchProbe {
         let display = CGMainDisplayID()
         guard !NSScreen.screens.isEmpty, CGDisplayIsActive(display) != 0, CGDisplayIsAsleep(display) == 0
         else { throw Failure.displayUnavailable }
-    }
-
-    private static func recordedHelper(at record: URL, port: Int) -> Int32? {
-        guard let data = try? Data(contentsOf: record),
-              let value = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              value["port"] as? Int == port, let pid = value["pid"] as? Int32, pid > 1 else { return nil }
-        return pid
     }
 
     private static func appTiming(_ data: Data, startedAt: Double, saved: Bool) throws -> [String: Double] {

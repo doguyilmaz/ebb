@@ -68,11 +68,11 @@ def measure(app, trials, timing_only=False):
         probe = scratch / "map-allocation-probe"
         shared["run_command"]("/usr/bin/xcrun", "swiftc", "-swift-version", "6", "-parse-as-library", "-O",
                               SCRIPT.parent / "qa/native-map-allocation-probe.swift",
-                              SCRIPT.parent / "qa/native-window-frames.swift", "-o", probe, timeout=120)
+                              SCRIPT.parent / "qa/native-window-frames.swift", SCRIPT.parent / "qa/native-fixture-engine.swift", "-o", probe, timeout=120)
         try:
             staged, build = shared["stage_app"](app, scratch, bundle_id, ("wide",))
             home = scratch / "saved"
-            helper = staged / "Contents/Helpers/ebb"
+            helper = shared["fixture_cli"](staged / "Contents/Helpers/ebb", scratch)
             fixture = shared["seed_fixture"](home, shared["SCENARIOS"]["wide"], helper, scratch)
             original = shared["fingerprint"](fixture)
             results = []
