@@ -8,6 +8,11 @@ extension DiskMapNSView {
         let include: Bool
     }
 
+    func updateLens(animated: Bool) {
+        guard pathMorph == nil, let hovered, regions.indices.contains(hovered) else { lens.clear(); return }
+        lens.show(regions[hovered], on: regionLayers[hovered], animated: animated && configuration?.reduceMotion != true)
+    }
+
     func highlight(_ index: Int?, animated: Bool = true, broadcast: Bool = true, controlsCursor: Bool = true) {
         guard readyForInteraction else { return }
         let index = index.flatMap { regions.indices.contains($0) ? $0 : nil }
@@ -39,6 +44,7 @@ extension DiskMapNSView {
                 if let index { regionLayers[index].setOutlineFocused(true) }
             }
             CATransaction.commit()
+            updateLens(animated: animated)
             updateCenterReadout()
             updateFocusLabel()
         }

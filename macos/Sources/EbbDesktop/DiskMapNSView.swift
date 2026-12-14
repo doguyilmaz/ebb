@@ -34,6 +34,7 @@ final class DiskMapNSView: NSView {
     private(set) var generation = UUID()
     private(set) var isDetached = false
     private(set) var isInteractive = true
+    let lens = DiskMapLens()
     var hovered: Int?
     struct KeyboardNavigation {
         let destination: String
@@ -166,6 +167,8 @@ final class DiskMapNSView: NSView {
         lastSize = bounds.size; renderedLayout = configuration.layoutKey
         appearanceChanged = false; geometryBuilds += 1
         let clearedHover = hovered != nil
+        lens.clear()
+        lens.clearFacets()
         hovered = nil; toolTip = nil; focusLabel?.isHidden = true
         regions = DiskMapGeometry.regions(configuration, size: bounds.size)
         hitIndex = DiskMapHitIndex(regions, height: bounds.height)
@@ -232,6 +235,7 @@ final class DiskMapNSView: NSView {
             }
         }
         for (key, shape) in previous where layersByPath[key] == nil { shape.removeAllAnimations(); shape.removeFromSuperlayer() }
+        if !animate { lens.finish(regions, layers: regionLayers, rings: configuration.mode == .sunburst) }
         CATransaction.commit()
         updateAccessibility()
         if clearedHover { hover(nil) }
@@ -260,6 +264,10 @@ final class DiskMapNSView: NSView {
                     label.foregroundColor = ink; label.contentsScale = scale
                 }
             }
+        }
+        if pathMorph == nil {
+            lens.finish(regions, layers: regionLayers, rings: configuration.mode == .sunburst)
+            updateLens(animated: false)
         }
         CATransaction.commit()
     }
@@ -421,16 +429,23 @@ final class DiskMapNSView: NSView {
         CGRect(x: rect.minX - bounds.minX, y: bounds.maxY - rect.maxY, width: rect.width, height: rect.height)
     }
     private func removeAnimations() {
+        lens.clear()
         pathMorph = nil
         for shape in regionLayers { shape.removeAllAnimations(); shape.nameText?.removeAllAnimations(); shape.sizeText?.removeAllAnimations() }
     }
     func completePathMorph(_ token: UUID) {
         guard pathMorph == token else { return }
         pathMorph = nil
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        lens.finish(regions, layers: regionLayers, rings: configuration?.mode == .sunburst)
+        updateLens(animated: false)
+        CATransaction.commit()
     }
     func detach() {
         guard !isDetached else { return }
         isDetached = true; generation = UUID()
+        lens.clearFacets()
         disconnectHover(); centerReadout.clear()
         retireAccessibility(); removeAnimations()
         if let tracking { removeTrackingArea(tracking) }; tracking = nil

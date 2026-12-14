@@ -70,7 +70,15 @@ final class DiskMapRowHighlightView: NSView, DiskMapHoverReceiver {
         let active = enabled && (linkedHighlight || localHover || keyboardFocused)
         let rect = bounds.insetBy(dx: 0.5, dy: 0.5), shape = NSBezierPath(roundedRect: rect, xRadius: 8, yRadius: 8)
         if selected { NSColor(EbbTheme.tide).withAlphaComponent(0.08).setFill(); shape.fill() }
-        else if active { color.withAlphaComponent(0.10).setFill(); shape.fill() }
+        else if active {
+            if NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency {
+                NSColor.controlBackgroundColor.setFill()
+                shape.fill()
+            } else {
+                NSGradient(starting: color.withAlphaComponent(0.17), ending: color.withAlphaComponent(0.035))?
+                    .draw(in: shape, angle: 0)
+            }
+        }
         if selected || active {
             let edge = NSRect(x: rect.minX + 1, y: rect.midY - 10, width: 2.5, height: 20)
             (selected ? NSColor(EbbTheme.tide) : color).setFill()
