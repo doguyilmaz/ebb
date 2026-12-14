@@ -26,9 +26,9 @@ final class DiskMapCenterReadout: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     func update(configuration: DiskMapConfiguration, size: CGSize, part: DiskChartPart?) {
-        isHidden = configuration.overviewFlow || configuration.mode != .sunburst || min(size.width, size.height) < 48
+        isHidden = !configuration.overviewStyle.hasCenter || configuration.mode != .sunburst || min(size.width, size.height) < 48
         guard !isHidden else { return }
-        let hole = max(1, min(size.width, size.height) / 2 - 18) * 0.34
+        let hole = configuration.overviewStyle == .orbit ? OverviewPattern.innerRadius(size) : max(1, min(size.width, size.height) / 2 - 18) * 0.34
         let bytes = part.map { configuration.unique ? $0.node.unique : $0.node.alloc } ?? (configuration.unique ? configuration.root.unique : configuration.root.alloc)
         let name = part?.node.mapTitle ?? DiskFormat.locationName(configuration.base)
         title.stringValue = name; title.isHidden = hole < 48

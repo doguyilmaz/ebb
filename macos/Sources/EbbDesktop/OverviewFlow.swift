@@ -12,7 +12,7 @@ enum OverviewFlow {
         (height - header - CGFloat(count) * step(height: height, count: count, flow: flow)) / 2
     }
 
-    static func largest(_ config: DiskMapConfiguration) -> [DiskChartPart] {
+    static func topLevel(_ config: DiskMapConfiguration) -> [DiskChartPart] {
         let children = config.root.children ?? []
         let total = max(Double(config.root.alloc), children.reduce(0.0) { $0 + Double($1.alloc) })
         guard total > 0 else { return [] }
@@ -22,10 +22,18 @@ enum OverviewFlow {
         for (slot, child) in children.enumerated() where child.alloc > 0 {
             let start = angle
             angle += 2 * .pi * Double(child.alloc) / total
-            let rank = result.firstIndex { $0.node.alloc < child.alloc } ?? result.count
+            result.append(DiskChartPart(node: child, path: prefix + child.name, start: start, end: angle,
+                                        depth: 1, colorIndex: slot, siblingIndex: slot))
+        }
+        return result
+    }
+
+    static func largest(_ config: DiskMapConfiguration) -> [DiskChartPart] {
+        var result: [DiskChartPart] = []
+        for part in topLevel(config) {
+            let rank = result.firstIndex { $0.node.alloc < part.node.alloc } ?? result.count
             guard rank < 5 else { continue }
-            result.insert(DiskChartPart(node: child, path: prefix + child.name, start: start, end: angle,
-                                        depth: 1, colorIndex: slot, siblingIndex: slot), at: rank)
+            result.insert(part, at: rank)
             if result.count > 5 { result.removeLast() }
         }
         return result

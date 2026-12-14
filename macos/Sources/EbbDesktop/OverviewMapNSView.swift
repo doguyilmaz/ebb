@@ -61,15 +61,15 @@ final class OverviewMapNSView: NSView {
 
     private func updateMap() {
         guard var value = configuration else { return }
-        value.overviewFlow = value.overviewFlow && showList
+        if value.overviewStyle == .flow && !showList { value.overviewStyle = .rings }
         map.configure(value)
         map.connectHover(hoverState)
     }
 
     override func layout() {
         super.layout()
-        if map.configuration?.overviewFlow != (configuration?.overviewFlow == true && showList) { updateMap() }
-        let flow = map.configuration?.overviewFlow == true
+        if configuration?.overviewStyle == .flow, (map.configuration?.overviewStyle == .flow) != showList { updateMap() }
+        let flow = map.configuration?.overviewStyle == .flow
         amount.isHidden = !flow
         fraction.isHidden = !flow
         heading.isHidden = !showList

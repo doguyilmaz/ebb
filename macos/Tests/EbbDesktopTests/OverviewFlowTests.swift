@@ -6,7 +6,7 @@ import XCTest
 final class OverviewFlowTests: XCTestCase {
     func testStreamWidthsAndEndpointsMatchTheFiveLargestRows() throws {
         var config = try DenseDiskMapFixture.configuration(mode: .sunburst)
-        config.overviewFlow = true
+        config.overviewStyle = .flow
         let view = OverviewMapNSView()
         defer { view.detach() }
         for size in [CGSize(width: 600, height: 340), CGSize(width: 638, height: 380), CGSize(width: 1010, height: 680)] {
@@ -35,7 +35,7 @@ final class OverviewFlowTests: XCTestCase {
 
     func testLinkedFocusAndSwitchBackToFullMap() throws {
         var config = try DiskMapRefinementFixture.configuration()
-        config.overviewFlow = true
+        config.overviewStyle = .flow
         let view = OverviewMapNSView(frame: CGRect(x: 0, y: 0, width: 638, height: 380))
         defer { view.detach() }
         view.configure(config, enabled: true)
@@ -49,18 +49,18 @@ final class OverviewFlowTests: XCTestCase {
             row.endHover()
         }
         XCTAssertEqual(view.map.geometryBuilds, builds)
-        XCTAssertTrue(view.map.regionLayers.allSatisfy { $0.streamDetail != nil })
+        XCTAssertTrue(view.map.regionLayers.allSatisfy { $0.mapDetail != nil })
         var listed: [String] = []
         view.map.showContents = { listed.append($0) }
         view.rows.filter { $0.part.node.isMapSummary }.forEach { $0.performClick(nil) }
         XCTAssertEqual(listed, ["/SampleDisk", "/SampleDisk"])
         view.map.highlight(0, animated: false, controlsCursor: false)
         XCTAssertTrue(row.linkedHighlight)
-        config.overviewFlow = false
+        config.overviewStyle = .rings
         view.configure(config, enabled: true)
         view.layoutSubtreeIfNeeded()
         XCTAssertTrue(view.map.regions.contains { $0.part.depth == 2 })
-        XCTAssertTrue(view.map.regionLayers.allSatisfy { $0.streamDetail == nil })
+        XCTAssertTrue(view.map.regionLayers.allSatisfy { $0.mapDetail == nil })
         XCTAssertFalse(view.map.centerReadout.isHidden)
         XCTAssertNil(view.map.hovered)
     }

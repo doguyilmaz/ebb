@@ -7,7 +7,9 @@ struct DashboardMapView: View {
     let revision: Int
     let slice: DiskSlice?
     let phase: OverviewReadPhase
-    @AppStorage("storage.flow") private var flow = true
+    @AppStorage("storage.mapStyle") private var savedStyle: OverviewStyle?
+    @AppStorage("storage.flow") private var legacyFlow = true
+    private var style: OverviewStyle { savedStyle ?? (legacyFlow ? .mosaic : .rings) }
     var expanded = false
     var overviewHeight: CGFloat = 368
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -34,14 +36,13 @@ struct DashboardMapView: View {
                 }
                 Spacer()
                 if expanded { Text(DiskFormat.bytes(snapshot.scanned)).font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(EbbTheme.muted) }
-                if root != nil {
-                    Picker("Storage view", selection: $flow) {
-                        Text("Flow").tag(true)
-                        Text("Rings").tag(false)
+                Picker("Storage view", selection: Binding(get: { style }, set: { savedStyle = $0 })) {
+                    ForEach(OverviewStyle.allCases, id: \.self) { style in
+                        Text(style.rawValue).tag(style)
                     }
-                    .labelsHidden().pickerStyle(.segmented).frame(width: 126)
-                    .help("Compare the largest items or explore the full folder map")
                 }
+                .labelsHidden().pickerStyle(.segmented).fixedSize()
+                .help(style.help).disabled(root == nil)
                 if !expanded {
                     ChartExpandButton(chart: .overviewMap) {
                         if canNavigate(source) { store.expandedChart = .overviewMap }
@@ -56,10 +57,10 @@ struct DashboardMapView: View {
                 let details: (String) -> Void = { inspect($0, root: root, source: source) }
                 let allowsFiles = { canNavigate(source) && store.canUseSavedLocation }
                 Group {
-                    if expanded && !flow {
+                    if expanded && style == .rings {
                         SunburstChart(root: root, base: snapshot.root, unique: false, age: false, now: DiskFormat.timestamp(snapshot.time), canGoUp: false, open: enter, cleanupSelection: $store.selectedPaths, inspect: details, escape: { store.expandedChart = nil }, showContents: contents, allowsLiveFileActions: allowsFiles)
                     } else {
-                        OverviewMapSurface(configuration: DiskMapConfiguration(root: root, base: snapshot.root, mode: .sunburst, unique: false, age: false, now: DiskFormat.timestamp(snapshot.time), canGoUp: false, reduceMotion: reduceMotion, overviewFlow: flow), open: enter, cleanupSelection: $store.selectedPaths, inspect: details, showContents: contents, allowsLiveFileActions: allowsFiles)
+                        OverviewMapSurface(configuration: DiskMapConfiguration(root: root, base: snapshot.root, mode: .sunburst, unique: false, age: false, now: DiskFormat.timestamp(snapshot.time), canGoUp: false, reduceMotion: reduceMotion, overviewStyle: style), open: enter, cleanupSelection: $store.selectedPaths, inspect: details, showContents: contents, allowsLiveFileActions: allowsFiles)
                             .onAppear { StartupTiming.mark(.folderMapAppeared) }
                     }
                 }.disabled(!current).frame(maxWidth: .infinity, maxHeight: .infinity)
