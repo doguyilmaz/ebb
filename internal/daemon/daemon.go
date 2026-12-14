@@ -67,8 +67,12 @@ func Run(ctx context.Context, a *app.App, opt Options) error {
 	}
 	defer lease.Close()
 	d := &daemon{a: a, opt: opt, dir: sys.StateDir(env), st: api.Daemon{PID: os.Getpid(), Exe: realExe(), Started: env.Now(), Version: opt.Version, Capabilities: []string{state.ServiceTransitionCapability}}, access: volume.HasFullDiskAccess}
-	if cur := svc.Local(env).Read(); cur.Running && cur.PID != os.Getpid() {
+	service := svc.Local(env)
+	if cur := service.Read(); cur.Running && cur.PID != os.Getpid() {
 		return ErrRunning
+	}
+	if err := service.OnDaemonLaunch(); err != nil {
+		return fmt.Errorf("clear service pause: %w", err)
 	}
 	if d.opt.Every == 0 {
 		d.opt.Every = 5 * time.Minute

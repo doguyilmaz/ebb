@@ -264,6 +264,7 @@ type Daemon struct {
 	Supported    bool           `json:"supported"`
 	Installed    bool           `json:"installed"`
 	Running      bool           `json:"running"`
+	Paused       bool           `json:"paused,omitempty"`
 	Waiting      bool           `json:"waiting"` // another ebb serves the window; the service takes over when it closes
 	PID          int            `json:"pid"`
 	Exe          string         `json:"exe"` // the binary the service runs, which is what Full Disk Access must name

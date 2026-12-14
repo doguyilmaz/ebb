@@ -28,6 +28,7 @@ type Service struct {
 	ChangeID     string
 	TransitionFD int
 	ReviewToken  string
+	Automatic    bool
 }
 
 // Local describes the service for the running binary.
@@ -172,14 +173,18 @@ func (s Service) Wanted() bool {
 // turned off in launchd stays off. It reports whether it did, and returns a
 // failure only when it differs from the last one, so a lasting one is told once.
 func (s Service) Heal(ctx context.Context) (bool, error) {
-	if s.Env.OS() != "darwin" || !s.Wanted() {
+	if s.Env.OS() != "darwin" || !s.Wanted() || s.Paused() {
 		return false, nil
 	}
 	if !s.lost(ctx) {
 		s.forgetFailure()
 		return false, nil
 	}
+	s.Automatic = true
 	if _, err := s.Install(ctx); err != nil {
+		if errors.Is(err, ErrPaused) {
+			return false, nil
+		}
 		if !s.newFailure(err) {
 			return false, nil
 		}

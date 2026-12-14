@@ -86,6 +86,7 @@ func newOpenCmd(g *globals) *cobra.Command {
 			}
 
 			s := svc.Local(a.Env)
+			s.Automatic = true
 			showRunning := func(st server.Status) error {
 				if st.APIOnly && origin == "" {
 					return errors.New("the running Mac app has no local web page. Open ebb.app or specify an allowed website with ebb open <origin>")
@@ -97,6 +98,9 @@ func newOpenCmd(g *globals) *cobra.Command {
 					return showRunning(st)
 				}
 				return showRunning(refreshService(cmd, a.Env, s, st))
+			}
+			if s.Paused() {
+				return svc.ErrPaused
 			}
 			if (s.Installed() || s.Wanted()) && !s.Disabled(cmd.Context()) {
 				st, err := startService(cmd.Context(), a.Env, s)

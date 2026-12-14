@@ -292,6 +292,7 @@ export interface Daemon {
   supported: boolean;
   installed: boolean;
   running: boolean;
+  paused?: boolean;
   waiting: boolean;
   pid: number;
   exe: string;

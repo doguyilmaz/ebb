@@ -31,6 +31,7 @@ func (s Service) Read() api.Daemon {
 	st.Supported = s.Env.OS() == "darwin"
 	st.Installed = s.Installed()
 	st.Running = st.PID > 0 && alive(st.PID, st.Exe)
+	st.Paused = st.Installed && !st.Running && s.Paused()
 	if !st.Running {
 		st.Waiting = false
 	}

@@ -6,6 +6,15 @@ import Testing
 
 @MainActor
 struct ServiceChangeMonitorTests {
+    @Test func pausedServiceDecodesAlongsideOlderStatusRecords() throws {
+        let fields = #""supported":true,"installed":true,"running":false,"waiting":false,"started":"","lastWorkAt":"","error":"","log":"""#
+        let old = try JSONDecoder().decode(DaemonState.self, from: Data("{\(fields)}".utf8))
+        let paused = try JSONDecoder().decode(DaemonState.self, from: Data("{\(fields),\"paused\":true}".utf8))
+        #expect(old.paused == nil)
+        #expect(paused.paused == true)
+        #expect(ServiceChange(id: "fixture", action: "stop", phase: "complete").summary == "Background service paused.")
+    }
+
     @Test func aNewerLocalJournalReplacesTheOldMonitorWithoutAFalseTimeout() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("ebb-service-monitor-\(UUID().uuidString)")
         let directory = root.appendingPathComponent(".local/state/ebb")

@@ -255,13 +255,15 @@ function Background() {
   const d = daemon.data;
   const s = settings.data;
   if (!d?.supported || !s) return null;
-  const state = d.waiting
-    ? "Installed. It takes over when the ebb serving this window stops."
-    : d.running
-      ? `Running since ${when(d.started) ?? "now"}.`
-      : d.installed
-        ? "Installed but not running. Restart it or see the log."
-        : "Off. ebb runs only while you start it.";
+  const state = d.paused
+    ? "Paused until your next login. Run ebb daemon start in Terminal to resume earlier."
+    : d.waiting
+      ? "Installed. It takes over when the ebb serving this window stops."
+      : d.running
+        ? `Running since ${when(d.started) ?? "now"}.`
+        : d.installed
+          ? "Installed but not running. Restart it or see the log."
+          : "Off. ebb runs only while you start it.";
   const scanned = when(d.lastWorkAt);
   const commitGb = () => {
     if (gb === null) return;

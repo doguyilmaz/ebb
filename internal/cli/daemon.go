@@ -75,6 +75,8 @@ func newDaemonCmd(g *globals) *cobra.Command {
 			switch {
 			case !st.Supported:
 				state = "only on macOS"
+			case st.Paused:
+				state = "paused (resume with ebb daemon start)"
 			case st.Waiting:
 				state = "waiting for the ebb serving the window to close"
 			case st.Running:
@@ -158,6 +160,8 @@ func newDaemonCmd(g *globals) *cobra.Command {
 			return emitJSON(cmd.OutOrStdout(), api.ServiceCandidate{Version: Version, OS: sys.Real().OS(), Arch: sys.Real().Arch(), Capabilities: []string{state.ServiceTransitionCapability}})
 		}},
 		act("install", "Start ebb at login and keep it running", "ebb now runs in the background. Open it with: ebb open", svc.Service.Install),
+		act("stop", "Pause the background service until next login", "Paused until next login. Resume with: ebb daemon start", svc.Service.Stop),
+		act("start", "Resume the installed background service", "The background service is running.", svc.Service.Start),
 		act("restart", "Restart the service, for example after an upgrade", "Restarted.", svc.Service.Restart),
 		act("uninstall", "Stop the service and remove it from login", "The background service is gone.", svc.Service.Uninstall),
 		act("recover", "Restore the setup saved by an unfinished service change", "Previous background service restored.", svc.Service.Recover),

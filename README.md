@@ -24,7 +24,9 @@ ebb                # print the overview in the terminal
 
 The Mac app includes the local API, CLI and background service. For a self-contained browser interface without installing the app, use the separate `ebb` executable from the release archive. Run `./ebb serve --open` from the extracted folder with the Mac app and its service stopped. Both editions use the same scan history and only one engine can own it at a time.
 
-`ebb daemon install` starts the service at login, keeps scans fresh and warns when space runs low. `ebb serve` runs the engine in a terminal instead, on 127.0.0.1:47340.
+`ebb daemon install` starts the service at login, keeps scans fresh and warns when space runs low. `ebb daemon stop` pauses the installed service until your next login. Resume it sooner with `ebb daemon start`. To remove it from login, use `ebb daemon uninstall`.
+
+`ebb serve` runs the engine in a terminal instead, on 127.0.0.1:47340.
 
 The first scan reads the location you choose. A check for changes can reuse the previous scan and read just the folders that changed. Use a full scan to read the whole location again.
 
@@ -74,7 +76,7 @@ ebb ops · ebb undo [op]          # what ebb did; put the last trashed item back
 ebb history · ebb diff           # past scans and what grew between two
 ebb report --format html -o ebb.html   # also text, json, csv
 ebb note · ebb ignore · ebb protect add|rm|ls <glob>
-ebb daemon install|status|restart|uninstall
+ebb daemon install|status|stop|start|restart|uninstall
 ebb approve <plan>               # review and approve a plan an agent made
 ebb web allow|deny|confirm|ls    # which web pages may use this machine's ebb
 ```

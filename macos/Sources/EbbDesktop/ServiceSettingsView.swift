@@ -39,6 +39,7 @@ struct ServiceSettingsView: View {
     private var statusDescription: String {
         guard let daemon else { return error == nil ? "Checking the background service…" : "The service status couldn’t be read." }
         guard daemon.supported else { return "Background service management is unavailable on this Mac." }
+        if daemon.paused == true { return "Paused until your next login." }
         return daemon.waiting ? "Installed. It takes over when the current connection closes." : daemon.running ? "Running since \(DiskFormat.date(daemon.started))." : daemon.installed ? "Installed, currently stopped." : "Off. ebb runs while the app is open."
     }
     private var summary: String {
@@ -47,6 +48,9 @@ struct ServiceSettingsView: View {
         if let serviceChange, !serviceChange.isFinished { return serviceChange.summary }
         if error != nil { return "Some connection details couldn’t be read. Retry or open Details." }
         if !(daemon?.error ?? "").isEmpty { return "A background check needs attention." }
+        if serviceChange?.phase == "complete", serviceChange?.action == "stop" {
+            return daemon?.paused == true ? "Run ebb daemon start in Terminal to resume earlier." : "Your saved results stay available."
+        }
         return serviceChange?.summary ?? "Your saved results stay available during service changes."
     }
 
