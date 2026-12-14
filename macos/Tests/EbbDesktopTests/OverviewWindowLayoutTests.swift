@@ -95,9 +95,12 @@ final class OverviewWindowLayoutTests: XCTestCase {
                         XCTAssertTrue(estimateArea.contains(try XCTUnwrap(estimateText["estimated"])))
                     }
                     let button = try XCTUnwrap(frames[browse])
-                    let firstWord = CGRect(x: button.minX + 2, y: button.minY, width: 38, height: button.height)
-                    let top = try XCTUnwrap(RenderedHeadingPixels.topEdges(in: host, headings: [firstWord]).first)
-                    return (frames, top)
+                    // Vision can vary the word box with unrelated changes elsewhere in the window.
+                    // Measure the rendered label itself for both position checks.
+                    let ink = try RenderedViewPixels.inkBounds(in: host, region: button.insetBy(dx: -6, dy: -2))
+                    var measured = frames
+                    measured[browse] = ink
+                    return (measured, ink.minY)
                 }
                 let suggestions = try measure("Browse files", other: ["See suggestions", "Large files"], estimate: true)
                 store.liveScan.notice = .locationUnavailable("/SampleDisk")

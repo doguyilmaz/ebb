@@ -62,7 +62,7 @@ struct DashboardScanHeader: View {
         let compared = change + " than the previous scan"
         let symbol = grew ? "arrow.up.right" : "arrow.down.right"
         return Button(action: open) {
-            Label(compared, systemImage: symbol).monospacedDigit().lineLimit(1)
+            Label(change, systemImage: symbol).monospacedDigit().lineLimit(1).accessibilityLabel(compared)
         }.buttonStyle(.borderless).foregroundStyle(grew ? EbbTheme.warning : EbbTheme.tide)
             .help("Compared with the scan from \(DiskFormat.dateWithSeconds(previous.time)). Open to see which folders changed.")
             .accessibilityIdentifier("storage.size-change")

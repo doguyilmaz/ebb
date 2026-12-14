@@ -26,48 +26,61 @@ struct DashboardStorageView: View {
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: expanded ? 10 : 20) {
             HStack {
                 Text(expanded ? "Disk details" : "Your storage").font(EbbTheme.heading)
                 Spacer()
                 Text(current.map { "Capacity checked " + DiskFormat.date($0.checkedAt) } ?? "Capacity at last scan")
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
             }
-            if expanded { Spacer(minLength: 20) }
+            if expanded {
+                if store.overviewPhase(.map) == .ready,
+                   let mosaic = StorageMosaic(snapshot: snapshot, slice: store.overviewSlice) {
+                    ScanMosaicView(mosaic: mosaic).id(snapshot.id)
+                }
+                Spacer(minLength: 0)
+            }
             HStack(spacing: expanded ? 50 : 36) {
                 if !expanded { Spacer(minLength: 0) }
-                CapacityRingView(used: used, free: free, capacity: capacity, diameter: expanded ? 300 : 184)
-                VStack(alignment: .leading, spacing: 18) {
+                CapacityRingView(used: used, free: free, capacity: capacity, diameter: expanded ? 260 : 184)
+                VStack(alignment: .leading, spacing: expanded ? 12 : 18) {
                     HStack(spacing: 32) {
                         fact("Used", value: DiskFormat.bytes(used))
                         fact("Disk size", value: DiskFormat.bytes(capacity))
                     }
-                    Text("\(snapshot.files.formatted()) files in this scan").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
                     if Double(free) / Double(max(1, capacity)) < 0.1 {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Image(systemName: "exclamationmark.circle").frame(width: 14, alignment: .center).accessibilityHidden(true)
                             Text(current == nil ? "Space was low at the last scan" : "Space is getting low")
                         }.font(.system(size: 13)).foregroundStyle(EbbTheme.warning)
                     }
-                    if expanded {
-                        Text("Scan coverage · " + DiskFormat.date(snapshot.time)).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
-                        fact("Included in the scan", value: DiskFormat.bytes(disk.scanned))
-                        if disk.notVisible > 0 { fact("Outside the visible scan", value: DiskFormat.bytes(disk.notVisible)) }
-                        Text("\(snapshot.dirs.formatted()) folders").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
-                    } else {
+                    if !expanded {
+                        Text("\(snapshot.files.formatted()) files in this scan").font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
                         Button("Disk details") { store.expandedChart = .capacity }
                             .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).font(.system(size: 13, weight: .medium))
                     }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                if expanded {
+                    WorkspaceDivider(axis: .vertical).frame(height: 162)
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text("Scan coverage · " + DiskFormat.date(snapshot.time))
+                            .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                        fact("Included in the scan", value: DiskFormat.bytes(disk.scanned))
+                        if disk.notVisible > 0 { fact("Outside the visible scan", value: DiskFormat.bytes(disk.notVisible)) }
+                        Text("\(snapshot.files.formatted()) files in this scan · \(snapshot.dirs.formatted()) folders")
+                            .font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
+                        if disk.fullDiskAccess {
+                            Label("Protected folders included", systemImage: "checkmark.shield")
+                                .font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
+                        } else {
+                            Button("Include protected folders…") { store.openPrivacySettings() }
+                                .buttonStyle(.borderless)
+                                .help("macOS permissions may keep some folders outside the scan.")
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Spacer(minLength: 0)
             }
-            if expanded {
-                Spacer(minLength: 20)
-                if !disk.fullDiskAccess {
-                    Button("Include protected folders…") { store.openPrivacySettings() }.buttonStyle(.borderless)
-                    Text("macOS permissions may keep some folders outside the scan.").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
-                } else { Label("Protected folders included", systemImage: "checkmark.shield").font(.system(size: 13)).foregroundStyle(EbbTheme.muted) }
-            }
+            if expanded { Spacer(minLength: 0) }
         }
     }
 

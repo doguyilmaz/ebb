@@ -169,8 +169,8 @@ struct OverviewView: View {
                 StorageCapacitySummary(disk: reading.disk, snapshot: snapshot, readPhase: reading.capacityPhase, state: store.capacityState) {
                     if canOpen() { store.expandedChart = .capacity }
                 }
-                    .disabled(!current).frame(width: 440)
-            }.frame(height: 72).padding(.top, StorageWorkspaceLayout.bottomInset).padding(.bottom, 20)
+                    .disabled(!current).frame(width: min(640, width * 0.48))
+            }.frame(height: StorageWorkspaceLayout.headerHeight)
             HStack(spacing: 0) {
                 DashboardMapView(store: store, snapshot: snapshot, revision: reading.revision, slice: reading.slice, phase: reading.mapPhase, overviewHeight: workspaceHeight)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

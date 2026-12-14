@@ -20,22 +20,25 @@ struct StorageCapacitySummary: View {
     private var fraction: Double { min(1, max(0, Double(used) / Double(max(1, capacity)))) }
     var body: some View {
         HStack(spacing: 20) {
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
                     Text(capacity > 0 ? DiskFormat.bytes(free) : "—").font(EbbTheme.number)
                     Text(capacity > 0 ? (current == nil ? "free on disk at last scan" : "available on disk") : (readPhase == .pending ? "" : "Capacity unavailable"))
                         .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                 }
-                GeometryReader { geometry in
-                    Capsule().fill(EbbTheme.line)
-                    Capsule().fill(fraction > 0.9 ? EbbTheme.orange : EbbTheme.tide)
-                        .frame(width: geometry.size.width * fraction)
-                }.frame(height: 5).accessibilityHidden(true)
                 HStack(spacing: 6) {
                     Text(capacity > 0 ? "\(DiskFormat.bytes(used)) used of \(DiskFormat.bytes(capacity))" : (readPhase == .pending ? "" : "No capacity recorded for this scan"))
                         .foregroundStyle(EbbTheme.secondary).monospacedDigit()
                     if fraction > 0.9 { Text(current == nil ? "· Low at scan" : "· Low space").foregroundStyle(EbbTheme.orange) }
                 }.font(.system(size: 13)).lineLimit(1)
+                let layout = StorageMosaic(capacity: capacity, used: used, free: free)
+                Button(action: showDetails) {
+                    StorageMosaicField(mosaic: layout)
+                        .frame(height: 40).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(disk == nil || layout.total == 0)
+                .accessibilityHidden(true)
             }.frame(maxWidth: .infinity)
             Button(action: showDetails) {
                 VStack(spacing: 6) {
