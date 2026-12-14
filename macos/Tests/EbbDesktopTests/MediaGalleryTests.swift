@@ -42,8 +42,10 @@ final class MediaGalleryTests: XCTestCase {
         let first = try XCTUnwrap(items.first)
         let preview = await reader.image(for: first)
         XCTAssertLessThanOrEqual(try XCTUnwrap(preview).width, 440)
-        let hit = await reader.image(for: first)
-        XCTAssertTrue(preview === hit)
+        // NSCache may evict even between consecutive reads under memory pressure.
+        let repeated = await reader.image(for: first)
+        let pixels = try XCTUnwrap(preview?.dataProvider?.data) as Data
+        XCTAssertEqual(try XCTUnwrap(repeated?.dataProvider?.data) as Data, pixels)
         let url = URL(fileURLWithPath: first.path)
         let link = root.appendingPathComponent("link.png")
         try fm.createSymbolicLink(at: link, withDestinationURL: url)
@@ -67,5 +69,13 @@ final class MediaGalleryTests: XCTestCase {
             try await Task.sleep(nanoseconds: 450_000_000)
             try renderFixture(host, name: "media-gallery")
         }
+
+        // A different file at the same path can have the same second-resolution scan stamp.
+        let replacement = try XCTUnwrap(items.dropFirst().first)
+        try Data(contentsOf: URL(fileURLWithPath: replacement.path)).write(to: url, options: .atomic)
+        try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: TimeInterval(first.modified))],
+                             ofItemAtPath: first.path)
+        let updated = await reader.image(for: first)
+        XCTAssertNotEqual(try XCTUnwrap(updated?.dataProvider?.data) as Data, pixels)
     }
 }
