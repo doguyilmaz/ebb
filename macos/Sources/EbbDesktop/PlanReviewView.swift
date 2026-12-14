@@ -413,7 +413,7 @@ struct PlanReviewView: View {
                 }.frame(height: 36)
             }
 
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 if !finished && closes {
                     Button("Discard review") { Task { await discard() } }
                         .disabled(busy || !canDiscard)
@@ -427,11 +427,11 @@ struct PlanReviewView: View {
                     Text("Checking hidden actions…").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                     clearItemSearch(requiredForConfirmation: false)
                 } else if canOfferConfirmation, let hidden = actions.actionsOutsideSearch(filter) {
-                    Text(hiddenActionsMessage(hidden)).font(EbbTheme.caption).lineLimit(1)
+                    Text(hiddenActionsMessage(hidden)).font(EbbTheme.caption).lineLimit(2).layoutPriority(1)
                         .foregroundStyle(hidden.blocksConfirmation ? EbbTheme.warning : EbbTheme.secondary)
                     clearItemSearch(requiredForConfirmation: hidden.blocksConfirmation)
                 }
-                Spacer()
+                Spacer(minLength: 0)
                 Button(closes ? "Close" : "Cancel", action: cancel).disabled(busy).help(closes ? "" : "Nothing changes. Your selection stays as it is.")
                 if let scope = plan.appReview, appReviewRejection != nil {
                     Button(scope.applicationMissing ? "Back to Left behind" : "Back to Apps") {
@@ -478,7 +478,11 @@ struct PlanReviewView: View {
                         .disabled(busy)
                 }
                 if !finished && !approvedElsewhere && actions.runnableCount > 0 {
-                    if !actions.needsCaution && !approveOnly && !searchIsActive && !readingKeptLocations {
+                    if actions.hasPermanentAction && !approveOnly {
+                        PermanentActionButton(title: actions.actionTitle, enabled: canConfirm(filter: filter)) {
+                            Task { await run() }
+                        }.id(plan.id)
+                    } else if !actions.needsCaution && !approveOnly && !searchIsActive && !readingKeptLocations {
                         confirmButton(filter: filter).keyboardShortcut(.defaultAction)
                     } else {
                         confirmButton(filter: filter)

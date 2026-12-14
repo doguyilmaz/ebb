@@ -65,6 +65,7 @@ struct PlanActionSummary {
     private let kinds: Set<String>
 
     var movesToTrash: Bool { kinds == ["trash"] }
+    var hasPermanentAction: Bool { deleteCount > 0 || kinds.contains("empty-trash") }
     var needsCaution: Bool { runnableCount > 0 && (!movesToTrash || helperStops > 0) }
 
     func actionsOutsideSearch(_ filter: PlanReviewFilter?) -> HiddenActions? {
@@ -208,7 +209,7 @@ struct PlanActionSummary {
     }
 
     var acknowledgement: String {
-        if deleteCount > 0 || kinds.contains("empty-trash") {
+        if hasPermanentAction {
             return "I understand that permanent deletion cannot be undone."
         }
         if movesToTrash && helperStops > 0 { return "I reviewed the background helper changes." }
