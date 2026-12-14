@@ -48,7 +48,7 @@ struct ActivityView: View {
                             .disabled(store.client == nil)
                             .overlay { listMessage(rows: rows) }
                         WorkspaceDivider(axis: .vertical)
-                        OperationReceiptInspector(store: store, receipt: rows.first { $0.id == state.selectedID }, reviewRestore: reviewRestore)
+                        OperationReceiptInspector(store: store, receipt: state.selectedID.flatMap { id in rows.first { $0.id == id } }, reviewRestore: reviewRestore)
                             .frame(width: width)
                     }
                 }

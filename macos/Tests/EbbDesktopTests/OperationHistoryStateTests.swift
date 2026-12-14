@@ -15,6 +15,24 @@ struct OperationHistoryStateTests {
         catch { await ReviewFixtureTransport.shared.unregister(token); throw error }
         await ReviewFixtureTransport.shared.unregister(token)
     }
+    @Test func filteredReceiptsTrackReplacementsAndRestoreChanges() {
+        let state = OperationHistoryState()
+        let original = OperationHistoryFixture.operation("a")
+        state.operations = [original]
+        state.query = "Archive-a"
+        #expect(state.listing.first?.canRestore == true)
+        state.filter = .attention
+        #expect(state.listing.isEmpty)
+        state.operations = [OperationHistoryFixture.operation("a", result: "failed")]
+        #expect(state.listing.first?.statusTitle == "Failed")
+        state.filter = .all
+        state.query = "Restored"
+        #expect(state.listing.isEmpty)
+        state.operations = [OperationHistoryFixture.operation("undo-a", action: "undo"), original]
+        #expect(state.listing.map(\.id) == ["undo-a", "a"])
+        #expect(state.listing.last?.canRestore == false)
+    }
+
     @Test func olderPagesAccumulateWithoutThe500ReceiptCutoffAndDeduplicate() async throws {
         try await fixture { state, client, token in
             let newest = (500..<800).reversed().map { OperationHistoryFixture.operation("\($0)") }

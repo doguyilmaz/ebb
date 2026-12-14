@@ -23,7 +23,7 @@ final class HistoryChangesCoordinator: NSObject, NSTableViewDataSource, NSTableV
     func update(rows: [Change], key: String, root: String) {
         guard !isDetached else { return }
         self.root = root
-        guard self.rows != rows || self.key != key else { return }
+        guard self.key != key || self.rows != rows else { return }
         let selected = self.key == key ? table.flatMap { table in self.rows.indices.contains(table.selectedRow) ? self.rows[table.selectedRow].path : nil } : nil
         let position = state.changeContext == key ? state.changePosition : 0
         updating = true

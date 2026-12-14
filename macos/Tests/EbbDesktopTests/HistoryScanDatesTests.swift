@@ -45,6 +45,36 @@ final class HistoryScanDatesTests: XCTestCase {
         XCTAssertEqual(to.itemArray.compactMap { $0.representedObject as? String }, ["one", "two"])
     }
 
+    func testLongHistoryKeepsFullMenusAndDisplaysTheSelectedDates() throws {
+        let store = EbbStore()
+        let formatter = ISO8601DateFormatter()
+        store.history = (0..<100).map { index in
+            let time = Date(timeIntervalSince1970: 1_777_777_777 - Double(index) * 3300)
+            return Meta(id: String(index), time: formatter.string(from: time), root: "/SampleDisk")
+        }
+        let state = store.historyState
+        state.reconcile(in: store.history, preferred: nil)
+        let (host, window) = AppLibraryFixture.mount(HistoryWorkspacePanel(store: store, state: state))
+        defer { window.contentView = nil }
+        let menus = AppLibraryFixture.views(host).compactMap { $0 as? NSPopUpButton }
+        let from = try XCTUnwrap(menus.first { $0.accessibilityLabel() == "From" })
+        let to = try XCTUnwrap(menus.first { $0.accessibilityLabel() == "To" })
+        for menu in [from, to] {
+            XCTAssertEqual(menu.numberOfItems, 99)
+            XCTAssertTrue((150...260).contains(menu.bounds.width))
+            XCTAssertGreaterThan(menu.bounds.height, 18)
+            XCTAssertEqual(menu.title, menu.selectedItem?.title)
+        }
+        let last = try XCTUnwrap(from.lastItem)
+        let id = try XCTUnwrap(last.representedObject as? String)
+        from.select(last)
+        XCTAssertTrue(from.sendAction(from.action, to: from.target))
+        host.layoutSubtreeIfNeeded()
+        XCTAssertEqual(state.from, id)
+        XCTAssertEqual(from.title, last.title)
+        XCTAssertFalse(to.itemArray.contains { $0.representedObject as? String == id })
+    }
+
     func testSourceLabelsDisambiguateSameNamesAndReplacedDisks() {
         let current = Meta(id: "3", time: "2026-11-12T10:00:05Z", root: "/A/Archive", rootIdentity: "new")
         let older = Meta(id: "2", time: "2026-11-11T10:00:05Z", root: current.root, rootIdentity: "new")

@@ -11,6 +11,8 @@ struct HistoryScanMenu: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSPopUpButton {
         let button = NSPopUpButton(frame: .zero, pullsDown: false)
+        // SwiftUI supplies the width. Lay out only the displayed title, not every date in the menu.
+        (button.cell as? NSPopUpButtonCell)?.usesItemFromMenu = false
         button.setContentHuggingPriority(.defaultLow, for: .horizontal)
         button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         button.target = context.coordinator
@@ -43,7 +45,11 @@ struct HistoryScanMenu: NSViewRepresentable {
                 self.choices = choices
             }
             let selected = selection.wrappedValue
-            button.selectItem(at: choices.firstIndex { $0.id == selected } ?? -1)
+            let index = choices.firstIndex { $0.id == selected } ?? -1
+            if index != button.indexOfSelectedItem { button.selectItem(at: index) }
+            if let cell = button.cell as? NSPopUpButtonCell, cell.menuItem !== button.selectedItem {
+                cell.menuItem = button.selectedItem
+            }
         }
 
         @objc func pick(_ sender: NSPopUpButton) {

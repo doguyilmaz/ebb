@@ -40,18 +40,24 @@ final class OperationHistoryState: ObservableObject {
     private var groupedRestoreIDs: [String: String] = [:]
     private var task: Task<Void, Never>?
 
+    private var filtered: (query: String, filter: OperationHistoryFilter, plan: String?, rows: [OperationReceipt])?
+
     var listing: [OperationReceipt] {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if resultPlanID == nil, filter == .all, query.isEmpty { return receipts }
-        return receipts.filter { receipt in
+        let filter = filter, resultPlanID = resultPlanID
+        if let filtered, filtered.query == query, filtered.filter == filter, filtered.plan == resultPlanID { return filtered.rows }
+        let rows = receipts.filter { receipt in
             if let resultPlanID {
                 guard receipt.operation.planId == resultPlanID, groupedRestoreIDs[receipt.id] == nil else { return false }
             }
             return filter.includes(receipt) && (query.isEmpty || receipt.matches(query) ||
                 (resultPlanID != nil && receipt.restoredAt != nil && "Put back".localizedStandardContains(query)))
         }
+        filtered = (query, filter, resultPlanID, rows)
+        return rows
     }
-    var selection: OperationReceipt? { listing.first { $0.id == selectedID } }
+    var selection: OperationReceipt? { selectedID.flatMap { id in listing.first { $0.id == id } } }
     var pendingResultOperation: EbbCore.Operation? { selectedID == nil ? requestedResultOperation : nil }
     var contextKey: String { "\(session)|\(source)|\(resultPlanID ?? "")|\(query)|\(filter.rawValue)" }
 
@@ -189,6 +195,7 @@ final class OperationHistoryState: ObservableObject {
 
     private func updateReceipts() {
         cachedPlan = nil
+        filtered = nil
         var undo: [String: EbbCore.Operation] = [:]
         for operation in operations where operation.action == "undo" && operation.result == "done" && operation.id.hasPrefix("undo-") {
             undo[String(operation.id.dropFirst(5))] = operation

@@ -25,7 +25,7 @@ final class OperationHistoryCoordinator: NSObject, NSTableViewDataSource, NSTabl
             shownSelectionRequest = state.selectionRevealRequest
             revealSelection = shownSelectionRequest != nil
         }
-        if self.rows != rows || self.context != context {
+        if self.context != context || self.rows != rows {
             let same = self.context == context
             let position = state.positionContext == context ? state.position : 0
             let topIndex = table.map { $0.row(at: NSPoint(x: 1, y: position)) } ?? -1
@@ -37,7 +37,7 @@ final class OperationHistoryCoordinator: NSObject, NSTableViewDataSource, NSTabl
             scroll?.restore(to: retained); updating = false
             header?.needsLayout = true
         }
-        let selected = rows.firstIndex { $0.id == state.selectedID }
+        let selected = state.selectedID.flatMap { id in rows.firstIndex { $0.id == id } }
         let indexes = selected.map { IndexSet(integer: $0) } ?? []
         if table?.selectedRowIndexes != indexes { updating = true; table?.selectRowIndexes(indexes, byExtendingSelection: false); updating = false }
         if revealSelection, let selected, let scroll {
