@@ -20,8 +20,9 @@ final class DiskMapLensTests: XCTestCase {
             let workspace = NSWorkspace.shared
             for index in regions.prefix(2) {
                 view.highlight(index, animated: false, controlsCursor: false)
-                if workspace.accessibilityDisplayShouldReduceTransparency || workspace.accessibilityDisplayShouldIncreaseContrast {
+                if mode == .sunburst || workspace.accessibilityDisplayShouldReduceTransparency || workspace.accessibilityDisplayShouldIncreaseContrast {
                     XCTAssertNil(view.lens.attachedLayer)
+                    XCTAssertEqual(view.lens.facetCount, 0)
                 } else {
                     XCTAssertTrue(view.lens.attachedLayer === view.regionLayers[index])
                 }

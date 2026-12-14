@@ -16,33 +16,21 @@ final class DiskMapLens {
 
     func finish(_ regions: [DiskMapRegion], layers: [DiskMapLayer], rings: Bool) {
         clearFacets()
-        guard allowed else { return }
+        guard !rings, allowed else { return }
         // Bound the total mask area even on a maximized Retina window.
         var pixelsLeft: CGFloat = 4_000_000
         for (region, layer) in zip(regions, layers) {
             let rect = region.shapeBounds
-            guard rect.width >= 64, rect.height >= 44, !region.isBranch || rings else { continue }
+            guard rect.width >= 64, rect.height >= 44, !region.isBranch else { continue }
             let pixels = rect.width * rect.height * layer.contentsScale * layer.contentsScale
             guard pixels <= pixelsLeft else { continue }
             pixelsLeft -= pixels
             let facet = Reflection()
             let gradient = facet.gradient
-            // The same incident light passes across adjacent rings. Each tile
-            // has its own bevel, so the shine stops at folder boundaries.
-            if rings {
-                gradient.type = .conic
-                let center = CGPoint(x: (layer.bounds.midX - rect.minX) / rect.width,
-                                     y: (layer.bounds.midY - rect.minY) / rect.height)
-                gradient.startPoint = center
-                gradient.endPoint = CGPoint(x: center.x + 30 / rect.width, y: center.y + 30 / rect.height)
-                gradient.locations = [0, 0.10, 0.18, 0.181, 0.36, 0.5, 0.65, 0.651, 0.8, 1]
-                facet.tint(layer, stops: [0.02, 0.12, 0.22, 0.09, 0, 0.02, 0.16, 0.06, 0, 0.02])
-            } else {
-                gradient.startPoint = CGPoint(x: 0.2, y: 0)
-                gradient.endPoint = CGPoint(x: 0.76, y: 1)
-                gradient.locations = [0, 0.025, 0.32, 0.322, 0.72, 1]
-                facet.tint(layer, stops: [0.32, 0.18, 0.12, 0.045, 0, 0.08])
-            }
+            gradient.startPoint = CGPoint(x: 0.2, y: 0)
+            gradient.endPoint = CGPoint(x: 0.76, y: 1)
+            gradient.locations = [0, 0.025, 0.32, 0.322, 0.72, 1]
+            facet.tint(layer, stops: [0.32, 0.18, 0.12, 0.045, 0, 0.08])
             facet.mount(region, on: layer, frame: rect)
             facets.append(facet)
             if facets.count == 10 { break }
