@@ -36,6 +36,38 @@ static int ebb_fat_allocation(int fd, const char *name, size_t len, ebb_entry *e
 	return 0;
 }
 
+/* Attribute buffers are packed at four-byte alignment, including 64-bit fields. */
+static int read_clone(int fd, const char *name, size_t len, ebb_entry *e, struct timespec mtime) {
+	if (!len || name[len] || memchr(name, 0, len) || memchr(name, '/', len)) return 0;
+	struct attrlist keys = {0};
+	keys.bitmapcount = ATTR_BIT_MAP_COUNT;
+	keys.commonattr = ATTR_CMN_RETURNED_ATTRS | ATTR_CMN_OBJTYPE | ATTR_CMN_MODTIME |
+	                  ATTR_CMN_FLAGS | ATTR_CMN_FILEID;
+	keys.fileattr = ATTR_FILE_LINKCOUNT | ATTR_FILE_TOTALSIZE | ATTR_FILE_ALLOCSIZE;
+	keys.forkattr = ATTR_CMNEXT_CLONEID | ATTR_CMNEXT_EXT_FLAGS | ATTR_CMNEXT_CLONE_REFCNT;
+	struct __attribute__((packed, aligned(4))) {
+		uint32_t len;
+		attribute_set_t attrs;
+		fsobj_type_t type;
+		struct timespec modified;
+		uint32_t flags;
+		uint64_t ino;
+		uint32_t links;
+		uint64_t logical, alloc, id, ext;
+		uint32_t refs;
+	} out = {0};
+	if (getattrlistat(fd, name, &keys, &out, sizeof(out), FSOPT_NOFOLLOW | FSOPT_ATTR_CMN_EXTENDED) ||
+	    out.len != sizeof(out) || out.attrs.commonattr != keys.commonattr ||
+	    out.attrs.fileattr != keys.fileattr || out.attrs.forkattr != keys.forkattr ||
+	    out.type != VREG || out.ino != e->ino || out.flags != e->flags ||
+	    out.modified.tv_sec != mtime.tv_sec || out.modified.tv_nsec != mtime.tv_nsec ||
+	    out.logical != e->logical || out.alloc != e->alloc || out.links != e->nlink ||
+	    (uint32_t)out.ext != e->ext) return 0;
+	e->clone_id = out.id;
+	e->clone_refs = out.refs;
+	return 1;
+}
+
 /* Reads one batch of directory entries. Attributes come packed in a fixed
    order: length, returned set, error, then common attributes in bit order,
    then directory attributes (directories only) or file attributes (everything
@@ -43,7 +75,8 @@ static int ebb_fat_allocation(int fd, const char *name, size_t len, ebb_entry *e
    kernel skips the group that does not apply to the entry's type. Fields are
    only 4-byte aligned, hence memcpy. */
 int ebb_bulk(int fd, char *buf, size_t cap, ebb_entry *out, int outcap,
-             size_t *nameused, int want_clone, int want_counts) {
+             size_t *nameused, int clone_mode, int want_counts) {
+	int want_clone = clone_mode == EBB_CLONES_BULK;
 	struct attrlist al;
 	memset(&al, 0, sizeof al);
 	al.bitmapcount = ATTR_BIT_MAP_COUNT;
@@ -150,6 +183,13 @@ int ebb_bulk(int fd, char *buf, size_t cap, ebb_entry *out, int outcap,
 		TAKE(ext, p);
 		if (want_clone) TAKE(refs, p);
 		if (ret.forkattr & ATTR_CMNEXT_EXT_FLAGS) e->ext = (uint32_t)ext;
+		if (clone_mode == EBB_CLONES_SELECTIVE && type == VREG) {
+			if (!(ret.forkattr & ATTR_CMNEXT_EXT_FLAGS)) return EBB_RETRY_DIRECTORY;
+			if (e->alloc && (e->ext & EF_MAY_SHARE_BLOCKS) &&
+			    ((flags & SF_DATALESS) || !read_clone(fd, name, nlen, e, mtime))) {
+				return EBB_RETRY_DIRECTORY;
+			}
+		}
 		if ((ret.forkattr & ATTR_CMNEXT_CLONEID) && (ret.forkattr & ATTR_CMNEXT_CLONE_REFCNT)) {
 			e->clone_id = cid;
 			e->clone_refs = refs;

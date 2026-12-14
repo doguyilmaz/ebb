@@ -53,8 +53,8 @@ type bulkReader struct {
 	freeScratch []*scratch
 	// noClones is set when the kernel rejects the clone attributes (older
 	// macOS); scans then fall back to the basic attribute set.
-	noClones    atomic.Bool
-	childCounts atomic.Bool
+	noClones  atomic.Bool
+	apfsBatch atomic.Bool
 }
 
 // oNoFollowAny refuses a symlink anywhere in the path (macOS 11+).
@@ -160,7 +160,7 @@ func (r *bulkReader) readWithScratch(s *Session, j job, b *batch, sc *scratch) e
 	}
 	if b.foldBelow != 0 && j.dir == s.t.Root() && s.opt.Threads > 1 {
 		var fs unix.Statfs_t
-		r.childCounts.Store(unix.Fstatfs(fd, &fs) == nil && fs.Flags&unix.MNT_LOCAL != 0 && unix.ByteSliceToString(fs.Fstypename[:]) == "apfs")
+		r.apfsBatch.Store(unix.Fstatfs(fd, &fs) == nil && fs.Flags&unix.MNT_LOCAL != 0 && unix.ByteSliceToString(fs.Fstypename[:]) == "apfs")
 	}
 	hasChildDirectory, err := r.readContext(s.ctx, fd, path, b, sc)
 	if err != nil {
@@ -187,25 +187,45 @@ func (r *bulkReader) read(fd int, path string, b *batch) error {
 
 func (r *bulkReader) readContext(ctx context.Context, fd int, path string, b *batch, sc *scratch) (bool, error) {
 	hasChildDirectory := false
+	firstBatch := true
+	selective := r.apfsBatch.Load() && b.foldBelow != 0 && b.budget == nil
 	for {
 		if err := ctx.Err(); err != nil {
 			return false, err
 		}
-		wantClone := C.int(1)
+		wantClone := C.int(C.EBB_CLONES_BULK)
 		if r.noClones.Load() {
-			wantClone = 0
+			wantClone = C.EBB_CLONES_OFF
+		} else if selective {
+			wantClone = C.EBB_CLONES_SELECTIVE
 		}
 		var wantCounts C.int
-		if r.childCounts.Load() {
+		if r.apfsBatch.Load() {
 			wantCounts = 1
 		}
-		n := C.ebb_bulk(C.int(fd), (*C.char)(unsafe.Pointer(&sc.attr[0])), C.size_t(len(sc.attr)),
+		size := len(sc.attr)
+		if firstBatch && wantClone == C.EBB_CLONES_SELECTIVE {
+			size = min(size, 8<<10)
+		}
+		n := C.ebb_bulk(C.int(fd), (*C.char)(unsafe.Pointer(&sc.attr[0])), C.size_t(size),
 			&sc.out[0], C.int(len(sc.out)), &sc.used, wantClone, wantCounts)
 		if wantCounts != 0 && (n == -C.int(syscall.EINVAL) || n == -C.int(syscall.ENOTSUP)) {
-			r.childCounts.Store(false)
+			r.apfsBatch.Store(false)
+			selective = false
 			continue
 		}
-		if n == -C.int(syscall.EINVAL) && wantClone == 1 {
+		if n == C.EBB_RETRY_DIRECTORY {
+			// A second lookup did not match the listing. Restart on the same
+			// descriptor and never mix results from the two passes.
+			if _, err := syscall.Seek(fd, 0, 0); err != nil {
+				return false, &os.PathError{Op: "rewind", Path: path, Err: err}
+			}
+			b.entries, b.names, b.fullBlocks = b.entries[:0], b.names[:0], nil
+			b.folded = smallFiles{}
+			hasChildDirectory, selective = false, false
+			continue
+		}
+		if n == -C.int(syscall.EINVAL) && wantClone == C.EBB_CLONES_BULK {
 			r.noClones.Store(true)
 			continue
 		}
@@ -215,6 +235,7 @@ func (r *bulkReader) readContext(ctx context.Context, fd int, path string, b *ba
 		if n == 0 {
 			return hasChildDirectory, nil
 		}
+		firstBatch = false
 		if err := b.budget.reserve(uint64(n), uint64(sc.used)); err != nil {
 			return false, err
 		}
@@ -231,6 +252,7 @@ func (r *bulkReader) readContext(ctx context.Context, fd int, path string, b *ba
 			b.entries = slices.Grow(b.entries, int(n))
 			b.names = slices.Grow(b.names, int(sc.used))
 		}
+		shared := 0
 		for i := range int(n) {
 			ce := &sc.out[i]
 			kind := tree.Kind(ce.kind)
@@ -247,6 +269,9 @@ func (r *bulkReader) readContext(ctx context.Context, fd int, path string, b *ba
 			}
 			// Only names retained past the next kernel read need an owned copy.
 			off := uint32(len(b.names))
+			if uint32(ce.ext)&efMayShareBlocks != 0 {
+				shared++
+			}
 			b.names = append(b.names, name...)
 			hasChildDirectory = hasChildDirectory || kind == tree.KindDir && ce.err == 0 && ce.mount == 0 && uint32(ce.flags)&sfDataless == 0
 			b.entries = append(b.entries, entry{
@@ -256,6 +281,10 @@ func (r *bulkReader) readContext(ctx context.Context, fd int, path string, b *ba
 				cloneID: uint64(ce.clone_id), cloneRefs: uint32(ce.clone_refs),
 				err: syscall.Errno(ce.err),
 			})
+		}
+		// Dense clone sets cost fewer lookups with the full attribute set.
+		if shared*5 >= int(n) {
+			selective = false
 		}
 		// Amortize larger reads only for workers that encounter very wide
 		// directories. Keep the enlarged buffers for the rest of this scan.
