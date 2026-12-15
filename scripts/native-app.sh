@@ -45,6 +45,11 @@ case "${EBB_NATIVE_PREPARE_ONLY:-0}" in
 esac
 universal_helper="${EBB_NATIVE_UNIVERSAL_HELPER:-}"
 direct_release="${EBB_NATIVE_RELEASE:-0}"
+include_tools="${EBB_NATIVE_INCLUDE_TOOLS:-0}"
+case "$include_tools:$direct_release" in
+  0:*|1:1) ;;
+  *) echo "EBB_NATIVE_INCLUDE_TOOLS requires a distribution build." >&2; exit 2 ;;
+esac
 case "$direct_release" in
   0|1) ;;
   *) echo "EBB_NATIVE_RELEASE must be 0 or 1." >&2; exit 2 ;;
@@ -79,7 +84,9 @@ if [[ "$direct_release" == 1 ]]; then
     *) echo "EBB_NATIVE_RELEASE_ARCH must be arm64 or x86_64." >&2; exit 2 ;;
   esac
   swift_args+=(--arch "$release_arch" -Xswiftc -Osize)
-  app="$root/dist/native-release/$version-$build-$release_arch/ebb.app"
+  suffix="$release_arch"
+  if [[ "$include_tools" == 1 ]]; then suffix+="-tools"; fi
+  app="$root/dist/native-release/$version-$build-$suffix/ebb.app"
 elif [[ -n "$universal_helper" ]]; then
   swift_args+=(--arch arm64 --arch x86_64)
   app="$root/dist/native-release/$version-$build/ebb.app"
@@ -117,13 +124,12 @@ if [[ "$direct_release" == 1 || -n "$universal_helper" ]]; then
   # and dSYM intact for diagnostics and local profiling.
   xcrun strip -x "$staged_app/Contents/MacOS/EbbDesktop"
 fi
-# Homebrew links the universal helper as a command. Direct downloads
-# only need the private socket engine, even with the web assets built.
+# Homebrew links the bundled helper as a command. App-only builds use the private socket engine.
 helper="$staged_app/Contents/Helpers/ebb"
 module="$(go list -m)"
 helper_target=./cmd/ebb-desktop
 helper_flags=(-tags ebb_desktop -trimpath -ldflags "-s -w -X main.version=$version")
-if [[ -n "$universal_helper" ]]; then
+if [[ "$include_tools" == 1 || -n "$universal_helper" ]]; then
   helper_target=./cmd/ebb
   helper_flags=(-tags ebb_native,nethttpomithttp2 -trimpath -ldflags "-s -w -X $module/internal/cli.Version=$version")
 fi
@@ -152,7 +158,7 @@ else
   build_helper "$(go env GOARCH)" "$helper"
 fi
 sed -e "s/__VERSION__/$version/g" -e "s/__BUILD__/$build/g" packaging/NativeInfo.plist > "$staged_app/Contents/Info.plist"
-if [[ -z "$universal_helper" ]]; then
+if [[ "$include_tools" == 0 && -z "$universal_helper" ]]; then
   plutil -insert EbbToolsURL -string "https://$module/releases/latest" "$staged_app/Contents/Info.plist"
   plutil -insert EbbDesktopEngine -bool true "$staged_app/Contents/Info.plist"
 fi

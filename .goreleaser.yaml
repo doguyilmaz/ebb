@@ -1,5 +1,3 @@
-# ebb is macOS-only and needs cgo, so releases build on a macOS runner and ship
-# a universal CLI alongside a native app with its own API-only helper.
 version: 2
 
 # The web UI is built before GoReleaser runs (make ui; in CI a step of its
@@ -18,23 +16,20 @@ builds:
     flags: [-trimpath]
     ldflags:
       - -s -w -X github.com/doguyilmaz/ebb/internal/cli.Version={{ .Version }}
-
-universal_binaries:
-  - replace: true
     # The standalone CLI includes the local web UI. The app builds its own helper.
     hooks:
       post:
-        - cmd: scripts/macapp.sh "{{ .Version }}" "{{ .Path }}"
+        - cmd: scripts/macapp.sh "{{ .Version }}" "{{ .Path }}" "{{ .Arch }}"
           output: true
-        - cmd: python3 scripts/packaging/check-release.py dist/macapp/ebb.app "{{ .Path }}"
+        - cmd: python3 scripts/packaging/check-release.py dist/macapp/{{ .Arch }}/ebb.app "{{ .Path }}" "{{ .Arch }}"
           output: true
 
 archives:
-  - name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_universal"
+  - name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     files:
       - README.md
       - LICENSE
-      - src: dist/macapp/ebb.app
+      - src: dist/macapp/{{ .Arch }}/ebb.app
         dst: ebb.app
 
 checksum:
@@ -51,5 +46,7 @@ release:
     owner: doguyilmaz
     name: ebb
   header: |
-    Install with `brew install doguyilmaz/tap/ebb`. `ebb.app` and the bare `ebb` binary are universal (Apple silicon and Intel), signed with a Developer ID and notarized.
+    Download the DMG for [Apple silicon](https://github.com/doguyilmaz/ebb/releases/download/{{ .Tag }}/ebb-macos-arm64.dmg) or [Intel](https://github.com/doguyilmaz/ebb/releases/download/{{ .Tag }}/ebb-macos-x86_64.dmg). Open it and drag ebb.app to Applications.
+
+    Homebrew selects the matching build with `brew install doguyilmaz/tap/ebb`. The .tar.gz archives include the standalone web CLI (arm64 for Apple silicon, amd64 for Intel).
   draft: true

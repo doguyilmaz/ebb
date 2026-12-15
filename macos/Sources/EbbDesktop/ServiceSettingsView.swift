@@ -122,7 +122,7 @@ struct ServiceSettingsView: View {
                 Divider()
                 Label("Terminal, MCP and web access", systemImage: "terminal")
                 Label("Scheduled background scans", systemImage: "clock")
-                Text("For these tools, download the universal archive. Quit ebb and replace the app to enable service controls.")
+                Text("Download the DMG for your Mac. Quit ebb and replace the app to enable service controls.")
                     .foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
                 if let target = Bundle.main.object(forInfoDictionaryKey: "EbbToolsURL") as? String,
                    let url = URL(string: target), url.scheme == "https", url.host == "github.com" {
