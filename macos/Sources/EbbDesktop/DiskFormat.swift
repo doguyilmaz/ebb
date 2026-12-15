@@ -91,14 +91,16 @@ enum DiskFormat {
         return formatter
     }()
 
-    private static var cachedDateInput: String?
-    private static var cachedDateValue: Date?
+    // The timeline and both scan menus walk the same timestamps in succession.
+    private static var parsedDates: [String: Date] = [:]
 
     static func parsedDate(_ value: String) -> Date? {
-        if cachedDateInput == value { return cachedDateValue }
+        if let date = parsedDates[value] { return date }
         let parsed = (value.contains(".") ? fractional.date(from: value) : nil) ?? standard.date(from: value) ?? fractional.date(from: value)
-        cachedDateInput = value
-        cachedDateValue = parsed
+        if let parsed, value.utf8.count <= 64 {
+            if parsedDates.count >= 512 { parsedDates.removeAll(keepingCapacity: true) }
+            parsedDates[value] = parsed
+        }
         return parsed
     }
 
@@ -143,7 +145,7 @@ enum DiskFormat {
     }
 
     static func locationName(_ path: String) -> String {
-        path.isEmpty || path == "/" || path == "/System/Volumes/Data" ? "This Mac" : URL(fileURLWithPath: path).lastPathComponent
+        path.isEmpty || path == "/" || path == "/System/Volumes/Data" ? "This Mac" : (path as NSString).lastPathComponent
     }
 
     static func parentLocation(_ path: String, relativeTo root: String?) -> String {

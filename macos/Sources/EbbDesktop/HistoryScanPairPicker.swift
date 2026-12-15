@@ -1,10 +1,15 @@
 import EbbCore
 import SwiftUI
 
-struct HistoryScanPairPicker: View {
-    @Binding var from: String
-    @Binding var to: String
+struct HistoryScanPairPicker: View, Equatable {
     let snapshots: [Meta]
+    let from: String
+    let to: String
+    let state: HistoryState
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.state === rhs.state && lhs.from == rhs.from && lhs.to == rhs.to && lhs.snapshots == rhs.snapshots
+    }
 
     private var sizes: (from: UInt64, to: UInt64)? {
         guard let from = snapshots.first(where: { $0.id == self.from }),
@@ -17,15 +22,15 @@ struct HistoryScanPairPicker: View {
         HStack(spacing: 14) {
             HStack(spacing: 6) {
                 Text("From")
-                HistoryScanMenu(title: "From", choices: choices.filter { $0.id != to }, selection: $from)
+                HistoryScanMenu(title: "From", choices: choices.filter { $0.id != to }, selection: Binding(get: { state.from }, set: { state.from = $0 }))
             }.frame(maxWidth: 260)
-            Button { (from, to) = (to, from) } label: {
+            Button { (state.from, state.to) = (state.to, state.from) } label: {
                 Image(systemName: "arrow.left.arrow.right").frame(width: 22, height: 22)
             }.buttonStyle(.borderless).disabled(sizes == nil)
                 .accessibilityLabel("Swap scans").help("Swap the From and To scans")
             HStack(spacing: 6) {
                 Text("To")
-                HistoryScanMenu(title: "To", choices: choices.filter { $0.id != from }, selection: $to)
+                HistoryScanMenu(title: "To", choices: choices.filter { $0.id != from }, selection: Binding(get: { state.to }, set: { state.to = $0 }))
             }.frame(maxWidth: 260)
             Spacer(minLength: 12)
             VStack(alignment: .trailing, spacing: 2) {

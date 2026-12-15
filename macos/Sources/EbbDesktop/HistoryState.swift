@@ -7,7 +7,8 @@ final class HistoryState: ObservableObject {
     @Published var from = ""
     @Published var to = ""
     @Published var source: HistoryScanSource?
-    @Published var diff: DiffResponse?
+    @Published var diff: DiffResponse? { didSet { filtered = nil } }
+    private var filtered: (query: String, kind: HistoryChangeFilter, rows: [Change])?
     @Published var loading = false
     @Published var error: String?
     @Published var filter = ""
@@ -18,6 +19,14 @@ final class HistoryState: ObservableObject {
     var changeContext = ""
     var changePosition: CGFloat = 0
     @Published var focusedChange: HistoryChangeFocus?
+
+    func rows(for key: HistoryComparisonKey) -> [Change] {
+        guard let diff = comparison(for: key) else { return [] }
+        if let filtered, filtered.query == filter, filtered.kind == changeFilter { return filtered.rows }
+        let rows = HistoryChangeListing.rows(in: diff, query: filter, filter: changeFilter)
+        filtered = (filter, changeFilter, rows)
+        return rows
+    }
 
     func snapshots(in all: [Meta]) -> [Meta] {
         guard let source else { return [] }

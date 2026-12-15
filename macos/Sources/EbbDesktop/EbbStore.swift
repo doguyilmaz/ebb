@@ -66,6 +66,9 @@ final class EbbStore: ObservableObject {
     func setDisplayedSection(_ target: SidebarSection) {
         guard displayedSection != target else { return }
         if displayedSection == .overview { previousDashboard = nil }
+        if target == .history && !history.isEmpty {
+            historyState.reconcile(in: history, preferred: status?.last)
+        }
         displayedSection = target
     }
     @Published var expandedChart: WorkspaceChart? {

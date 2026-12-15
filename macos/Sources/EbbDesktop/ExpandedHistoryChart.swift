@@ -12,7 +12,7 @@ struct ExpandedHistoryChart: View {
         GeometryReader { geometry in
             VStack(spacing: 20) {
                 if snapshots.count > 1 {
-                    HistoryScanPairPicker(from: $state.from, to: $state.to, snapshots: snapshots)
+                    HistoryScanPairPicker(snapshots: snapshots, from: state.from, to: state.to, state: state).equatable()
                 } else if let snapshot = snapshots.first {
                     HStack {
                         Text(DiskFormat.date(snapshot.time)).font(EbbTheme.body.weight(.medium))
