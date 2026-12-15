@@ -352,7 +352,9 @@ final class PlanReviewSearchTests: XCTestCase {
             XCTAssertNotNil(scope["1 permanent deletion"], "The runnable permanent action must remain visible; the protected original is excluded")
             XCTAssertNotNil(scope["Delete 1 and move 12 to Trash"])
             XCTAssertNotNil(scope["Show all to continue"])
-            XCTAssertLessThan(try XCTUnwrap(scope["1 permanent deletion"]).maxX, try XCTUnwrap(scope["Show all to continue"]).midX)
+            let gap = try RenderedViewPixels.horizontalInkGap(in: host, from: XCTUnwrap(scope["1 permanent deletion"]),
+                                                              to: XCTUnwrap(scope["Show all to continue"]))
+            XCTAssertGreaterThanOrEqual(gap, 8)
             if let directory = ProcessInfo.processInfo.environment["EBB_QA_MIXED_REVIEW_DIR"] {
                 let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                 host.cacheDisplay(in: host.bounds, to: bitmap)
@@ -428,8 +430,9 @@ final class PlanReviewSearchTests: XCTestCase {
             XCTAssertNotNil(filtered["1 without Undo"])
             XCTAssertNotNil(filtered["Show all to continue"])
             XCTAssertEqual(try XCTUnwrap(filtered[confirmation]).midY, try XCTUnwrap(initial[confirmation]).midY, accuracy: 2)
-            XCTAssertLessThan(try XCTUnwrap(filtered["1 without Undo"]).maxX,
-                              try XCTUnwrap(filtered["Show all to continue"]).minX)
+            let gap = try RenderedViewPixels.horizontalInkGap(in: host, from: XCTUnwrap(filtered["1 without Undo"]),
+                                                              to: XCTUnwrap(filtered["Show all to continue"]))
+            XCTAssertGreaterThanOrEqual(gap, 8)
             XCTAssertLessThan(try XCTUnwrap(filtered["Show all to continue"]).maxX, try XCTUnwrap(filtered[confirmation]).minX)
 
             search(toolLocation)
