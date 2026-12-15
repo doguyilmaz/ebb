@@ -1,3 +1,5 @@
+//go:build !ebb_native
+
 // Package assets carries the built web frontend embedded in the binary.
 package assets
 
@@ -10,6 +12,8 @@ import (
 	"path"
 	"strings"
 )
+
+const Native = false
 
 // all: keeps _headers, which embed leaves out by default.
 //

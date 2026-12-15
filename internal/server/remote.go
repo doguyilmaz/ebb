@@ -1,3 +1,5 @@
+//go:build !ebb_desktop
+
 package server
 
 import (
@@ -68,7 +70,7 @@ func (s *Server) pair(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, coded(http.StatusForbidden, "origin-not-allowed", "this machine has not allowed "+origin+"; run: ebb web allow "+origin)
 	}
 	var req api.PairRequest
-	_ = decode(r, &req)
+	_ = decodeHTTP(r, &req)
 	if req.Key == "" {
 		return nil, badRequest("a page connects through the link ebb open opens")
 	}
@@ -82,28 +84,12 @@ func (s *Server) pair(_ http.ResponseWriter, r *http.Request) (any, error) {
 	return api.PairResponse{Token: tok, Device: s.app.Env.Hostname(), Version: s.version}, nil
 }
 
-func (s *Server) webAccess(_ http.ResponseWriter, _ *http.Request) (any, error) {
-	return s.app.WebAccess(), nil
-}
-
 func (s *Server) webAllow(_ http.ResponseWriter, r *http.Request) (any, error) {
 	var req struct{ Origin string }
-	if err := decode(r, &req); err != nil {
+	if err := decodeHTTP(r, &req); err != nil {
 		return nil, err
 	}
 	out, err := s.app.AllowWebOrigin(req.Origin)
-	if err != nil {
-		return nil, badRequest(err.Error())
-	}
-	return out, nil
-}
-
-func (s *Server) webDeny(_ http.ResponseWriter, r *http.Request) (any, error) {
-	var req struct{ Origin string }
-	if err := decode(r, &req); err != nil {
-		return nil, err
-	}
-	out, err := s.app.DenyWebOrigin(req.Origin)
 	if err != nil {
 		return nil, badRequest(err.Error())
 	}

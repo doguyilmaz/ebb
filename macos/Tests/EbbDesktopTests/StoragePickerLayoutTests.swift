@@ -477,4 +477,103 @@ final class StoragePickerLayoutTests: XCTestCase {
             }
         }
     }
+
+    func testCloudAndExternalSourcesPresentVerifiedMetadataAndStableSizing() throws {
+        let writableDiskJSON = try JSONSerialization.data(withJSONObject: [
+            "name": "Field SSD", "path": "/Volumes/Field SSD",
+            "capacity": 2_000_000_000_000, "free": 930_000_000_000,
+            "boot": false, "readOnly": false, "network": false, "fs": "apfs",
+            "scanIdentity": "mac1:1:3:0:field-ssd"
+        ])
+        let writableDisk = try JSONDecoder().decode(MountedDisk.self, from: writableDiskJSON)
+        let writableSource = StoragePickerSource.disk(writableDisk)
+        XCTAssertEqual(writableSource.summary, "930 GB free · Local volume")
+        XCTAssertEqual(writableSource.detailSummary, "930 GB free of 2 TB · Local volume")
+        XCTAssertTrue(writableSource.provenance?.contains("APFS · Local volume") == true)
+
+        let catalog = try StoragePickerFixture.catalog(cleanupProtected: true)
+        let bootSource = StoragePickerSource.disk(catalog.disks[0])
+        XCTAssertEqual(bootSource.detailSummary, "230 GB free of 1 TB · Startup disk")
+        XCTAssertTrue(bootSource.provenance?.contains("APFS · Startup disk") == true)
+
+        let cloudFolder = try XCTUnwrap(catalog.folders.first)
+        let cloudSource = StoragePickerSource.folder(cloudFolder)
+        XCTAssertEqual(cloudSource.symbol, "folder")
+        XCTAssertEqual(cloudSource.summary, "Cloud-synced folder")
+        XCTAssertEqual(cloudSource.detailSummary, "Cloud-synced folder · Downloaded files only")
+        XCTAssertTrue(cloudSource.explanation.contains("skipped without downloading"))
+        XCTAssertTrue(cloudSource.cleanupProtectionReason?.contains("cloud storage and your other devices") == true)
+        XCTAssertTrue(cloudSource.provenance?.contains("Verified macOS sync root") == true)
+
+        let placeholderCatalog = try StoragePickerFixture.catalog(state: "placeholder")
+        let placeholderSource = StoragePickerSource.folder(try XCTUnwrap(placeholderCatalog.folders.first))
+        XCTAssertEqual(placeholderSource.symbol, "icloud")
+        XCTAssertEqual(placeholderSource.summary, "Online only · Not downloaded")
+        XCTAssertEqual(placeholderSource.detailSummary, "Online only · Not downloaded")
+        XCTAssertTrue(placeholderSource.explanation.contains("does not download"))
+
+        let externalCatalog = StorageLocationCatalog(
+            checkedAt: catalog.checkedAt,
+            disks: [catalog.disks[0], writableDisk],
+            folders: catalog.folders,
+            issues: [],
+            truncated: false
+        )
+
+        for scheme in [ColorScheme.light, .dark] {
+            let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+            func panel(_ catalog: StorageLocationCatalog, selectedID: String) -> some View {
+                StoragePickerPanel(phase: .ready(catalog, legacy: false), selectedID: .constant(selectedID),
+                    checking: false, actionMessage: nil, busy: false,
+                    refresh: {}, cancel: {}, chooseFolder: {}, scan: {})
+                    .environment(\.colorScheme, scheme)
+            }
+
+            let (host, window) = AppLibraryFixture.mount(panel(externalCatalog, selectedID: bootSource.id),
+                size: CGSize(width: 740, height: 548), appearance: appearance)
+            defer { window.contentView = nil }
+            let footer = ["Choose folder", "Cancel", "Scan location"]
+            let bootLabels = footer + ["230 GB free of 1 TB", "APFS", "Startup disk"]
+            let bootFrames = try RenderedViewText.frames(in: host, labels: bootLabels, retryMissing: true)
+            for label in bootLabels {
+                XCTAssertTrue(host.bounds.contains(try XCTUnwrap(bootFrames[label], label)), label)
+            }
+
+            host.rootView = AnyView(panel(externalCatalog, selectedID: writableSource.id).frame(width: 740, height: 548))
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(host.fittingSize, CGSize(width: 740, height: 548))
+            let externalLabels = footer + ["930 GB free of 2 TB", "APFS", "Local volume"]
+            let externalFrames = try RenderedViewText.frames(in: host, labels: externalLabels, retryMissing: true)
+            for label in externalLabels {
+                XCTAssertTrue(host.bounds.contains(try XCTUnwrap(externalFrames[label], label)), label)
+            }
+            for control in footer {
+                XCTAssertEqual(try XCTUnwrap(externalFrames[control]).midY,
+                               try XCTUnwrap(bootFrames[control]).midY, accuracy: 2, control)
+            }
+
+            host.rootView = AnyView(panel(catalog, selectedID: cloudSource.id).frame(width: 740, height: 548))
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(host.fittingSize, CGSize(width: 740, height: 548))
+            let cloudLabels = footer + ["Downloaded files only", "skipped without downloading",
+                                        "cloud storage and your other devices", "Verified macOS sync root"]
+            let cloudFrames = try RenderedViewText.frames(in: host, labels: cloudLabels, retryMissing: true)
+            for label in cloudLabels {
+                XCTAssertTrue(host.bounds.contains(try XCTUnwrap(cloudFrames[label], label)), label)
+            }
+            for control in footer {
+                XCTAssertEqual(try XCTUnwrap(cloudFrames[control]).midY,
+                               try XCTUnwrap(bootFrames[control]).midY, accuracy: 2, control)
+            }
+
+            host.rootView = AnyView(panel(placeholderCatalog, selectedID: placeholderSource.id).frame(width: 740, height: 548))
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(host.fittingSize, CGSize(width: 740, height: 548))
+            let placeholderLabels = footer + ["Online only", "Not downloaded", "does not download"]
+            let placeholderFrames = try RenderedViewText.frames(in: host, labels: placeholderLabels, retryMissing: true)
+            for label in placeholderLabels {
+                XCTAssertTrue(host.bounds.contains(try XCTUnwrap(placeholderFrames[label], label)), label)
+            }
+        }
+    }
 }

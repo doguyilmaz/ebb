@@ -12,7 +12,7 @@ struct AppInspectionReady {
     private let hasCompletionTime: Bool
     let storage: AppInspectionStorageSummary
     let reviewableBytes: UInt64?
-    let keptCount: Int
+    var keptCount: Int { inventory.protectedCount }
     var clearedSelections: [AppReviewLocation] = []
 
     var libraryStatus: String {
@@ -72,13 +72,10 @@ struct AppInspectionReady {
         storage = AppInspectionStorageSummary(report: report)
         var offsets: [FilePathKey: Int] = [:]
         offsets.reserveCapacity(report.locations.count)
-        var kept = 0
         for (index, location) in report.locations.enumerated() {
             let key = FilePathKey(path: location.path)
             if offsets[key] == nil { offsets[key] = index }
-            if !location.canSelectForRemoval { kept += 1 }
         }
         locationOffsets = offsets
-        keptCount = kept
     }
 }

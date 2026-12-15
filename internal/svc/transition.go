@@ -112,6 +112,16 @@ func fileDigest(path string) (string, error) {
 	return hex.EncodeToString(hash.Sum(nil)), nil
 }
 
+func (b serviceBackup) recheck(ctx context.Context, path string) error {
+	if digest, err := fileDigest(b.Candidate.Exe); err != nil || digest != b.Candidate.Digest {
+		return errors.New("service candidate changed after verification")
+	}
+	if current, err := os.ReadFile(path); (b.Existed && (err != nil || !bytes.Equal(current, b.Definition))) || (!b.Existed && !os.IsNotExist(err)) {
+		return errors.New("service definition changed during preparation")
+	}
+	return ctx.Err()
+}
+
 func (s Service) claimTransition() (*state.Lease, error) {
 	if s.Env.OS() != "darwin" {
 		return nil, ErrUnsupported
@@ -133,7 +143,7 @@ func (s Service) claimTransition() (*state.Lease, error) {
 }
 
 func (s Service) transition(ctx context.Context, action string, control transitionControl) (note string, resultError error) {
-	if action != "install" && action != "restart" && action != "uninstall" {
+	if action != "install" && action != "restart" && action != "uninstall" && action != "start" && action != "stop" {
 		return "", errors.New("invalid service action")
 	}
 	lease, err := s.claimTransition()
@@ -141,6 +151,9 @@ func (s Service) transition(ctx context.Context, action string, control transiti
 		return "", err
 	}
 	defer lease.Close()
+	if s.Automatic && s.Paused() {
+		return "", ErrPaused
+	}
 	id := s.ChangeID
 	if id == "" {
 		id = state.NewToken()
@@ -197,6 +210,10 @@ func (s Service) transition(ctx context.Context, action string, control transiti
 	} else if !os.IsNotExist(err) {
 		return "", err
 	}
+	sessionOnly := action == "start" || action == "stop"
+	if sessionOnly && !backup.Existed {
+		return "", errors.New("the background service is not installed; run ebb daemon install first")
+	}
 	target, err := control.inspect(ctx)
 	if err != nil {
 		return "", err
@@ -219,6 +236,15 @@ func (s Service) transition(ctx context.Context, action string, control transiti
 	if err := s.matchReview(action, candidate, target, backup.Definition, backup.Mode, backup.Existed, backup.Wanted, backup.Disabled, nil); err != nil {
 		return "", err
 	}
+	if action == "start" {
+		if err := backup.recheck(ctx, path); err != nil {
+			return "", err
+		}
+		if err := s.startInstalled(ctx, control, backup, definition); err != nil {
+			return "", err
+		}
+		return "", phase("complete")
+	}
 	ticket, err := control.prepare(ctx, target)
 	if err != nil {
 		return "", err
@@ -231,6 +257,23 @@ func (s Service) transition(ctx context.Context, action string, control transiti
 			_ = control.abort(abortContext, target, ticket)
 		}
 	}()
+	if action == "stop" {
+		if err := phase("stopping"); err != nil {
+			return "", err
+		}
+		current, err := control.inspect(ctx)
+		if err != nil || current != target {
+			return "", errors.New("the service changed before it could be stopped")
+		}
+		if err := backup.recheck(ctx, path); err != nil {
+			return "", err
+		}
+		if err := s.stopInstalled(ctx, control, target, ticket); err != nil {
+			return "", err
+		}
+		prepared = false
+		return "", phase("complete")
+	}
 	if err := state.SaveJSON(s.backupPath(), backup); err != nil {
 		return "", err
 	}
@@ -253,15 +296,7 @@ func (s Service) transition(ctx context.Context, action string, control transiti
 			return "", err
 		}
 	}
-	if digest, err := fileDigest(candidate.Exe); err != nil || digest != candidate.Digest {
-		_ = os.Remove(s.backupPath())
-		return "", errors.New("service candidate changed after verification")
-	}
-	if current, err := os.ReadFile(path); (backup.Existed && (err != nil || !bytes.Equal(current, backup.Definition))) || (!backup.Existed && !os.IsNotExist(err)) {
-		_ = os.Remove(s.backupPath())
-		return "", errors.New("service definition changed during preparation")
-	}
-	if err := ctx.Err(); err != nil {
+	if err := backup.recheck(ctx, path); err != nil {
 		_ = os.Remove(s.backupPath())
 		return "", err
 	}
@@ -291,14 +326,7 @@ func (s Service) transition(ctx context.Context, action string, control transiti
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	if target.Loaded {
-		if _, err := s.Env.Run(ctx, "", "launchctl", "bootout", s.job()); err != nil {
-			if current, checkError := control.inspect(ctx); checkError != nil || current.Loaded {
-				return "", fmt.Errorf("unload previous service: %w", err)
-			}
-		}
-	}
-	if err := control.stopped(ctx, target); err != nil {
+	if err := s.unload(ctx, control, target); err != nil {
 		return "", err
 	}
 	if err := phase("installing"); err != nil {
@@ -330,6 +358,9 @@ func (s Service) transition(ctx context.Context, action string, control transiti
 		if err := control.verify(ctx, candidate); err != nil {
 			return "", err
 		}
+	}
+	if err := removeIfPresent(s.pausePath()); err != nil {
+		return "", err
 	}
 	if err := os.Remove(s.backupPath()); err != nil {
 		return "", err

@@ -5,7 +5,9 @@ package window
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -27,6 +29,24 @@ func Open(env sys.Env, url string) error {
 		return nil
 	}
 	return exec.Command("open", url).Start()
+}
+
+// OpenDesktop resolves the actual helper even when invoked via a Homebrew
+// symlink. Never launch a different copy of ebb by bundle ID or name.
+func OpenDesktop(ctx context.Context, env sys.Env) error {
+	if sys.Sandboxed(env) {
+		return nil
+	}
+	exe := sys.Executable(env)
+	bundle := sys.AppBundlePath(exe)
+	if bundle == "" || filepath.Base(filepath.Dir(exe)) != "Helpers" {
+		return errors.New("open ebb.app from Applications or use ebb open --web")
+	}
+	info, err := os.Stat(filepath.Join(bundle, "Contents", "MacOS", "EbbDesktop"))
+	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
+		return errors.New("ebb.app is missing its desktop executable")
+	}
+	return exec.CommandContext(ctx, "/usr/bin/open", bundle).Run()
 }
 
 // origin is the page the window opens on; "" means ebb's own

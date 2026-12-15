@@ -14,7 +14,17 @@ final class FirstScanWorkspaceTests: XCTestCase {
     private func checkFirstScan(appearance: String, scheme: ColorScheme) async throws {
         let store = EbbStore()
         store.status = status()
-        store.connection = .ready(try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: "layout-only"))
+        let token = UUID().uuidString
+        let transport = ReviewFixtureTransport.shared
+        await transport.register(token, reviews: [])
+        let sample = Data(#"{"epoch":1,"folder":{"id":0,"bytes":5000000000,"files":340,"matches":2,"folders":[{"id":1,"name":"Recordings","bytes":3200000000},{"id":2,"name":"Sketches","bytes":1450000000}]}}"#.utf8)
+        await transport.respondWith(token, path: "/scans/preview", data: sample)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [ReviewURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+        store.connection = .ready(try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: token, session: session))
+        store.engineCapabilities.insert("live-folders-v1")
         let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).environment(\.colorScheme, scheme),
             size: CGSize(width: 1200, height: 740), appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
         defer { window.contentView = nil }
@@ -86,6 +96,18 @@ final class FirstScanWorkspaceTests: XCTestCase {
         store.accept(status(running: true))
         store.liveScan.command = .idle
         store.progress = .init(files: 340, phase: "walking")
+        host.layoutSubtreeIfNeeded()
+        let until = ProcessInfo.processInfo.systemUptime + 4
+        var names: [String: CGRect] = [:]
+        while names["Recordings"] == nil && ProcessInfo.processInfo.systemUptime < until {
+            await Task.yield()
+            host.layoutSubtreeIfNeeded()
+            names = try RenderedViewText.frames(in: host, labels: ["Live folders", "Recordings", "Example folder"],
+                region: CGRect(x: 655, y: 130, width: 525, height: 490))
+        }
+        XCTAssertNotNil(names["Live folders"])
+        XCTAssertNotNil(names["Recordings"])
+        XCTAssertNil(names["Example folder"])
         try check("340 files", action: "Stop scan", stage: "walking")
         store.progress = .init(files: 340, phase: "analyzing")
         try check("Preparing your results", action: "Stop scan", stage: "analyzing")
@@ -109,12 +131,23 @@ final class FirstScanWorkspaceTests: XCTestCase {
         XCTAssertNil(finishing["Start scan"])
         XCTAssertEqual(try RenderedHeadingPixels.topEdges(in: host, headings: [initialHeading]).first, headingTop)
         try capture("finishing")
+        let meter = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? ScanMeterView }.first)
+        let fill = try XCTUnwrap(meter.layer?.sublayers?.first)
+        XCTAssertEqual(fill.bounds.width, meter.bounds.width, accuracy: 0.5)
+        XCTAssertNil(fill.animationKeys())
         store.overviewReads = Dictionary(uniqueKeysWithValues: OverviewReadPart.allCases.map { ($0, .ready) })
         host.layoutSubtreeIfNeeded()
+        let deadline = ProcessInfo.processInfo.systemUptime + 1
+        while meter.window != nil && ProcessInfo.processInfo.systemUptime < deadline {
+            try await Task.sleep(nanoseconds: 10_000_000)
+            host.layoutSubtreeIfNeeded()
+        }
+        XCTAssertNil(meter.window)
         let saved = try RenderedViewText.frames(in: host, labels: [heading, "What is taking up space"])
         XCTAssertNil(saved[heading])
         XCTAssertNotNil(saved["What is taking up space"])
         await store.stop()
+        await transport.unregister(token)
     }
 
     private func status(running: Bool = false, last: Meta? = nil) -> Status {

@@ -22,16 +22,21 @@ final class HistoryChangesCoordinator: NSObject, NSTableViewDataSource, NSTableV
 
     func update(rows: [Change], key: String, root: String) {
         guard !isDetached else { return }
+        let redraw = self.root != root || self.rows != rows
+        guard self.key != key || redraw else { return }
         self.root = root
-        guard self.rows != rows || self.key != key else { return }
         let selected = self.key == key ? table.flatMap { table in self.rows.indices.contains(table.selectedRow) ? self.rows[table.selectedRow].path : nil } : nil
         let position = state.changeContext == key ? state.changePosition : 0
         updating = true
         generation = UUID(); self.rows = rows; self.key = key
         state.changeContext = key
-        maximum = Double(rows.map { $0.delta.magnitude }.max() ?? 1)
-        table?.reloadData()
-        let index = rows.firstIndex { $0.path == selected }
+        // A more specific search can leave every visible value unchanged.
+        // Still retire old actions and reset the selection for the new query.
+        if redraw {
+            maximum = Double(rows.reduce(1) { max($0, $1.delta.magnitude) })
+            table?.reloadData()
+        }
+        let index = selected.flatMap { path in rows.firstIndex { $0.path == path } }
         table?.selectRowIndexes(index.map { IndexSet(integer: $0) } ?? [], byExtendingSelection: false)
         scroll?.restore(to: position); updating = false
         header?.needsLayout = true

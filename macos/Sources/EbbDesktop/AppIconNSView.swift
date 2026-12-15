@@ -7,6 +7,7 @@ final class AppIconNSView: NSView {
     private let cache: AppIconImageCache
     private var request = UUID()
     private var cachedOnly = false
+    private var initialPointSize: CGFloat = 0
     private(set) var task: Task<Void, Never>?
     private(set) var representedSource: AppIconRequest?
     var representedPath: String? { representedSource?.path }
@@ -61,7 +62,11 @@ final class AppIconNSView: NSView {
     override func layout() {
         super.layout()
         image.frame = bounds
-        initial.font = .systemFont(ofSize: max(14, min(22, bounds.width * 0.4)), weight: .semibold)
+        let pointSize = max(14, min(22, bounds.width * 0.4))
+        if initialPointSize != pointSize {
+            initialPointSize = pointSize
+            initial.font = .systemFont(ofSize: pointSize, weight: .semibold)
+        }
         initial.frame = CGRect(x: 0, y: (bounds.height - 25) / 2, width: bounds.width, height: 25)
     }
     override func draw(_ dirtyRect: NSRect) {

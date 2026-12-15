@@ -4,6 +4,39 @@ import XCTest
 
 @MainActor
 final class HistorySelectionTests: XCTestCase {
+    func testEnteringHistoryResolvesSavedScansBeforeTheFirstLayout() {
+        let store = EbbStore()
+        store.history = [HistoryWorkspaceFixture.to, HistoryWorkspaceFixture.from]
+        store.setDisplayedSection(.history)
+        let state = store.historyState
+        XCTAssertEqual(state.snapshots(in: store.history), store.history)
+        XCTAssertEqual([state.from, state.to], ["from", "to"])
+        (state.from, state.to) = (state.to, state.from)
+        store.setDisplayedSection(.overview)
+        store.setDisplayedSection(.history)
+        XCTAssertEqual([state.from, state.to], ["to", "from"])
+    }
+
+    func testFilteredRowsFollowTheCurrentComparisonAndResult() {
+        let store = HistoryWorkspaceFixture.store(variant: "ready")
+        let state = store.historyState
+        let key = store.historyComparisonKey
+        state.diff = HistoryWorkspaceFixture.diff(count: 4)
+        XCTAssertEqual(state.rows(for: key).count, 4)
+        state.changeFilter = .grew
+        XCTAssertEqual(state.rows(for: key).count, 2)
+        state.filter = "Project 3"
+        XCTAssertEqual(state.rows(for: key).map(\.path), ["/SampleDisk/Projects/Project 3"])
+        state.comparisonAttempt += 1
+        XCTAssertTrue(state.rows(for: store.historyComparisonKey).isEmpty)
+        state.diff = HistoryWorkspaceFixture.diff(count: 2)
+        XCTAssertTrue(state.rows(for: key).isEmpty)
+        state.filter = ""
+        XCTAssertEqual(state.rows(for: key).count, 1)
+        state.clearComparison()
+        XCTAssertTrue(state.rows(for: key).isEmpty)
+    }
+
     func testDifferentScanRootsAreNeverConnectedOrCompared() {
         let all = [Meta(id: "b1", time: "2026-11-12T12:00:00Z", root: "/B", scanned: 900), Meta(id: "a2", time: "2026-11-12T11:00:00Z", root: "/A", scanned: 110), Meta(id: "a1", time: "2026-11-12T10:00:00Z", root: "/A", scanned: 100)]
         let state = HistoryState()

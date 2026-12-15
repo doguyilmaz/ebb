@@ -82,7 +82,9 @@ struct PreferencesView: View {
                         .padding(.horizontal, 16).padding(.vertical, 12)
                         .frame(maxWidth: 1200, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
                         .background(RetainedScrollVisibility(visible: page == .connections).frame(width: 0, height: 0))
-                }.opacity(page == .connections ? 1 : 0).allowsHitTesting(page == .connections)
+                }.opacity(page == .connections ? 1 : 0)
+                    .transition(EbbMotion.enter(reduceMotion: reduceMotion))
+                    .allowsHitTesting(page == .connections)
                     .accessibilityHidden(page != .connections).disabled(page != .connections)
             }
             if page == .protection {
@@ -90,6 +92,7 @@ struct PreferencesView: View {
                     .disabled(!engineEditable).padding(.horizontal, 16).padding(.vertical, 12)
                     .frame(maxWidth: 1200, maxHeight: .infinity, alignment: .topLeading)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .transition(EbbMotion.enter(reduceMotion: reduceMotion))
             } else if page != .connections {
                 WorkspaceScrollView {
                     VStack(alignment: .leading, spacing: 18) {
@@ -102,10 +105,9 @@ struct PreferencesView: View {
                         }
                     }.padding(.horizontal, 16).padding(.vertical, 12)
                         .frame(maxWidth: 1200, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
-                }
+                }.id(page).transition(EbbMotion.enter(reduceMotion: reduceMotion))
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
-            .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: page)
             .opacity(reviewingChanges ? 0 : 1)
             .disabled(reviewingChanges).accessibilityHidden(reviewingChanges)
             .overlay {

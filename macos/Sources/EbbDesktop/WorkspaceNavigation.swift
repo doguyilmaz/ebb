@@ -9,6 +9,7 @@ struct WorkspaceNavigation: View {
     @FocusState private var focused: Control?
     @StateObject private var input = WindowKeyboardInput.State()
     @StateObject private var state: WorkspaceNavigationState
+    @Environment(\.colorSchemeContrast) private var contrast
 
     init(selection: Binding<SidebarSection>, state: WorkspaceNavigationState = .init()) {
         _selection = selection; _state = StateObject(wrappedValue: state)
@@ -31,7 +32,7 @@ struct WorkspaceNavigation: View {
                         Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold))
                         Text("Back").font(.system(size: 12, weight: .medium))
                     }.foregroundStyle(EbbTheme.ink).frame(width: 74, height: 28)
-                }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 8, focused: input.usesKeyboard && focused == .back))
+                }.buttonStyle(WorkspaceNavigationItemStyle(cornerRadius: 8, focused: input.usesKeyboard && focused == .back))
                     .focused($focused, equals: .back).modifier(QuietFocusStyle())
                     .accessibilityIdentifier("workspace.navigation.back")
                     .help("Back to " + state.returnSection.rawValue).accessibilityLabel("Back to " + state.returnSection.rawValue)
@@ -72,12 +73,17 @@ struct WorkspaceNavigation: View {
         let button = Button(action: action) {
             VStack(spacing: 5) {
                 Image(systemName: symbol).font(.system(size: 18)).imageScale(.medium)
-                    .foregroundStyle(selected ? EbbTheme.tide : EbbTheme.secondary)
+                    .foregroundStyle(selected ? EbbTheme.tide : contrast == .increased ? EbbTheme.ink.opacity(0.85) : EbbTheme.secondary)
                     .frame(width: 28, height: 22)
                 Text(title).font(.system(size: 12, weight: selected ? .semibold : .medium)).lineLimit(1)
             }.foregroundStyle(EbbTheme.ink)
                 .frame(width: 74, height: height)
-        }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 10, selected: selected, focused: input.usesKeyboard && focused == control))
+        }.buttonStyle(WorkspaceNavigationItemStyle(
+            cornerRadius: 10,
+            selected: selected,
+            focused: input.usesKeyboard && focused == control,
+            edgeHeight: WorkspaceNavigationItemStyle.edgeHeight(for: height)
+        ))
             .focused($focused, equals: control)
             .modifier(QuietFocusStyle())
         if let section {

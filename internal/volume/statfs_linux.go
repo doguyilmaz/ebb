@@ -15,3 +15,5 @@ func fromStatfs(st *syscall.Statfs_t) Breakdown {
 }
 
 func device(*syscall.Statfs_t) string { return "" }
+
+func apfsContainer(*syscall.Statfs_t) string { return "" }

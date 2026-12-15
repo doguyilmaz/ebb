@@ -12,7 +12,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/doguyilmaz/ebb/internal/plist"
 	"github.com/doguyilmaz/ebb/internal/sys"
 )
 
@@ -51,7 +50,7 @@ func ReadOnlyAt(path string) bool {
 
 // Inspect fills what the machine can tell about the volume holding dataRoot.
 // Every external tool is optional: statfs alone still gives capacity and use.
-func Inspect(ctx context.Context, env sys.Env, dataRoot string) (Breakdown, error) {
+func Inspect(ctx context.Context, env sys.Env, dataRoot string, query *APFSQuery) (Breakdown, error) {
 	var st syscall.Statfs_t
 	if err := syscall.Statfs(dataRoot, &st); err != nil {
 		return Breakdown{}, err
@@ -60,11 +59,14 @@ func Inspect(ctx context.Context, env sys.Env, dataRoot string) (Breakdown, erro
 	// The snapshot, capacity and access queries do not depend on APFS layout.
 	var apfs sync.WaitGroup
 	apfs.Go(func() {
-		if raw, err := env.Run(ctx, "", "diskutil", "apfs", "list", "-plist"); err == nil {
-			if js, err := plist.JSON(ctx, env, raw); err == nil {
-				_ = applyAPFS(&b, js, device(&st))
+		if query != nil && query.matches(&st) {
+			query.done.Wait()
+			if query.result.Capacity != 0 {
+				b = query.result
 			}
+			return
 		}
+		inspectAPFS(ctx, env, &b, device(&st), apfsContainer(&st))
 	})
 	out, snapshotsErr := env.Run(ctx, "", "tmutil", "listlocalsnapshots", "/")
 	avail, important, hasCapacity := capacity(dataRoot)

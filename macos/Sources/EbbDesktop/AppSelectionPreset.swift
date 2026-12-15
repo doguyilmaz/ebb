@@ -16,7 +16,7 @@ enum AppSelectionPreset: String, CaseIterable, Identifiable {
     var detail: String {
         switch self {
         case .application: "Related files stay in place."
-        case .applicationAndData: "Adds settings and routine files."
+        case .applicationAndData: "Keeps helpers and recent history."
         case .data: "Settings and routine files."
         case .caches: "App and settings stay in place."
         case .recentDocuments: "Shortcuts to recent documents."

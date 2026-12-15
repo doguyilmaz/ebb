@@ -32,6 +32,75 @@ extension EbbStore {
         await undo(receipt.operation, inHistory: true)
     }
 
+    func restorePlanReceipts(_ scope: OperationPlanRestore, selecting ids: Set<String>, from client: EbbClient) async {
+        guard self.client === client, section == .activity, !working,
+              engineCapabilities.contains("reviewed-restore-v1"), operationHistory.canRestorePlan(scope, client: client) else { return }
+        let items = scope.selectedReceipts(ids)
+        guard !items.isEmpty else { return }
+        let request = UUID(); restoreRequest = request
+        busyAction = "Restoring files…"
+        operationHistory.beginPlanRestore(planID: scope.planID, items: items)
+        defer {
+            if restoreRequest == request {
+                restoreRequest = nil
+                if busyAction == "Restoring files…" { busyAction = nil }
+            }
+        }
+        var restoredAny = false
+        var stopReason: String?
+        restore: for receipt in items {
+            guard self.client === client, restoreRequest == request, section == .activity,
+                  operationHistory.planRestoreRun?.stopRequested == false, !Task.isCancelled else {
+                stopReason = "The restore stopped before every item was tried."
+                break restore
+            }
+            do {
+                let outcome = try await client.restoreOperation(receipt.operation, requireReviewedReceipt: true)
+                guard self.client === client, restoreRequest == request else {
+                    stopReason = "The restore stopped before every item was tried."
+                    break restore
+                }
+                restoredAny = true
+                switch outcome {
+                case .completed:
+                    operationHistory.recordPlanRestore(receipt.operation, result: .restored, client: client)
+                case .needsAttention(let result):
+                    restoreNotice = RestoreNotice(client: client, result: result)
+                    showRestoreNotice = false
+                    let message = result.receiptSaved ? "Scan again to refresh space totals." : "The file is back. This session holds its restore record."
+                    operationHistory.recordPlanRestore(receipt.operation, result: .restoredWithAttention(message), client: client)
+                    if !result.receiptSaved {
+                        stopReason = "History couldn’t save a restore record, so ebb stopped."
+                        break restore
+                    }
+                }
+            } catch {
+                guard self.client === client, restoreRequest == request else {
+                    stopReason = "The restore stopped before every item was tried."
+                    break restore
+                }
+                operationHistory.recordPlanRestore(receipt.operation, result: .failed(error.localizedDescription), client: client)
+                switch error {
+                case EbbClientError.http(400, _, _):
+                    continue restore
+                case let EbbClientError.http(409, _, code?) where ["scan-running", "searching", "cleaning", "operation-busy"].contains(code):
+                    stopReason = "ebb is busy. Try the remaining items when the other task finishes."
+                case EbbClientError.http(409, _, "history-changed"):
+                    stopReason = "This cleanup changed. Review the latest records before trying again."
+                default:
+                    stopReason = "ebb stopped after an unexpected error. Review the results in Finder."
+                }
+                break restore
+            }
+        }
+        operationHistory.finishPlanRestore(client: client, stopReason: stopReason)
+        guard restoredAny, self.client === client, restoreRequest == request else { return }
+        await appInspection.invalidateFileReports()
+        guard self.client === client, restoreRequest == request else { return }
+        invalidateResults()
+        if !Task.isCancelled { await refresh() }
+    }
+
     func undo(_ operation: EbbCore.Operation, inHistory: Bool = false) async {
         guard let client, !working else { return }
         let request = UUID(); restoreRequest = request

@@ -19,7 +19,7 @@ final class BackgroundItemsState: ObservableObject {
     @Published var review: BackgroundControlReview?
     private(set) var listContext = UUID()
     var position: CGFloat = 0
-    var selected: BackgroundItem? { listing.first { FilePathKey.matches($0.id, selectedID) } }
+    var selected: BackgroundItem? { selectedID.flatMap { id in listing.first { FilePathKey.matches($0.id, id) } } }
     var isRunning: Bool { owner != nil }
     private let readInventory: () async throws -> BackgroundInventorySnapshot
     private let checkItem: (BackgroundItem) async throws -> BackgroundLaunchState
@@ -109,10 +109,11 @@ final class BackgroundItemsState: ObservableObject {
     private func rebuild(resetPosition: Bool) {
         if resetPosition { listContext = UUID(); position = 0 }
         let words = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let filter = filter
         listing = (snapshot?.items ?? []).filter { item in
             guard filter.includes(item) else { return false }
-            if words.isEmpty { return true }
-            if [item.title, item.label, item.path, item.executable ?? ""].contains(where: { $0.localizedStandardContains(words) }) {
+            if words.isEmpty || item.title.localizedStandardContains(words) || item.label.localizedStandardContains(words) ||
+                item.path.localizedStandardContains(words) || item.executable?.localizedStandardContains(words) == true {
                 return true
             }
             return item.applicationReferences.contains { reference in
@@ -120,6 +121,6 @@ final class BackgroundItemsState: ObservableObject {
                     reference.applicationPaths.contains { $0.localizedStandardContains(words) }
             }
         }
-        if !listing.contains(where: { FilePathKey.matches($0.id, selectedID) }) { selectedID = listing.first?.id }
+        if selected == nil, !FilePathKey.matches(selectedID, listing.first?.id) { selectedID = listing.first?.id }
     }
 }

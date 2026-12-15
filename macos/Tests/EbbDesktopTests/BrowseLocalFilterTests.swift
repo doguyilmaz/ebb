@@ -5,6 +5,20 @@ import XCTest
 
 @MainActor
 final class BrowseLocalFilterTests: XCTestCase {
+    func testTypeFilterChangesTheRequestAndNeverReusesUnfilteredResults() {
+        let original = LargeFilesQuery(path: "/scan", scanID: "saved", revision: 0, client: ObjectIdentifier(self),
+                                       minimumBytes: 1 << 20, olderThanDays: 0)
+        let state = ExploreState()
+        state.largeFiles = .ready(original, [item("/scan/movie.mov", name: "movie.mov")])
+        XCTAssertFalse(original.endpoint.contains("kind="))
+        for kind in LargeFileKind.allCases where kind != .all {
+            var filtered = original
+            filtered.kind = kind
+            XCTAssertTrue(filtered.endpoint.contains("kind=" + kind.rawValue))
+            XCTAssertNil(state.visibleLargeFiles(for: filtered))
+        }
+    }
+
     func testLocalMatchesFollowTheSourceFilterAndReplacementEvidence() {
         let state = ExploreState()
         let client = ObjectIdentifier(self)

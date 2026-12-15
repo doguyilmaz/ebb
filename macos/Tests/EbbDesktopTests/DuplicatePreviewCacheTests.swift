@@ -15,6 +15,31 @@ final class DuplicatePreviewCacheTests: XCTestCase {
         let image = NSImage(size: NSSize(width: width, height: height)); image.addRepresentation(bitmap)
         return image
     }
+    func testPressureReleasesIdleImagesWithoutReopeningRetiredResultsOrRetainingCache() throws {
+        weak var releasedCache: DuplicatePreviewCache?
+        weak var releasedImage: NSImage?
+        do {
+            let cache = DuplicatePreviewCache()
+            releasedCache = cache
+            let current = request("photo.png")
+            cache.replaceExactResult(nil, with: exactResult("result", copies: [current]))
+            try autoreleasepool {
+                let bitmap = try image()
+                releasedImage = bitmap
+                cache.insert(bitmap, detail: "current", for: current)
+            }
+            XCTAssertNotNil(releasedImage)
+            cache.evictPreviews()
+            XCTAssertNil(releasedImage)
+            XCTAssertNil(cache.mostRecentPage(for: current))
+            cache.insert(try image(), detail: "old", for: request("photo.png", result: "old"))
+            XCTAssertEqual(cache.decodedBytes, 0)
+            cache.insert(try image(), detail: "current", for: current)
+            XCTAssertNotNil(cache.preview(for: current))
+        }
+        XCTAssertNil(releasedCache)
+    }
+
     func testRecreatedPreviewIsReadySynchronouslyWithoutReadingAgain() throws {
         let cache = DuplicatePreviewCache(), request = request("image.png"), image = try image()
         cache.insert(image, detail: "32 × 32", for: request)
@@ -24,6 +49,9 @@ final class DuplicatePreviewCacheTests: XCTestCase {
         state.cancel(); state.start(request)
         guard case let .ready(reopened, _) = state.phase else { return XCTFail("Explicit reopening should also reuse the existing preview") }
         XCTAssertTrue(reopened === image)
+        cache.evictPreviews()
+        guard case let .ready(visible, _) = state.phase else { return XCTFail("Eviction hid the active image") }
+        XCTAssertTrue(visible === image)
     }
 
     func testPhotoInspectionFollowsItsVerifiedBitmapAndExpiresWithIt() throws {

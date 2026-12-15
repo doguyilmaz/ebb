@@ -34,6 +34,7 @@ final class DiskMapNSView: NSView {
     private(set) var generation = UUID()
     private(set) var isDetached = false
     private(set) var isInteractive = true
+    let lens = DiskMapLens()
     var hovered: Int?
     struct KeyboardNavigation {
         let destination: String
@@ -140,7 +141,8 @@ final class DiskMapNSView: NSView {
 
     private func rebuild() -> String? {
         guard let configuration, let layer else { return nil }
-        if let previousMode = renderedLayout?.mode, previousMode != configuration.mode, let hoverBinding {
+        if let previous = renderedLayout, let hoverBinding,
+           previous.mode != configuration.mode || previous.overviewStyle != configuration.overviewStyle {
             // A chart hover belongs to the old layout. A focused Contents row
             // still identifies the same item and can follow it to the new map.
             hoverBinding.state.clear(from: hoverBinding.lease)
@@ -160,14 +162,21 @@ final class DiskMapNSView: NSView {
         // tiles, labels and hit targets together so they stay aligned.
         // Rings can carry the folder's radial context across the transition.
         let changesMapView = changedFolder ? configuration.mode == .sunburst : renderedLayout?.unique != configuration.unique
-        let animate = changesMapView && !regionLayers.isEmpty && lastSize == bounds.size && renderedLayout?.mode == configuration.mode &&
+        let animate = changesMapView && configuration.overviewStyle == .rings && renderedLayout?.overviewStyle == .rings && !regionLayers.isEmpty && lastSize == bounds.size && renderedLayout?.mode == configuration.mode &&
             !configuration.reduceMotion && !isKeyboardDestination
         if changedFolder { keyboardNavigation = nil }
         lastSize = bounds.size; renderedLayout = configuration.layoutKey
         appearanceChanged = false; geometryBuilds += 1
         let clearedHover = hovered != nil
+        lens.clear()
+        lens.clearFacets()
         hovered = nil; toolTip = nil; focusLabel?.isHidden = true
-        regions = DiskMapGeometry.regions(configuration, size: bounds.size)
+        let streams = configuration.overviewStyle == .flow ? OverviewFlow.streams(configuration, size: bounds.size) : []
+        switch configuration.overviewStyle {
+        case .flow: regions = streams.map(\.region)
+        case .orbit, .mosaic: regions = OverviewPattern.regions(configuration, size: bounds.size)
+        case .rings: regions = DiskMapGeometry.regions(configuration, size: bounds.size)
+        }
         hitIndex = DiskMapHitIndex(regions, height: bounds.height)
         hierarchy = DiskMapHierarchy(regions)
         hoverIndices.removeAll(keepingCapacity: true)
@@ -198,6 +207,9 @@ final class DiskMapNSView: NSView {
                 let fill = rectangular && !configuration.age ? palette.fill(for: region) : color(region, configuration: configuration)
                 let ink = rectangular ? DiskMapInk.color(on: fill).cgColor : nil
                 shape.frame = bounds; shape.path = region.shape
+                if configuration.overviewStyle == .flow {
+                    shape.mapDetail = streams[regionLayers.count].detail(scale: scale)
+                } else if shape.mapDetail != nil { shape.mapDetail = nil }
                 shape.fillColor = fill.cgColor
                 shape.configureOutline(idle: outline, focus: ink.flatMap { $0.copy(alpha: 0.85) }, focused: false)
                 // Hover belongs to the old map. Keep the folder morph, but retire
@@ -207,7 +219,9 @@ final class DiskMapNSView: NSView {
                 if shape.superlayer == nil { layer.addSublayer(shape) }
                 shape.zPosition = CGFloat(regionLayers.count)
                 layersByPath[region.part.layerKey] = shape; regionLayers.append(shape)
-                if let presentedPath {
+                if configuration.overviewStyle.patterned {
+                    OverviewPattern.render(region, on: shape, style: configuration.overviewStyle, scale: scale)
+                } else if let presentedPath {
                     CATransaction.begin()
                     CATransaction.setDisableActions(false)
                     CATransaction.setAnimationDuration(0.22)
@@ -232,6 +246,7 @@ final class DiskMapNSView: NSView {
             }
         }
         for (key, shape) in previous where layersByPath[key] == nil { shape.removeAllAnimations(); shape.removeFromSuperlayer() }
+        if !animate { lens.finish(regions, layers: regionLayers, mode: configuration.age ? nil : configuration.mode) }
         CATransaction.commit()
         updateAccessibility()
         if clearedHover { hover(nil) }
@@ -249,6 +264,11 @@ final class DiskMapNSView: NSView {
             var palette = DiskMapRectangularPalette(mode: configuration.mode)
             for (index, shape) in regionLayers.enumerated() {
                 let region = regions[index]
+                if configuration.overviewStyle.patterned {
+                    shape.contentsScale = scale
+                    OverviewPattern.render(region, on: shape, style: configuration.overviewStyle, scale: scale)
+                    continue
+                }
                 let fill = rectangular && !configuration.age ? palette.fill(for: region) : color(region, configuration: configuration)
                 let ink = rectangular || shape.nameText != nil ? DiskMapInk.color(on: fill).cgColor : nil
                 shape.removeAnimation(forKey: "folderColor")
@@ -261,6 +281,10 @@ final class DiskMapNSView: NSView {
                 }
             }
         }
+        if pathMorph == nil {
+            lens.finish(regions, layers: regionLayers, mode: configuration.age ? nil : configuration.mode)
+            updateLens(animated: false)
+        }
         CATransaction.commit()
     }
 
@@ -270,8 +294,11 @@ final class DiskMapNSView: NSView {
     }
 
     func updateFocusLabel() {
-        guard let configuration, configuration.mode != .sunburst, isInteractive, let hovered,
-              regions.indices.contains(hovered), regionLayers[hovered].nameText?.isHidden != false else {
+        guard let configuration, configuration.mode != .sunburst || configuration.overviewStyle == .mosaic,
+              isInteractive, let hovered,
+              regions.indices.contains(hovered),
+              regionLayers[hovered].nameText?.isHidden != false ||
+                (configuration.overviewStyle == .mosaic && regionLayers[hovered].sizeText?.isHidden != false) else {
             focusLabel?.isHidden = true
             return
         }
@@ -283,16 +310,16 @@ final class DiskMapNSView: NSView {
             addSubview(label)
         }
         label.show(name: node.mapTitle, size: DiskFormat.bytes(configuration.unique ? node.unique : node.alloc),
-                   color: regionLayers[hovered].fillColor, beside: region.shapeBounds, in: bounds)
+                   color: regionLayers[hovered].fillColor?.copy(alpha: 1), beside: region.shapeBounds, in: bounds)
     }
     private func color(_ region: DiskMapRegion, configuration: DiskMapConfiguration) -> NSColor {
         let part = region.part
         // Shape fills must be opaque: label contrast is calculated against this color.
-        let branch = EbbTheme.nativeMapBranchColor(part.colorIndex, mode: configuration.mode)
+        if configuration.age { return EbbTheme.nativeAgeColor(modified: part.node.modified, now: configuration.now) }
         guard part.node.kind < 3 else {
             return EbbTheme.nativePalette[7].blended(withFraction: 0.72, of: EbbTheme.nativePanel) ?? EbbTheme.nativePanel
         }
-        let base = configuration.age ? EbbTheme.nativeAgeColor(modified: part.node.modified, now: configuration.now) : branch
+        let base = EbbTheme.nativeMapBranchColor(part.colorIndex, mode: configuration.mode)
         return base.blended(withFraction: min(0.4, 0.06 + CGFloat(part.depth - 1) * 0.09), of: EbbTheme.nativePanel) ?? base
     }
     private func updateLabels(_ region: DiskMapRegion, shape: DiskMapLayer, fill: NSColor, cachedInk: CGColor?,
@@ -411,7 +438,7 @@ final class DiskMapNSView: NSView {
             accessibleRegions.append(element)
         }
         var children: [Any] = accessibleRegions
-        if configuration?.mode == .sunburst { children.append(centerReadout) }
+        if configuration?.mode == .sunburst, configuration?.overviewStyle.hasCenter == true { children.append(centerReadout) }
         setAccessibilityChildren(children)
     }
 
@@ -421,16 +448,23 @@ final class DiskMapNSView: NSView {
         CGRect(x: rect.minX - bounds.minX, y: bounds.maxY - rect.maxY, width: rect.width, height: rect.height)
     }
     private func removeAnimations() {
+        lens.clear()
         pathMorph = nil
         for shape in regionLayers { shape.removeAllAnimations(); shape.nameText?.removeAllAnimations(); shape.sizeText?.removeAllAnimations() }
     }
     func completePathMorph(_ token: UUID) {
         guard pathMorph == token else { return }
         pathMorph = nil
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        lens.finish(regions, layers: regionLayers, mode: configuration?.age == true ? nil : configuration?.mode)
+        updateLens(animated: false)
+        CATransaction.commit()
     }
     func detach() {
         guard !isDetached else { return }
         isDetached = true; generation = UUID()
+        lens.clearFacets()
         disconnectHover(); centerReadout.clear()
         retireAccessibility(); removeAnimations()
         if let tracking { removeTrackingArea(tracking) }; tracking = nil

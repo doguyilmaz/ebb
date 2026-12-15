@@ -3,7 +3,7 @@ import SwiftUI
 struct InspectedAppsBrowser: View {
     @ObservedObject var inspection: AppInspectionState
     let listing: InstalledAppsListing
-    let running: Set<String>
+    @ObservedObject var activity: AppActivity
     @Binding var selection: String?
     let context: UUID?
     let isLive: Bool
@@ -11,6 +11,7 @@ struct InspectedAppsBrowser: View {
     let position: AppLibraryReadingPosition
 
     var body: some View {
+        let running = activity.runningPaths
         switch layout {
         case .list: InstalledAppsList(listing: listing, running: running, selection: $selection, context: context, captions: captions, position: position)
         case .icons: InstalledAppsGrid(listing: listing, running: running, selection: $selection, context: context, captions: captions, position: position)
@@ -31,7 +32,7 @@ struct InspectedAppsBrowser: View {
         case .catalogueChanged: status = "Refresh library"
         }
         if listing.installationHint(for: path) != nil { return [FilePathKey(path: path): status] }
-        let parent = URL(fileURLWithPath: path, isDirectory: true).deletingLastPathComponent().lastPathComponent
+        let parent = ((path as NSString).deletingLastPathComponent as NSString).lastPathComponent
         return [FilePathKey(path: path): status + " · " + parent]
     }
 }

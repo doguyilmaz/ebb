@@ -17,6 +17,12 @@ func (t *Tree) Top(id ID, n int) []ID {
 // TopFiles ranks stored files by allocated size. keep accepts their recorded
 // modification time and runs under the read lock. A canceled query returns no rows.
 func (t *Tree) TopFiles(ctx context.Context, id ID, n int, minAlloc uint64, keep func(mtime int64) bool) ([]ID, error) {
+	return t.TopFilesMatching(ctx, id, n, minAlloc, keep, nil)
+}
+
+// TopFilesMatching applies the optional name filter before the ranking limit.
+// The predicate must not retain or modify the borrowed name or call back into the tree.
+func (t *Tree) TopFilesMatching(ctx context.Context, id ID, n int, minAlloc uint64, keep func(int64) bool, nameMatches func([]byte) bool) ([]ID, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -56,7 +62,7 @@ func (t *Tree) TopFiles(ctx context.Context, id ID, n int, minAlloc uint64, keep
 			case KindDir:
 				stack = append(stack, c)
 			case KindFile:
-				if keep != nil && !keep(t.ownMtime[c]) {
+				if (keep != nil && !keep(t.ownMtime[c])) || (nameMatches != nil && !nameMatches(t.name(c))) {
 					continue
 				}
 				if h.Len() < n {

@@ -9,7 +9,6 @@ struct DashboardScanHeader: View {
     var retry: SavedLocationRetryButton? = nil
     var rescanRemountedLocation: (() -> Void)? = nil
     var previous: Meta? = nil
-    var mainChange: String? = nil
     var openChanges: (() -> Void)? = nil
 
     var body: some View {
@@ -61,22 +60,9 @@ struct DashboardScanHeader: View {
         let amount = grew ? snapshot.scanned - previous.scanned : previous.scanned - snapshot.scanned
         let change = "\(DiskFormat.bytes(amount)) \(grew ? "more" : "less")"
         let compared = change + " than the previous scan"
-        let place = mainChange.map { ", mostly in \($0)" }
         let symbol = grew ? "arrow.up.right" : "arrow.down.right"
         return Button(action: open) {
-            Group {
-                if #available(macOS 13.0, *) {
-                    ViewThatFits(in: .horizontal) {
-                        if let place {
-                            Label(compared + place, systemImage: symbol).fixedSize()
-                            Label(change + place, systemImage: symbol).fixedSize()
-                        }
-                        Label(compared, systemImage: symbol)
-                    }
-                } else {
-                    Label(compared + (place ?? ""), systemImage: symbol)
-                }
-            }.monospacedDigit().lineLimit(1)
+            Label(change, systemImage: symbol).monospacedDigit().lineLimit(1).accessibilityLabel(compared)
         }.buttonStyle(.borderless).foregroundStyle(grew ? EbbTheme.warning : EbbTheme.tide)
             .help("Compared with the scan from \(DiskFormat.dateWithSeconds(previous.time)). Open to see which folders changed.")
             .accessibilityIdentifier("storage.size-change")

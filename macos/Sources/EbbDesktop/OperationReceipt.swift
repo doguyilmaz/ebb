@@ -24,7 +24,11 @@ struct OperationReceipt: Identifiable, Equatable {
     }
     private var recorded: RecordedAppFilePresentation { .init(path: operation.path, context: operation.appContext) }
     var appSummary: String? { recorded.summary }
-    var location: String { operation.path.isEmpty ? "" : (URL(fileURLWithPath: operation.path).deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath }
+    var location: String {
+        guard !operation.path.isEmpty else { return "" }
+        let parent = (operation.path as NSString).deletingLastPathComponent
+        return (parent as NSString).abbreviatingWithTildeInPath
+    }
     var hasReceiptWarning: Bool { !(operation.logError ?? "").isEmpty }
     var needsAttention: Bool { operation.result != "done" || hasReceiptWarning || !(operation.error ?? "").isEmpty }
     var canRestore: Bool { trashLocation != nil && !hasReceiptWarning && !operation.path.isEmpty && !(operation.trashIdentity ?? "").isEmpty }
@@ -70,9 +74,14 @@ struct OperationReceipt: Identifiable, Equatable {
     }
 
     func matches(_ query: String) -> Bool {
-        operation.path.localizedStandardContains(query) || name.localizedStandardContains(query) ||
-            appSummary?.localizedStandardContains(query) == true || actionTitle.localizedStandardContains(query) ||
-            statusTitle.localizedStandardContains(query) || remainderLocation?.localizedStandardContains(query) == true
+        if operation.path.localizedStandardContains(query) { return true }
+        let action = actionTitle, status = statusTitle
+        if action.localizedStandardContains(query) || (status != action && status.localizedStandardContains(query)) { return true }
+        // Ordinary titles are the last path component, already searched above.
+        let customName = operation.appContext != nil || operation.action == "empty-trash" ||
+            operation.path == "/" || operation.path == "/System/Volumes/Data"
+        return (customName && name.localizedStandardContains(query)) || appSummary?.localizedStandardContains(query) == true ||
+            remainderLocation?.localizedStandardContains(query) == true
     }
 
     func isSavedResult(for planID: String) -> Bool {

@@ -786,14 +786,14 @@ final class AppReviewPresentationTests: XCTestCase {
             defer { window.contentView = nil }
 
             let existing = "First delete 2 from Trash permanently. Keep 1"
-            let newlyTrashed = "1 item moves to Trash and still uses space"
+            let newlyTrashed = "1 to Trash"
             let buttonText = "Clean up 2 items"
             let labels = try RenderedViewText.frames(in: host,
-                labels: [existing, newlyTrashed, buttonText, "Trash on Studio", "Review contents"])
+                labels: [existing, newlyTrashed, "Uses space", "Restore in Removed files", buttonText, "Trash on Studio", "Review contents"])
             XCTAssertNotNil(labels["Trash on Studio"])
             XCTAssertNotNil(labels["Review contents"])
             let button = try XCTUnwrap(labels[buttonText])
-            for consequence in [existing, newlyTrashed] {
+            for consequence in [existing, newlyTrashed, "Uses space", "Restore in Removed files"] {
                 let explanation = try XCTUnwrap(labels[consequence])
                 XCTAssertTrue(host.isFlipped ? explanation.maxY < button.minY : explanation.minY > button.maxY)
             }
@@ -810,7 +810,7 @@ final class AppReviewPresentationTests: XCTestCase {
         ]
         let size = CGSize(width: 820, height: 640)
         let effects = ["Reviewed Trash items are permanently deleted first", "1 item will be permanently deleted",
-                       "1 item moves to Trash and still uses space", "Cleanup tools and other actions cannot be undone"]
+                       "1 to Trash", "Cleanup tools and other actions cannot be undone"]
         let action = "Clean up 5 items"
         for scheme in [ColorScheme.light, .dark] {
             var confirmationY: CGFloat?
@@ -830,7 +830,7 @@ final class AppReviewPresentationTests: XCTestCase {
                         to: URL(fileURLWithPath: directory).appendingPathComponent(file))
                 }
                 let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.first)
-                let labels = expired ? ["Review expired", action] : effects + [action]
+                let labels = expired ? ["Review expired", action] : effects + ["Uses space", "Restore in Removed files", action]
                 let footerHeight: CGFloat = 160
                 let region = CGRect(x: 0, y: host.isFlipped ? size.height - footerHeight : 0, width: size.width, height: footerHeight)
                 let frames = try RenderedViewText.frames(in: host, labels: labels, region: region)
@@ -847,6 +847,9 @@ final class AppReviewPresentationTests: XCTestCase {
                     let second = try XCTUnwrap(frames[effects[1]])
                     let third = try XCTUnwrap(frames[effects[2]])
                     let fourth = try XCTUnwrap(frames[effects[3]])
+                    for phrase in ["Uses space", "Restore in Removed files"] {
+                        XCTAssertEqual(try XCTUnwrap(frames[phrase]).midY, third.midY, accuracy: 3)
+                    }
                     // Vision reports glyph bounds. Different ascenders and descenders can shift their midpoint.
                     XCTAssertEqual(first.midY, second.midY, accuracy: 3)
                     XCTAssertEqual(third.midY, fourth.midY, accuracy: 3)
@@ -964,7 +967,7 @@ final class AppReviewPresentationTests: XCTestCase {
             let ordered = try ["Permanent deletion", "Cleanup tools", "Other actions", "To Trash", "Kept"]
                 .map { try XCTUnwrap(tops[$0], $0).minX }
             XCTAssertEqual(ordered, ordered.sorted())
-            let consequences = ["1 item will be permanently deleted", "1 item moves to Trash and still uses space",
+            let consequences = ["1 item will be permanently deleted", "1 to Trash", "Uses space", "Restore in Removed files",
                                 "permanent deletion cannot be undone", "Clean up 4 items"]
             let rows = try RenderedViewText.frames(in: host, labels: ["Delete permanently"] + consequences)
             let action = try XCTUnwrap(rows["Delete permanently"])

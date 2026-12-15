@@ -52,9 +52,7 @@ struct AllocationProbe {
         defer { stop(process) }
         try await Task.sleep(for: .seconds(2))
         guard !process.isTerminated,
-              let bytes = try? Data(contentsOf: record),
-              let status = try JSONSerialization.jsonObject(with: bytes) as? [String: Any],
-              status["port"] as? Int == Int(args[3]), let helper = status["pid"] as? Int32, helper > 1
+              let port = Int(args[3]), let helper = FixtureEngine(app: app, port: port).pid(at: record)
         else { throw Failure.exit }
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { throw Failure.foreground }
 

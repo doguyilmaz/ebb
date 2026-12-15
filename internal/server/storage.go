@@ -2,7 +2,6 @@ package server
 
 import (
 	"errors"
-	"net/http"
 	"slices"
 	"strings"
 
@@ -10,15 +9,15 @@ import (
 	"github.com/doguyilmaz/ebb/internal/walk"
 )
 
-func (s *Server) storageLocations(_ http.ResponseWriter, r *http.Request) (any, error) {
-	return storage.Discover(r.Context(), s.app.Env.Home())
+func (s *Server) storageLocations(r *request) (any, error) {
+	return storage.Discover(r.ctx, s.app.Env.Home())
 }
 
-func (s *Server) storageDisks(_ http.ResponseWriter, r *http.Request) (any, error) {
-	return storage.DiscoverDisks(r.Context())
+func (s *Server) storageDisks(r *request) (any, error) {
+	return storage.DiscoverDisks(r.ctx)
 }
 
-func (s *Server) storageSelection(_ http.ResponseWriter, r *http.Request) (any, error) {
+func (s *Server) storageSelection(r *request) (any, error) {
 	var req struct {
 		Path                   string `json:"path"`
 		ExpectedObjectIdentity string `json:"expectedObjectIdentity,omitempty"`
@@ -30,7 +29,7 @@ func (s *Server) storageSelection(_ http.ResponseWriter, r *http.Request) (any, 
 	if err := decode(r, &req); err != nil {
 		return nil, err
 	}
-	identity, err := walk.CaptureScanRootIdentity(r.Context(), req.Path)
+	identity, err := walk.CaptureScanRootIdentity(r.ctx, req.Path)
 	if err != nil {
 		return nil, storageSelectionError(err, req.ReportLocationReason)
 	}
@@ -42,7 +41,7 @@ func (s *Server) storageSelection(_ http.ResponseWriter, r *http.Request) (any, 
 	}
 	object := parts[1] + ":" + parts[2]
 	if req.ExpectedObjectIdentity != "" && req.ExpectedObjectIdentity != object {
-		return nil, coded(http.StatusConflict, "scan-location-changed", "this location changed after it was listed; refresh and choose it again")
+		return nil, coded(statusConflict, "scan-location-changed", "this location changed after it was listed; refresh and choose it again")
 	}
 	if req.ExpectedRootIdentity != "" && req.ExpectedRootIdentity != identity {
 		previous := strings.Split(req.ExpectedRootIdentity, ":")
@@ -51,14 +50,14 @@ func (s *Server) storageSelection(_ http.ResponseWriter, r *http.Request) (any, 
 		remounted := len(previous) == len(parts) && previous[0] == parts[0] && previous[1] != "" &&
 			previous[1] != parts[1] && slices.Equal(previous[2:], parts[2:])
 		if !remounted || !req.ReportLocationReason {
-			return nil, coded(http.StatusConflict, "scan-location-changed", "this location changed after it was listed; refresh and choose it again")
+			return nil, coded(statusConflict, "scan-location-changed", "this location changed after it was listed; refresh and choose it again")
 		}
 		if !req.AcceptRemountedRoot {
-			return nil, coded(http.StatusConflict, "scan-location-remounted", "this location reconnected with a new device identity; scan it again")
+			return nil, coded(statusConflict, "scan-location-remounted", "this location reconnected with a new device identity; scan it again")
 		}
 	}
 	if req.RequireReadable {
-		if err := walk.VerifyReadableScanRoot(r.Context(), req.Path, identity); err != nil {
+		if err := walk.VerifyReadableScanRoot(r.ctx, req.Path, identity); err != nil {
 			return nil, storageSelectionError(err, req.ReportLocationReason)
 		}
 	}
@@ -74,12 +73,12 @@ func storageSelectionError(err error, reportReason bool) error {
 	if reportReason {
 		switch {
 		case errors.Is(err, walk.ErrScanRootDataless):
-			return coded(http.StatusConflict, "scan-location-online-only", "Download this folder in Finder before scanning it.")
+			return coded(statusConflict, "scan-location-online-only", "Download this folder in Finder before scanning it.")
 		case errors.Is(err, walk.ErrScanRootNoVolumeID):
-			return coded(http.StatusConflict, "scan-location-identity-unavailable", "This disk did not supply a verifiable identity. Choose another location.")
+			return coded(statusConflict, "scan-location-identity-unavailable", "This disk did not supply a verifiable identity. Choose another location.")
 		case errors.Is(err, walk.ErrScanRootAccessDenied):
-			return coded(http.StatusConflict, "scan-location-access-denied", "Access to this location was denied. Check its permissions before trying again.")
+			return coded(statusConflict, "scan-location-access-denied", "Access to this location was denied. Check its permissions before trying again.")
 		}
 	}
-	return coded(http.StatusConflict, "scan-location-unavailable", "this location could not be bound for scanning; check its availability and choose it again")
+	return coded(statusConflict, "scan-location-unavailable", "this location could not be bound for scanning; check its availability and choose it again")
 }

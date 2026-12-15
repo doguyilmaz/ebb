@@ -17,6 +17,7 @@ import (
 	"github.com/doguyilmaz/ebb/internal/app"
 	"github.com/doguyilmaz/ebb/internal/config"
 	"github.com/doguyilmaz/ebb/internal/server"
+	"github.com/doguyilmaz/ebb/internal/server/assets"
 	"github.com/doguyilmaz/ebb/internal/state"
 	"github.com/doguyilmaz/ebb/internal/svc"
 	"github.com/doguyilmaz/ebb/internal/sys"
@@ -66,8 +67,12 @@ func Run(ctx context.Context, a *app.App, opt Options) error {
 	}
 	defer lease.Close()
 	d := &daemon{a: a, opt: opt, dir: sys.StateDir(env), st: api.Daemon{PID: os.Getpid(), Exe: realExe(), Started: env.Now(), Version: opt.Version, Capabilities: []string{state.ServiceTransitionCapability}}, access: volume.HasFullDiskAccess}
-	if cur := svc.Local(env).Read(); cur.Running && cur.PID != os.Getpid() {
+	service := svc.Local(env)
+	if cur := service.Read(); cur.Running && cur.PID != os.Getpid() {
 		return ErrRunning
+	}
+	if err := service.OnDaemonLaunch(); err != nil {
+		return fmt.Errorf("clear service pause: %w", err)
 	}
 	if d.opt.Every == 0 {
 		d.opt.Every = 5 * time.Minute
@@ -215,7 +220,27 @@ func (d *daemon) check(ctx context.Context) {
 	if work == Nothing {
 		return
 	}
-	err = d.s.StartScan(app.ScanOptions{Root: last.Meta.Root, Gentle: true, Full: work == Full}, func(err error) { d.scanEnded(work, err) })
+	var previous map[string]bool
+	if cfg.Daemon.NotifySuggestions && len(last.Errors) == 0 {
+		previous = d.suggestions(last.Meta.ID)
+	}
+	opt := app.ScanOptions{Root: last.Meta.Root, ExpectedRootIdentity: last.Meta.RootIdentity, Gentle: true, Full: work == Full}
+	err = d.s.StartScan(opt, func(result *app.ScanResult, err error) {
+		d.scanEnded(work, err)
+		if err != nil || result == nil || previous == nil || ctx.Err() != nil || len(result.Errors) != 0 ||
+			result.Meta.Root != opt.Root || result.Meta.RootIdentity != opt.ExpectedRootIdentity {
+			return
+		}
+		if count := newSuggestions(previous, d.suggestions(result.Meta.ID)); count > 0 {
+			message := "A new cleanup suggestion is ready to review."
+			if count > 1 {
+				message = fmt.Sprintf("%d new cleanup suggestions are ready to review.", count)
+			}
+			if err := notify(ctx, env, message); err != nil {
+				d.logf("cleanup notification: %v", err)
+			}
+		}
+	})
 	if errors.Is(err, app.ErrScanRunning) || errors.Is(err, app.ErrCleaning) || errors.Is(err, app.ErrSearching) || errors.Is(err, app.ErrShuttingDown) || errors.Is(err, app.ErrWorkBusy) || errors.Is(err, app.ErrHandoffPreparing) || errors.Is(err, app.ErrServiceChanging) {
 		return
 	}
@@ -230,6 +255,41 @@ func (d *daemon) check(ctx context.Context) {
 		return
 	}
 	d.logf("%s scan started", work)
+}
+
+func (d *daemon) suggestions(scanID string) map[string]bool {
+	report, err := d.a.Findings("", 0, false)
+	if err != nil || report.ScanID != scanID || scanID == "" {
+		return nil
+	}
+	return reviewableSuggestions(report.Findings)
+}
+
+func reviewableSuggestions(findings []api.FindingView) map[string]bool {
+	ids := make(map[string]bool)
+	for _, item := range findings {
+		if item.ID == "" || item.Ignored || !item.Actionable() {
+			continue
+		}
+		if item.Protection != nil && item.Protection.KeptLocations >= len(item.Targets) {
+			continue
+		}
+		ids[item.ID] = true
+	}
+	return ids
+}
+
+func newSuggestions(previous, current map[string]bool) int {
+	if previous == nil {
+		return 0
+	}
+	count := 0
+	for id := range current {
+		if !previous[id] {
+			count++
+		}
+	}
+	return count
 }
 
 func (d *daemon) followed() *api.Changes {
@@ -287,6 +347,9 @@ func realExe() string {
 // OpenWindow opens the window connected to the ebb serving it, the way ebb
 // open does: for a notification click or ebb.app opened again.
 func OpenWindow(ctx context.Context, a *app.App) error {
+	if assets.Native {
+		return window.OpenDesktop(ctx, a.Env)
+	}
 	st, ok := server.Live(a.Env)
 	if !ok {
 		return errors.New("ebb is not serving the window")

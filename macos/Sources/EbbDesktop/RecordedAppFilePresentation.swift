@@ -7,8 +7,8 @@ struct RecordedAppFilePresentation {
     let context: AppReviewContext?
 
     var title: String {
-        let name = URL(fileURLWithPath: path).lastPathComponent
-        if context?.role == "data", context?.relation == "recent-documents" { return "Recent documents · " + URL(fileURLWithPath: path).pathExtension.uppercased() }
+        let name = (path as NSString).lastPathComponent
+        if context?.role == "data", context?.relation == "recent-documents" { return "Recent documents · " + (path as NSString).pathExtension.uppercased() }
         guard context?.role == "data", context?.relation == "container-metadata" else { return name }
         let identity = name.count > 13 ? String(name.prefix(8)) + "…" + name.suffix(4) : name
         return "App container · " + identity

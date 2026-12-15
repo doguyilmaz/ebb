@@ -39,6 +39,7 @@ struct ServiceSettingsView: View {
     private var statusDescription: String {
         guard let daemon else { return error == nil ? "Checking the background service…" : "The service status couldn’t be read." }
         guard daemon.supported else { return "Background service management is unavailable on this Mac." }
+        if daemon.paused == true { return "Paused until your next login." }
         return daemon.waiting ? "Installed. It takes over when the current connection closes." : daemon.running ? "Running since \(DiskFormat.date(daemon.started))." : daemon.installed ? "Installed, currently stopped." : "Off. ebb runs while the app is open."
     }
     private var summary: String {
@@ -47,6 +48,9 @@ struct ServiceSettingsView: View {
         if let serviceChange, !serviceChange.isFinished { return serviceChange.summary }
         if error != nil { return "Some connection details couldn’t be read. Retry or open Details." }
         if !(daemon?.error ?? "").isEmpty { return "A background check needs attention." }
+        if serviceChange?.phase == "complete", serviceChange?.action == "stop" {
+            return daemon?.paused == true ? "Run ebb daemon start in Terminal to resume earlier." : "Your saved results stay available."
+        }
         return serviceChange?.summary ?? "Your saved results stay available during service changes."
     }
 
@@ -109,7 +113,28 @@ struct ServiceSettingsView: View {
             }
     }
 
-    private var serviceCard: some View {
+    @ViewBuilder private var serviceCard: some View {
+        if EngineLauncher.usesDesktopHelper {
+            EbbCard {
+                Text("Optional tools").font(EbbTheme.heading)
+                Text("Scan, review and restore files in this app. No background service is required.")
+                    .foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
+                Divider()
+                Label("Terminal, MCP and web access", systemImage: "terminal")
+                Label("Scheduled background scans", systemImage: "clock")
+                Text("For these tools, download the universal archive. Quit ebb and replace the app to enable service controls.")
+                    .foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
+                if let target = Bundle.main.object(forInfoDictionaryKey: "EbbToolsURL") as? String,
+                   let url = URL(string: target), url.scheme == "https", url.host == "github.com" {
+                    Link(destination: url) { Label("View downloads", systemImage: "arrow.up.right.square") }
+                }
+            }
+        } else {
+            backgroundServiceCard
+        }
+    }
+
+    private var backgroundServiceCard: some View {
         EbbCard {
             Text("Background service").font(EbbTheme.heading)
             Text(statusDescription)
@@ -165,7 +190,7 @@ struct ServiceSettingsView: View {
     private func load() async {
         let client = store.client
         error = nil
-        if action == nil, let latest = try? await service.latest() { serviceChange = latest }
+        if !EngineLauncher.usesDesktopHelper, action == nil, let latest = try? await service.latest() { serviceChange = latest }
         do {
             let localService = try await service.status()
             try Task.checkCancellation()

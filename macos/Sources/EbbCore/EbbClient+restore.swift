@@ -1,9 +1,11 @@
 import Foundation
 
 extension EbbClient {
-    public func restoreOperation(_ original: Operation) async throws -> RestoreOutcome {
+    public func restoreOperation(_ original: Operation, requireReviewedReceipt: Bool = false) async throws -> RestoreOutcome {
         guard !original.id.isEmpty, let id = original.id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { throw EbbClientError.invalidEndpoint }
-        let (data, response) = try await send(path: "/ops/\(id)/undo", method: "POST", body: nil)
+        let action = requireReviewedReceipt ? "restore-reviewed" : "undo"
+        let body = requireReviewedReceipt ? try JSONEncoder().encode(original) : nil
+        let (data, response) = try await send(path: "/ops/\(id)/\(action)", method: "POST", body: body)
         if (200..<300).contains(response.statusCode) { return .completed }
         if response.statusCode == 500,
            let failure = try? JSONDecoder().decode(RestoreFailure.self, from: data),

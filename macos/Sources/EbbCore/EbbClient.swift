@@ -10,7 +10,16 @@ public actor EbbClient {
 
     private let baseURL: URL
     private let token: String
-    private let session: URLSession
+    private let session: URLSession?
+    private let desktop: DesktopEndpoint?
+
+    public init(desktopInstance: String, pid: Int, token: String) throws {
+        guard Self.isValidToken(token) else { throw EbbClientError.invalidToken }
+        self.desktop = try DesktopEndpoint(instance: desktopInstance, pid: pid)
+        self.baseURL = URL(string: "ebb://local/api/v1")!
+        self.token = token
+        self.session = nil
+    }
 
     public init(baseURL: URL, token: String) throws {
         try self.init(baseURL: baseURL, token: token, session: Self.engineSession)
@@ -26,6 +35,7 @@ public actor EbbClient {
         self.baseURL = Self.normalizedBaseURL(baseURL)
         self.token = token
         self.session = session
+        self.desktop = nil
     }
 
     public func get<Response: Decodable & Sendable>(
@@ -71,9 +81,26 @@ public actor EbbClient {
     /// owns request cancellation; progress may coalesce between control events.
     public func events() async throws -> EbbEventStream {
         try Task.checkCancellation()
+        if let desktop, let url = makeURL(path: "/events?resync=1") {
+            let request = try desktop.request(token: token, method: "GET", url: url, body: nil)
+            return EbbEventStream { queue in
+                let socket = try DesktopSocket(endpoint: desktop, timeout: 60)
+                var first: Data? = request
+                while true {
+                    let (bytes, header) = try await socket.frame(first)
+                    first = nil
+                    guard header.statusCode == 200, header.kind == 0 else { throw EbbClientError.invalidResponse }
+                    if bytes.isEmpty { continue }
+                    guard let split = bytes.firstIndex(of: 10), split > 0,
+                          let name = String(data: bytes[..<split], encoding: .utf8) else { throw EbbClientError.invalidResponse }
+                    try await queue.send(EbbEvent(name: name, data: Data(bytes[(split + 1)...])))
+                }
+            }
+        }
+        guard let session else { throw EbbClientError.invalidEndpoint }
         var request = try makeRequest(path: "/events?resync=1", method: "GET", body: nil, timeout: 60)
         request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-        let streamRequest = request, session = self.session
+        let streamRequest = request
         return EbbEventStream { queue in try await SSEEventReader.read(streamRequest, session: session, into: queue) }
     }
 
@@ -88,6 +115,9 @@ public actor EbbClient {
         guard (200..<300).contains(http.statusCode) else {
             throw Self.httpError(status: http.statusCode, data: data)
         }
+        if http.kind != 0 {
+            return try DesktopListDecoder.decode(data, kind: http.kind, as: type)
+        }
         if data.isEmpty {
             if let empty = EmptyResponse() as? Response { return empty }
             throw EbbClientError.invalidResponse
@@ -96,9 +126,15 @@ public actor EbbClient {
         catch { throw EbbClientError.decoding(error.localizedDescription) }
     }
 
-    func send(path: String, method: String, body: Data?, timeout: TimeInterval? = nil) async throws -> (Data, HTTPURLResponse) {
+    func send(path: String, method: String, body: Data?, timeout: TimeInterval? = nil) async throws -> (Data, EngineResponse) {
         try Task.checkCancellation()
-        let request = try makeRequest(path: path, method: method, body: body, timeout: timeout ?? (method == "GET" ? 30 : 660))
+        let duration = timeout ?? (method == "GET" ? 30 : 660)
+        if let desktop, let url = makeURL(path: path) {
+            let request = try desktop.request(token: token, method: method, url: url, body: body)
+            return try await DesktopSocket(endpoint: desktop, timeout: duration).frame(request)
+        }
+        guard let session else { throw EbbClientError.invalidEndpoint }
+        let request = try makeRequest(path: path, method: method, body: body, timeout: duration)
         let data: Data
         let response: URLResponse
         do {
@@ -111,7 +147,7 @@ public actor EbbClient {
         guard let http = response as? HTTPURLResponse else {
             throw EbbClientError.invalidResponse
         }
-        return (data, http)
+        return (data, EngineResponse(statusCode: http.statusCode))
     }
 
     private func makeRequest(

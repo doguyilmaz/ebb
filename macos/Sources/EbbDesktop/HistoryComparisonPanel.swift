@@ -23,7 +23,7 @@ struct HistoryComparisonPanel: View {
         let activeKey = key
         let diff = state.comparison(for: activeKey)
         let coverage = coverage(for: activeKey, diff: diff)
-        let rows = diff.map { HistoryChangeListing.rows(in: $0, query: state.filter, filter: state.changeFilter) } ?? []
+        let rows = state.rows(for: activeKey)
         let loading = state.comparisonKey == activeKey && state.loading
         let error = state.comparisonKey == activeKey ? state.error : nil
         let context = contextKey
@@ -31,7 +31,7 @@ struct HistoryComparisonPanel: View {
         let canBrowse = selected.map { canOpen($0, comparison: activeKey) } ?? false
         let open: (String) -> Void = { path in openCurrentFolder(path, comparison: activeKey, context: context) }
         VStack(spacing: 0) {
-            HistoryScanPairPicker(state: state, snapshots: snapshots)
+            HistoryScanPairPicker(snapshots: snapshots, from: state.from, to: state.to, state: state).equatable()
                 .padding(.horizontal, 24).frame(height: 58)
             HStack(spacing: 16) {
                 Picker("Changes", selection: $state.changeFilter) {

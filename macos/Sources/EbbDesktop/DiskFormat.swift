@@ -2,9 +2,15 @@ import Foundation
 
 @MainActor
 enum DiskFormat {
+    private static let byteDisplay: ByteCountFormatter = {
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .decimal
+        return formatter
+    }()
+
     static func bytes<T: BinaryInteger>(_ count: T) -> String {
         guard let signed = Int64(exactly: count) else { return exabytes(Double(count)) }
-        return signed == 0 ? "0 B" : ByteCountFormatter.string(fromByteCount: signed, countStyle: .decimal)
+        return signed == 0 ? "0 B" : byteDisplay.string(fromByteCount: signed)
     }
 
     private static let countDisplay: ByteCountFormatter = {
@@ -85,14 +91,16 @@ enum DiskFormat {
         return formatter
     }()
 
-    private static var cachedDateInput: String?
-    private static var cachedDateValue: Date?
+    // The timeline and both scan menus walk the same timestamps in succession.
+    private static var parsedDates: [String: Date] = [:]
 
     static func parsedDate(_ value: String) -> Date? {
-        if cachedDateInput == value { return cachedDateValue }
+        if let date = parsedDates[value] { return date }
         let parsed = (value.contains(".") ? fractional.date(from: value) : nil) ?? standard.date(from: value) ?? fractional.date(from: value)
-        cachedDateInput = value
-        cachedDateValue = parsed
+        if let parsed, value.utf8.count <= 64 {
+            if parsedDates.count >= 512 { parsedDates.removeAll(keepingCapacity: true) }
+            parsedDates[value] = parsed
+        }
         return parsed
     }
 
@@ -116,10 +124,6 @@ enum DiskFormat {
         return timeDisplay.string(from: date)
     }
 
-    static func sharesMinute(_ values: [String]) -> Bool {
-        values.count > 1 && Set(values.map(date)).count < values.count
-    }
-
     private static let fileDisplay: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
@@ -141,7 +145,7 @@ enum DiskFormat {
     }
 
     static func locationName(_ path: String) -> String {
-        path.isEmpty || path == "/" || path == "/System/Volumes/Data" ? "This Mac" : URL(fileURLWithPath: path).lastPathComponent
+        path.isEmpty || path == "/" || path == "/System/Volumes/Data" ? "This Mac" : (path as NSString).lastPathComponent
     }
 
     static func parentLocation(_ path: String, relativeTo root: String?) -> String {

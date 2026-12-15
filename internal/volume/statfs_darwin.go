@@ -14,12 +14,12 @@ func fromStatfs(st *syscall.Statfs_t) Breakdown {
 }
 
 func device(st *syscall.Statfs_t) string {
-	b := make([]byte, 0, len(st.Mntfromname))
-	for _, c := range st.Mntfromname {
-		if c == 0 {
-			break
-		}
-		b = append(b, byte(c))
+	return strings.TrimPrefix(cstr(st.Mntfromname[:]), "/dev/")
+}
+
+func apfsContainer(st *syscall.Statfs_t) string {
+	if cstr(st.Fstypename[:]) != "apfs" {
+		return ""
 	}
-	return strings.TrimPrefix(string(b), "/dev/")
+	return containerHint(device(st))
 }

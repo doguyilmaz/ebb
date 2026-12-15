@@ -22,6 +22,8 @@ type Status struct {
 	Version  string    `json:"version"`
 	Started  time.Time `json:"started"`
 	Daemon   bool      `json:"daemon"`
+	APIOnly  bool      `json:"apiOnly,omitempty"`
+	Desktop  bool      `json:"desktop,omitempty"`
 	Instance string    `json:"instance,omitempty"`
 }
 
@@ -36,7 +38,7 @@ func WriteStatus(env sys.Env, s Status) error { return state.SaveJSON(statusPath
 // CLI hand the API token to whatever listens on that port now.
 func Live(env sys.Env) (Status, bool) {
 	var s Status
-	if err := state.LoadJSON(statusPath(env), &s); err != nil || s.PID <= 0 {
+	if err := state.LoadJSON(statusPath(env), &s); err != nil || s.PID <= 0 || s.Desktop {
 		return s, false
 	}
 	// Another user's process (EPERM) is not this ebb: the token must never go to it.

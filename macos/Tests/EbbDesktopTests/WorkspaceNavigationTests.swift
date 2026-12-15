@@ -81,4 +81,9 @@ final class WorkspaceNavigationTests: XCTestCase {
             }
         }
     }
+
+    func testSelectionEdgeFitsBothNavigationBanks() {
+        XCTAssertEqual(WorkspaceNavigationItemStyle.edgeHeight(for: 58), 24)
+        XCTAssertEqual(WorkspaceNavigationItemStyle.edgeHeight(for: 52), 20)
+    }
 }

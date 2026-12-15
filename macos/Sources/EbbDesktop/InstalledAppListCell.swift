@@ -40,7 +40,8 @@ final class InstalledAppListCell: NSTableCellView {
             if let caption {
                 detail.stringValue = caption
             } else {
-                let parent = URL(fileURLWithPath: app.path, isDirectory: true).deletingLastPathComponent().lastPathComponent
+                let directory = (app.path as NSString).deletingLastPathComponent
+                let parent = (directory as NSString).lastPathComponent
                 detail.stringValue = size.map { $0 + " · " + parent } ?? parent
             }
             detailStatus.stringValue = ""

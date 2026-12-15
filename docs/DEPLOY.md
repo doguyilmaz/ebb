@@ -8,7 +8,7 @@ ebb is not a service. It runs on each Mac. The only part that can be hosted is t
 cd ui && bun install --frozen-lockfile && bun run build
 ```
 
-The output goes to `internal/server/assets/dist`, the same files ebb embeds. Its `_headers` file sets the content security policy, `nosniff` and no referrer. ebb serves the same rules from that file, so they live in one place.
+The standalone CLI embeds the output from `internal/server/assets/dist`. Its `_headers` file sets the content security policy, `nosniff` and no referrer. The Mac app builds its helper with `-tags ebb_native`, so it serves the loopback API and omits the web bundle even when the directory is populated.
 
 ## Cloudflare
 
@@ -58,7 +58,7 @@ Then `ebb open https://ebb.example.com` opens it through a one-time link that co
 
 ## Limits
 
-- **Safari** does not let an https page reach `http://127.0.0.1`. Use Chrome, Edge or Firefox. The local window works in any browser. `ebb open` opens it when Safari is the default browser.
+- **Safari** does not let an https page reach `http://127.0.0.1`. Use Chrome, Edge or Firefox for a hosted page. The standalone CLI can serve a local window in Safari with `./ebb serve --open` when no other ebb engine is running.
 - **Chrome** may ask once whether the site may reach devices on your local network. Without that permission the page cannot find ebb.
 - **The content security policy** allows only the bundle's own scripts. That also blocks extensions that inject into the page, React DevTools among them.
 

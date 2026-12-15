@@ -1,26 +1,34 @@
 import EbbCore
 
 extension EbbStore {
-    /// One tick of the existing connection timer. Retired connections cannot
-    /// publish status or invalidate a replacement connection's capacity.
+    func markStatusAvailable() {
+        statusRevision &+= 1
+        if statusUnavailable { statusUnavailable = false }
+    }
+
+    /// A late failure cannot invalidate newer evidence from the scan stream.
     func pollConnection(_ client: EbbClient) async {
         guard self.client === client, !Task.isCancelled else { return }
+        let revision = statusRevision
+        let current: Status
         do {
-            let current: Status = try await client.get("/status")
-            guard self.client === client, !Task.isCancelled else { return }
-            await reconcile(current)
-            guard self.client === client, !Task.isCancelled else { return }
-            await refreshCapacity()
-            guard self.client === client, !Task.isCancelled else { return }
-            if duplicates?.running == true {
-                let state: DuplicatesState = try await client.get("/duplicates")
-                guard self.client === client, !Task.isCancelled else { return }
-                duplicates = state
-            }
+            current = try await client.get("/status")
         } catch {
-            guard self.client === client, !Task.isCancelled else { return }
+            guard self.client === client, !Task.isCancelled, revision == statusRevision else { return }
             capacityState.invalidate()
-            eventWarning = "ebb is not answering. Reconnect to try again."
+            if !statusUnavailable { statusUnavailable = true }
+            if progress != nil { progress = nil }
+            return
+        }
+        guard self.client === client, !Task.isCancelled, revision == statusRevision else { return }
+        await reconcile(current)
+        guard self.client === client, !Task.isCancelled else { return }
+        await refreshCapacity()
+        // A failed duplicate query says nothing about the engine's availability.
+        if self.client === client, !Task.isCancelled, duplicates?.running == true,
+           let state: DuplicatesState = try? await client.get("/duplicates"),
+           self.client === client, !Task.isCancelled, duplicates?.running == true {
+            duplicates = state
         }
     }
 }

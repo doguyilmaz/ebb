@@ -11,6 +11,31 @@ final class CleanupSelectionPanelTests: XCTestCase {
               bytes: 100, alloc: 100, why: "Fixture", impact: "Review", actions: [.init(kind: action)])
     }
 
+    func testSelectionImpactFollowsTheReviewedActionAndExcludesProtectedItems() {
+        let (_, kept) = CleanupWorkspaceFixture.protectedFindings()
+        let selected = [finding("permanent", action: "delete"), finding("tool", action: "command"),
+                        finding("user", action: "delete", safety: "user-data"), kept]
+        let impact = CleanupSelectionImpact(selected)
+        XCTAssertEqual(impact.bytes, 300)
+        XCTAssertEqual(impact.permanent, 1)
+        XCTAssertEqual(impact.tools, 1)
+        XCTAssertEqual(impact.trash, 1)
+        XCTAssertEqual(impact.caption, "1 permanent · 1 by tool · 1 to Trash")
+        XCTAssertTrue(impact.detail.contains("empty the Trash"))
+        XCTAssertTrue(impact.detail.contains("can’t undo"))
+        XCTAssertEqual(CleanupSelectionImpact([finding("unknown", action: "future"), selected[2]]).caption, "1 to Trash · 1 other")
+        XCTAssertEqual(CleanupSelectionImpact([selected[2]]).caption, "1 to Trash")
+    }
+
+    func testSizeRingIgnoresProtectedAndUnmeasuredActionsAndPreservesRelativeArea() {
+        XCTAssertTrue(CleanupSizeSlice.distribution([(.permanent, 0), (.kept, 400)]).isEmpty)
+        let slices = CleanupSizeSlice.distribution([(.permanent, 100), (.tool, 0), (.kept, 200), (.trash, 300)])
+        XCTAssertEqual(slices.map(\.kind), [.permanent, .trash])
+        XCTAssertEqual(slices.map(\.start), [0, 0.25])
+        XCTAssertEqual(slices.map(\.end), [0.25, 1])
+        XCTAssertEqual(CleanupSizeSlice.distribution([(.tool, .max), (.trash, .max)]).map(\.end), [0.5, 1])
+    }
+
     func testPresetsCountOnlyNewReviewableItemsAndTheirRecordedActions() {
         let (mixed, kept) = CleanupWorkspaceFixture.protectedFindings()
         let permanent = finding("permanent", action: "delete")
@@ -69,5 +94,23 @@ final class CleanupSelectionPanelTests: XCTestCase {
                     .write(to: URL(fileURLWithPath: directory).appendingPathComponent("panel-\(appearance.rawValue).png"))
             }
         }
+    }
+}
+
+extension CleanupSelectionPanelTests {
+    func testProjectBreakdownPreservesDistinctSpellingsAndCountsEachFolderOnce() {
+        func project(_ path: String, _ bytes: UInt64) -> FindingView {
+            .init(id: path, ruleId: "stale", title: path, category: "stale-project", safety: "regenerable",
+                  bytes: bytes, alloc: bytes, targets: [.init(path: path, bytes: bytes, alloc: bytes)],
+                  why: "Build output", impact: "Rebuild")
+        }
+        let results = CleanupProject.grouped([
+            project("/Projects/Café/.build", 100), project("/Projects/Café/.build", 100),
+            project("/Projects/Café/node_modules", 200), project("/Projects/Cafe\u{301}/.build", 40),
+            project("relative/build", 30), finding("other", action: "trash")
+        ])
+        XCTAssertEqual(results.map(\.bytes), [300, 40])
+        XCTAssertEqual(results.first?.artifacts, [".build", "node_modules"])
+        XCTAssertNotEqual(results.first?.id, results.last?.id)
     }
 }

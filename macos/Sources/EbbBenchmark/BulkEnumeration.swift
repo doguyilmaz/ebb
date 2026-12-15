@@ -8,10 +8,9 @@ final class BulkEnumeration {
     private let capacity = 256 << 10
     private let entries = UnsafeMutablePointer<ebb_entry>.allocate(capacity: 8192)
     private let attrs = UnsafeMutablePointer<CChar>.allocate(capacity: 256 << 10)
-    private let names = UnsafeMutablePointer<CChar>.allocate(capacity: 256 << 10)
     private var wantClones: Int32 = 1
 
-    deinit { entries.deallocate(); attrs.deallocate(); names.deallocate() }
+    deinit { entries.deallocate(); attrs.deallocate() }
 
     func scan(root: String) throws -> EnumerationTotals {
         var total = EnumerationTotals()
@@ -22,7 +21,7 @@ final class BulkEnumeration {
             defer { close(fd) }
             while true {
                 var used = 0
-                let count = ebb_bulk(fd, attrs, capacity, entries, 8192, names, capacity, &used, wantClones)
+                let count = ebb_bulk(fd, attrs, capacity, entries, 8192, &used, wantClones, 0)
                 if count == -EINVAL && wantClones == 1 { wantClones = 0; continue }
                 guard count >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: -count) ?? .EIO) }
                 if count == 0 { break }
@@ -33,7 +32,7 @@ final class BulkEnumeration {
                     case 0:
                         total.dirs += 1
                         if entry.mount == 0 {
-                            let bytes = UnsafeBufferPointer(start: UnsafeRawPointer(names.advanced(by: Int(entry.name_off))).assumingMemoryBound(to: UInt8.self), count: Int(entry.name_len))
+                            let bytes = UnsafeBufferPointer(start: UnsafeRawPointer(attrs.advanced(by: Int(entry.name_off))).assumingMemoryBound(to: UInt8.self), count: Int(entry.name_len))
                             pending.append(path + "/" + String(decoding: bytes, as: UTF8.self))
                         }
                     case 1:

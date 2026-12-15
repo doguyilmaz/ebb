@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/doguyilmaz/ebb/internal/tree"
+	"golang.org/x/sys/unix"
 )
 
 func TestDarwinScanReaderCounts(t *testing.T) {
@@ -109,10 +110,10 @@ func TestBulkMatchesGeneric(t *testing.T) {
 
 func TestWideInspectionPreservesEveryNameAndItsMetadata(t *testing.T) {
 	root := t.TempDir()
-	// Cross the pool limit, then read several more native batches. Hard
+	// Cross the block limit, then read several more native batches. Hard
 	// links keep fixture setup small while varying the recorded file sizes.
 	prefix := "潮-" + strings.Repeat("frame-", 12)
-	const count = maxPooledEntries + 3500
+	const count = maxBlockEntries + 3500
 	names := make([]string, count)
 	for i := range names {
 		names[i] = prefix + strconv.Itoa(i)
@@ -126,6 +127,32 @@ func TestWideInspectionPreservesEveryNameAndItsMetadata(t *testing.T) {
 		}
 	}
 	policy := InspectionPolicy{RetainIndividualFiles: true, MaxEntries: count, MaxNameBytes: count * 255}
+	t.Run("scan across buffer sizes", func(t *testing.T) {
+		f, err := os.Open(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		var listing batch
+		if err := newBulkReader().read(int(f.Fd()), root, &listing); err != nil {
+			t.Fatal(err)
+		}
+		seen := make(map[string]uint64, count)
+		for e, name := range listing.allEntries {
+			if _, duplicate := seen[string(name)]; duplicate || e.err != 0 {
+				t.Fatalf("unexpected record for %q: %+v", name, e)
+			}
+			seen[string(name)] = e.logical
+		}
+		if len(seen) != count {
+			t.Fatalf("got %d records, want %d", len(seen), count)
+		}
+		for i, name := range names {
+			if size, ok := seen[name]; !ok || size != uint64(i%43) {
+				t.Fatalf("file %q: found=%t logical=%d want=%d", name, ok, size, i%43)
+			}
+		}
+	})
 	result, err := InspectWithPolicy(context.Background(), Options{Root: root}, []string{root}, policy, 0, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -450,5 +477,137 @@ func TestRefreshAPFSCloneMembership(t *testing.T) {
 				t.Fatal("wrong reclaimable size after removing a clone")
 			}
 		})
+	}
+}
+
+func TestFoldedBatchPreservesMixedListing(t *testing.T) {
+	root := t.TempDir()
+	for i := range 600 {
+		mkfile(t, filepath.Join(root, strings.Repeat("x", 96)+strconv.Itoa(i)), 0)
+	}
+	mkfile(t, filepath.Join(root, "package.json"), 200)
+	mkfile(t, filepath.Join(root, "large"), 2<<20)
+	mkfile(t, filepath.Join(root, "original"), 100)
+	if err := os.Link(filepath.Join(root, "original"), filepath.Join(root, "hardlink")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("original", filepath.Join(root, "link")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(root, "folder"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	read := func(fold bool) (tree.Node, Progress) {
+		t.Helper()
+		f, err := os.Open(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		s := newSession(context.Background(), Options{}, tree.New(root), root, root)
+		b := &batch{path: root, dir: s.t.Root()}
+		if fold {
+			b.foldBelow = s.threshold
+		}
+		r := newBulkReader()
+		r.apfsBatch.Store(fold)
+		if err := r.read(int(f.Fd()), root, b); err != nil {
+			t.Fatal(err)
+		}
+		if fold {
+			if b.folded.count < 600 || b.folded.markers&tree.MarkerBit("package.json") == 0 {
+				t.Fatalf("small files and project marker: %+v", b.folded)
+			}
+			kept := map[string]bool{}
+			for _, name := range b.allEntries {
+				kept[string(name)] = true
+			}
+			for _, name := range []string{"folder", "original", "hardlink", "large", "link"} {
+				if !kept[name] {
+					t.Fatalf("%q missing from retained entries", name)
+				}
+			}
+		}
+		s.apply(b)
+		s.q.close()
+		return s.t.Node(s.t.Root()), s.Progress()
+	}
+	want, wp := read(false)
+	got, gp := read(true)
+	if got != want || gp.Bytes != wp.Bytes || gp.Files != wp.Files || gp.Problems != 0 || gp.Dirs != wp.Dirs {
+		t.Fatalf("folded %+v (%+v), full %+v (%+v)", got, gp, want, wp)
+	}
+}
+
+func TestAPFSBatchMatchesFullCloneMetadata(t *testing.T) {
+	root := t.TempDir()
+	base := filepath.Join(root, "source")
+	mkfile(t, base, 16384)
+	for i := range 800 {
+		name := filepath.Join(root, "clone e\u0301 "+strconv.Itoa(i))
+		if err := unix.Clonefile(base, name, 0); err != nil {
+			if i == 0 && errors.Is(err, syscall.ENOTSUP) {
+				t.Skip("requires clonefile")
+			}
+			t.Fatal(err)
+		}
+	}
+	for i := range 450 {
+		mkfile(t, filepath.Join(root, "plain "+strconv.Itoa(i)), 300)
+	}
+	if err := os.Link(base, filepath.Join(root, "another name")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(base, filepath.Join(root, "link")); err != nil {
+		t.Fatal(err)
+	}
+	read := func(selective bool) map[string]entry {
+		t.Helper()
+		f, err := os.Open(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		r := newBulkReader()
+		r.apfsBatch.Store(selective)
+		b := &batch{foldBelow: 1}
+		if err := r.read(int(f.Fd()), root, b); err != nil {
+			t.Fatal(err)
+		}
+		got := map[string]entry{}
+		for e, name := range b.allEntries {
+			v := *e
+			v.nameOff = 0
+			// Single-owner files have no clone group to compare.
+			if v.ext&efMayShareBlocks == 0 {
+				if v.cloneRefs > 1 {
+					t.Fatalf("unmarked shared file: %q", name)
+				}
+				v.cloneID, v.cloneRefs = 0, 0
+			}
+			if _, ok := got[string(name)]; ok {
+				t.Fatal("duplicate directory entry")
+			}
+			got[string(name)] = v
+		}
+		return got
+	}
+	full, quick := read(false), read(true)
+	if len(full) != 1253 || len(quick) != len(full) {
+		t.Fatalf("full %d, selective %d", len(full), len(quick))
+	}
+	for path, want := range full {
+		if got := quick[path]; got != want {
+			t.Fatalf("metadata mismatch at %q: %+v, want %+v", path, got, want)
+		}
+	}
+	all := scan(t, root, Options{Threads: 1, SmallThreshold: 1})
+	fast := scan(t, root, Options{Threads: 4, SmallThreshold: 1})
+	sameTree(t, fast.Tree, all.Tree)
+	for _, id := range all.Tree.Children(all.Tree.Root()) {
+		other, ok := fast.Tree.Lookup(all.Tree.Path(id))
+		if !ok || all.Tree.Reclaimable(id) != fast.Tree.Reclaimable(other) {
+			t.Fatalf("changed reclaimable size at %s", all.Tree.Path(id))
+		}
 	}
 }

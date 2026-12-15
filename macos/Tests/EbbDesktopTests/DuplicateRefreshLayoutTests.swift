@@ -19,11 +19,17 @@ final class DuplicateRefreshLayoutTests: XCTestCase {
                 store.duplicateChoices.comparisonExpanded = true
                 store.duplicates = DuplicatesState(result: result("before"))
                 let (host, window) = AppLibraryFixture.mount(DuplicatesView(store: store)
-                    .buttonStyle(EbbButtonStyle()).environment(\.colorScheme, dark ? .dark : .light),
-                    size: CGSize(width: width, height: 704))
+                    .buttonStyle(EbbButtonStyle()).background(EbbTheme.paper),
+                    size: CGSize(width: width, height: 704), appearance: NSAppearance(named: dark ? .darkAqua : .aqua))
                 defer { window.contentView = nil }
-                window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
                 host.layoutSubtreeIfNeeded()
+                if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                    let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                    host.cacheDisplay(in: host.bounds, to: bitmap)
+                    let data = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+                    let name = "comparison-\(Int(width))-\(dark ? "dark" : "light").png"
+                    try data.write(to: URL(fileURLWithPath: directory).appendingPathComponent(name))
+                }
                 let original = try captions(in: host)
                 let originalRight = try RenderedHeadingPixels.trailingEdges(in: host, headings: original)
                 let originalTop = try RenderedHeadingPixels.topEdges(in: host, headings: original)
@@ -79,7 +85,7 @@ final class DuplicateRefreshLayoutTests: XCTestCase {
 
     private func captions(in host: NSView) throws -> [CGRect] {
         let labels = ["Kept copy", "Compare with"]
-        let frames = try RenderedViewText.frames(in: host, labels: labels)
+        let frames = try RenderedViewText.frames(in: host, labels: labels, retryMissing: true)
         return try labels.map { try XCTUnwrap(frames[$0], $0) }
     }
 

@@ -45,6 +45,7 @@ final class ExploreState: ObservableObject {
     @Published private var fileFilters: [FilePathKey: String] = [:]
     private var recentFileFilterFolders: [FilePathKey] = []
     @Published var folderOrder: ExploreFolderOrder = .largest
+    @Published var largeFileKind: LargeFileKind = .all
     @Published var largeFiles: LargeFilesPhase = .idle {
         didSet { localFileMatches = nil }
     }

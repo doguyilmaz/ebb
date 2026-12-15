@@ -5,4 +5,6 @@ struct EngineServerRecord: Decodable, Equatable, Sendable {
     let port: Int
     let version: String
     let daemon: Bool
+    var desktop: Bool?
+    var instance: String?
 }

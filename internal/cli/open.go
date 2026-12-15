@@ -13,6 +13,7 @@ import (
 
 	"github.com/doguyilmaz/ebb/internal/app"
 	"github.com/doguyilmaz/ebb/internal/server"
+	"github.com/doguyilmaz/ebb/internal/server/assets"
 	"github.com/doguyilmaz/ebb/internal/svc"
 	"github.com/doguyilmaz/ebb/internal/sys"
 	"github.com/doguyilmaz/ebb/internal/window"
@@ -23,7 +24,7 @@ const startTimeout = 15 * time.Second
 var errNotStarted = errors.New("the background service did not start; see: ebb daemon status")
 
 func newOpenCmd(g *globals) *cobra.Command {
-	var yes bool
+	var yes, native, web bool
 	cmd := &cobra.Command{
 		Use:   "open [origin]",
 		Short: "Open ebb's window, starting ebb first when it is not running",
@@ -32,6 +33,25 @@ func newOpenCmd(g *globals) *cobra.Command {
 			"service, offering to set it up the first time. Give an origin to open your own copy of the page.",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if assets.Native && len(args) == 0 && !web {
+				if !native && !yes {
+					if !g.json && interactive() {
+						var err error
+						web, err = chooseBrowser(cmd)
+						if err != nil {
+							return err
+						}
+					} else if _, live := server.Live(sys.Real()); !live {
+						return errors.New("ebb is not running. Use ebb open --native to launch the app or ebb daemon install for the background service")
+					}
+				}
+				if !web {
+					return window.OpenDesktop(cmd.Context(), sys.Real())
+				}
+			}
+			if native {
+				return errors.New("--native cannot be used with a web origin")
+			}
 			a, err := g.app()
 			if err != nil {
 				return err
@@ -43,6 +63,9 @@ func newOpenCmd(g *globals) *cobra.Command {
 			origin, err := window.Target(cmd.Context(), a.Env, a.Config().Server.WebOrigins, asked)
 			if err != nil {
 				return err
+			}
+			if assets.Native && origin == "" {
+				return errors.New("no compatible default browser or allowed website. Use ebb open --native, or open the allowed site in Chrome, Edge or Firefox")
 			}
 			out := cmd.OutOrStdout()
 			show := func(port int) error {
@@ -63,15 +86,28 @@ func newOpenCmd(g *globals) *cobra.Command {
 			}
 
 			s := svc.Local(a.Env)
+			s.Automatic = true
+			showRunning := func(st server.Status) error {
+				if st.APIOnly && origin == "" {
+					return errors.New("the running Mac app has no local web page. Open ebb.app or specify an allowed website with ebb open <origin>")
+				}
+				return show(st.Port)
+			}
 			if st, ok := server.Live(a.Env); ok {
-				return show(refreshService(cmd, a.Env, s, st).Port)
+				if st.APIOnly != assets.Native {
+					return showRunning(st)
+				}
+				return showRunning(refreshService(cmd, a.Env, s, st))
+			}
+			if s.Paused() {
+				return svc.ErrPaused
 			}
 			if (s.Installed() || s.Wanted()) && !s.Disabled(cmd.Context()) {
 				st, err := startService(cmd.Context(), a.Env, s)
 				if err != nil {
 					return err
 				}
-				return show(st.Port)
+				return showRunning(st)
 			}
 			if !yes && !interactive() {
 				return errors.New("ebb is not running. Keep it running in the background with: ebb daemon install. Run it in this terminal with: ebb serve")
@@ -89,7 +125,7 @@ func newOpenCmd(g *globals) *cobra.Command {
 					return err
 				}
 				fmt.Fprintln(out, "ebb now runs in the background and starts at login. Turn it off with: ebb daemon uninstall")
-				return show(st.Port)
+				return showRunning(st)
 			default:
 				port := a.Config().Server.Port
 				return serveHere(cmd, a, port, func(string) {
@@ -102,7 +138,31 @@ func newOpenCmd(g *globals) *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "keep ebb running in the background without asking")
+	if assets.Native {
+		cmd.Long = "Open the Mac app or connect an allowed website to this Mac. In scripts, choose --native or --web explicitly."
+		cmd.Flags().BoolVar(&native, "native", false, "open the Mac app")
+		cmd.Flags().BoolVar(&web, "web", false, "open the allowed website in your browser")
+		cmd.MarkFlagsMutuallyExclusive("native", "web")
+	}
 	return cmd
+}
+
+func chooseBrowser(cmd *cobra.Command) (bool, error) {
+	fmt.Fprint(cmd.ErrOrStderr(), "Open ebb in the Mac app or a browser? [M/w] ")
+	in := bufio.NewReader(cmd.InOrStdin())
+	cmd.SetIn(in) // Keep buffered input for the separate background service prompt.
+	line, err := in.ReadString('\n')
+	if err != nil && line == "" {
+		return false, errors.New("nothing opened")
+	}
+	switch strings.ToLower(strings.TrimSpace(line)) {
+	case "", "m", "mac":
+		return false, nil
+	case "w", "web":
+		return true, nil
+	default:
+		return false, errors.New("choose m for Mac or w for web")
+	}
 }
 
 // refreshService restarts a background ebb older than this one, or one an

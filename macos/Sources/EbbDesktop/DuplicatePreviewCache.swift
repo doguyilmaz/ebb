@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import EbbCore
 import EbbRuntime
 
@@ -33,6 +34,7 @@ final class DuplicatePreviewCache {
     private var scope: ResultScope = .request(nil)
     private let capacity: Int
     private let byteLimit: Int
+    private var pressureMonitor: AnyCancellable?
     private(set) var decodedBytes = 0
 
     init(capacity: Int = 8, byteLimit: Int = 32 * 1_048_576) {
@@ -86,9 +88,28 @@ final class DuplicatePreviewCache {
         previews[request] = Entry(image: image, detail: detail, pageCount: pageCount, cost: cost, inspection: inspection)
         decodedBytes += cost
         touch(request)
+        if pressureMonitor == nil {
+            let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
+            source.setEventHandler { [weak self] in
+                MainActor.assumeIsolated { self?.evictPreviews() }
+            }
+            source.activate()
+            pressureMonitor = AnyCancellable { source.cancel() }
+        }
     }
 
-    func clear() { previews.removeAll(); order.removeAll(); scope = .request(nil); decodedBytes = 0 }
+    // Visible cards retain their own images. Keep the result boundary so
+    // a late read from a retired search cannot repopulate the cache.
+    func evictPreviews() {
+        previews.removeAll()
+        order.removeAll()
+        decodedBytes = 0
+    }
+
+    func clear() {
+        evictPreviews()
+        scope = .request(nil)
+    }
 
     func replaceExactResult(_ previous: DuplicateResult?, with result: DuplicateResult?) {
         defer { scope = .exact(result?.time) }

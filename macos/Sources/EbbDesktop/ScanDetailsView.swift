@@ -1,3 +1,4 @@
+import EbbCore
 import SwiftUI
 
 struct ScanDetailsView: View {
@@ -12,10 +13,23 @@ struct ScanDetailsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(DiskFormat.locationName(root)).font(EbbTheme.title)
-            Text(root).font(EbbTheme.mono).foregroundStyle(EbbTheme.muted).textSelection(.enabled)
-            if store.scanRunning || live.command.isPending {
-                ProgressView().progressViewStyle(.linear).tint(EbbTheme.tide)
+            let preview = store.status?.last != nil && store.canPreviewScan && store.client != nil
+            if !preview {
+                Text(DiskFormat.locationName(root)).font(EbbTheme.title)
+            }
+            Text(root).lineLimit(preview ? 1 : 3).truncationMode(.middle).help(root).font(EbbTheme.mono).foregroundStyle(EbbTheme.muted).textSelection(.enabled)
+            if !store.statusUnavailable && (store.scanRunning || live.command.isPending) {
+                ScanMeter(progress: live.progress, stopping: live.command == .stopping)
+                    .frame(height: 7).help("Estimated scan progress").accessibilityHidden(true)
+            }
+            if store.statusUnavailable {
+                Text("Scan status unavailable").font(EbbTheme.heading)
+                if store.status?.last != nil { Text("Showing your last saved scan.").foregroundStyle(EbbTheme.secondary) }
+            } else if preview, let client = store.client {
+                LiveFoldersView(client: client, root: root).id(ObjectIdentifier(client)).id(root)
+                Text(live.progress?.path ?? root).font(EbbTheme.mono).foregroundStyle(EbbTheme.secondary)
+                    .lineLimit(1).truncationMode(.middle)
+            } else if store.scanRunning || live.command.isPending {
                 Text(live.progress?.phase == "checking-changes" ? "Checking the macOS change history" : live.progress?.phase == "analyzing" ? "Finding files to review and saving your results" : "Reading files and folders")
                     .font(.system(size: 14, weight: .medium))
                 if let progress = live.progress {
@@ -33,9 +47,7 @@ struct ScanDetailsView: View {
                     Text(path).font(EbbTheme.mono).foregroundStyle(EbbTheme.secondary)
                         .lineLimit(2).truncationMode(.middle).textSelection(.enabled).help(path)
                 }
-                Text(issue?.recoveryAdvice ?? (notice.locationFailure == nil && issue?.canRecheck == true
-                     ? "Your saved scan is available. Reconnect this location and check its connection."
-                     : notice.detail))
+                Text(noticeDetail(notice: notice, issue: issue))
                     .font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
                 if notice.needsLocationChoice {
                     HStack(spacing: 10) {
@@ -59,7 +71,8 @@ struct ScanDetailsView: View {
                 let summary = ScanSummary(last)
                 Text(summary.title).font(EbbTheme.heading)
                 Text(summary.explanation).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
-                Text(summary.detail).font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
+                Text(scanMetadata(for: last, summary: summary)).font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
+                    .monospacedDigit().fixedSize(horizontal: false, vertical: true)
                 if let readIssues = summary.readIssues {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -86,9 +99,10 @@ struct ScanDetailsView: View {
                     }.accessibilityElement(children: .combine)
                 }
             } else {
-                Text("Scan this location to see what is taking up space. Nothing is removed by scanning.").font(.system(size: 14))
+                Text("See what uses local space. Scanning skips online-only items and removes nothing.")
+                    .font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
             }
-            if !store.savedLocationNeedsChoice {
+            if !store.statusUnavailable && !store.savedLocationNeedsChoice && !store.scanRunning && !live.command.isPending {
                 Divider()
                 let saved = store.status?.last
                 let needsFullScan = saved?.rootIdentity != nil && !store.supportsBoundChangeChecks
@@ -102,5 +116,24 @@ struct ScanDetailsView: View {
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).fixedSize(horizontal: false, vertical: true)
             }
         }.padding(20).frame(width: 360).foregroundStyle(EbbTheme.ink).buttonStyle(.bordered)
+    }
+
+    private func noticeDetail(notice: ScanNotice, issue: SavedLocationIssue?) -> String {
+        if let advice = issue?.recoveryAdvice { return advice }
+        if case .changed = issue {
+            return "A different disk or folder is at this path. Choose a location to start a new scan. Your saved scan is still available."
+        }
+        if notice.locationFailure == nil, issue?.canRecheck == true {
+            return "Your saved scan is available. Reconnect this location and check its connection."
+        }
+        return notice.detail
+    }
+
+    private func scanMetadata(for last: Meta, summary: ScanSummary) -> String {
+        var parts: [String] = []
+        if last.scanned > 0 || last.onlineOnly != nil { parts.append("\(DiskFormat.bytes(last.scanned)) local disk use") }
+        parts.append(summary.detail)
+        if last.used > 0 || last.free > 0 { parts.append("\(DiskFormat.bytes(last.free)) free on disk") }
+        return parts.joined(separator: " · ")
     }
 }

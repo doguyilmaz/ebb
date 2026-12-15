@@ -3,6 +3,8 @@ import EbbCore
 struct StorageDashboardReading {
     let snapshot: Meta
     let revision: Int
+    let previous: Meta?
+    let changes: DashboardChanges
     let capacityPhase: OverviewReadPhase
     let disk: StorageBreakdown?
     let mapPhase: OverviewReadPhase
@@ -16,6 +18,8 @@ struct StorageDashboardReading {
     @MainActor init(store: EbbStore, snapshot: Meta) {
         self.snapshot = snapshot
         revision = store.resultsRevision
+        previous = store.comparablePreviousScan(before: snapshot)
+        changes = DashboardChanges(snapshot: snapshot, previous: previous, comparison: store.latestDiff)
         capacityPhase = store.overviewPhase(.capacity)
         disk = capacityPhase == .ready ? store.volume : nil
         mapPhase = store.overviewPhase(.map)

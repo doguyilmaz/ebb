@@ -235,6 +235,16 @@ struct PlanReviewView: View {
                                 .lineLimit(1).truncationMode(.middle).help(retainedApplication)
                         }
                         .accessibilityElement(children: .combine)
+                    } else if finished, result != nil, !approveOnly, let scope = plan.appReview, !scope.outside.isEmpty {
+                        HStack(spacing: 12) {
+                            Text(subtitle).foregroundStyle(EbbTheme.secondary).lineLimit(2)
+                            Spacer(minLength: 0)
+                            Button(readingAppLocations ? "Back to results" : "Outside this review (\(scope.outside.count.formatted()))") {
+                                selectAppReviewPage(readingAppLocations ? .items : .outside)
+                            }
+                            .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).fixedSize()
+                            .disabled(busy || readingDetails)
+                        }
                     } else {
                         Text(subtitle).foregroundStyle(EbbTheme.secondary).lineLimit(2)
                     }
@@ -361,6 +371,8 @@ struct PlanReviewView: View {
                             "Review expired. Close it and prepare a new review from your selection.",
                           systemImage: "clock")
                         .foregroundStyle(EbbTheme.warning)
+                } else if readingAppLocations && finished {
+                    Text("These locations weren’t part of this cleanup.")
                 } else if showingKeptCopies && result != nil {
                     Text("These locations come from the review. The cleanup left them out.")
                 } else if let result {
@@ -387,7 +399,8 @@ struct PlanReviewView: View {
                     PlanReviewConsequences(effects: actions.mixedRecoveryEffects)
                 }
             }.font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
-                .lineLimit(2).frame(height: 36, alignment: .leading)
+                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: 36, alignment: .leading)
 
             if needsAcknowledgement && actions.runnableCount > 0 && !finished && !approvedElsewhere {
                 HStack(spacing: 10) {
@@ -400,7 +413,7 @@ struct PlanReviewView: View {
                 }.frame(height: 36)
             }
 
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 if !finished && closes {
                     Button("Discard review") { Task { await discard() } }
                         .disabled(busy || !canDiscard)
@@ -414,11 +427,12 @@ struct PlanReviewView: View {
                     Text("Checking hidden actions…").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                     clearItemSearch(requiredForConfirmation: false)
                 } else if canOfferConfirmation, let hidden = actions.actionsOutsideSearch(filter) {
-                    Text(hiddenActionsMessage(hidden)).font(EbbTheme.caption).lineLimit(1)
+                    Text(hiddenActionsMessage(hidden)).font(EbbTheme.caption).lineLimit(2).layoutPriority(1)
                         .foregroundStyle(hidden.blocksConfirmation ? EbbTheme.warning : EbbTheme.secondary)
+                        .padding(.trailing, 8)
                     clearItemSearch(requiredForConfirmation: hidden.blocksConfirmation)
                 }
-                Spacer()
+                Spacer(minLength: 0)
                 Button(closes ? "Close" : "Cancel", action: cancel).disabled(busy).help(closes ? "" : "Nothing changes. Your selection stays as it is.")
                 if let scope = plan.appReview, appReviewRejection != nil {
                     Button(scope.applicationMissing ? "Back to Left behind" : "Back to Apps") {
@@ -465,7 +479,11 @@ struct PlanReviewView: View {
                         .disabled(busy)
                 }
                 if !finished && !approvedElsewhere && actions.runnableCount > 0 {
-                    if !actions.needsCaution && !approveOnly && !searchIsActive && !readingKeptLocations {
+                    if actions.hasPermanentAction && !approveOnly {
+                        PermanentActionButton(title: actions.actionTitle, enabled: canConfirm(filter: filter)) {
+                            Task { await run() }
+                        }.id(plan.id)
+                    } else if !actions.needsCaution && !approveOnly && !searchIsActive && !readingKeptLocations {
                         confirmButton(filter: filter).keyboardShortcut(.defaultAction)
                     } else {
                         confirmButton(filter: filter)
@@ -490,8 +508,8 @@ struct PlanReviewView: View {
             return "\(hidden.total.formatted()) \(hidden.total == 1 ? "action" : "actions") outside search"
         }
         let consequence = hidden.withoutUndo == hidden.permanent
-            ? "\(hidden.permanent.formatted()) permanent \(hidden.permanent == 1 ? "deletion" : "deletions")"
-            : "\(hidden.withoutUndo.formatted()) without Undo"
+            ? "\(hidden.permanent.formatted())\u{00a0}permanent \(hidden.permanent == 1 ? "deletion" : "deletions")"
+            : "\(hidden.withoutUndo.formatted())\u{00a0}without Undo"
         return "\(hidden.total.formatted()) hidden · \(consequence)"
     }
 

@@ -286,6 +286,53 @@ final class OverviewFirstEntryTests: XCTestCase {
         await store.stop()
     }
 
+    func testRapidPageChangesKeepTheMapFrameAndRetireOutgoingSurfaces() async throws {
+        let store = try OverviewFixture.store()
+        store.history = [try XCTUnwrap(store.status?.last)]
+        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store), size: CGSize(width: 1200, height: 740))
+        defer { window.contentView = nil }
+        func maps() -> [OverviewMapNSView] {
+            host.layoutSubtreeIfNeeded()
+            return AppLibraryFixture.views(host).compactMap { $0 as? OverviewMapNSView }
+        }
+        let first = try XCTUnwrap(maps().first)
+        let frame = host.convert(first.bounds, from: first)
+        for page in [SidebarSection.history, .overview, .history, .overview] {
+            store.section = page
+            XCTAssertEqual(store.displayedSection, page)
+            let visible = maps()
+            XCTAssertEqual(visible.count, page == .overview ? 1 : 0, "The outgoing chart must retire on the first layout")
+            for map in visible { XCTAssertEqual(host.convert(map.bounds, from: map), frame) }
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        XCTAssertEqual(maps().count, 1)
+        store.section = .history
+        let deadline = ProcessInfo.processInfo.systemUptime + 1
+        while !maps().isEmpty && ProcessInfo.processInfo.systemUptime < deadline {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertTrue(maps().isEmpty)
+        await store.stop()
+    }
+
+    func testPendingNavigationDoesNotRelabelTheVisibleDashboardAsRefreshing() async throws {
+        let store = try OverviewFixture.store()
+        store.history = []
+        store.sectionHoldNanoseconds = 8_000_000_000
+        let (host, window) = AppLibraryFixture.mount(OverviewView(store: store).background(EbbTheme.paper))
+        defer { window.contentView = nil }
+        store.section = .history
+        XCTAssertEqual(store.displayedSection, .overview)
+        let labels = ["Scan location", "Showing saved scan", "Choose an item to explore", "Updating scan details"]
+        let held = try capture(host, labels: labels, stage: "navigation-held")
+        XCTAssertNotNil(held.labels["Scan location"])
+        XCTAssertNotNil(held.labels["Choose an item to explore"])
+        XCTAssertNil(held.labels["Showing saved scan"])
+        XCTAssertNil(held.labels["Updating scan details"])
+        store.section = .overview
+        await store.stop()
+    }
+
     func testSameLocationReplacementKeepsTheEarlierDashboardTogetherUntilNewReadsSettle() async throws {
         let transport = DesktopTransport.shared
         await transport.reset()

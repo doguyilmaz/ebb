@@ -20,6 +20,15 @@ import (
 	"unsafe"
 )
 
+func nativeDictionaryJSON(data []byte) []byte {
+	out := C.ebb_plist_dictionary_json(unsafe.Pointer(unsafe.SliceData(data)), C.size_t(len(data)))
+	if out == nil {
+		return nil
+	}
+	defer C.free(unsafe.Pointer(out))
+	return []byte(C.GoString(out))
+}
+
 func nativeStringsFile(ctx context.Context, path string, keys []string) (map[string]string, bool, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, true, err

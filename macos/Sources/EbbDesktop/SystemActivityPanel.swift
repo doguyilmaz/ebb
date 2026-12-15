@@ -52,10 +52,10 @@ struct SystemActivityPanel: View {
 
             ZStack {
                 if let expanded = presentation.expanded {
-                    SystemActivityMetricCard(metric: expanded, snapshot: snapshot, points: history.points, phase: phase, expanded: true) { changeExpansion(nil) }
-                        .transition(.opacity)
+                    SystemActivityMetricCard(metric: expanded, snapshot: snapshot, points: history.points, phase: phase, expanded: true) { presentation.expanded = nil }
+                        .transition(EbbMotion.enter(reduceMotion: reduceMotion))
                 } else {
-                    overview.transition(.opacity)
+                    overview.transition(EbbMotion.enter(reduceMotion: reduceMotion))
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .modifier(StorageWorkspacePanel())
@@ -71,7 +71,7 @@ struct SystemActivityPanel: View {
             HStack(spacing: 0) {
                 ForEach(SystemActivityMetric.allCases) { metric in
                     if metric != .cpu { WorkspaceDivider(axis: .vertical) }
-                    SystemActivityMetricCard(metric: metric, snapshot: snapshot, points: history.points, phase: phase) { changeExpansion(metric) }
+                    SystemActivityMetricCard(metric: metric, snapshot: snapshot, points: history.points, phase: phase) { presentation.expanded = metric }
                 }
             }.frame(height: 214)
             WorkspaceDivider()
@@ -86,10 +86,6 @@ struct SystemActivityPanel: View {
         case .paused: "Paused"
         case .unavailable: "Readings unavailable"
         }
-    }
-
-    private func changeExpansion(_ metric: SystemActivityMetric?) {
-        EbbMotion.disclose(reduceMotion: reduceMotion) { presentation.expanded = metric }
     }
 
     private func failureDetails(_ message: String) -> some View {

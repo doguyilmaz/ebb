@@ -24,7 +24,10 @@ def fingerprint(bundle):
         raise PublishError("The destination must be a real app directory.")
     identity = bundle.stat()
     files = {}
-    for relative in ["Info.plist", "MacOS/EbbDesktop", "Helpers/ebb", "Resources/AppIcon.icns", "_CodeSignature/CodeResources"]:
+    resources = ["Resources/AppIcon.icns"]
+    if os.path.lexists(bundle / "Contents/Resources/Assets.car"):
+        resources.append("Resources/Assets.car")
+    for relative in ["Info.plist", "MacOS/EbbDesktop", "Helpers/ebb", *resources, "_CodeSignature/CodeResources"]:
         path = bundle / "Contents" / relative
         for parent in [path, *path.parents]:
             if parent == bundle:

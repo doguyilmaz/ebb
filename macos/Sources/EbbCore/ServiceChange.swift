@@ -25,7 +25,13 @@ public struct ServiceChange: Decodable, Sendable, Equatable {
         case "verifying": "Checking background service…"
         case "restoring": "Restoring the previous setup…"
         case "restored": "Change didn't finish. Previous setup restored."
-        case "complete": action == "recover" ? "Previous background service restored." : action == "uninstall" ? "Background service is off." : "Background service is ready."
+        case "complete":
+            switch action {
+            case "recover": "Previous background service restored."
+            case "uninstall": "Background service is off."
+            case "stop": "Background service paused."
+            default: "Background service is ready."
+            }
         case "failed": recovery == true ? "The previous setup needs recovery." : "Could not change the background service."
         default: "Changing background service…"
         }

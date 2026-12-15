@@ -26,6 +26,12 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
 
     func update(listing: InstalledAppsListing, running: Set<String>, context: UUID? = nil, captions: [FilePathKey: String] = [:], cachedIconsOnly: Bool = false) {
         guard !isDetached else { return }
+        let requested = selection.wrappedValue
+        let selectionChanged = !FilePathKey.matches(requested, lastSelection)
+        let index = listing.row(for: requested) ?? -1
+        guard self.listing !== listing || context != self.context || selectionChanged ||
+              table?.selectedRow != index || self.running != running || self.captions != captions ||
+              self.cachedIconsOnly != cachedIconsOnly else { return }
         updating = true
         defer { updating = false }
         let scroll = table?.enclosingScrollView
@@ -38,8 +44,6 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
         self.cachedIconsOnly = cachedIconsOnly
         let dataChanged = self.listing !== listing
         let previousRunning = self.running, previousCaptions = self.captions
-        let requested = selection.wrappedValue
-        let selectionChanged = !FilePathKey.matches(requested, lastSelection)
         let contextChanged = context != self.context
         let returning = self.listing.entries.isEmpty ? readingPosition?.row(in: listing, context: context, selection: requested) : nil
         self.context = context
@@ -53,13 +57,13 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
                 else if previousRunning.contains(entry.path) != running.contains(entry.path) { cell.setRunning(running.contains(entry.path)) }
             }
         }
-        let index = listing.row(for: requested) ?? -1
         if table?.selectedRow != index { table?.selectRowIndexes(index < 0 ? [] : IndexSet(integer: index), byExtendingSelection: false) }
         if let returning, let native = scroll as? NativeFileScrollView {
             native.restore(to: CGFloat(returning.index) * height + returning.offset)
         } else if index >= 0 && (selectionChanged || contextChanged) {
             (scroll as? NativeFileScrollView)?.cancelRestoration()
-            table?.scrollRowToVisible(index)
+            // A new table already starts on its first row. Avoid forcing layout before it has a viewport.
+            if index != 0 || position > 0 { table?.scrollRowToVisible(index) }
         }
         else if dataChanged, let scroll {
             let retained = contextChanged ? 0 : anchor.flatMap { listing.row(for: $0) }.map { CGFloat($0) * height + offset } ?? position

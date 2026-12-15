@@ -37,7 +37,7 @@ final class DuplicateResultContinuityTests: XCTestCase {
             choices.keep(affected.copies[1].path, in: affected)
             await Task.yield()
             host.layoutSubtreeIfNeeded()
-            let labels = ["3 recorded copies", "Search again to review", "Remove extras in 1 included match"]
+            let labels = ["3 recorded copies", "Search again to review", "Review extras in 1 included match"]
             let frames = try RenderedViewText.frames(in: host, labels: labels)
             for label in labels { XCTAssertNotNil(frames[label], label) }
             XCTAssertEqual(choices.reviewDraft.skippedGroups, [affected.id])
@@ -205,7 +205,7 @@ final class DuplicateResultContinuityTests: XCTestCase {
         defer { window.contentView = nil }
         let viewport = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineScrollView }.first)
         let bounds = viewport.convert(viewport.bounds, to: host)
-        let labels = ["Include this match", "Remove extras in 1 included match", "1 of 2 included", "1 match will stay in place", "Skipped"]
+        let labels = ["Include this match", "Review extras in 1 included match", "1 of 2 included", "1 match will stay in place", "Skipped"]
         XCTAssertNil(choices.selectedGroupID, "The visible default match has yet to be selected explicitly")
         let caption = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateCaptionView }
             .first { $0.path == north.copies[1].path })
@@ -230,8 +230,8 @@ final class DuplicateResultContinuityTests: XCTestCase {
         XCTAssertEqual(choices.selectedGroupID, north.id)
         choices.filter = "South"
         host.layoutSubtreeIfNeeded()
-        let filtered = try RenderedViewText.frames(in: host, labels: ["Remove extras in 1 visible match", "1 match will stay in place"])
-        XCTAssertNotNil(filtered["Remove extras in 1 visible match"])
+        let filtered = try RenderedViewText.frames(in: host, labels: ["Review extras in 1 visible match", "1 match will stay in place"])
+        XCTAssertNotNil(filtered["Review extras in 1 visible match"])
         XCTAssertNil(filtered["1 match will stay in place"])
         XCTAssertEqual(choices.skippedGroups, [north.id])
         await store.stop()
@@ -273,7 +273,7 @@ final class DuplicateResultContinuityTests: XCTestCase {
                 appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
             defer { window.contentView = nil }
             let footer = CGRect(x: 0, y: host.isFlipped ? size.height - 78 : 0, width: size.width, height: 78)
-            let review = "Remove extras in 1 included match"
+            let review = "Review extras in 1 included match"
             let labels = ["1 of 2 included", "2 extra copies", "1 match skipped",
                           "Every extra copy in included matches", "Estimated extra size", review]
             var buttonStart: CGRect?
@@ -296,8 +296,10 @@ final class DuplicateResultContinuityTests: XCTestCase {
                     XCTAssertLessThan(copies.maxX, estimate.minX)
                     XCTAssertLessThan(estimate.maxX, button.minX)
                     if let buttonStart {
-                        XCTAssertEqual(button.midX, buttonStart.midX, accuracy: 1)
-                        XCTAssertEqual(button.midY, buttonStart.midY, accuracy: 1)
+                        // Compare OCR centers on the rendered pixel grid.
+                        let scale = window.backingScaleFactor
+                        XCTAssertEqual((button.midX * scale).rounded(), (buttonStart.midX * scale).rounded(), accuracy: scale)
+                        XCTAssertEqual((button.midY * scale).rounded(), (buttonStart.midY * scale).rounded(), accuracy: scale)
                     } else { buttonStart = button }
                 }
                 choices.keep(north.copies[1].path, in: north)

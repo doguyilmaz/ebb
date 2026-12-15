@@ -17,6 +17,15 @@ static char *copy_json(NSDictionary *fields) {
  return out;
 }
 
+char *ebb_plist_dictionary_json(const void *bytes, size_t length) {
+ @autoreleasepool {
+  NSData *data = [NSData dataWithBytesNoCopy:(void *)bytes length:length freeWhenDone:NO];
+  id plist = [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:nil];
+  if (![plist isKindOfClass:[NSDictionary class]] || ![NSJSONSerialization isValidJSONObject:plist]) return NULL;
+  return copy_json(plist);
+ }
+}
+
 char *ebb_plist_strings(const void *bytes, size_t length, const char *keys_json) {
  @autoreleasepool {
   NSData *data = [NSData dataWithBytesNoCopy:(void *)bytes length:length freeWhenDone:NO];

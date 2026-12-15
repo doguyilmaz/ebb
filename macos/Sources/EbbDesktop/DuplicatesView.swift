@@ -16,11 +16,17 @@ struct DuplicatesView: View {
                 Text(store.duplicateMode.detail)
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
             }.padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 14)
-            switch store.duplicateMode {
-            case .exact: ExactDuplicatesView(store: store)
-            case .images: SimilarImagesView(store: store, choices: store.imageChoices, owner: store.imageSearch)
-            case .pdfs: SimilarImagesView(store: store, choices: store.pdfChoices, owner: store.pdfSearch, kind: .pdf)
+            ZStack {
+                comparison.id(store.duplicateMode).transition(EbbMotion.enter(reduceMotion: reduceMotion))
             }
-        }.animation(EbbMotion.fade(reduceMotion: reduceMotion), value: store.duplicateMode)
+        }
+    }
+
+    @ViewBuilder private var comparison: some View {
+        switch store.duplicateMode {
+        case .exact: ExactDuplicatesView(store: store)
+        case .images: SimilarImagesView(store: store, choices: store.imageChoices, owner: store.imageSearch)
+        case .pdfs: SimilarImagesView(store: store, choices: store.pdfChoices, owner: store.pdfSearch, kind: .pdf)
+        }
     }
 }

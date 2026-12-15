@@ -13,7 +13,7 @@ struct HistoryView: View {
         .onAppear { reconcile() }.onChange(of: store.history) { _ in reconcile() }
         .onChange(of: state.source) { _ in reconcile() }
         .task(id: store.historyComparisonKey) { await compare() }
-        .onDisappear { state.clearComparison() }
+        .onDisappear { state.leaveComparison() }
     }
     private func reconcile() { state.reconcile(in: store.history, preferred: store.status?.last) }
     private func compare() async {

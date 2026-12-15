@@ -1,10 +1,89 @@
 package volume
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
+	"strings"
+	"sync"
+	"syscall"
+
+	"github.com/doguyilmaz/ebb/internal/plist"
+	"github.com/doguyilmaz/ebb/internal/sys"
 )
+
+// APFSQuery captures a single scan's container usage at the start of the walk.
+type APFSQuery struct {
+	mount  syscall.Statfs_t
+	cancel context.CancelFunc
+	done   sync.WaitGroup
+	result Breakdown
+}
+
+func StartAPFSQuery(ctx context.Context, env sys.Env, root string) *APFSQuery {
+	var st syscall.Statfs_t
+	if ctx.Err() != nil || syscall.Statfs(root, &st) != nil {
+		return nil
+	}
+	hint := apfsContainer(&st)
+	if hint == "" {
+		return nil
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	q := &APFSQuery{mount: st, cancel: cancel}
+	q.done.Go(func() {
+		inspectAPFS(ctx, env, &q.result, device(&q.mount), hint)
+	})
+	return q
+}
+
+func (q *APFSQuery) matches(st *syscall.Statfs_t) bool {
+	return q.mount.Fsid == st.Fsid && device(&q.mount) == device(st)
+}
+
+func (q *APFSQuery) Close() {
+	if q != nil {
+		q.cancel()
+		q.done.Wait()
+	}
+}
+
+// Only a plain APFS volume identifier (diskNsM) gives a container hint.
+// The returned volume list must still contain the exact mounted device.
+func containerHint(dev string) string {
+	id, ok := strings.CutPrefix(dev, "disk")
+	container, volume, split := strings.Cut(id, "s")
+	if !ok || !split || container == "" || volume == "" ||
+		strings.Trim(container, "0123456789") != "" || strings.Trim(volume, "0123456789") != "" {
+		return ""
+	}
+	return "disk" + container
+}
+
+func inspectAPFS(ctx context.Context, env sys.Env, b *Breakdown, dev, hint string) {
+	args := []string{"apfs", "list", "-plist"}
+	query := func(args []string) error {
+		raw, err := env.Run(ctx, "", "diskutil", args...)
+		if err != nil {
+			return err
+		}
+		js, err := plist.DictionaryJSON(ctx, env, raw)
+		if err != nil {
+			return err
+		}
+		return applyAPFS(b, js, dev)
+	}
+	if hint != "" {
+		if err := query(append(args, hint)); err == nil || errors.Is(err, sys.ErrSandbox) {
+			return
+		}
+	}
+	if ctx.Err() == nil {
+		_ = query(args)
+	}
+}
 
 type apfsList struct {
 	Containers []struct {

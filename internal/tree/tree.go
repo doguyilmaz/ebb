@@ -105,30 +105,41 @@ func New(rootPath string) *Tree {
 	return t
 }
 
+// Avoid repeatedly copying the same nodes as each column grows. For
+// larger trees prefer append's smaller increments to limit retained slack.
+func appendColumn[T any](column []T, value T) []T {
+	if n := len(column); n == cap(column) && n >= 1024 && n <= 32<<10 {
+		grown := make([]T, n, n*2)
+		copy(grown, column)
+		column = grown
+	}
+	return append(column, value)
+}
+
 func (t *Tree) add(parent ID, name []byte, k Kind, f Flag) ID {
 	id := ID(len(t.parent))
-	t.parent = append(t.parent, uint32(parent))
-	t.first = append(t.first, uint32(None))
-	t.next = append(t.next, uint32(None))
-	t.nameOff = append(t.nameOff, uint32(len(t.names)))
-	t.nameLen = append(t.nameLen, uint16(len(name)))
+	t.parent = appendColumn(t.parent, uint32(parent))
+	t.first = appendColumn(t.first, uint32(None))
+	t.next = appendColumn(t.next, uint32(None))
+	t.nameOff = appendColumn(t.nameOff, uint32(len(t.names)))
+	t.nameLen = appendColumn(t.nameLen, uint16(len(name)))
 	var d uint16
 	if parent != None {
 		d = t.depth[parent] + 1
 	}
-	t.depth = append(t.depth, d)
-	t.markers = append(t.markers, 0)
+	t.depth = appendColumn(t.depth, d)
+	t.markers = appendColumn(t.markers, 0)
 	t.names = append(t.names, name...)
-	t.kind = append(t.kind, k)
-	t.flags = append(t.flags, f)
-	t.alloc = append(t.alloc, 0)
-	t.unique = append(t.unique, 0)
-	t.logical = append(t.logical, 0)
-	t.smallAlloc = append(t.smallAlloc, 0)
-	t.files = append(t.files, 0)
-	t.smallCount = append(t.smallCount, 0)
-	t.maxMtime = append(t.maxMtime, 0)
-	t.ownMtime = append(t.ownMtime, 0)
+	t.kind = appendColumn(t.kind, k)
+	t.flags = appendColumn(t.flags, f)
+	t.alloc = appendColumn(t.alloc, 0)
+	t.unique = appendColumn(t.unique, 0)
+	t.logical = appendColumn(t.logical, 0)
+	t.smallAlloc = appendColumn(t.smallAlloc, 0)
+	t.files = appendColumn(t.files, 0)
+	t.smallCount = appendColumn(t.smallCount, 0)
+	t.maxMtime = appendColumn(t.maxMtime, 0)
+	t.ownMtime = appendColumn(t.ownMtime, 0)
 	if parent != None {
 		t.next[id] = t.first[parent]
 		t.first[parent] = uint32(id)

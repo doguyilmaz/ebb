@@ -68,8 +68,12 @@ func (a *App) item(r *ScanResult, id tree.ID, notes map[string]string) api.Item 
 func (r *ScanResult) itemAtPath(id tree.ID, path string, notes map[string]string) api.Item {
 	t := r.Tree
 	n := t.Node(id)
+	var note string
+	if len(notes) > 0 {
+		note = notes["path:"+path]
+	}
 	return api.Item{Path: path, Name: n.Name, Kind: kindName(n.Kind), Alloc: n.Alloc, Bytes: t.Reclaimable(id), Files: n.Files, Modified: n.MaxMtime,
-		Note: notes["path:"+path]}
+		Note: note}
 }
 
 func (a *App) Slice(path string, depth int, minShare float64, maxNodes int) (api.SliceResponse, error) {
@@ -163,6 +167,39 @@ func (a *App) Files(path string, minSize uint64, olderThanDays, limit int) (api.
 }
 
 func (a *App) FilesContext(ctx context.Context, path string, minSize uint64, olderThanDays, limit int) (api.FilesResponse, error) {
+	return a.FilesByKind(ctx, path, minSize, olderThanDays, limit, "")
+}
+
+var ErrFileKind = errors.New("unknown file kind")
+
+func (a *App) FilesByKind(ctx context.Context, path string, minSize uint64, olderThanDays, limit int, kind string) (api.FilesResponse, error) {
+	var match func([]byte) bool
+	if kind != "" {
+		var suffixes string
+		switch kind {
+		case "archives":
+			suffixes = "zip 7z rar tar gz bz2 xz zst tgz tbz tbz2 txz lz4 cpio"
+		case "installers":
+			suffixes = "dmg pkg mpkg iso xip"
+		case "photos":
+			suffixes = "jpg jpeg png heic heif avif webp gif tiff tif dng cr2 cr3 nef arw raf orf rw2"
+		case "videos":
+			suffixes = "mov mp4 m4v mkv avi webm mpg mpeg mts m2ts wmv flv"
+		case "pdf":
+			suffixes = "pdf"
+		default:
+			return api.FilesResponse{}, ErrFileKind
+		}
+		extensions := make(map[string]bool)
+		for _, ext := range strings.Fields(suffixes) {
+			extensions[ext] = true
+		}
+		match = func(name []byte) bool {
+			i := bytes.LastIndexByte(name, '.')
+			return i > 0 && len(name)-i <= 6 && extensions[strings.ToLower(string(name[i+1:]))]
+		}
+	}
+
 	r, id, err := a.resolve(ctx, path)
 	if err != nil {
 		return api.FilesResponse{}, err
@@ -172,13 +209,13 @@ func (a *App) FilesContext(ctx context.Context, path string, minSize uint64, old
 	if olderThanDays > 0 {
 		keepAge = func(mtime int64) bool { return mtime < cutoff }
 	}
-	ids, err := r.Tree.TopFiles(ctx, id, limit, minSize, keepAge)
+	ids, err := r.Tree.TopFilesMatching(ctx, id, limit, minSize, keepAge, match)
 	if err != nil {
 		return api.FilesResponse{}, err
 	}
 	notes := a.Notes()
-	protection := a.browseProtection()
 	out := api.FilesResponse{Path: a.Links.Display(r.Tree.Path(id)), Items: make([]api.Item, 0, len(ids))}
+	protection := a.browseProtection().forDirectory(out.Path)
 	for _, f := range ids {
 		if err := ctx.Err(); err != nil {
 			return api.FilesResponse{}, err
@@ -219,7 +256,6 @@ func (a *App) ChildrenContext(ctx context.Context, path string, limit int, small
 	}
 	t := r.Tree
 	notes := a.Notes()
-	protection := a.browseProtection()
 	limit = max(0, limit)
 	live := small && t.Node(id).Kind == tree.KindDir
 	var children []tree.ID
@@ -230,6 +266,7 @@ func (a *App) ChildrenContext(ctx context.Context, path string, limit int, small
 	}
 	visible := children[:min(len(children), limit)]
 	out := api.ChildrenResponse{Path: a.Links.Display(t.Path(id)), Items: make([]api.Item, 0, len(visible))}
+	protection := a.browseProtection().forDirectory(out.Path)
 	for _, c := range visible {
 		if err := ctx.Err(); err != nil {
 			return api.ChildrenResponse{}, err
@@ -280,7 +317,7 @@ func (a *App) Search(ctx context.Context, q string, limit int) (api.SearchRespon
 		return out, nil
 	}
 	notes := a.Notes()
-	protection := a.browseProtection()
+	protection := a.browseProtection().forDirectory(a.Links.Display(r.Tree.RootPath()))
 	for _, id := range ids {
 		if err := ctx.Err(); err != nil {
 			return api.SearchResponse{}, err

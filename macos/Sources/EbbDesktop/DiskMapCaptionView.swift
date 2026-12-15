@@ -42,7 +42,7 @@ final class DiskMapCaptionView: NSView, DiskMapHoverReceiver {
         guard !isDetached, let configuration else { clear(); return }
         guard let focus, focus.lease.context == admittedContext else {
             title.stringValue = "Explore this folder"
-            detail.stringValue = "Point to an area to see its name and size."
+            detail.stringValue = configuration.age ? "Stronger teal means older. Gray means no date." : "Point to an area to see its name and size."
             value.stringValue = ""; toolTip = nil
             setAccessibilityLabel(title.stringValue + ". " + detail.stringValue)
             needsLayout = true; return
@@ -56,6 +56,9 @@ final class DiskMapCaptionView: NSView, DiskMapHoverReceiver {
         title.stringValue = focus.node.mapTitle
         if bytes == 0 {
             detail.stringValue = relative + (configuration.unique ? " · No unique space to draw" : " · No on-disk space to draw")
+        } else if configuration.age {
+            let date = focus.node.modified.map { DiskFormat.fileDate($0, now: Date(timeIntervalSince1970: configuration.now)) } ?? "—"
+            detail.stringValue = date == "—" ? "No change date recorded" : "Last changed " + date
         } else if focus.node.isMapSummary {
             detail.stringValue = relative + " · Browse contents for individual files"
         } else {

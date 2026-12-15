@@ -24,6 +24,19 @@ func DecodeFile(ctx context.Context, env sys.Env, path string, v any) error {
 	return json.Unmarshal(out, v)
 }
 
+// DictionaryJSON converts a property list dictionary in memory when supported.
+func DictionaryJSON(ctx context.Context, env sys.Env, data []byte) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if len(data) > 0 {
+		if out := nativeDictionaryJSON(data); out != nil {
+			return out, ctx.Err()
+		}
+	}
+	return JSON(ctx, env, data)
+}
+
 // JSON converts an in-memory plist to JSON.
 func JSON(ctx context.Context, env sys.Env, data []byte) ([]byte, error) {
 	f, err := os.CreateTemp("", "ebb-*.plist")

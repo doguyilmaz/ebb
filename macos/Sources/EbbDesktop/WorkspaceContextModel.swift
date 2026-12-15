@@ -10,6 +10,7 @@ final class ScanDetailsPresentation: ObservableObject {
 @MainActor
 final class WorkspaceContextModel: ObservableObject {
     @Published private(set) var connected: Bool
+    @Published private(set) var statusUnavailable: Bool
     @Published private(set) var status: Status?
     @Published private(set) var lastSummary: String?
     private var lastMeta: Meta?
@@ -17,6 +18,10 @@ final class WorkspaceContextModel: ObservableObject {
 
     init(store: EbbStore) {
         connected = store.client != nil
+        statusUnavailable = store.statusUnavailable
+        store.$statusUnavailable.dropFirst()
+            .sink { [weak self] in self?.statusUnavailable = $0 }
+            .store(in: &cancellables)
         status = store.status
         updateSummary(for: store.status?.last)
         store.$connection

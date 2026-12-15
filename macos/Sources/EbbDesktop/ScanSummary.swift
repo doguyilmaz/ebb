@@ -32,8 +32,8 @@ struct ScanSummary {
                 counts.append("\(observed.folders.formatted()) \(observed.folders == 1 ? "folder" : "folders")")
             }
             let explanation = observed.folders > 0
-                ? "Totals show local disk use. Contents of online-only folders are outside the scan."
-                : "These files contributed zero bytes to local disk use."
+                ? "Folders skipped without downloading.\nCleanup keeps these items in place."
+                : "Files count as 0 B and are not downloaded.\nCleanup keeps these items in place."
             onlineOnly = (counts.joined(separator: " · "), explanation)
         } else {
             onlineOnly = nil

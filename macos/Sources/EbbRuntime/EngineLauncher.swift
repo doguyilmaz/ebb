@@ -20,6 +20,14 @@ public final class EngineLauncher {
         self.fileManager = .default
     }
 
+    public static var usesDesktopHelper: Bool {
+        Bundle.main.object(forInfoDictionaryKey: "EbbDesktopEngine") as? Bool == true
+    }
+
+    nonisolated static func usesDesktopHelper(in bundleURL: URL) -> Bool {
+        Bundle(url: bundleURL)?.object(forInfoDictionaryKey: "EbbDesktopEngine") as? Bool == true
+    }
+
     public func connect() async throws -> EbbClient {
         let paths = try EnginePaths.resolve(environment: environment, fileManager: fileManager)
 
@@ -101,6 +109,7 @@ public final class EngineLauncher {
             throw EngineLauncherError.serverProcessNotEbb
         }
 
+        if record.desktop == true { return try await desktopClient(record, paths: paths) }
         do {
             try await waitForHealth(port: record.port, process: nil, deadline: deadline)
         } catch EngineLauncherError.readinessTimedOut {
@@ -114,6 +123,16 @@ public final class EngineLauncher {
         guard try readServerRecord(paths: paths) == record, EngineProcessIdentity.isAlive(pid: record.pid) else { return nil }
         let token = try readToken(at: paths.token)
         return try EbbClient(baseURL: Self.baseURL(port: record.port), token: token)
+    }
+
+    private func desktopClient(_ record: EngineServerRecord, paths: EnginePaths) async throws -> EbbClient {
+        guard let instance = record.instance else { throw EngineLauncherError.invalidServerRecord }
+        let client = try EbbClient(desktopInstance: instance, pid: record.pid, token: readToken(at: paths.token))
+        let health: Health = try await client.get("/health", timeout: 1)
+        guard health.ok, health.allowed, try readServerRecord(paths: paths) == record else {
+            throw EngineLauncherError.serverNotReady
+        }
+        return client
     }
 
     private func connectToStartedEngine(paths: EnginePaths, handle: EngineLaunchHandle) async throws -> EbbClient {
@@ -135,6 +154,12 @@ public final class EngineLauncher {
             }
             if handle.process.isRunning {
                 if record?.belongsTo(pid: Int(handle.process.processIdentifier), port: paths.port) == true {
+                    if let record, record.desktop == true {
+                        let client = try await desktopClient(record, paths: paths)
+                        connection = client
+                        ownership = .launchedByApp
+                        return client
+                    }
                     var healthy = false
                     do {
                         let health = try await fetchHealth(port: paths.port)
@@ -164,7 +189,7 @@ public final class EngineLauncher {
         let helper = try EnginePaths.helperURL(bundleURL: bundleURL, fileManager: fileManager)
         let process = Process()
         process.executableURL = helper
-        process.arguments = ["serve", "--port", String(paths.port)]
+        process.arguments = Self.usesDesktopHelper(in: bundleURL) ? ["desktop"] : ["serve", "--port", String(paths.port)]
         var launchEnvironment = environment
         launchEnvironment["EBB_NATIVE_READY_NOTIFY"] = "1"
         process.environment = launchEnvironment

@@ -42,9 +42,11 @@ struct EbbWorkspaceView: View {
         let exitDetails: (() -> Void)? = covered ? { closeDetail() } : nil
         let dismissNativeCover: @MainActor () -> Void = { closeDetail() }
         return ZStack {
-            content.frame(maxWidth: .infinity, maxHeight: .infinity)
-                .animation(store.displayedSection == .duplicates ? nil : EbbMotion.fade(reduceMotion: reduceMotion),
-                           value: store.displayedSection)
+            ZStack {
+                content.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .id(store.displayedSection)
+                    .transition(EbbMotion.enter(reduceMotion: reduceMotion))
+            }
                 .disabled(store.expandedChart != nil)
                 .opacity(store.expandedChart == nil ? 1 : 0)
                 .animation(store.expandedChart == nil ? EbbMotion.fade(reduceMotion: reduceMotion) : nil, value: store.expandedChart == nil)
@@ -161,7 +163,7 @@ struct EbbWorkspaceView: View {
                 if combined {
                     Text(scope).font(EbbTheme.caption).monospacedDigit().lineLimit(1).accessibilityHidden(true)
                 }
-                Button(store.resumableSelectionReview != nil ? "Resume review…" : combined ? "Remove all \(count.formatted()) selected…" : "Remove \(scope)…") {
+                Button(store.resumableSelectionReview != nil ? "Resume review…" : combined ? "Review all \(count.formatted()) selected…" : "Review \(scope)…") {
                     guard let draft = WorkspaceSelectionReview(store: store, section: store.displayedSection) else { return }
                     Task { await draft.open(in: store) }
                 }.font(.system(size: 13, weight: .semibold)).foregroundStyle(EbbTheme.tide)

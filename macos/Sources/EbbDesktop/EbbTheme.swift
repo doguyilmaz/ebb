@@ -2,6 +2,15 @@ import AppKit
 import SwiftUI
 
 enum EbbTheme {
+    @MainActor private static var listSymbols: [String: NSImage] = [:]
+
+    @MainActor static func listSymbol(_ name: String) -> NSImage? {
+        if let image = listSymbols[name] { return image }
+        let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
+        listSymbols[name] = image
+        return image
+    }
+
     static let nativePaper = system { dark in dark ? .controlBackgroundColor : shade(.controlBackgroundColor, 0.035, of: .black) }
     static let nativePanel = system { dark in dark ? shade(.controlBackgroundColor, 0.04, of: .white) : .controlBackgroundColor }
     static let nativeRaised = system { dark in dark ? shade(.controlBackgroundColor, 0.09, of: .white) : shade(.controlBackgroundColor, 0.06, of: .black) }
@@ -33,7 +42,12 @@ enum EbbTheme {
     static let rose = color(0xcc667f, 0xf18fa6)
     static let nativePalette = [native(0x5d8be9, 0x79abff), native(0x37a99d, 0x58cdb9), native(0x9380d7, 0xb09beb), native(0xd7a15b, 0xeab878), native(0xd77e94, 0xf19bb0), native(0x64a7bc, 0x81c6d9), native(0x89ad73, 0xadc993), native(0x8193b0, 0xa2b2ce)]
     static let palette = nativePalette.map { Color(nsColor: $0) }
-    private static let rectangularMapPalette = nativePalette + [native(0xc56854, 0xf69780), native(0x998535, 0xcbbd67), native(0x447d9c, 0x72a6cd), native(0xa568a8, 0xd192d3)]
+    private static let rectangularMapPalette = [
+        native(0x168e88, 0x38dac1), native(0x4776dc, 0x668eff), native(0x8862d8, 0xac8afa),
+        native(0xd88040, 0xffab64), native(0xd6577f, 0xf47da4), native(0x2696b8, 0x55ccec),
+        native(0x5a9d65, 0x80d396), native(0x695fcf, 0x8c8eff), native(0xd56556, 0xff856f),
+        native(0xb18b26, 0xeec667), native(0x2489b5, 0x66b3ff), native(0x19967b, 0x3fcbb6)
+    ]
     static let display = Font.system(size: 28, weight: .medium)
     static let title = Font.system(size: 22, weight: .semibold)
     static let heading = Font.system(size: 16, weight: .semibold)
@@ -47,18 +61,27 @@ enum EbbTheme {
         return colors[index % colors.count]
     }
 
-    static func ageColor(modified: Int64?, now: Double) -> Color { Color(nsColor: nativeAgeColor(modified: modified, now: now)) }
-    static func nativeAgeColor(modified: Int64?, now: Double) -> NSColor {
-        guard let modified, modified > 0 else { return .tertiaryLabelColor }
-        let days = max(0, (now - Double(modified)) / 86_400)
-        let old = min(1, log10(days + 1) / log10(731))
-        return NSColor(name: nil) { appearance in
-            var resolved = NSColor.systemTeal
-            appearance.performAsCurrentDrawingAppearance {
-                resolved = nativePalette[1].blended(withFraction: 0.65 * (1 - old), of: nativePanel) ?? nativePalette[1]
+    // Upper bounds in days, matching the saved scan's age distribution.
+    static let ageCuts = [7, 30, 91, 365, 730]
+    static let ageSwatches: [NSColor] = (0...ageCuts.count).map { index in
+        let amount = 0.22 + 0.78 * Double(index) / Double(ageCuts.count)
+        func mix(_ background: UInt32, _ tide: UInt32) -> UInt32 {
+            var rgb: UInt32 = 0
+            for shift in [16, 8, 0] {
+                let start = Double((background >> shift) & 255)
+                let end = Double((tide >> shift) & 255)
+                rgb |= UInt32((start + (end - start) * amount).rounded()) << shift
             }
-            return resolved
+            return rgb
         }
+        return native(mix(0xffffff, 0x0b7f8a), mix(0x141416, 0x3cc4cd))
+    }
+    private static let undated = native(0xb8b8b4, 0x46464c)
+
+    static func nativeAgeColor(modified: Int64?, now: Double) -> NSColor {
+        guard let modified, modified > 0, now.isFinite, now > 0 else { return undated }
+        let days = (now - Double(modified)) / 86_400
+        return ageSwatches[ageCuts.firstIndex { days < Double($0) } ?? ageCuts.count]
     }
 
     static func resolved(_ color: NSColor, dark: Bool) -> NSColor {

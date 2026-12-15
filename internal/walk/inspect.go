@@ -17,5 +17,5 @@ func Inspect(ctx context.Context, opt Options, paths []string, every time.Durati
 	if err != nil {
 		return nil, err
 	}
-	return s.follow(every, fn)
+	return s.Follow(every, fn)
 }

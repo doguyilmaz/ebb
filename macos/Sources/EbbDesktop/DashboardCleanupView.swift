@@ -37,7 +37,21 @@ struct DashboardCleanupView: View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("Cleanup suggestions").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
-                if hasDraft && hasSuggestions && (draftReady || locationUnavailable) {
+                if !hasDraft && !locationUnavailable {
+                    Spacer(minLength: 0)
+                    Button {
+                        Task {
+                            guard isCurrent(), !store.working else { return }
+                            await store.openLargeFiles(sortedBy: "size")
+                        }
+                    } label: {
+                        Text("Large files")
+                    }
+                    .font(EbbTheme.caption).buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).fixedSize()
+                    .disabled(!isCurrent() || store.working)
+                    .help("Browse the largest files in this scan, sorted by size")
+                    .accessibilityIdentifier("storage.large-files")
+                } else if hasDraft && hasSuggestions && (draftReady || locationUnavailable) {
                     Spacer(minLength: 0)
                     Button("All suggestions") {
                         guard isCurrent(), store.overviewPhase(.findings) == .ready, !store.working else { return }
@@ -74,12 +88,11 @@ struct DashboardCleanupView: View {
                         else { await store.showFolderContents(snapshot.root) }
                     }
                 } label: {
-                    Label(locationUnavailable ? "Browse saved map" : "Browse files",
-                          systemImage: locationUnavailable ? "chart.pie" : "list.bullet")
+                    Text(locationUnavailable ? "Browse saved map" : "Browse files")
                 }.buttonStyle(EbbButtonStyle(tone: hasDraft || hasSuggestions ? .secondary : .primary)).fixedSize()
                 Spacer(minLength: 0)
                 if hasDraft {
-                    Button(locationRemounted ? "Rescan location" : locationUnavailable ? "Choose location…" : store.resumableSelectionReview != nil ? "Resume review…" : "Remove selected…") {
+                    Button(locationRemounted ? "Rescan location" : locationUnavailable ? "Choose location…" : store.resumableSelectionReview != nil ? "Resume review…" : "Review selected…") {
                         guard isCurrent(), !store.working else { return }
                         if locationRemounted {
                             Task { await store.rescanRemountedLocation() }

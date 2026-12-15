@@ -16,6 +16,7 @@ struct ScanWelcomeView: View {
     }
 
     private var feedback: String? {
+        if store.statusUnavailable { return "Scan status unavailable" }
         if openingResults { return "Preparing your results…" }
         if let activity = live.activityTitle(isRunning: store.scanRunning) { return activity }
         if let notice = live.notice { return notice.summary }
@@ -24,6 +25,7 @@ struct ScanWelcomeView: View {
     }
 
     private var location: String {
+        if let completed = store.status?.last { return completed.root }
         if case .starting(_, let root) = live.command { return root }
         if store.scanRunning, let root = store.status?.scan.root { return root }
         if let path = live.notice?.unavailableLocation { return path }
@@ -54,9 +56,16 @@ struct ScanWelcomeView: View {
                 HStack(spacing: 15) {
                     scanButton
                     if let feedback {
-                        Text(feedback).font(EbbTheme.caption).monospacedDigit().lineLimit(1)
-                            .foregroundStyle(live.notice == nil && !locationNeedsChoice ? EbbTheme.secondary : EbbTheme.orange)
-                            .help(live.notice?.detail ?? feedback)
+                        VStack(alignment: .leading, spacing: 5) {
+                            if !store.statusUnavailable && (store.scanRunning || live.command.isPending || openingResults) {
+                                ScanMeter(progress: openingResults ? .init(phase: "analyzing") : live.progress,
+                                          stopping: live.command == .stopping || openingResults)
+                                    .frame(height: 6).help("Estimated scan progress").accessibilityHidden(true)
+                            }
+                            Text(feedback).font(EbbTheme.caption).monospacedDigit().lineLimit(1)
+                                .foregroundStyle(live.notice == nil && !locationNeedsChoice ? EbbTheme.secondary : EbbTheme.orange)
+                                .help(live.notice?.detail ?? feedback)
+                        }.frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }.frame(height: 40).padding(.top, 19)
 
@@ -70,7 +79,28 @@ struct ScanWelcomeView: View {
             }
             .frame(maxWidth: 432, alignment: .leading)
 
+            let active = !store.statusUnavailable && (store.scanRunning || live.command.isPending || openingResults)
+                && store.engineCapabilities.contains("live-folders-v1")
             ScanWelcomeGuide()
+                .opacity(active ? 0 : 1).accessibilityHidden(active)
+                .overlay {
+                    if active {
+                        Group {
+                            if store.canPreviewScan, !openingResults, let client = store.client {
+                                LiveFoldersView(client: client, root: location)
+                                    .id(ObjectIdentifier(client)).id(location)
+                            } else {
+                                VStack(spacing: 22) {
+                                    Image(nsImage: EbbBrandMark.image(size: 156, bands: true, monochrome: false))
+                                        .frame(width: 156, height: 156).accessibilityHidden(true)
+                                    Text(feedback ?? "Preparing your results…").font(EbbTheme.heading)
+                                }
+                            }
+                        }
+                        .padding(22).frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .modifier(StorageWorkspacePanel())
+                    }
+                }
         }
         .padding(.horizontal, 48)
         .frame(maxWidth: 1032)

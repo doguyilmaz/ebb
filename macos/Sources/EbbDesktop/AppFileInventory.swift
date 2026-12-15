@@ -14,6 +14,7 @@ final class AppFileInventory {
     let cachePaths: Set<String>
     let personalHistoryPaths: Set<String>
     var ordinarySelection: Set<String> { applicationPaths.union(resetPaths) }
+    let protectedCount: Int
     let bytesByPath: [String: UInt64]
 
     init(app: InstalledApp) {
@@ -54,9 +55,10 @@ final class AppFileInventory {
             guard let files = groups[group], !files.isEmpty else { return nil }
             let sorted = files.sorted { $0.bytes == $1.bytes ? $0.key < $1.key : ($0.bytes ?? 0) > ($1.bytes ?? 0) }
             let kept = sorted.allSatisfy { $0.removablePaths.isEmpty } ? "These locations are kept" : nil
-            return AppFileNode(key: "group:" + group.rawValue, title: group.rawValue, detail: "\(files.count.formatted()) \(files.count == 1 ? "location" : "locations")", symbol: group.symbol, bytes: files.reduce(0) { $0 + ($1.bytes ?? 0) }, keptReason: kept, children: sorted)
+            return AppFileNode(key: "group:" + group.rawValue, title: group.rawValue, detail: "\(files.count.formatted()) \(files.count == 1 ? "location" : "locations")", symbol: group.symbol, bytes: files.reduce(UInt64.zero) { $0.addingBytes($1.bytes ?? 0) }, keptReason: kept, children: sorted)
         }
         removablePaths = roots.reduce(into: Set<String>()) { $0.formUnion($1.removablePaths) }
+        protectedCount = listed.count - removablePaths.count
         // Saved size inventories carry no per-location discovery evidence.
         applicationPaths = application.removablePaths
         initialSelection = applicationPaths
@@ -70,7 +72,9 @@ final class AppFileInventory {
         var groups: [AppFileGroup: [AppFileNode]] = [:]
         var applications: [AppFileNode] = []
         var sizes: [String: UInt64] = [:]
+        var protected = 0
         for location in report.locations {
+            if !location.canSelectForRemoval { protected += 1 }
             let presentation = InspectedAppFilePresentation(location: location)
             let group = presentation.group
             let reason = location.canSelectForRemoval ? nil : location.reason ?? location.keptBecause ?? "Not fully checked · kept"
@@ -89,11 +93,12 @@ final class AppFileInventory {
         roots = applications + AppFileGroup.allCases.compactMap { group in
             guard let files = groups[group], !files.isEmpty else { return nil }
             let sorted = files.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
-            let bytes: UInt64? = files.allSatisfy { $0.bytes != nil } ? files.reduce(0) { $0 + ($1.bytes ?? 0) } : nil
+            let bytes: UInt64? = files.allSatisfy { $0.bytes != nil } ? files.reduce(UInt64.zero) { $0.addingBytes($1.bytes ?? 0) } : nil
             let kept = files.allSatisfy { $0.removablePaths.isEmpty } ? "These locations are kept" : nil
             return AppFileNode(key: "group:" + group.rawValue, title: group.rawValue, detail: "\(files.count.formatted()) \(files.count == 1 ? "location" : "locations")", symbol: group.symbol, bytes: bytes, keptReason: kept, children: sorted)
         }
         removablePaths = roots.reduce(into: Set<String>()) { $0.formUnion($1.removablePaths) }
+        protectedCount = protected
         applicationPaths = Set(applications.flatMap(\.removablePaths)).intersection([report.application.path])
         let reset = Set(roots.dropFirst(applications.count).lazy.flatMap(\.groupSelectionPaths))
         initialSelection = report.applicationMissing ? [] : applicationPaths
@@ -119,7 +124,9 @@ final class AppFileInventory {
     }
 
     func bytes(in selection: Set<String>) -> UInt64 {
-        selection.intersection(removablePaths).reduce(0) { $0 + (bytesByPath[$1] ?? 0) }
+        selection.reduce(0) { total, path in
+            removablePaths.contains(path) ? total.addingBytes(bytesByPath[path] ?? 0) : total
+        }
     }
 
     func measuredBytes(in paths: Set<String>) -> UInt64? {

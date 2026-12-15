@@ -5,6 +5,7 @@ import SwiftUI
 struct FindingsView: View {
     @ObservedObject var store: EbbStore
     @ObservedObject private var state: FindingsState
+    @StateObject private var listing = CleanupListing()
     @StateObject private var loadingGate = DelayedLoadingGate()
     @State private var savedLocationIssue: SavedLocationIssue?
     @State private var checkingSavedLocation: Bool
@@ -25,15 +26,13 @@ struct FindingsView: View {
 
     var body: some View {
         let all = state.showIgnored ? state.all : store.findings
-        let selected = state.selectedItems(store.findings, ids: store.selectedFindings)
         let scope = store.cleanupReviewScope
         let pathRequest = scope.locationQuery.map { CleanupPathSearchRequest(readID: state.read.id, query: $0, findings: all) }
         let matches = pathRequest.flatMap(state.locationMatches)
         let findingLocations = pathRequest != nil && matches == nil
-        let summary = state.showsSelection ? selected : state.visible(all, category: store.findingCategory,
-                                                                       locationMatches: pathRequest == nil ? nil : matches ?? [])
-        let listed = state.matchingOutcome(summary)
-        let groups = CleanupGroup.grouped(listed)
+        let rows = listing.rows(in: store, matches: matches)
+        let selected = rows.selected, summary = rows.summary, listed = rows.listed
+        let groups = rows.groups, visibleIDs = rows.visibleIDs
         let inspected = inspection(groups: groups, findings: listed)
         let client = store.client
         let availability = checkingSavedLocation && sourceIssue == nil ? .checkingLocation : CleanupReviewAvailability(store: store)
@@ -56,7 +55,7 @@ struct FindingsView: View {
                             } else {
                                 Text(listed.isEmpty && (!store.cleanupFindingsAreCurrent || state.read.error != nil) ? "—" :
                                     DiskFormat.bytes(groups.reduce(UInt64.zero) { $0.addingBytes($1.bytes) })).font(EbbTheme.number)
-                                Text("Suggested cleanup").font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
+                                Text("Size in this view").font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
                             }
                         }.fixedSize().accessibilityElement(children: .combine)
                     }
@@ -64,9 +63,9 @@ struct FindingsView: View {
             }.frame(height: 56).padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 14)
             HStack(spacing: 16) {
                 if state.showsSelection {
-                    Label("Your selection", systemImage: "checkmark.square")
+                    Label("Checked items", systemImage: "checkmark.square")
                         .font(EbbTheme.heading).foregroundStyle(EbbTheme.tide).accessibilityAddTraits(.isHeader)
-                    Text("Checked items across all filters").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                    Text("All filters").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                     Spacer(minLength: 0)
                 } else {
                     filters(all: all, listed: listed, scope: scope, findingLocations: findingLocations)
@@ -94,7 +93,7 @@ struct FindingsView: View {
                         }
                     }
                     WorkspaceDivider()
-                    CleanupSelectionFooter(store: store, selected: selected, scope: scope, visibleIDs: findingLocations ? nil : (selected.isEmpty ? [] : Set(listed.lazy.map(\.id))),
+                    CleanupSelectionFooter(store: store, selected: selected, scope: scope, visibleIDs: visibleIDs,
                         showsSelection: state.showsSelection, availability: availability, hasRecordedSuggestions: !all.isEmpty,
                         toggleSelectionView: { state.showsSelection.toggle() })
                 }.frame(width: 420)
@@ -107,7 +106,7 @@ struct FindingsView: View {
                             locationsState: state.locations, scope: scope, sourceUnavailable: sourceIssue != nil,
                             inspectionKey: inspected.key, showSummary: showSummary).id(finding.id)
                     case .category(let group):
-                        if group.findings.count == 1, let finding = group.findings.first {
+                        if group.category != "stale-project", group.findings.count == 1, let finding = group.findings.first {
                             FindingInspectorView(store: store, finding: finding, page: $state.inspectorPage,
                                 locationsState: state.locations, scope: scope, sourceUnavailable: sourceIssue != nil,
                                 inspectionKey: inspected.key, showSummary: showSummary).id(finding.id)
@@ -119,7 +118,8 @@ struct FindingsView: View {
                     }
                 } else if !summary.isEmpty {
                     let showsChecked = state.showsSelection || (!selected.isEmpty && availability == .available)
-                    CleanupFindingsSummary(findings: showsChecked ? selected : summary, showsSelection: showsChecked, availability: availability,
+                    CleanupFindingsSummary(counts: rows.totals(checked: showsChecked), showsSelection: showsChecked,
+                        showSelected: state.showsSelection ? nil : { state.showsSelection = true }, availability: availability,
                         selectedOutcome: scope.outcome) { outcome in
                         guard scope == store.cleanupReviewScope else { return }
                         state.outcome = scope.outcome == outcome ? nil : outcome

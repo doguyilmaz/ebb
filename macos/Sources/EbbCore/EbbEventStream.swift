@@ -1,6 +1,6 @@
 import Foundation
 
-/// One owned HTTP subscription, consumed once. Releasing the stream or its
+/// One owned engine subscription, consumed once. Releasing the stream or its
 /// iterator, or cancelling the consuming task, cancels the request.
 public final class EbbEventStream: AsyncSequence, Sendable {
     public typealias Element = EbbEvent
@@ -24,7 +24,7 @@ public final class EbbEventStream: AsyncSequence, Sendable {
 
     public func makeAsyncIterator() -> EbbEventIterator { EbbEventIterator(stream: self) }
 
-    /// Cancels both sides of the subscription and waits for the HTTP reader to exit.
+    /// Cancels both sides of the subscription and waits for the engine reader to exit.
     public func close() async {
         producer.cancel()
         await queue.cancel()

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -291,4 +292,95 @@ func scanFiles(t *testing.T, root string, budget int64) uint64 {
 		t.Fatalf("%d directories still open after the scan", n)
 	}
 	return res.Files
+}
+
+func TestQueueKeepsWidestDirectoryReady(t *testing.T) {
+	q := newQueue()
+	for _, j := range []job{{child: "small", children: 50}, {child: "wide", children: 20000}, {child: "larger", children: 30000}, {child: "unknown"}, {child: "other", children: 1024}} {
+		q.push(j)
+	}
+	first, ok := q.pop()
+	if !ok || first.child != "larger" {
+		t.Fatalf("first job = %+v", first)
+	}
+	remaining := map[string]bool{"small": true, "wide": true, "unknown": true, "other": true}
+	for len(remaining) > 0 {
+		if len(q.jobs) == 0 {
+			t.Fatalf("lost jobs: %v", remaining)
+		}
+		j, _ := q.pop()
+		if !remaining[j.child] {
+			t.Fatalf("unexpected job: %+v", j)
+		}
+		delete(remaining, j.child)
+	}
+	if n := q.close(); n != 0 {
+		t.Fatalf("extra jobs: %d", n)
+	}
+}
+
+func TestDescriptorErrorsKeepFullDisplayPaths(t *testing.T) {
+	s := newSession(context.Background(), Options{}, tree.New("/visible"), "/visible", "/actual")
+	parent := &scanPath{parent: &scanPath{name: "/actual"}, name: "parent"}
+	s.apply(&batch{parentPath: parent, path: "child", err: os.ErrNotExist})
+	listing := &batch{parentPath: parent, path: "other", names: []byte("one.two"), entries: []entry{
+		{nameLen: 3, err: syscall.EIO}, {nameOff: 4, nameLen: 3, err: syscall.EIO},
+	}}
+	s.apply(listing)
+	want := []string{"/visible/parent/child", "/visible/parent/other/one", "/visible/parent/other/two"}
+	if len(s.problems) != len(want) {
+		t.Fatal(s.problems)
+	}
+	for i, path := range want {
+		if s.problems[i].Path != path {
+			t.Fatalf("got %q, want %q", s.problems[i].Path, path)
+		}
+	}
+	if got := s.Progress().Path; got != "/visible/parent/other" {
+		t.Fatal(got)
+	}
+}
+
+type oversizedListing struct {
+	read chan struct{}
+}
+
+func (r oversizedListing) readDir(_ *Session, _ job, b *batch) error {
+	b.names = make([]byte, 0, maxPooledNames+1)
+	b.folded = smallFiles{count: 1, alloc: 4096, logical: 15}
+	close(r.read)
+	return nil
+}
+
+func TestLargeListingHandoffDrainsOnStop(t *testing.T) {
+	for _, stop := range []bool{false, true} {
+		ctx, cancel := context.WithCancel(t.Context())
+		s := newSession(ctx, Options{Threads: 1}, tree.New("/root"), "/root", "/root")
+		s.pending = 1
+		s.q.push(job{path: "/root", dir: s.t.Root()})
+		r := oversizedListing{read: make(chan struct{})}
+		go func() {
+			s.work(r)
+			close(s.batches)
+		}()
+		<-r.read
+		if stop {
+			cancel()
+		}
+		go s.build()
+		select {
+		case <-s.done:
+		case <-time.After(5 * time.Second):
+			t.Fatal("builder did not drain the direct handoff")
+		}
+		res, err := s.Wait()
+		cancel()
+		if stop {
+			if !errors.Is(err, context.Canceled) {
+				t.Fatalf("stop: %v", err)
+			}
+		} else if err != nil || res.Files != 1 || res.Tree.Node(0).Alloc != 4096 || s.Progress().Path != "/root" {
+			t.Fatalf("handoff: %v, %+v", err, s.Progress())
+		}
+	}
 }

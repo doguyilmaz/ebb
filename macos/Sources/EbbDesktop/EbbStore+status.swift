@@ -1,7 +1,8 @@
 import EbbCore
 
 extension EbbStore {
-    func accept(_ newStatus: Status, reportRepeatedScanFailure: Bool = false) {
+    func accept(_ newStatus: Status, reportRepeatedScanFailure: Bool = false, afterCompletion: Bool = false) {
+        markStatusAvailable()
         let scanChanged = status?.last?.id != newStatus.last?.id
         let snapshotChanged = status?.last != newStatus.last
         let rootChanged = status?.last?.root != newStatus.last?.root
@@ -27,7 +28,16 @@ extension EbbStore {
             selectedPaths.removeAll()
             exploreState.detailTarget = nil
         }
-        if !newStatus.scan.running, progress != nil { progress = nil }
+        if !scan.running {
+            if progress != nil { progress = nil }
+        } else {
+            // A reconnect can miss the first events. A delayed status for
+            // the same scan must not rewind a more recent live count.
+            let switchedRoot = status?.scan.running == true && status?.scan.root != scan.root
+            if (afterCompletion || progress == nil || switchedRoot || updatesWarning != nil) && progress != scan.progress {
+                progress = scan.progress
+            }
+        }
         let earlier = status?.scan
         var failedLocation: String?
         var locationFailure: ScanLocationFailure?

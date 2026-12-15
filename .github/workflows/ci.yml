@@ -30,6 +30,20 @@ jobs:
         with:
           bun-version: 1.4.3
       - run: cd ui && bun install --frozen-lockfile && bun run build
+      - name: Verify macOS app packaging
+        run: python3 -B scripts/tests/test_native_publish_app.py
+      - name: Test native helper with the built web assets present
+        run: go test -tags ebb_native,nethttpomithttp2 ./cmd/ebb ./internal/cli ./internal/server/... ./internal/daemon ./internal/window
+      - name: Verify the socket engine without terminal or browser dependencies
+        run: |
+          set -euo pipefail
+          deps="$(go list -deps -tags ebb_desktop ./cmd/ebb-desktop)"
+          if grep -E '^(net/http|html/template|.*/internal/(cli|mcp|daemon|server/assets)|.*/cobra)(/|$)' <<< "$deps"; then
+            echo "Unexpected dependency in the desktop engine" >&2
+            exit 1
+          fi
+          go test -race -tags ebb_desktop ./cmd/ebb-desktop
+          EBB_SMOKE_DESKTOP=1 scripts/native-smoke.sh
       - run: make check
         env:
           SWIFT_TEST_ARGS: >-

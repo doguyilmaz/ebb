@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -69,6 +70,18 @@ func TestFirmlinksDisplay(t *testing.T) {
 	f := filepath.Join(t.TempDir(), "firmlinks")
 	os.WriteFile(f, []byte("/Users\tUsers\n/Applications\tApplications\n/System/Library/Caches\tSystem/Library/Caches\n"), 0o644)
 	fl := LoadFirmlinks(f, "/System/Volumes/Data")
+	for dir, want := range map[string]bool{
+		"/System/Volumes/Data":                       false,
+		"/System/Volumes/Data/System/Library":        false,
+		"/System/Volumes/Data/System/Library/Caches": true,
+		"/System/Volumes/Data/Users/sample":          true,
+		"/System/Volumes/Data/Users2":                true,
+		"/Users/sample":                              true,
+	} {
+		if fl.SharedChildPrefix(dir) != want {
+			t.Errorf("SharedChildPrefix(%q) should be %t", dir, want)
+		}
+	}
 	cases := map[string]string{
 		"/System/Volumes/Data/Users/a":                 "/Users/a",
 		"/System/Volumes/Data/Users":                   "/Users",
@@ -93,7 +106,7 @@ func TestInspectSandboxed(t *testing.T) {
 	env := &sys.Fake{HomeDir: t.TempDir(), GOOS: "darwin", RunFn: func(dir, name string, args ...string) ([]byte, error) {
 		return nil, sys.ErrSandbox
 	}}
-	b, err := Inspect(context.Background(), env, t.TempDir())
+	b, err := Inspect(context.Background(), env, t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +143,7 @@ func TestInspectReadsSnapshotsWhileAPFSIsPending(t *testing.T) {
 	}
 	done := make(chan result, 1)
 	go func() {
-		volume, err := Inspect(context.Background(), env, root)
+		volume, err := Inspect(context.Background(), env, root, nil)
 		done <- result{volume, err}
 	}()
 	timer := time.NewTimer(2 * time.Second)
@@ -163,5 +176,75 @@ func TestFullDiskAccessProbe(t *testing.T) {
 	os.WriteFile(db, []byte("x"), 0o644)
 	if !HasFullDiskAccess(home) {
 		t.Fatal("readable TCC.db means access")
+	}
+}
+
+func TestContainerHintOnlyForWholeVolumeIdentifiers(t *testing.T) {
+	for dev, want := range map[string]string{
+		"disk3s5": "disk3", "disk12s34": "disk12", "disk0": "", "disk3s5s1": "",
+		"disk3s": "", "disks5": "", "disk-1s1": "", "disk1s2/other": "", "/dev/disk1s2": "", "remote:disk1s2": "",
+	} {
+		if got := containerHint(dev); got != want {
+			t.Errorf("containerHint(%q) = %q, want %q", dev, got, want)
+		}
+	}
+}
+
+func TestInspectAPFSVerifiesScopedResultAndFallsBack(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		first string
+		calls int
+	}{
+		{"match", "disk3s5", 1},
+		{"different volume", "disk3s6", 2},
+		{"tool error", "", 2},
+		{"canceled", "cancel", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			calls := 0
+			var raw []byte
+			env := &sys.Fake{RunFn: func(dir, name string, args ...string) ([]byte, error) {
+				if name == "plutil" {
+					return raw, nil
+				}
+				if name != "diskutil" {
+					t.Fatalf("unexpected command %q", name)
+				}
+				calls++
+				want := "apfs list -plist"
+				id := "disk3s5"
+				if calls == 1 {
+					want += " disk3"
+					id = tc.first
+				}
+				if strings.Join(args, " ") != want {
+					t.Fatalf("arguments %q, want %q", args, want)
+				}
+				if id == "cancel" {
+					cancel()
+					return nil, ctx.Err()
+				}
+				if id == "" {
+					return nil, os.ErrNotExist
+				}
+				raw = []byte(`{"Containers":[{"CapacityCeiling":400,"CapacityFree":120,"Volumes":[{"DeviceIdentifier":"` + id + `","CapacityInUse":200}]}]}`)
+				return raw, nil
+			}}
+			b := Breakdown{Capacity: 300}
+			inspectAPFS(ctx, env, &b, "disk3s5", "disk3")
+			if calls != tc.calls {
+				t.Fatalf("got %d calls, want %d", calls, tc.calls)
+			}
+			if ctx.Err() != nil {
+				if b.Capacity != 300 {
+					t.Fatal("lost statfs fallback")
+				}
+			} else if b.Capacity != 400 || b.DataUsed != 200 || b.Used != 280 {
+				t.Fatalf("incorrect volume data: %+v", b)
+			}
+		})
 	}
 }

@@ -65,6 +65,7 @@ struct PlanActionSummary {
     private let kinds: Set<String>
 
     var movesToTrash: Bool { kinds == ["trash"] }
+    var hasPermanentAction: Bool { deleteCount > 0 || kinds.contains("empty-trash") }
     var needsCaution: Bool { runnableCount > 0 && (!movesToTrash || helperStops > 0) }
 
     func actionsOutsideSearch(_ filter: PlanReviewFilter?) -> HiddenActions? {
@@ -192,7 +193,7 @@ struct PlanActionSummary {
         if let count = itemIndices[.trash]?.count {
             let subject = count == 1 ? "1 item moves" : "\(count.formatted()) items move"
             let message = helperStops > 0 ? "\(subject) to Trash. Loaded helpers stop. Undo restores files only." :
-                "\(subject) to Trash and still \(count == 1 ? "uses" : "use") space."
+                "\(count.formatted()) to Trash · Uses space · Restore in Removed files"
             effects.append(.init(message: message, symbol: "tray.and.arrow.down", caution: helperStops > 0))
         }
         switch kinds.subtracting(["delete", "empty-trash", "trash"]) {
@@ -208,7 +209,7 @@ struct PlanActionSummary {
     }
 
     var acknowledgement: String {
-        if deleteCount > 0 || kinds.contains("empty-trash") {
+        if hasPermanentAction {
             return "I understand that permanent deletion cannot be undone."
         }
         if movesToTrash && helperStops > 0 { return "I reviewed the background helper changes." }

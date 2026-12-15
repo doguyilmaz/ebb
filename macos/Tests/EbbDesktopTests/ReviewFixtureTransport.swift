@@ -83,7 +83,7 @@ actor ReviewFixtureTransport {
             fixtures[token] = fixture
             if let message = fixture.writeFailure { return (503, try JSONSerialization.data(withJSONObject: ["error": message, "code": "fixture-unavailable"])) }
             if endpoint == "ignores" { return (200, Data("{}".utf8)) }
-            if endpoint == "undo" {
+            if endpoint == "undo" || endpoint == "restore-reviewed" {
                 if let result = fixture.restore {
                     return (500, try JSONSerialization.data(withJSONObject: ["error": "restored fixture; followup needs attention", "code": "restore-incomplete", "result": JSONSerialization.jsonObject(with: JSONEncoder().encode(result))]))
                 }

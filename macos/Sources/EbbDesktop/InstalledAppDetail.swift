@@ -40,7 +40,8 @@ struct InstalledAppDetail: View {
     }
 
     private func fileWorkspace(covered: Bool, inspect: @escaping (AppFileEvidenceRoute) -> Void, openHelpers: @escaping () -> Void) -> some View {
-        VStack(spacing: 0) {
+        let selected = self.selected
+        return VStack(spacing: 0) {
             AppDetailHeader(path: app.path, name: app.name, version: app.version, bundleID: app.bundleId, iconRevision: app.version,
                             installationHint: store.appsState.listing.installationHint(for: app.path)) {
                 AppDetailStorage(app: DiskFormat.bytes(app.bytes), data: DiskFormat.bytes(app.leftoverBytes))
@@ -49,7 +50,7 @@ struct InstalledAppDetail: View {
                 AppUpdateLink(store: store, app: app)
                 AppBackgroundHelpersButton(open: openHelpers)
                 if !app.apple && !removal.inventory.resetPaths.isEmpty {
-                    Button("Reset app…") {
+                    Button("Review reset…") {
                         prepareReview(paths: removal.inventory.resetPaths, source: "native-app-reset")
                     }.disabled(activity.isChecking || running || store.working || !store.supportsAppRemovalSelection)
                         .help("Review app settings and data. The app, helpers, browser connections and recent document history stay in place.")
@@ -59,7 +60,10 @@ struct InstalledAppDetail: View {
                 }
             } status: {
                 HStack {
-                    Label("From your disk scan", systemImage: "internaldrive").font(.system(size: 14, weight: .medium))
+                    Label(store.status?.last.map { "Scanned " + DiskFormat.scanTime($0.time) } ?? "From your disk scan",
+                          systemImage: "internaldrive")
+                        .font(EbbTheme.body.weight(.medium)).lineLimit(1)
+                        .help(store.status?.last.map { DiskFormat.dateWithSeconds($0.time) } ?? "Saved disk scan")
                     Spacer()
                     Text(scanSummary)
                         .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
@@ -76,8 +80,9 @@ struct InstalledAppDetail: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             WorkspaceDivider()
             let hidden = fileNavigation.filter.hiddenSelectionCount(in: removal.inventory, selection: selected)
-            InstalledAppRemovalFooter(app: app, selected: selected, hasReviewableFiles: !removal.inventory.removablePaths.isEmpty, bytes: removal.inventory.bytes(in: selected), running: running, working: store.working, supportsRemoval: store.supportsAppRemovalSelection, canReconnect: store.canReconnect, engineVersion: store.status?.version ?? "unknown",
+            InstalledAppRemovalFooter(app: app, selected: selected, inventory: removal.inventory, bytes: removal.inventory.bytes(in: selected), running: running, working: store.working, supportsRemoval: store.supportsAppRemovalSelection, canReconnect: store.canReconnect, engineVersion: store.status?.version ?? "unknown",
                 selectionLink: fileNavigation.selectionLink(hiddenCount: hidden), toggleSelection: { fileNavigation.toggleSelectionView() }, checkingActivity: activity.isChecking, review: {
+                guard selected == self.selected else { return }
                 prepareReview(paths: selected, source: selected.contains(app.path) ? "native-apps" : "native-app-reset")
             }, quit: { activity.requestQuit(path: app.path) }, reconnect: { Task { await store.reconnect() } })
         }

@@ -44,9 +44,10 @@ struct EbbNativeSmoke {
         let temporaryRoots = [FileManager.default.temporaryDirectory, URL(fileURLWithPath: "/private/tmp", isDirectory: true)]
         try check(temporaryRoots.contains { root.path.hasPrefix($0.resolvingSymlinksInPath().path + "/") },
                   "The fixture must be in a temporary directory")
-        let token = try String(contentsOf: root.appendingPathComponent(".local/state/ebb/ui-token"), encoding: .utf8)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        let client = try EbbClient(baseURL: URL(string: "http://127.0.0.1:\(port)/api/v1")!, token: token)
+        let fixture = await EngineLauncher(environment: env)
+        let client = try await fixture.connect()
+        let reused = await fixture.ownership
+        try check(reused == .reusedExisting, "Fixture engine was not discovered")
         var status: Status = try await client.get("/status")
         try check(status.sandboxed, "Refusing to test a live engine")
         try check(URL(fileURLWithPath: status.defaultRoot).resolvingSymlinksInPath() == root, "Engine root is not the fixture")
@@ -97,6 +98,10 @@ struct EbbNativeSmoke {
         guard let report = children.items.first(where: { $0.name == "report#1.bin" }) else {
             throw failure("Special characters did not survive the request")
         }
+        query.path = "/directory"
+        let live: DirectoryResponse = try await client.get(query.string!)
+        try check(live.items.contains { $0.path == report.path && $0.bytes == report.bytes } &&
+                  live.matched == live.total && !live.truncated, "Live listing lost file metadata or counts")
         print("ok    findings, volume, apps, history and escaped folder requests")
 
         let tree: DiskSlice = try await client.get("/tree?depth=4&maxNodes=250&minShare=0.005")
@@ -182,7 +187,8 @@ struct EbbNativeSmoke {
             return name
         }
         try check(name == "hello", "The event stream did not send hello")
-        print("ok    authenticated live event stream")
+        await stream.close()
+        print("ok    authenticated live event stream and cancellation")
         try await checkConcurrentEngineLaunches(environment: env)
         print("all native integration checks passed")
     }

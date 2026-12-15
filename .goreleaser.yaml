@@ -1,5 +1,5 @@
 # ebb is macOS-only and needs cgo, so releases build on a macOS runner and ship
-# one universal binary.
+# a universal CLI alongside a native app with its own API-only helper.
 version: 2
 
 # The web UI is built before GoReleaser runs (make ui; in CI a step of its
@@ -21,10 +21,12 @@ builds:
 
 universal_binaries:
   - replace: true
-    # ebb.app is the native app with the same binary as its engine, signed ad hoc; the tapster hub signs and notarizes it.
+    # The standalone CLI includes the local web UI. The app builds its own helper.
     hooks:
       post:
         - cmd: scripts/macapp.sh "{{ .Version }}" "{{ .Path }}"
+          output: true
+        - cmd: python3 scripts/packaging/check-release.py dist/macapp/ebb.app "{{ .Path }}"
           output: true
 
 archives:

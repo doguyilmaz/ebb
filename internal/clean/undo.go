@@ -9,6 +9,8 @@ import (
 	"github.com/doguyilmaz/ebb/internal/sys"
 )
 
+var ErrReceiptChanged = errors.New("the cleanup record changed; refresh history before restoring")
+
 var errRestoreParentUnavailable = errors.New("ebb couldn’t verify the original folder. Reconnect the original location or open the Trash in Finder")
 
 // Undo puts a trashed item back where it was.
@@ -20,9 +22,20 @@ func Undo(env sys.Env, l *OpLog, opID string) error {
 // Restore returns the completed filesystem operation even if its receipt
 // cannot be appended. A zero operation means no file was put back.
 func Restore(env sys.Env, l *OpLog, opID string) (Op, error) {
+	return RestoreReviewed(env, l, opID, nil)
+}
+
+// RestoreReviewed uses only the saved receipt for filesystem operations.
+func RestoreReviewed(env sys.Env, l *OpLog, opID string, expected *Op) (Op, error) {
 	op, headID, err := l.restoreRecord(opID)
 	if err != nil {
 		return Op{}, err
+	}
+	if expected != nil && (expected.ID != op.ID || expected.PlanID == "" || expected.PlanID != op.PlanID ||
+		expected.Path != op.Path || expected.Bytes != op.Bytes || expected.TrashURL != op.TrashURL ||
+		expected.TrashIdentity != op.TrashIdentity || !expected.Time.Equal(op.Time) ||
+		expected.Action != op.Action || expected.Result != op.Result || op.LogError != "" || op.Error != "") {
+		return Op{}, ErrReceiptChanged
 	}
 	if op.Action != "trash" || op.Result != "done" || op.TrashURL == "" {
 		return Op{}, errors.New("only items moved to the Trash can be put back")

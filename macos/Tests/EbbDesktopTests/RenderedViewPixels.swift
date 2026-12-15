@@ -8,6 +8,18 @@ enum RenderedViewPixels {
     }
 
     static func inkBounds(in view: NSView, region: CGRect) throws -> CGRect {
+        try inkMetrics(in: view, region: region).bounds
+    }
+
+    // Vision can return overlapping word boxes for separate controls on one line.
+    static func horizontalInkGap(in view: NSView, from left: CGRect, to right: CGRect) throws -> CGFloat {
+        guard left.midX < right.midX else { return 0 }
+        let line = left.union(right).insetBy(dx: 0, dy: -4)
+        let band = CGRect(x: left.midX, y: line.minY, width: right.midX - left.midX, height: line.height)
+        return try inkMetrics(in: view, region: band).widestGap
+    }
+
+    private static func inkMetrics(in view: NSView, region: CGRect) throws -> (bounds: CGRect, widestGap: CGFloat) {
         let bitmap = try render(view)
         let visible = region.intersection(view.bounds)
         guard !visible.isEmpty else { throw NSError(domain: "RenderedViewPixels", code: 2) }
@@ -18,20 +30,25 @@ enum RenderedViewPixels {
         let top = Int(rect.minY * scaleY), bottom = Int(rect.maxY * scaleY)
         let background = try XCTUnwrap(bitmap.colorAt(x: left, y: top)?.usingColorSpace(.deviceRGB))
         var ink = CGRect.null
-        for y in top..<bottom {
-            for x in left..<right {
+        var previousColumn: Int?
+        var widestGap = 0
+        for x in left..<right {
+            for y in top..<bottom {
                 guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
                 let difference = max(abs(color.redComponent - background.redComponent),
                                      abs(color.greenComponent - background.greenComponent),
                                      abs(color.blueComponent - background.blueComponent))
-                if difference > 0.25 { ink = ink.union(CGRect(x: x, y: y, width: 1, height: 1)) }
+                guard difference > 0.25 else { continue }
+                if let previousColumn { widestGap = max(widestGap, x - previousColumn - 1) }
+                previousColumn = x
+                ink = ink.union(CGRect(x: x, y: y, width: 1, height: 1))
             }
         }
         guard !ink.isNull else {
             throw NSError(domain: "RenderedViewPixels", code: 1, userInfo: [NSLocalizedDescriptionKey: "No visible ink in the render region"])
         }
         let measured = CGRect(x: ink.minX / scaleX, y: ink.minY / scaleY, width: ink.width / scaleX, height: ink.height / scaleY)
-        return bitmapRect(measured, in: view)
+        return (bitmapRect(measured, in: view), CGFloat(widestGap) / scaleX)
     }
 
     private static func render(_ view: NSView) throws -> NSBitmapImageRep {

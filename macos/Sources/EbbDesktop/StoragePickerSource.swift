@@ -28,18 +28,41 @@ enum StoragePickerSource: Equatable, Identifiable {
     var symbol: String {
         switch self {
         case .disk(let value): value.boot ? "internaldrive" : value.network ? "network" : "externaldrive"
-        case .folder: "folder"
+        case .folder(let value): value.state == "placeholder" ? "icloud" : "folder"
         }
     }
     @MainActor var summary: String {
         switch self {
         case .disk(let value):
-            return DiskFormat.bytes(value.free) + " free" + (value.readOnly ? " · Read only" : value.network ? " · Network" : "")
+            let label = value.readOnly ? "Read only" : value.network ? "Network" : value.boot ? nil : "Local volume"
+            let free = value.capacity == 0 && value.free == 0 ? "Space unknown" : DiskFormat.bytes(value.free) + " free"
+            return [free, label].compactMap { $0 }.joined(separator: " · ")
         case .folder(let value):
             switch value.state {
-            case "placeholder": return "Not downloaded"
-            case "observed": return value.observation?.nativeSyncRoot == true ? "Cloud-synced folder" : "Folder location"
-            default: return value.reason == "permission-required" ? "Access needed" : value.reason == "alias-not-followed" ? "Folder shortcut" : "Couldn’t verify"
+            case "placeholder": return "Online only · Not downloaded"
+            case "observed":
+                if value.observation?.nativeSyncRoot == true { return "Cloud-synced folder" }
+                if value.origin == "dropbox-account" { return "Dropbox folder" }
+                if value.origin == "file-provider-container" { return "CloudStorage folder" }
+                return "Folder location"
+            default:
+                return value.reason == "permission-required" ? "Access needed" : value.reason == "alias-not-followed" ? "Folder shortcut" : "Couldn’t verify"
+            }
+        }
+    }
+    @MainActor var detailSummary: String {
+        switch self {
+        case .disk(let value):
+            let space = value.capacity > 0
+                ? "\(DiskFormat.bytes(value.free)) free of \(DiskFormat.bytes(value.capacity))"
+                : value.free == 0 ? nil : "\(DiskFormat.bytes(value.free)) free"
+            let role = value.readOnly ? "Read only" : value.network ? "Network" : value.boot ? "Startup disk" : "Local volume"
+            return [space, role].compactMap { $0 }.joined(separator: " · ")
+        case .folder(let value):
+            switch value.state {
+            case "placeholder": return "Online only · Not downloaded"
+            case "observed": return summary + " · Downloaded files only"
+            default: return summary
             }
         }
     }
@@ -63,18 +86,22 @@ enum StoragePickerSource: Equatable, Identifiable {
         case .disk(let value):
             if value.network { return "Use Choose folder to select this network disk in Finder. Keep it connected while scanning." }
             if rootIdentity == nil { return "This disk couldn’t be verified from the list. Reconnect it and refresh, or select it using Choose folder." }
-            if value.readOnly { return "Scan and browse the files on this disk. Keep it connected while scanning." }
-            return "Keep this disk connected while scanning. A scan reads its contents to show what takes up space."
+            if value.boot { return "Scans files on this Mac. Online-only items are skipped." }
+            if value.readOnly { return "Scans the files stored on this volume while it stays connected. Nothing on the disk is modified." }
+            return "Scans the files stored on this volume. Keep it connected during scanning and cleanup."
         case .folder(let value):
-            if value.state == "placeholder" { return "Download this folder in Finder first, then refresh this list. ebb does not download files to populate this list." }
+            if value.state == "placeholder" { return "Download this folder in Finder first, then refresh. Listing folders does not download their contents." }
             if value.reason == "permission-required" {
                 return "Check access to this folder in Finder or macOS settings, then refresh locations."
             }
+            if value.reason == "alias-not-followed" {
+                return "Choose the original folder directly using Choose folder. Discovery does not follow folder shortcuts."
+            }
             if !canScan { return "Open the location in Finder to check access, or choose a folder yourself. Refresh after resolving access." }
             if value.cleanupProtected == true {
-                return "Scan downloaded contents to see their local disk use. Online-only items may be skipped."
+                return "Scans downloaded files for local disk use. Online-only items are skipped without downloading."
             }
-            return "Scan downloaded contents. Online-only items can be skipped. Changes to synced files can affect your other devices."
+            return "Scans downloaded files for local disk use. Online-only items are skipped without downloading, and edits to synced files affect your other devices."
         }
     }
 
@@ -82,18 +109,48 @@ enum StoragePickerSource: Equatable, Identifiable {
         guard canScan else { return nil }
         switch self {
         case .disk(let disk) where disk.readOnly:
-            return "This disk is mounted read-only."
+            return "This disk is mounted read-only, so files here cannot be modified or removed."
         case .folder(let folder) where folder.cleanupProtected == true:
-            return "Removing synced files can also remove them from other devices."
+            return "Removing synced files here can also delete them from cloud storage and your other devices."
         default:
             return nil
         }
     }
 
+    private static func filesystemLabel(_ fs: String) -> String? {
+        switch fs.lowercased() {
+        case "": nil
+        case "apfs": "APFS"
+        case "exfat": "exFAT"
+        case "hfs", "hfs+": "HFS+"
+        case "msdos", "fat", "fat32": "FAT"
+        case "ntfs": "NTFS"
+        case "smbfs", "smb": "SMB"
+        case "nfs": "NFS"
+        case "webdav": "WebDAV"
+        default: fs.uppercased()
+        }
+    }
+
     var provenance: String? {
-        guard case .folder(let value) = self else { return nil }
-        if value.origin == "dropbox-account" { return "Dropbox lists this folder in its account settings." }
-        return value.origin == "file-provider-container" ? "Found in CloudStorage. Provider availability may change." : "Found at a common cloud-folder location. The name alone does not confirm syncing."
+        switch self {
+        case .disk(let value):
+            let role = value.boot ? "Startup disk" : value.network ? "Network volume" : "Local volume"
+            let volume = [Self.filesystemLabel(value.fs), role].compactMap { $0 }.joined(separator: " · ")
+            guard canScan else { return volume }
+            if value.readOnly { return volume + " · Reconnect the same disk to browse or rescan later." }
+            if value.boot { return volume + " · Review cleanup suggestions separately after the scan." }
+            return volume + " · Cleanup only runs while this same disk is connected."
+        case .folder(let value):
+            let syncRoot = value.observation?.nativeSyncRoot == true
+            if value.origin == "dropbox-account" {
+                return syncRoot ? "Dropbox lists this folder in its account settings · Verified macOS sync root." : "Dropbox lists this folder in its account settings."
+            }
+            if value.origin == "file-provider-container" {
+                return syncRoot ? "Found in CloudStorage · Verified macOS sync root. Provider availability may change." : "Found in CloudStorage. Provider availability may change."
+            }
+            return syncRoot ? "Found at a common cloud-folder location · Verified macOS sync root." : "Found at a common cloud-folder location. The name alone does not confirm syncing."
+        }
     }
 
     func isOnVolume(_ mount: String) -> Bool {

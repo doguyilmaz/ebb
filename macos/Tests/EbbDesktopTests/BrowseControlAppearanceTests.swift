@@ -59,6 +59,7 @@ final class BrowseControlAppearanceTests: XCTestCase {
             session.protocolClasses = [DesktopURLProtocol.self]
             store.connection = .ready(try EbbClient(baseURL: URL(string: "http://127.0.0.1:47439/api/v1")!,
                                                     token: "owned-fixture", session: URLSession(configuration: session)))
+            store.engineCapabilities.insert("large-file-kinds-v1")
             store.section = .explore
             store.slice = store.overviewSlice
             store.path = "/SampleDisk"

@@ -32,13 +32,13 @@ final class DuplicateMetadataLayoutTests: XCTestCase {
                 let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 1112, height: 600))
                 defer { window.contentView = nil }
                 let labels = ["Preview limit", "Load preview", "No preview for this file type", "Remove copy",
-                              "Remove 1 extra copy", "Search again for previews"]
+                              "Review 1 extra copy", "Search again for previews"]
                 let rendered = try RenderedViewText.frames(in: host, labels: labels, retryMissing: true)
                 XCTAssertEqual(rendered["Preview limit"] != nil, name == "large")
                 XCTAssertEqual(rendered["Load preview"] != nil, name == "mixed")
                 XCTAssertEqual(rendered["No preview for this file type"] != nil, name == "mixed")
                 XCTAssertNotNil(rendered["Remove copy"])
-                XCTAssertNotNil(rendered["Remove 1 extra copy"])
+                XCTAssertNotNil(rendered["Review 1 extra copy"])
                 XCTAssertNil(rendered["Search again for previews"])
                 let captions = AppLibraryFixture.views(host).compactMap { $0 as? DuplicateCaptionView }
                 XCTAssertEqual(Set(captions.map(\.path)), [kept.path, other.path])
@@ -140,6 +140,16 @@ final class DuplicateMetadataLayoutTests: XCTestCase {
         choices.compare(left.path, in: group)
         choices.markPreviewChanged(in: group, revision: choices.resultRevision)
         XCTAssertNil(selection.currentPair(in: choices))
+    }
+
+    func testCaptionComparesTimesOnlyForVerifiedDatesAndClearsOnReuse() {
+        let copy = DuplicateCopy(path: "/SampleDisk/Trip.png", mtime: 1_700_000_000, bytes: 512)
+        let caption = DuplicateCaptionView()
+        for (other, expected) in [(1_699_999_999, "Newer"), (1_700_000_001, "Older"), (0, ""), (1_700_000_000, "")] {
+            caption.configure(copy: copy, root: nil, disposition: .keeper, otherDate: Int64(other))
+            XCTAssertEqual(caption.size.stringValue, expected)
+            XCTAssertEqual(caption.size.isHidden, expected.isEmpty)
+        }
     }
 
     func testOnlyTheExtraCopyPaintsACompleteSavingsLabelInsideItsPane() throws {

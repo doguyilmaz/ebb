@@ -1,3 +1,4 @@
+import AppKit
 import EbbCore
 import SwiftUI
 
@@ -90,7 +91,14 @@ struct ApplicationIdentityDetails: View {
                 Text("The size in Apps covers the shortcut bundle. Manage the game and its saves in Steam.")
                     .foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
                 field("Steam app ID", shortcut.appId)
-                if let gamePath = shortcut.gamePath { field("Game folder", gamePath) }
+                if let gamePath = shortcut.gamePath {
+                    field("Game folder", gamePath)
+                    if !isDemo, !observation.isPrevious, let url = Self.gameFolder(shortcut) {
+                        Button("Show game folder in Finder") {
+                            NSWorkspace.shared.activateFileViewerSelecting([url])
+                        }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                    }
+                }
                 else if shortcut.manifestPath != nil {
                     Text("The manifest matched. Its game folder couldn’t be verified.").foregroundStyle(EbbTheme.secondary)
                 }
@@ -122,6 +130,20 @@ struct ApplicationIdentityDetails: View {
         Divider()
         field("Bundle ID", app.bundleId)
         field("Location", app.path)
+    }
+
+    static func gameFolder(_ shortcut: ApplicationSteamShortcut) -> URL? {
+        guard shortcut.libraryCheck == "checked", let path = shortcut.gamePath, let manifest = shortcut.manifestPath,
+              let id = UInt32(shortcut.appId), id > 0, String(id) == shortcut.appId,
+              path.hasPrefix("/"), !path.utf8.contains(0), !path.contains("//"),
+              !path.split(separator: "/").contains(where: { $0 == ".." || $0 == "." }) else { return nil }
+        let game = URL(fileURLWithPath: path, isDirectory: true)
+        let common = game.deletingLastPathComponent()
+        let library = common.deletingLastPathComponent()
+        guard common.lastPathComponent == "common", library.lastPathComponent == "steamapps",
+              FilePathKey.matches(manifest, library.appendingPathComponent("appmanifest_\(id).acf", isDirectory: false).path)
+        else { return nil }
+        return game
     }
 
     private func steamLibraryNote(_ shortcut: ApplicationSteamShortcut) -> String? {

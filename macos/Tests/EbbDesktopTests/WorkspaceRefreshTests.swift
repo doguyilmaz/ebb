@@ -241,6 +241,117 @@ final class WorkspaceRefreshTests: XCTestCase {
         XCTAssertEqual(store.capacityState.reading?.free, free)
     }
 
+    func testInterruptedScanStopsPresentingLiveProgressUntilStatusRecovers() async throws {
+        try await fixture { store, client, _, token, _ in
+            let last = try XCTUnwrap(store.status?.last)
+            func running(_ files: UInt64) -> Status {
+                Status(version: "1.0.0", scan: .init(running: true, root: last.root, progress: .init(files: files)),
+                       last: last, defaultRoot: last.root, fullDiskAccess: true, access: .init(kind: "app"),
+                       askAvailable: false, sandboxed: true)
+            }
+            store.engineCapabilities.insert("live-folders-v1")
+            store.accept(running(100))
+            XCTAssertTrue(store.canPreviewScan)
+            let context = WorkspaceContextModel(store: store)
+            try await fail(token, path: "/status", message: "Offline")
+            await store.pollConnection(client)
+            XCTAssertTrue(context.statusUnavailable)
+            XCTAssertFalse(store.canPreviewScan)
+            XCTAssertFalse(store.scanRunning)
+            XCTAssertTrue(store.working)
+            XCTAssertTrue(store.canReconnect)
+            XCTAssertNil(store.progress)
+            XCTAssertNil(store.liveScan.activityTitle(isRunning: store.scanRunning))
+            XCTAssertEqual(store.status?.last, last)
+            try await respond(token, path: "/status", value: running(150))
+            await store.pollConnection(client)
+            XCTAssertNil(store.eventWarning)
+            XCTAssertFalse(context.statusUnavailable)
+            XCTAssertTrue(store.scanRunning)
+            XCTAssertEqual(store.progress?.files, 150)
+            store.updatesWarning = "Reconnecting"
+            try await respond(token, path: "/status", value: running(250))
+            await store.pollConnection(client)
+            XCTAssertEqual(store.progress?.files, 250)
+            XCTAssertEqual(store.eventWarning, store.updatesWarning)
+        }
+    }
+
+    func testScanCompletionKeepsItsFinalSampleUntilStatusArrives() async throws {
+        try await fixture { store, client, _, token, _ in
+            let sample = EbbCore.Progress(files: 120, phase: "analyzing")
+            store.progress = sample
+            let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "status")
+            let done = Task { try await store.receive(EbbEvent(name: "scan.done", data: Data()), from: client) }
+            await gate.waitUntilHeld()
+            XCTAssertEqual(store.progress, sample)
+            XCTAssertEqual(ScanMeter.fraction(store.progress), 1)
+            await gate.release()
+            try await done.value
+            XCTAssertFalse(store.scanRunning)
+            XCTAssertNil(store.progress)
+            XCTAssertEqual(store.status?.last?.id, "fresh-old")
+        }
+    }
+
+    func testCompletionCanHandOffToANewScanAtTheSameLocation() async throws {
+        try await fixture { store, client, _, token, _ in
+            let saved = try XCTUnwrap(store.status)
+            func running(_ progress: EbbCore.Progress) -> Status {
+                Status(version: saved.version, scan: .init(running: true, root: saved.defaultRoot, progress: progress),
+                       last: saved.last, defaultRoot: saved.defaultRoot, fullDiskAccess: true, access: saved.access,
+                       askAvailable: false, sandboxed: true)
+            }
+            store.accept(running(.init(files: 150, phase: "analyzing")))
+            let next = EbbCore.Progress(files: 4, estimatedItems: 200)
+            try await respond(token, path: "/status", value: running(next))
+            try await store.receive(EbbEvent(name: "scan.done", data: Data()), from: client)
+            XCTAssertTrue(store.scanRunning)
+            XCTAssertEqual(store.progress, next)
+        }
+    }
+
+    func testFailedCompletionRefreshRetiresTheMeterUntilReconnected() async throws {
+        try await fixture { store, client, _, token, _ in
+            store.progress = .init(files: 120, phase: "analyzing")
+            try await fail(token, path: "/status", message: "Offline")
+            try await store.receive(EbbEvent(name: "scan.done", data: Data()), from: client)
+            XCTAssertNil(store.progress)
+            XCTAssertFalse(store.scanRunning)
+            XCTAssertTrue(store.statusUnavailable)
+            try await respond(token, path: "/status", value: status("recovered"))
+            await store.refresh()
+            XCTAssertFalse(store.statusUnavailable)
+        }
+    }
+
+    func testNewProgressWinsOverALateHeartbeatFailure() async throws {
+        try await fixture { store, client, _, token, _ in
+            try await fail(token, path: "/status", message: "Offline")
+            let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "status")
+            let poll = Task { await store.pollConnection(client) }
+            await gate.waitUntilHeld()
+            let data = try JSONEncoder().encode(EbbCore.Progress(files: 110, estimatedItems: 500))
+            try await store.receive(EbbEvent(name: "scan.progress", data: data), from: client)
+            await gate.release()
+            await poll.value
+            XCTAssertTrue(store.scanRunning)
+            XCTAssertEqual(store.progress?.files, 110)
+            XCTAssertNil(store.eventWarning)
+        }
+    }
+
+    func testDuplicateReadFailureDoesNotReportAnEngineOutage() async throws {
+        try await fixture { store, client, _, token, _ in
+            try await respond(token, path: "/status", value: XCTUnwrap(store.status))
+            store.duplicates = DuplicatesState(running: true)
+            try await fail(token, path: "/duplicates", message: "Not ready")
+            await store.pollConnection(client)
+            XCTAssertNil(store.eventWarning)
+            XCTAssertTrue(store.duplicates?.running == true)
+        }
+    }
+
     func testHeartbeatAndExplicitRefreshFailureRetireCurrentCapacity() async throws {
         try await fixture { store, old, _, token, _ in
             try await fail(token, path: "/status", message: "Offline")

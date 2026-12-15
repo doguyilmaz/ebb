@@ -14,6 +14,7 @@ struct RestoreConnectionTests {
         let old = try EbbClient(baseURL: #require(URL(string: "http://127.0.0.1:47439/api/v1")), token: oldToken, session: session)
         let newer = try EbbClient(baseURL: #require(URL(string: "http://127.0.0.1:47439/api/v1")), token: newToken, session: session)
         let store = EbbStore(); store.connection = .ready(old); store.section = .activity; store.supportsReviewLifecycle = true
+        store.engineCapabilities.insert("reviewed-restore-v1")
         do { try await body(store, newer, oldToken, newToken) }
         catch { await ReviewFixtureTransport.shared.unregister(oldToken); await ReviewFixtureTransport.shared.unregister(newToken); throw error }
         await ReviewFixtureTransport.shared.unregister(oldToken); await ReviewFixtureTransport.shared.unregister(newToken)
@@ -194,6 +195,149 @@ struct RestoreConnectionTests {
             task.cancel(); await gate.release(); await task.value
             #expect(store.resultsRevision == revision)
             #expect(store.error == nil && store.busyAction == nil)
+        }
+    }
+}
+
+extension RestoreConnectionTests {
+    private func item(_ id: String, _ path: String, plan: String = "plan", action: String = "trash") -> EbbCore.Operation {
+        .init(id: id, planId: plan, path: path, action: action, time: operation.time, result: "done",
+              trashUrl: "/SampleDisk/.Trash/" + id, trashIdentity: "fixture-" + id)
+    }
+
+    @Test func planScopeRequiresUniqueRecordsAndDestinationsAndRestoresParentsFirst() throws {
+        let history = OperationHistoryState()
+        history.operations = [
+            item("child", "/Disk/Dir/File"), item("parent", "/Disk/Dir"),
+            item("outside", "/Disk/Other", plan: "other"), item("gone", "/Disk/Gone", action: "delete"),
+            item("a", "/Disk/Photo"), item("b", "/Disk/photo"), item("bad", "/Disk/../Outside"),
+            item("twice", "/Disk/One"), item("twice", "/Disk/Two"), item("back", "/Disk/Back"),
+            item("undo-back", "/Disk/Back", action: "undo")
+        ]
+        let scope = try #require(history.planRestore(for: "plan"))
+        #expect(scope.eligible.map(\.id) == ["parent", "child"])
+        #expect(scope.excluded.filter { $0.reason == .sharedLocation }.count == 2)
+        #expect(scope.excluded.filter { $0.reason == .unverified }.count == 2)
+        #expect(scope.excluded.contains { $0.reason == .restored })
+        #expect(scope.excluded.contains { $0.reason == .permanent })
+        #expect(history.planRestore(for: "") == nil)
+    }
+
+    @Test func restoreSendsOnlyCheckedRecordsAndRequiresExplicitHelperSelection() async throws {
+        try await fixture { store, _, token, _ in
+            let client = try #require(store.client)
+            let helper = EbbCore.Operation(id: "helper", planId: "plan", path: "/SampleDisk/worker.plist",
+                action: "trash", time: operation.time, result: "done", trashUrl: "/SampleDisk/.Trash/worker.plist",
+                trashIdentity: "fixture-helper", appContext: .init(name: "Sample", role: "helper", serviceLabel: "test.worker"))
+            let transport = ReviewFixtureTransport.shared
+            await transport.setOperations(token, operations: [operation, helper, item("cache", "/SampleDisk/Cache")])
+            await store.operationHistory.load(client: client, paged: false)
+            let scope = try #require(store.operationHistory.planRestore(for: "plan"))
+            #expect(scope.initialSelection == ["receipt", "cache"])
+            #expect(scope.selectedReceipts(["helper"]).map(\.id) == ["helper"])
+            await store.restorePlanReceipts(scope, selecting: [], from: client)
+            await store.restorePlanReceipts(scope, selecting: ["receipt", "unknown"], from: client)
+            #expect(await transport.writes(token).isEmpty)
+            await store.restorePlanReceipts(scope, selecting: ["receipt"], from: client)
+            #expect(await transport.writes(token) == ["restore-reviewed"])
+            #expect(store.operationHistory.planRestoreRun?.items.map(\.id) == ["receipt"])
+            #expect(store.operationHistory.planRestore(for: "plan")?.eligible.map(\.id) == ["helper", "cache"])
+        }
+    }
+
+    @Test(arguments: [400, 503])
+    func planRestoreContinuesOnlyPastAnIndividualRefusal(_ status: Int) async throws {
+        try await fixture { store, _, token, _ in
+            let client = try #require(store.client)
+            let history = store.operationHistory
+            let second = item("second", "/SampleDisk/Second")
+            let transport = ReviewFixtureTransport.shared
+            await transport.setOperations(token, operations: [operation, second])
+            await transport.respondWith(token, method: "POST", path: "/ops/receipt/restore-reviewed", status: status,
+                                        data: Data(#"{"error":"Destination occupied"}"#.utf8))
+            await history.load(client: client, paged: false)
+            let scope = try #require(history.planRestore(for: "plan"))
+            await store.restorePlanReceipts(scope, selecting: scope.initialSelection, from: client)
+            let run = try #require(history.planRestoreRun)
+            #expect(run.finished && run.failedCount == 1)
+            #expect(run.restoredCount == (status == 400 ? 1 : 0))
+            #expect(run.untriedCount == (status == 400 ? 0 : 1))
+            #expect(await transport.writes(token).count == run.attempted)
+            let writes = await transport.requests(token).filter { $0.method == "POST" }
+            let reviewed = try writes.map { try JSONDecoder().decode(EbbCore.Operation.self, from: $0.body) }
+            #expect(reviewed == Array(scope.eligible.prefix(run.attempted)).map(\.operation))
+            #expect(history.planRestore(for: "plan")?.eligible.count == 2 - run.restoredCount)
+            #expect(store.busyAction == nil)
+        }
+    }
+
+    @Test(arguments: ["scan-running", "searching", "cleaning", "operation-busy", "history-changed"])
+    func aConflictDuringRestorePreservesProgressAndStopsFurtherWrites(_ code: String) async throws {
+        try await fixture { store, _, token, _ in
+            let client = try #require(store.client)
+            let history = store.operationHistory
+            let transport = ReviewFixtureTransport.shared
+            let items = [operation, item("second", "/SampleDisk/Second"), item("third", "/SampleDisk/Third")]
+            await transport.setOperations(token, operations: items)
+            await history.load(client: client, paged: false)
+            let scope = try #require(history.planRestore(for: "plan"))
+            try #require(scope.eligible.count == 3)
+            let blocked = scope.eligible[1].id
+            let data = try JSONSerialization.data(withJSONObject: ["code": code, "error": "Conflict"])
+            await transport.respondWith(token, method: "POST", path: "/ops/\(blocked)/restore-reviewed", status: 409, data: data)
+            await store.restorePlanReceipts(scope, selecting: scope.initialSelection, from: client)
+            let run = try #require(history.planRestoreRun)
+            #expect(run.finished && run.restoredCount == 1 && run.failedCount == 1 && run.untriedCount == 1)
+            #expect(run.stopReason?.contains(code == "history-changed" ? "cleanup changed" : "ebb is busy") == true)
+            #expect(await transport.writes(token) == ["restore-reviewed", "restore-reviewed"])
+            #expect(history.planRestore(for: "plan")?.eligible.map(\.id) == scope.eligible.dropFirst().map(\.id))
+            #expect(store.busyAction == nil)
+        }
+    }
+
+    @Test func stoppingAPlanRecordsTheInFlightSuccessAndLeavesTheNextItemUntouched() async throws {
+        try await fixture { store, _, token, _ in
+            let client = try #require(store.client)
+            let history = store.operationHistory
+            let transport = ReviewFixtureTransport.shared
+            await transport.setOperations(token, operations: [operation, item("second", "/SampleDisk/Second")])
+            await history.load(client: client, paged: false)
+            let scope = try #require(history.planRestore(for: "plan"))
+            let gate = await transport.hold(token, endpoint: "restore-reviewed")
+            let task = Task { await store.restorePlanReceipts(scope, selecting: scope.initialSelection, from: client) }
+            await gate.waitUntilHeld()
+            history.requestPlanRestoreStop()
+            await gate.release()
+            await task.value
+            let run = try #require(history.planRestoreRun)
+            #expect(run.finished && run.restoredCount == 1 && run.untriedCount == 1)
+            #expect(history.planRestore(for: "plan")?.eligible.map(\.id) == ["second"])
+            #expect(await transport.writes(token) == ["restore-reviewed"])
+        }
+    }
+
+    @Test func aReviewedRestoreNeverExpandsOrCrossesConnections() async throws {
+        try await fixture { store, newer, token, newToken in
+            let client = try #require(store.client)
+            let history = store.operationHistory
+            let transport = ReviewFixtureTransport.shared
+            await transport.setOperations(token, operations: [operation])
+            await history.load(client: client, paged: false)
+            let preview = try #require(history.planRestore(for: "plan"))
+            history.operations.append(item("second", "/SampleDisk/Second"))
+            await store.restorePlanReceipts(preview, selecting: preview.initialSelection, from: client)
+            #expect(await transport.writes(token).isEmpty)
+            let scope = try #require(history.planRestore(for: "plan"))
+            let gate = await transport.hold(token, endpoint: "restore-reviewed")
+            let task = Task { await store.restorePlanReceipts(scope, selecting: scope.initialSelection, from: client) }
+            await gate.waitUntilHeld()
+            store.connection = .ready(newer)
+            let revision = store.resultsRevision
+            await gate.release()
+            await task.value
+            #expect(await transport.writes(token) == ["restore-reviewed"])
+            #expect(await transport.writes(newToken).isEmpty)
+            #expect(store.resultsRevision == revision)
         }
     }
 }

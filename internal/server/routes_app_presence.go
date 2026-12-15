@@ -2,7 +2,6 @@ package server
 
 import (
 	"errors"
-	"net/http"
 
 	"github.com/doguyilmaz/ebb/internal/api"
 	"github.com/doguyilmaz/ebb/internal/app"
@@ -14,11 +13,11 @@ func appPresenceError(err error) error {
 	case err == nil:
 		return nil
 	case errors.Is(err, app.ErrNoAppPresence):
-		return coded(http.StatusGone, "app-observation-expired", err.Error())
+		return coded(statusGone, "app-observation-expired", err.Error())
 	case errors.Is(err, apps.ErrPresenceCandidate):
-		return coded(http.StatusGone, "app-observation-candidate-expired", err.Error())
+		return coded(statusGone, "app-observation-candidate-expired", err.Error())
 	case errors.Is(err, app.ErrAppPresenceChanged):
-		return coded(http.StatusConflict, "app-observation-changed", err.Error())
+		return coded(statusConflict, "app-observation-changed", err.Error())
 	case operationUnavailable(err):
 		return err
 	default:
@@ -27,31 +26,31 @@ func appPresenceError(err error) error {
 }
 
 func (s *Server) appPresenceRoutes() {
-	s.local("POST /api/v1/apps/presence", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+	s.private("POST /api/v1/apps/presence", func(r *request) (any, error) {
 		var request api.AppPresenceRequest
 		if err := decode(r, &request); err != nil {
 			return nil, err
 		}
-		out, err := s.app.StartAppPresence(r.Context(), request)
+		out, err := s.app.StartAppPresence(r.ctx, request)
 		return out, appPresenceError(err)
 	})
-	s.local("GET /api/v1/apps/presence/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
-		out, err := s.app.AppPresence(r.PathValue("id"), false)
+	s.private("GET /api/v1/apps/presence/{id}", func(r *request) (any, error) {
+		out, err := s.app.AppPresence(r.value("id"), false)
 		return out, appPresenceError(err)
 	})
-	s.local("POST /api/v1/apps/presence/{id}/keepalive", func(_ http.ResponseWriter, r *http.Request) (any, error) {
-		out, err := s.app.AppPresence(r.PathValue("id"), true)
+	s.private("POST /api/v1/apps/presence/{id}/keepalive", func(r *request) (any, error) {
+		out, err := s.app.AppPresence(r.value("id"), true)
 		return out, appPresenceError(err)
 	})
-	s.local("POST /api/v1/apps/presence/{id}/refresh", func(_ http.ResponseWriter, r *http.Request) (any, error) {
-		out, err := s.app.RefreshAppPresence(r.Context(), r.PathValue("id"))
+	s.private("POST /api/v1/apps/presence/{id}/refresh", func(r *request) (any, error) {
+		out, err := s.app.RefreshAppPresence(r.ctx, r.value("id"))
 		return out, appPresenceError(err)
 	})
-	s.local("DELETE /api/v1/apps/presence/{id}/candidates/{candidate}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
-		out, err := s.app.DismissAppPresence(r.PathValue("id"), r.PathValue("candidate"))
+	s.private("DELETE /api/v1/apps/presence/{id}/candidates/{candidate}", func(r *request) (any, error) {
+		out, err := s.app.DismissAppPresence(r.value("id"), r.value("candidate"))
 		return out, appPresenceError(err)
 	})
-	s.local("DELETE /api/v1/apps/presence/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
-		return nil, appPresenceError(s.app.StopAppPresence(r.PathValue("id")))
+	s.private("DELETE /api/v1/apps/presence/{id}", func(r *request) (any, error) {
+		return nil, appPresenceError(s.app.StopAppPresence(r.value("id")))
 	})
 }

@@ -26,7 +26,7 @@ e2e:
 bench:
 	go test -run '^$$' -bench . -benchmem ./internal/walk ./internal/tree
 
-native: ui
+native:
 	scripts/native-app.sh
 
 native-check:

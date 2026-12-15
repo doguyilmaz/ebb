@@ -20,13 +20,14 @@ import (
 )
 
 type Progress struct {
-	Phase     string `json:"phase,omitempty"`
-	Dirs      uint64 `json:"dirs"`
-	Files     uint64 `json:"files"`
-	Bytes     uint64 `json:"bytes"`
-	Problems  uint64 `json:"problems"`
-	Path      string `json:"path"`
-	ElapsedMs int64  `json:"elapsedMs"`
+	EstimatedItems uint64 `json:"estimatedItems,omitempty"`
+	Phase          string `json:"phase,omitempty"`
+	Dirs           uint64 `json:"dirs"`
+	Files          uint64 `json:"files"`
+	Bytes          uint64 `json:"bytes"`
+	Problems       uint64 `json:"problems"`
+	Path           string `json:"path"`
+	ElapsedMs      int64  `json:"elapsedMs"`
 }
 
 type ScanState struct {
@@ -264,6 +265,7 @@ type Daemon struct {
 	Supported    bool           `json:"supported"`
 	Installed    bool           `json:"installed"`
 	Running      bool           `json:"running"`
+	Paused       bool           `json:"paused,omitempty"`
 	Waiting      bool           `json:"waiting"` // another ebb serves the window; the service takes over when it closes
 	PID          int            `json:"pid"`
 	Exe          string         `json:"exe"` // the binary the service runs, which is what Full Disk Access must name

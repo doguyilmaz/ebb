@@ -4,7 +4,8 @@ import SwiftUI
 struct InstalledAppRemovalFooter: View {
     let app: InstalledApp
     let selected: Set<String>
-    let hasReviewableFiles: Bool
+    let inventory: AppFileInventory
+    private var hasReviewableFiles: Bool { !inventory.removablePaths.isEmpty }
     let bytes: UInt64
     let running: Bool
     let working: Bool
@@ -34,6 +35,13 @@ struct InstalledAppRemovalFooter: View {
                 Button("Connection details") { showsConnectionHelp = true }.buttonStyle(.borderless)
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.tide).accessibilityLabel("Why app removal is unavailable")
                     .popover(isPresented: $showsConnectionHelp) { AppRemovalConnectionHelp(version: engineVersion) }
+            } else if !app.apple, supportsRemoval, !selected.isEmpty {
+                HStack(spacing: 12) {
+                    AppUncheckedCount(inventory: inventory, selection: selected)
+                    if inventory.protectedCount > 0 {
+                        Label("\(inventory.protectedCount.formatted()) protected", systemImage: "lock")
+                    }
+                }.font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
             }
         }
     }
@@ -45,7 +53,7 @@ struct InstalledAppRemovalFooter: View {
         if checkingActivity { return "Checking which apps are running…" }
         if running { return "Quit this app before reviewing removal" }
         if selected.isEmpty { return "Select files to review" }
-        if !selected.contains(app.path) { return "App stays · selected data to Trash" }
-        return selected.count == 1 ? "App only to Trash" : "App and selected data to Trash"
+        if !selected.contains(app.path) { return "Keep app · selected data to Trash" }
+        return selected.count == 1 ? "App to Trash · keep related files" : "Move app and selected data to Trash"
     }
 }

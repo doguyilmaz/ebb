@@ -11,6 +11,16 @@ public struct DirectoryResponse: Codable, Sendable, Equatable {
 
     private enum CodingKeys: String, CodingKey { case path, items, total, matched, truncated, unreadable, changed }
 
+    init(path: String, items: [FileItem], total: Int, matched: Int, truncated: Bool, unreadable: Int, changed: Int) {
+        self.path = path
+        self.items = items
+        self.total = total
+        self.matched = matched
+        self.truncated = truncated
+        self.unreadable = unreadable
+        self.changed = changed
+    }
+
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         path = try c.decode(String.self, forKey: .path)

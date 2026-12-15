@@ -5,6 +5,25 @@ import Testing
 
 @MainActor
 struct NativeHistoryChangesTests {
+    @Test func newQueryWithIdenticalRowsRetiresSelectionAndRootChangesRefreshLabels() throws {
+        let coordinator = HistoryChangesCoordinator(state: HistoryState())
+        let view = HistoryChangesContainer(coordinator: coordinator)
+        defer { coordinator.detach() }
+        view.frame = CGRect(x: 0, y: 0, width: 1000, height: 320)
+        let rows = [Change(path: "/SampleDisk/Group/Projects/Work", before: 1, after: 2, delta: 1)]
+        coordinator.update(rows: rows, key: "p", root: "/SampleDisk")
+        view.layoutSubtreeIfNeeded()
+        view.table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        let generation = coordinator.generation
+        coordinator.update(rows: rows, key: "pr", root: "/SampleDisk")
+        #expect(coordinator.generation != generation)
+        #expect(view.table.selectedRow == -1)
+        coordinator.update(rows: rows, key: "pr", root: "/SampleDisk/Group")
+        view.layoutSubtreeIfNeeded()
+        let cell = try #require(view.table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? HistoryChangeNameCell)
+        #expect(cell.location.stringValue == "Projects")
+    }
+
     @Test func tenThousandChangesRemainVirtualAndRetainPositionAcrossMetadataRefresh() throws {
         let state = HistoryState()
         let coordinator = HistoryChangesCoordinator(state: state)

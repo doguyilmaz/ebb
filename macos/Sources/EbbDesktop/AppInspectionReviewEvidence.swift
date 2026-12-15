@@ -12,7 +12,7 @@ struct AppInspectionReviewEvidence: View {
     var body: some View {
         HStack(spacing: 14) {
             if result.keptCount > 0 {
-                link("\(result.keptCount.formatted()) kept", symbol: "lock", page: .files)
+                link("\(result.keptCount.formatted()) protected", symbol: "lock", page: .files)
             }
             if !result.report.issues.isEmpty || !result.report.complete {
                 link(result.report.complete ? "Check notes" : "Partial check", symbol: "exclamationmark.circle", page: .notes)

@@ -154,6 +154,8 @@ class PackagerTests(unittest.TestCase):
         for name in ["native-app.sh", "native-publish-app.py", "macapp.sh"]:
             shutil.copy2(ROOT / "scripts" / name, self.root / "scripts" / name)
         shutil.copy2(ROOT / "packaging/NativeInfo.plist", self.root / "packaging/NativeInfo.plist")
+        shutil.copy2(ROOT / "packaging/AppIcon.json", self.root / "packaging/AppIcon.json")
+        shutil.copy2(ROOT / "assets/brand/icon-spectrum-1024.png", self.root / "assets/brand/icon-spectrum-1024.png")
         (self.root / "assets/brand/ebb-spectrum.icns").write_bytes(b"owned icon")
         shutil.copyfile("/usr/bin/true", self.root / "swift-bin/EbbDesktop")
         (self.root / "swift-bin/EbbDesktop").chmod(0o755)
@@ -163,8 +165,19 @@ class PackagerTests(unittest.TestCase):
         self.env = os.environ.copy()
         self.env.update(PATH=str(self.root / "mock-bin") + ":/usr/bin:/bin:/usr/sbin:/sbin", EBB_NATIVE_VARIANT="refined", EBB_NATIVE_BUILD_JOBS="1", EBB_NATIVE_PREPARE_ONLY="0", EBB_PACKAGE_FIXTURE_ROOT=str(self.root), PYTHONDONTWRITEBYTECODE="1")
         self.tool("swift", '''if [ "${EBB_PACKAGE_FIXTURE_FAIL-}" = swift ]; then exit 17; fi
+if [ -n "${EBB_NATIVE_RELEASE_ARCH-}" ]; then
+  case " $* " in *" --arch $EBB_NATIVE_RELEASE_ARCH "*) ;; *) exit 25 ;; esac
+fi
 case " $* " in *" --show-bin-path "*) printf '%s\\n' "$EBB_PACKAGE_FIXTURE_ROOT/swift-bin" ;; *) touch "$EBB_PACKAGE_FIXTURE_ROOT/swift-started" ;; esac''')
         self.tool("go", '''if [ "${EBB_PACKAGE_FIXTURE_FAIL-}" = go ]; then exit 18; fi
+if [ "$*" = "list -m" ]; then echo github.com/example/ebb; exit 0; fi
+if [ "$*" = "env GOARCH" ]; then echo arm64; exit 0; fi
+if [ -n "${EBB_NATIVE_UNIVERSAL_HELPER-}" ]; then
+  case " $* " in *" -tags ebb_native,nethttpomithttp2 "*" ./cmd/ebb ") ;; *) exit 23 ;; esac
+else
+  case " $* " in *" -tags ebb_desktop "*" ./cmd/ebb-desktop ") ;; *) exit 24 ;; esac
+fi
+echo "$GOARCH" >> "$EBB_PACKAGE_FIXTURE_ROOT/helper-arches"
 while [ "$#" -gt 0 ]; do if [ "$1" = -o ]; then output=$2; shift 2; else shift; fi; done
 /bin/cp /usr/bin/true "$output"
 touch "$EBB_PACKAGE_FIXTURE_ROOT/go-finished"''')
@@ -174,6 +187,17 @@ if [ "${EBB_PACKAGE_FIXTURE_FAIL-}" = busy ] || { [ "${EBB_PACKAGE_FIXTURE_FAIL-
 fi''')
         self.tool("codesign", '''if [ "${EBB_PACKAGE_FIXTURE_FAIL-}" = sign ]; then exit 19; fi
 exec /usr/bin/codesign "$@"''')
+        self.tool("xcrun", '''if [ "$1" = strip ]; then
+  test "$2" = -x
+  case "$3" in */.ebb-native-stage.*/ebb.app/Contents/MacOS/EbbDesktop) ;; *) exit 21 ;; esac
+  touch "$EBB_PACKAGE_FIXTURE_ROOT/stripped"
+  if [ "${EBB_PACKAGE_FIXTURE_FAIL-}" = strip ]; then exit 22; fi
+fi
+if [ "$*" = "--sdk macosx --show-sdk-version" ] && [ -z "${EBB_TEST_REAL_SDK-}" ]; then
+  echo 15.5
+  exit 0
+fi
+exec /usr/bin/xcrun "$@"''')
 
     def tearDown(self):
         self.temporary.cleanup()
@@ -204,9 +228,18 @@ exec /usr/bin/codesign "$@"''')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         local = self.root / "dist/native/ebb.app/Contents/Info.plist"
         self.assertEqual(plistlib.loads(local.read_bytes())["CFBundleIdentifier"], "com.doguyilmaz.ebb.desktop")
+        self.assertFalse((self.root / "stripped").exists())
+        self.assertNotIn("CFBundleIconName", plistlib.loads(local.read_bytes()))
+        self.assertTrue(plistlib.loads(local.read_bytes())["EbbDesktopEngine"])
 
         # The fixture's /usr/bin/true binaries stand in for the universal build.
-        self.tool("lipo", 'test "$2" = -verify_arch')
+        self.tool("lipo", '''if [ "$1" = -create ]; then
+  test "$4" = -output && test -x "$2" && test -x "$3"
+  cp "$2" "$5"
+else
+  test "$2" = -verify_arch
+fi''')
+        self.env["EBB_TEST_REAL_SDK"] = "1"
         result = subprocess.run(["/bin/bash", "scripts/macapp.sh", "0.2.1", "/usr/bin/true"],
                                 cwd=self.root, env=self.env, capture_output=True, text=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -214,8 +247,75 @@ exec /usr/bin/codesign "$@"''')
         info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
         self.assertEqual(info["CFBundleIdentifier"], "com.doguyilmaz.ebb")
         self.assertEqual(info["CFBundleExecutable"], "EbbDesktop")
+        self.assertNotIn("EbbDesktopEngine", info)
         self.assertTrue(os.access(app / "Contents/Helpers/ebb", os.X_OK))
+        self.assertTrue((self.root / "stripped").exists())
+        self.assertEqual((self.root / "helper-arches").read_text().splitlines(), ["arm64", "arm64", "amd64"])
+        self.assertEqual((self.root / "swift-bin/EbbDesktop").read_bytes(), Path("/usr/bin/true").read_bytes())
+        sdk = subprocess.check_output(["xcrun", "--sdk", "macosx", "--show-sdk-version"], text=True)
+        if int(sdk.split(".")[0]) >= 26 and subprocess.run(["xcrun", "--find", "actool"], capture_output=True).returncode == 0:
+            self.assertEqual(info["CFBundleIconName"], "AppIcon")
+            self.assertIn("Resources/Assets.car", PUBLISH.fingerprint(app)["files"])
         PUBLISH.verify(app)
+
+    def test_direct_release_selects_matching_swift_and_go_architectures(self):
+        self.env.update(EBB_NATIVE_VARIANT="default", EBB_NATIVE_RELEASE="1")
+        self.tool("lipo", 'test "$1" = -archs && echo "$EBB_NATIVE_RELEASE_ARCH"')
+        for arch in ["arm64", "x86_64"]:
+            self.env["EBB_NATIVE_RELEASE_ARCH"] = arch
+            result = self.run_package()
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            app = self.root / f"dist/native-release/0.8.32-278-{arch}/ebb.app"
+            info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+            self.assertTrue(info["EbbDesktopEngine"])
+            self.assertTrue(info["EbbToolsURL"].endswith("/releases/latest"))
+            PUBLISH.verify(app)
+        self.assertEqual((self.root / "helper-arches").read_text().splitlines(), ["arm64", "amd64"])
+        self.env["EBB_NATIVE_RELEASE_ARCH"] = "unknown"
+        self.assertEqual(self.run_package().returncode, 2)
+
+    def test_strip_failure_stops_before_publishing(self):
+        self.env.update(EBB_NATIVE_VARIANT="default", EBB_NATIVE_RELEASE="1")
+        result = self.run_package("strip")
+        self.assertEqual(result.returncode, 22, result.stdout + result.stderr)
+        self.assertFalse((self.root / "dist/native-release/0.8.32-278-arm64/ebb.app").exists())
+
+    def test_dmg_stages_only_the_requested_architecture_and_preserves_the_source(self):
+        app = self.root / "Universal.app"
+        bundle(app)
+        desktop = app / "Contents/MacOS/EbbDesktop"
+        helper = app / "Contents/Helpers/ebb"
+        source = self.root / "main.c"
+        source.write_text("int main(void) { return 0; }\n")
+        subprocess.run(["xcrun", "clang", "-arch", "arm64", "-arch", "x86_64",
+                        "-mmacosx-version-min=12.0", source, "-o", desktop], check=True)
+        shutil.copyfile(desktop, helper)
+        sign(app)
+        original = PUBLISH.fingerprint(app)
+        # Use real signature verification and thinning, with no signing key or mount.
+        self.tool("codesign", '''if [ "$1" = -dvv ]; then
+  echo "Authority=Developer ID Application: Test"
+  echo "TeamIdentifier=ABCDEFGHIJ"
+  echo "flags=0x10000(runtime)"
+  echo "Timestamp=test"
+  exit 0
+fi
+exec /usr/bin/codesign "$@"''')
+        self.tool("hdiutil", '''test "$1" = create
+while [ "$1" != -srcfolder ]; do shift; done
+test "$(readlink "$2/Applications")" = /Applications
+for bin in MacOS/EbbDesktop Helpers/ebb; do
+  test "$(lipo -archs "$2/ebb.app/Contents/$bin")" = "$EXPECTED_ARCH"
+done
+exit 42''')
+        self.env["EBB_NATIVE_SIGN_IDENTITY"] = "test"
+        script = ROOT / "scripts/packaging/make-dmg.sh"
+        for arch, status in [("arm64", 42), ("x86_64", 42), ("unknown", 2)]:
+            with self.subTest(arch=arch):
+                result = subprocess.run(["/bin/bash", script, "--arch", arch, app], capture_output=True,
+                                        env=dict(self.env, EXPECTED_ARCH=arch), timeout=20)
+                self.assertEqual(result.returncode, status, result.stderr)
+                self.assertEqual(PUBLISH.fingerprint(app), original)
 
     def test_compiler_go_and_signing_failures_preserve_the_old_target_and_clean_staging(self):
         for failure in ["swift", "go", "sign"]:

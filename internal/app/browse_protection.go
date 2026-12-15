@@ -26,6 +26,12 @@ func (a *App) browseProtection() browseProtection {
 	}
 }
 
+func (p browseProtection) forDirectory(dir string) browseProtection {
+	p.cloud = p.cloud.ForDirectory(dir)
+	p.tops = p.tops.ForDirectory(dir)
+	return p
+}
+
 func (p browseProtection) ruleReason(path string, folder bool) string {
 	if p.cloud.ContainsRegisteredFolder(path) {
 		return "contains-cloud"

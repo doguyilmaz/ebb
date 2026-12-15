@@ -354,3 +354,41 @@ func TestBoundScanCancellationReleasesAnchorAndPreservesCancellation(t *testing.
 		t.Fatal("child descriptors retained after cancellation")
 	}
 }
+
+func TestDescriptorPathsSurviveReopenAndProgress(t *testing.T) {
+	root, identity := boundRootFixture(t)
+	suffix := filepath.Join("Child", strings.Repeat("nested/", 32), "最後")
+	if err := os.MkdirAll(filepath.Join(root, suffix), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, suffix, "leaf"), []byte("data"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(filepath.Dir(root), "display")
+	if err := os.Symlink(root, alias); err != nil {
+		t.Fatal(err)
+	}
+	for _, opt := range []Options{
+		{Root: root, ExpectedRootIdentity: identity, maxOpen: 1},
+		{Root: root, ExpectedRootIdentity: identity, maxOpen: 64},
+		{Root: alias, maxOpen: 1},
+		{Root: alias, maxOpen: 64},
+	} {
+		s, err := Start(context.Background(), opt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := s.Wait()
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := filepath.Join(opt.Root, suffix)
+		if got := s.Progress().Path; got != want {
+			t.Fatalf("reported %q, want %q", got, want)
+		}
+		id, found := res.Tree.Lookup(want)
+		if !found || res.Tree.Node(id).Files != 1 || res.Files != 2 || len(res.Problems) != 0 || s.openFDs.Load() != 0 {
+			t.Fatalf("missing leaf or incomplete scan at %s: files=%d problems=%v open=%d", want, res.Files, res.Problems, s.openFDs.Load())
+		}
+	}
+}

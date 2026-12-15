@@ -141,7 +141,7 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
     }
 
     private func detail(for node: AppFileNode) -> String {
-        if node.keptReason != nil { return node.children.isEmpty ? "Kept · " + node.detail : node.detail + " · kept" }
+        if node.keptReason != nil { return node.children.isEmpty ? "Protected · " + node.detail : node.detail + " · protected" }
         if !node.children.isEmpty, currentFilter.scope != .selected, node.individualSelectionCount > 0 {
             return node.detail + " · Choose \(node.individualSelectionCount.formatted()) individually"
         }

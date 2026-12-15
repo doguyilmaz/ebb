@@ -104,7 +104,22 @@ func (a *App) scan(ctx context.Context, opt ScanOptions, progress func(walk.Prog
 		progress(walk.Progress{Phase: "reading-files", Path: root})
 	}
 	start := timing.begin()
-	res, err := walk.Scan(ctx, wopt, 100*time.Millisecond, progress)
+	session, err := walk.Start(ctx, wopt)
+	if err != nil {
+		return nil, err
+	}
+	var query *volume.APFSQuery
+	if !opt.Gentle {
+		query = volume.StartAPFSQuery(ctx, a.Env, root)
+		defer query.Close()
+	}
+	a.mu.Lock()
+	a.liveWalk = &liveWalk{ctx: ctx, tree: session.Tree()}
+	a.mu.Unlock()
+	res, err := session.Follow(100*time.Millisecond, progress)
+	a.mu.Lock()
+	a.liveWalk = nil
+	a.mu.Unlock()
 	timing.record("fullWalk", start)
 	if err != nil {
 		return nil, err
@@ -120,7 +135,7 @@ func (a *App) scan(ctx context.Context, opt ScanOptions, progress func(walk.Prog
 		progress(walk.Progress{Phase: "analyzing", Path: root, Dirs: res.Dirs, Files: res.Files, Bytes: res.Tree.Node(res.Tree.Root()).Alloc, Problems: uint64(len(res.Problems)), Elapsed: res.Elapsed})
 	}
 	cleanBoundBaseline := opt.ExpectedRootIdentity != "" && !res.HasStorageBoundaries && len(res.Problems) == 0
-	out, err := a.conclude(ctx, root, res.Tree, res.Problems, started, meta, opt.ExpectedRootIdentity, cleanBoundBaseline, nil)
+	out, err := a.conclude(ctx, root, res.Tree, res.Problems, started, meta, opt.ExpectedRootIdentity, cleanBoundBaseline, nil, query)
 	if err != nil {
 		return nil, err
 	}
@@ -188,7 +203,7 @@ func (a *App) update(ctx context.Context, root string, opt walk.Options, progres
 		if progress != nil {
 			progress(walk.Progress{Phase: "analyzing", Path: root, Dirs: res.Dirs, Files: res.Files, Bytes: res.Tree.Node(res.Tree.Root()).Alloc, Problems: uint64(len(res.Problems)), Elapsed: res.Elapsed})
 		}
-		return a.conclude(ctx, root, working, problems, started, meta, opt.ExpectedRootIdentity, last.boundRefreshSafe, last)
+		return a.conclude(ctx, root, working, problems, started, meta, opt.ExpectedRootIdentity, last.boundRefreshSafe, last, nil)
 	}()
 	if err != nil {
 		// The published result stays intact. Retry the same changed paths on
@@ -203,13 +218,13 @@ func (a *App) update(ctx context.Context, root string, opt walk.Options, progres
 
 // conclude turns a finished tree into a scan result: what the volume holds,
 // the findings, a history snapshot and the saved last scan.
-func (a *App) conclude(ctx context.Context, root string, t *tree.Tree, problems []walk.Problem, started time.Time, meta history.Meta, expectedRoot string, boundRefreshSafe bool, previous *ScanResult) (*ScanResult, error) {
+func (a *App) conclude(ctx context.Context, root string, t *tree.Tree, problems []walk.Problem, started time.Time, meta history.Meta, expectedRoot string, boundRefreshSafe bool, previous *ScanResult, query *volume.APFSQuery) (*ScanResult, error) {
 	timing := timingForScan(ctx)
 	if err := walk.VerifyScanRootIdentity(ctx, root, expectedRoot); err != nil {
 		return nil, err
 	}
 	start := timing.begin()
-	vol, _ := volume.Inspect(ctx, a.Env, root)
+	vol, _ := volume.Inspect(ctx, a.Env, root, query)
 	timing.record("inspectVolume", start)
 	rootNode := t.Node(t.Root())
 	scanned := rootNode.Alloc

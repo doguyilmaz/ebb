@@ -4,8 +4,8 @@ import SwiftUI
 struct InstalledAppsLibraryPane: View {
     @ObservedObject var store: EbbStore
     @ObservedObject var state: InstalledAppsState
-    @ObservedObject var activity: AppActivity
-    @ObservedObject var freshness: AppLibraryFreshnessState
+    let activity: AppActivity
+    let freshness: AppLibraryFreshnessState
     let exporting: Bool
     let export: (AppExportFormat, [ApplicationLibraryEntry], Bool) -> Void
     @State private var showsLibraryDetails = false
@@ -30,7 +30,10 @@ struct InstalledAppsLibraryPane: View {
                         Text("\(listed.count) \(listed.count == 1 ? "app" : "apps")").foregroundStyle(EbbTheme.muted)
                         Spacer()
                         librarySource
-                        if state.usesLiveCatalogue { libraryStatus }
+                        if state.usesLiveCatalogue, let catalogue = state.catalogue {
+                            LibraryStatusButton(catalogue: catalogue, freshness: freshness, chosenPaths: state.chosenPaths,
+                                                showingDetails: $showsLibraryDetails)
+                        }
                         if !state.usesLiveCatalogue {
                             Picker("Sort", selection: $state.sort) {
                                 Text("Size").tag("total")
@@ -39,7 +42,7 @@ struct InstalledAppsLibraryPane: View {
                             }.labelsHidden().frame(width: 110)
                         }
                     }.font(.system(size: 13)).padding(.horizontal, 18)
-                    InspectedAppsBrowser(inspection: store.appInspection, listing: listing, running: activity.runningPaths, selection: Binding(get: { selected?.path }, set: {
+                    InspectedAppsBrowser(inspection: store.appInspection, listing: listing, activity: activity, selection: Binding(get: { selected?.path }, set: {
                         showsInstallerSearch = false
                         state.selectApp($0)
                     }), context: state.listContext, isLive: state.usesLiveCatalogue, layout: state.layout,
@@ -131,21 +134,6 @@ struct InstalledAppsLibraryPane: View {
         } else { Text("Disk scan").foregroundStyle(EbbTheme.muted) }
     }
 
-    @ViewBuilder private var libraryStatus: some View {
-        if let catalogue = state.catalogue {
-            Button { showsLibraryDetails = true } label: {
-                ZStack {
-                    Image(systemName: freshness.phase.needsAttention || !catalogue.complete ? "exclamationmark.circle" : "info.circle")
-                        .opacity(freshness.phase.isWorking ? 0 : 1)
-                    if freshness.phase.isWorking { ProgressView().controlSize(.small) }
-                }.frame(width: 18, height: 18)
-            }.buttonStyle(.borderless)
-                .foregroundStyle(freshness.phase.needsAttention || !catalogue.complete ? EbbTheme.orange : EbbTheme.secondary)
-                .accessibilityLabel("App library status and locations").help("App library status and locations")
-                .popover(isPresented: $showsLibraryDetails) { AppLibraryStatusPopover(catalogue: catalogue, freshness: freshness, chosenPaths: state.chosenPaths) }
-        }
-    }
-
     private func libraryControls(listed: [ApplicationLibraryEntry], outsideResults: Bool) -> some View {
         let canExportLastScan = state.usesLiveCatalogue && store.status?.last != nil
         return HStack(spacing: 12) {
@@ -165,15 +153,8 @@ struct InstalledAppsLibraryPane: View {
             }.frame(width: 102).disabled(exporting || (listed.isEmpty && !canExportLastScan))
             Spacer(minLength: 0)
             if state.usesLiveCatalogue {
-                Button {
-                    guard let client = store.client else { return }
-                    let paths = state.chosenPaths
-                    Task {
-                        await freshness.refreshManually { try await store.refreshLiveAppLibrary(client: client, paths: paths) }
-                    }
-                } label: { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(.borderless).help("Refresh app library").accessibilityLabel("Refresh app library")
-                    .disabled(store.loading || store.working || store.reviewPlan != nil || state.choosingApplication || freshness.phase.isWorking)
+                LibraryRefreshButton(store: store, freshness: freshness)
+                    .disabled(store.loading || store.working || store.reviewPlan != nil || state.choosingApplication)
             }
         }.controlSize(.large).padding(.horizontal, 18)
             .frame(height: AppWorkspaceMetrics.footerHeight).background(EbbTheme.panel)
@@ -186,5 +167,45 @@ struct InstalledAppsLibraryPane: View {
                     }.font(EbbTheme.caption).padding(.horizontal, 18).padding(.bottom, 8)
                 }
             }
+    }
+}
+
+private struct LibraryStatusButton: View {
+    let catalogue: ApplicationCatalogue
+    @ObservedObject var freshness: AppLibraryFreshnessState
+    let chosenPaths: [String]
+    @Binding var showingDetails: Bool
+
+    var body: some View {
+        let warning = freshness.phase.needsAttention || !catalogue.complete
+        Button { showingDetails = true } label: {
+            ZStack {
+                Image(systemName: warning ? "exclamationmark.circle" : "info.circle")
+                    .opacity(freshness.phase.isWorking ? 0 : 1)
+                if freshness.phase.isWorking { ProgressView().controlSize(.small) }
+            }.frame(width: 18, height: 18)
+        }.buttonStyle(.borderless)
+            .foregroundStyle(warning ? EbbTheme.orange : EbbTheme.secondary)
+            .accessibilityLabel("App library status and locations").help("App library status and locations")
+            .popover(isPresented: $showingDetails) {
+                AppLibraryStatusPopover(catalogue: catalogue, freshness: freshness, chosenPaths: chosenPaths)
+            }
+    }
+}
+
+private struct LibraryRefreshButton: View {
+    let store: EbbStore
+    @ObservedObject var freshness: AppLibraryFreshnessState
+
+    var body: some View {
+        Button {
+            guard let client = store.client else { return }
+            let paths = store.appsState.chosenPaths
+            Task {
+                await freshness.refreshManually { try await store.refreshLiveAppLibrary(client: client, paths: paths) }
+            }
+        } label: { Image(systemName: "arrow.clockwise") }
+            .buttonStyle(.borderless).help("Refresh app library").accessibilityLabel("Refresh app library")
+            .disabled(freshness.phase.isWorking)
     }
 }

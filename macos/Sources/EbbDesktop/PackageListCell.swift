@@ -16,7 +16,7 @@ final class PackageListCell: NSTableCellView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
     func configure(_ entry: PackageEntry) {
         name.stringValue = entry.name; detail.stringValue = entry.detail; size.stringValue = DiskFormat.bytes(entry.bytes)
-        symbol.image = NSImage(systemSymbolName: entry.isCache ? "archivebox" : "shippingbox", accessibilityDescription: nil)
+        symbol.image = EbbTheme.listSymbol(entry.isCache ? "archivebox" : "shippingbox")
         symbol.contentTintColor = entry.isCache ? EbbTheme.nativeOrange : EbbTheme.nativeTide
         toolTip = entry.name + " · " + entry.detail + " · " + size.stringValue
         setAccessibilityLabel(toolTip)

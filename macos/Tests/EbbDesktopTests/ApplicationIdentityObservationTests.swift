@@ -57,6 +57,19 @@ final class ApplicationIdentityObservationTests: XCTestCase {
         }
     }
 
+    func testGameFolderRequiresOneMatchingLibraryAndManifest() {
+        func folder(_ path: String, check: String = "checked") -> URL? {
+            ApplicationIdentityDetails.gameFolder(.init(appId: "12345", manifestPath: "/Games/steamapps/appmanifest_12345.acf",
+                                                       gamePath: path, libraryCheck: check))
+        }
+        let expected = "/Games/steamapps/common/Studio"
+        XCTAssertEqual(folder(expected)?.path, expected)
+        XCTAssertNil(folder(expected, check: "partial"))
+        XCTAssertNil(folder(expected, check: "multiple"))
+        XCTAssertNil(folder("/Other/steamapps/common/Studio"))
+        XCTAssertNil(folder("/Games/steamapps/common/../Elsewhere"))
+    }
+
     func testSteamShortcutDetailsShowTheExactGameAndKeepEarlierEvidenceDated() throws {
         let shortcut = ApplicationSteamShortcut(appId: "12345", manifestPath: "/owned/Steam/appmanifest_12345.acf",
                                                 gamePath: "/owned/Steam/common/Studio")

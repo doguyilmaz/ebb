@@ -14,6 +14,7 @@ import (
 
 	"github.com/doguyilmaz/ebb/internal/api"
 	"github.com/doguyilmaz/ebb/internal/app"
+	"github.com/doguyilmaz/ebb/internal/server/assets"
 	"github.com/doguyilmaz/ebb/internal/sys"
 )
 
@@ -193,7 +194,11 @@ func TestSPAFallback(t *testing.T) {
 	c := newClient(t)
 	resp := c.req("GET", "/explore", nil)
 	body, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != 200 || !strings.Contains(string(body), "<html") {
+	if assets.Native {
+		if resp.StatusCode != http.StatusNotFound || strings.Contains(string(body), "<html") {
+			t.Fatalf("native helper served the web app: %d %s", resp.StatusCode, body)
+		}
+	} else if resp.StatusCode != 200 || !strings.Contains(string(body), "<html") {
 		t.Fatalf("%d %s", resp.StatusCode, body)
 	}
 	if resp := c.req("GET", "/api/v1/nope", map[string]string{"Authorization": "Bearer secret"}); resp.StatusCode != 404 {

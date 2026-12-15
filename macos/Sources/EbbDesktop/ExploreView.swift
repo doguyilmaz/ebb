@@ -10,6 +10,7 @@ struct ExploreView: View {
     @AppStorage("explore.age") private var age = false
     @AppStorage("explore.fileMinimum") private var fileMinimum = 100
     @AppStorage("explore.fileAge") private var fileAge = 0
+    @State private var gallery = false
     @State private var largeFilesRetry = 0
     @State private var directoryRetry = 0
     @State private var savedLocationIssue: SavedLocationIssue?
@@ -53,11 +54,13 @@ struct ExploreView: View {
     private var directoryQuery: DirectoryQuery? { store.directoryQuery(mode: mode) }
     private var directoryResponse: DirectoryListing? { state.directory.response(for: directoryQuery) }
     private var directoryError: String? { state.directory.error(for: directoryQuery) }
+    private var supportsFileKinds: Bool { store.engineCapabilities.contains("large-file-kinds-v1") }
+    private var fileKind: LargeFileKind { supportsFileKinds ? state.largeFileKind : .all }
     private var largeFilesQuery: LargeFilesQuery? {
         guard mode == .files, store.expandedChart == nil, !targetPath.isEmpty,
               let last = store.status?.last, let client = store.client else { return nil }
         return LargeFilesQuery(path: targetPath, scanID: last.id, revision: store.resultsRevision, client: ObjectIdentifier(client),
-                               minimumBytes: fileMinimum == 1000 ? 1 << 30 : fileMinimum << 20, olderThanDays: fileAge)
+                               minimumBytes: fileMinimum == 1000 ? 1 << 30 : fileMinimum << 20, olderThanDays: fileAge, kind: fileKind)
     }
     private var largeFiles: [FileItem]? { state.largeFiles.items(for: largeFilesQuery) }
     private var retainedFilePath: String? {
@@ -66,7 +69,7 @@ struct ExploreView: View {
         }
         if let query = largeFilesQuery, let verified = state.cachedLargeFiles?.query,
            query.scanID == verified.scanID, query.revision == verified.revision, query.client == verified.client,
-           query.minimumBytes == verified.minimumBytes, query.olderThanDays == verified.olderThanDays {
+           query.minimumBytes == verified.minimumBytes, query.olderThanDays == verified.olderThanDays, query.kind == verified.kind {
             return verified.path
         }
         return nil
@@ -102,19 +105,22 @@ struct ExploreView: View {
             GeometryReader { geometry in
                 let inspectorWidth = StorageWorkspaceLayout.inspectorWidth(in: geometry.size.width)
                 VStack(spacing: 0) {
-                    if graphMode {
-                        chartWorkspace(inspectorWidth: inspectorWidth)
-                    } else {
-                        VStack(spacing: 0) {
-                            if mode == .files { largeFileFilters }
-                            fileList.frame(maxHeight: .infinity)
-                        }.padding(.top, 5).modifier(StorageWorkspacePanel())
+                    ZStack {
+                        if graphMode {
+                            chartWorkspace(inspectorWidth: inspectorWidth)
+                                .transition(EbbMotion.enter(reduceMotion: reduceMotion))
+                        } else {
+                            VStack(spacing: 0) {
+                                if mode == .files { largeFileFilters }
+                                fileList.frame(maxHeight: .infinity)
+                            }.padding(.top, 5).modifier(StorageWorkspacePanel())
+                                .transition(EbbMotion.enter(reduceMotion: reduceMotion))
+                        }
                     }
                     workspaceFooter(inspectorWidth: inspectorWidth)
                 }
             }
         }.padding(.horizontal, StorageWorkspaceLayout.inset).padding(.bottom, StorageWorkspaceLayout.bottomInset)
-        .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: graphMode)
         .onChange(of: mode) { _ in state.cancelDirectoryEntryRead() }
         .onReceive(store.liveScan.$savedLocationIssue) { savedLocationIssue = $0 }
     }
@@ -288,13 +294,23 @@ struct ExploreView: View {
         let query = directoryQuery
         let recorded = viewingSavedList
         let items = visible
-        return NativeFileTable(items: items, state: state, contextKey: path + "|" + mode.rawValue, basePath: path,
-            filter: state.fileFilter(at: path), showsFileCount: mode != .files, selection: $store.selectedPaths, open: open, inspect: { item in
-            guard recorded == viewingSavedList, items.sharesFileStorage(with: visible) else { return }
-            state.detailTarget = PathDetailTarget(item: item, recorded: recorded)
-        }, reveal: store.revealSavedPath, isUpdating: !fileResultsReady,
-            showsRows: fileResultsReady || keepsEarlierFileFolder || state.directory.hasRetainedRows(for: query),
-            allowsLiveFileActions: { !recorded && !viewingSavedList && store.canUseSavedLocation }, directoryQuery: query)
+        return Group {
+            if mode == .files, gallery, let query = largeFilesQuery {
+                LargeFileGallery(items: items, allowsLive: fileResultsReady && store.canUseSavedLocation,
+                                 selection: $store.selectedPaths) { item in
+                    guard largeFilesQuery == query, items.sharesFileStorage(with: visible) else { return }
+                    state.detailTarget = PathDetailTarget(item: item, recorded: !store.canUseSavedLocation || item.usesRecordedDetails)
+                }.id(query)
+            } else {
+                NativeFileTable(items: items, state: state, contextKey: path + "|" + mode.rawValue, basePath: path,
+                    filter: state.fileFilter(at: path), showsFileCount: mode != .files, selection: $store.selectedPaths, open: open, inspect: { item in
+                    guard recorded == viewingSavedList, items.sharesFileStorage(with: visible) else { return }
+                    state.detailTarget = PathDetailTarget(item: item, recorded: recorded)
+                }, reveal: store.revealSavedPath, isUpdating: !fileResultsReady,
+                    showsRows: fileResultsReady || keepsEarlierFileFolder || state.directory.hasRetainedRows(for: query),
+                    allowsLiveFileActions: { !recorded && !viewingSavedList && store.canUseSavedLocation }, directoryQuery: query)
+            }
+        }
             .disabled(!fileResultsReady)
             .overlay { fileListFeedback }
             .task(id: DirectoryTaskID(query: query, retry: directoryRetry)) {
@@ -324,10 +340,11 @@ struct ExploreView: View {
             if let error = state.largeFiles.failure(for: largeFilesQuery) {
                 fileReadFailure(title: "Couldn’t read large files", message: error) { largeFilesRetry &+= 1 }
             } else if fileResultsReady && visible.isEmpty {
-                if state.fileFilter(at: path).isEmpty, fileMinimum > 1 || fileAge > 0 {
+                if state.fileFilter(at: path).isEmpty, fileMinimum > 1 || fileAge > 0 || fileKind != .all {
                     VStack(spacing: 10) {
-                        Text("No files match the size and age filters.").foregroundStyle(EbbTheme.secondary)
-                        Button("Show all sizes and ages") {
+                        Text(fileKind == .all ? "No files match the size and age filters." : "No files match these filters.").foregroundStyle(EbbTheme.secondary)
+                        Button(fileKind == .all ? "Show all sizes and ages" : "Reset filters") {
+                            state.largeFileKind = .all
                             fileMinimum = 1
                             fileAge = 0
                         }
@@ -406,7 +423,17 @@ struct ExploreView: View {
                 Text("1 year+").tag(365)
                 Text("2 years+").tag(730)
             }.pickerStyle(.segmented).labelsHidden().frame(width: 330)
+            if supportsFileKinds {
+                Picker("File type", selection: $state.largeFileKind) {
+                    ForEach(LargeFileKind.allCases, id: \.self) { Text($0.title).tag($0) }
+                }.labelsHidden().frame(width: 190).help("Match file extensions before sorting the largest files")
+            }
             Spacer()
+            Picker("View", selection: $gallery) {
+                Image(systemName: "list.bullet").accessibilityLabel("List").tag(false)
+                Image(systemName: "square.grid.2x2").accessibilityLabel("Gallery").tag(true)
+            }.pickerStyle(.segmented).labelsHidden().frame(width: 76)
+                .help("Switch between the list and local photo and video previews")
             if fileResultsReady, let largeFiles {
                 Text("\(largeFiles.count) \(largeFiles.count == 1 ? "file" : "files")")
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)

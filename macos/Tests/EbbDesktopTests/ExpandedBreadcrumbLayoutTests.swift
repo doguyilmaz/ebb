@@ -54,7 +54,10 @@ final class ExpandedBreadcrumbLayoutTests: XCTestCase {
                         }
                         var words = try RenderedViewText.frames(in: host, labels: labels)
                         let trail = CGRect(x: 0, y: 50, width: width, height: 50)
-                        words.merge(try RenderedViewText.frames(in: host, labels: ["Up", "SampleDisk"], region: trail)) { first, _ in first }
+                        // Compare the breadcrumb and mode in the same crop. Full-window OCR can
+                        // shift the last component's box when the map is directly below it.
+                        let row = try RenderedViewText.frames(in: host, labels: ["Up", "SampleDisk", last, "Rings"], region: trail)
+                        words.merge(row) { _, local in local }
                         for label in labels {
                             XCTAssertNotNil(words[label], "path=\(index), width=\(width), dark=\(dark), pending=\(pending): \(label)")
                         }

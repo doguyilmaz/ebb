@@ -25,7 +25,33 @@ final class ChartAccuracyTests: XCTestCase {
                         let x = CGFloat(expected.depth - 1) * lane
                         let rect = CGRect(x: x, y: points(expected.start + .pi / 2),
                                           width: branch ? lane : 800 - x, height: points(expected.end - expected.start))
-                        XCTAssertEqual(region.shapeBounds, rect.insetBy(dx: 1.5, dy: 1.5))
+                        let bounds = region.shapeBounds
+                        let inset = rect.insetBy(dx: 1.5, dy: 1.5)
+                        XCTAssertEqual(bounds.minX, inset.minX, accuracy: 0.001)
+                        XCTAssertEqual(bounds.maxX, region.columnGaps.isEmpty ? inset.maxX : 798.5, accuracy: 0.001)
+                        if bounds.height < 2 { XCTAssertTrue(region.labelRect.isNull) }
+                        else { XCTAssertEqual(region.labelRect.width, inset.width - 20, accuracy: 0.001) }
+                        XCTAssertTrue(region.contains(CGPoint(x: inset.midX, y: inset.midY)))
+                        // Short leaves beside a grouped remainder use a narrower gutter between siblings.
+                        let parent = regions[..<index].last { $0.part.depth < expected.depth }
+                        let compact = !branch && rect.height < 14 && parent?.columnGaps.isEmpty == false
+                        let previous = index > 0 ? visible[index - 1] : nil
+                        let next = index + 1 < visible.count ? visible[index + 1] : nil
+                        let tightTop = compact && previous?.depth == expected.depth && previous?.end == expected.start
+                        let tightBottom = compact && next?.depth == expected.depth && next?.start == expected.end
+                        XCTAssertEqual(bounds.minY, rect.minY + (tightTop ? 0.4 : 1.5), accuracy: 0.001)
+                        XCTAssertEqual(bounds.maxY, rect.maxY - (tightBottom ? 0.4 : 1.5), accuracy: 0.001)
+                        for gap in region.columnGaps {
+                            XCTAssertTrue(branch)
+                            XCTAssertEqual(gap.minX, rect.maxX + 1.5, accuracy: 0.001)
+                            XCTAssertEqual(gap.maxX, 798.5, accuracy: 0.001)
+                            XCTAssertGreaterThanOrEqual(gap.minY, inset.minY - 0.001)
+                            XCTAssertLessThanOrEqual(gap.maxY, inset.maxY + 0.001)
+                            XCTAssertTrue(region.contains(CGPoint(x: gap.midX, y: gap.midY)))
+                            for child in regions[(index + 1)...].prefix(while: { $0.part.depth > expected.depth }) {
+                                XCTAssertFalse(gap.intersects(child.shapeBounds))
+                            }
+                        }
                         XCTAssertEqual(region.isBranch, branch)
                         XCTAssertEqual(region.part.siblingIndex, expected.siblingIndex)
                         XCTAssertEqual(region.part.colorIndex, expected.colorIndex)

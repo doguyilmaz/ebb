@@ -6,6 +6,12 @@ The SwiftUI/AppKit client uses the existing Go engine and the same scan, plan, a
 
 The universal release keeps the original `com.doguyilmaz.ebb` identifier. GoReleaser runs `scripts/macapp.sh` to package the SwiftUI executable at `Contents/MacOS/EbbDesktop` and the CLI at `Contents/Helpers/ebb`. Tapster signs and notarizes the app. The hub entry must link the CLI from the helper path.
 
+Direct downloads and local builds use `cmd/ebb-desktop` with `-tags ebb_desktop`. The helper accepts authenticated requests over a private Unix socket. Swift checks the peer user and process before sending a credential. The engine shares scan, review, cleanup and restore operations with the web server. It opens no TCP listener. A running compatible service can still be reused.
+
+The universal Homebrew package uses `-tags ebb_native,nethttpomithttp2` to provide its linked terminal command, MCP, loopback API and background service. Only the standalone CLI embeds the local web frontend. To switch to these tools from a direct build, open the download link in Service settings, quit ebb and install the universal package. No service is installed automatically.
+
+Run `go test -race -tags ebb_desktop ./cmd/ebb-desktop` for the socket protocol and `EBB_SMOKE_DESKTOP=1 scripts/native-smoke.sh` for the Swift integration. To test a packaged helper, pass its absolute path in `NATIVE_SMOKE_ENGINE`. The smoke script reads the transport from the app's Info.plist.
+
 The default local build uses `com.doguyilmaz.ebb.desktop`. On first launch the release copies missing display, filter and Homebrew installation preferences from this local build, leaving the original settings intact. Review approvals and background monitoring stay separate.
 
 ## Local comparison build
@@ -43,9 +49,24 @@ The copied helper passed eight packaged checks covering fresh scan and rescan, e
 
 Validate a fresh install, including the first scan and Full Disk Access prompt, before making a DMG public. The tag workflow distributes a universal archive through Tapster.
 
-### Earlier universal candidate
+### Direct Intel download
 
-Use the universal Go executable from a fresh GoReleaser build of the same version as the SwiftUI bundle. Pass its absolute path and the explicit version and build number.
+Build the Intel app with `EBB_NATIVE_RELEASE=1 EBB_NATIVE_RELEASE_ARCH=x86_64 scripts/native-app.sh 0.8.698 944`. Pass the resulting `dist/native-release/0.8.698-944-x86_64/ebb.app` to `scripts/packaging/make-dmg.sh --arch x86_64` after signing.
+
+### Separate DMGs with terminal tools from a universal build
+
+One Developer ID signed universal build can supply both DMGs. Thinning this build keeps the terminal tools. Use the direct builds above for the socket-only helper. The packager extracts the requested architecture from the app and helper in a temporary directory and verifies their signatures before creating the image. The original bundle stays intact.
+
+```sh
+scripts/packaging/make-dmg.sh --arch arm64 "$signed_universal_app"
+scripts/packaging/make-dmg.sh --arch x86_64 "$signed_universal_app"
+```
+
+The output filenames end in `-macos-arm64.dmg` and `-macos-x86_64.dmg`. Omitting `--arch` selects arm64. Notarize, staple and validate each DMG separately. This local packaging step does not change the public Tapster feed.
+
+### Universal candidate
+
+Pass the absolute path of the matching universal standalone CLI to verify its architectures, along with the version and build number. The app helper builds separately from source.
 
 ```sh
 EBB_NATIVE_UNIVERSAL_HELPER="/absolute/path/to/ebb" scripts/native-app.sh 0.8.697 943

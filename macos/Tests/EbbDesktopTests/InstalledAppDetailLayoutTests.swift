@@ -44,14 +44,14 @@ final class InstalledAppDetailLayoutTests: XCTestCase {
                     XCTAssertGreaterThanOrEqual(table.numberOfRows, 4)
                     XCTAssertLessThanOrEqual(table.rect(ofRow: 3).maxY, table.visibleRect.maxY,
                         "Four complete file rows must fit in a 610 × 540-point inspector")
-                    let labels = ["From your disk scan", "Shared data stays on your Mac", "Show in Finder", "Reset app"]
+                    let labels = ["From your disk scan", "Shared data stays on your Mac", "Show in Finder", "Review reset", "16 unchecked", "1 protected"]
                     let frames = try RenderedViewText.frames(in: host, labels: labels)
                     for label in labels { XCTAssertNotNil(frames[label], label) }
                     let footerHeight = AppWorkspaceMetrics.footerHeight
                     let footer = CGRect(x: width / 2, y: host.isFlipped ? height - footerHeight : 0,
                                         width: width / 2, height: footerHeight)
-                    let review = try RenderedViewText.frames(in: host, labels: ["Remove app"], region: footer)
-                    XCTAssertNotNil(review["Remove app"], "Remove app must be painted in the trailing footer")
+                    let review = try RenderedViewText.frames(in: host, labels: ["Review removal"], region: footer)
+                    XCTAssertNotNil(review["Review removal"], "Review removal must be painted in the trailing footer")
                 }
                 if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                     let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
@@ -69,7 +69,7 @@ final class InstalledAppDetailLayoutTests: XCTestCase {
         let app = InstalledApp(name: "Archive Studio", bundleId: "com.example.studio", path: "/Applications/Archive Studio.app", bytes: 734_003_200, alloc: 734_003_200, apple: false, rootOwned: false, executable: "Studio")
         for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
             for (name, selection) in [("data-only", Set(["/Users/sample/Library/Caches/com.example.studio"])), ("empty", Set<String>())] {
-                let view = InstalledAppRemovalFooter(app: app, selected: selection, hasReviewableFiles: true, bytes: selection.isEmpty ? 0 : 142_606_336, running: false, working: false, supportsRemoval: true, canReconnect: true, engineVersion: "0.8.15", review: {}, quit: {}, reconnect: {})
+                let view = InstalledAppRemovalFooter(app: app, selected: selection, inventory: AppFileInventory(app: app), bytes: selection.isEmpty ? 0 : 142_606_336, running: false, working: false, supportsRemoval: true, canReconnect: true, engineVersion: "0.8.15", review: {}, quit: {}, reconnect: {})
                 let host = NSHostingView(rootView: view.frame(width: 610).environment(\.colorScheme, scheme).background(EbbTheme.paper))
                 XCTAssertEqual(host.fittingSize.height, 88, accuracy: 1)
                 try render(host, name: "app-footer-\(name)-\(appearance)", appearance: appearance)
@@ -82,15 +82,16 @@ final class InstalledAppDetailLayoutTests: XCTestCase {
     }
 
     func testFullyKeptFilesExplainWhyThereIsNoRemovalEvenWhenTheAppIsRunning() throws {
-        let app = AppLibraryFixture.app(0)
+        let app = InstalledApp(name: "Studio", bundleId: "com.example.studio", path: "/Applications/Studio.app",
+            bytes: 1024, alloc: 1024, apple: false, rootOwned: true, executable: "Studio")
         for appearance in [NSAppearance.Name.aqua, .darkAqua] {
-            let footer = InstalledAppRemovalFooter(app: app, selected: [], hasReviewableFiles: false, bytes: 0,
+            let footer = InstalledAppRemovalFooter(app: app, selected: [], inventory: AppFileInventory(app: app), bytes: 0,
                 running: true, working: false, supportsRemoval: true, canReconnect: false, engineVersion: "0.8.636",
                 review: {}, quit: {}, reconnect: {})
             let (host, window) = AppLibraryFixture.mount(footer, size: CGSize(width: 610, height: AppWorkspaceMetrics.footerHeight),
                 appearance: NSAppearance(named: appearance))
             defer { window.contentView = nil }
-            let labels = ["This app and its files stay on your Mac", "Remove app", "Quit app"]
+            let labels = ["This app and its files stay on your Mac", "Review removal", "Quit app"]
             let frames = try RenderedViewText.frames(in: host, labels: labels)
             let message = try XCTUnwrap(frames[labels[0]])
             XCTAssertTrue(host.bounds.contains(message))
@@ -112,12 +113,12 @@ final class InstalledAppDetailLayoutTests: XCTestCase {
                 let (host, window) = AppLibraryFixture.mount(view.buttonStyle(EbbButtonStyle()),
                     size: CGSize(width: 610, height: AppWorkspaceMetrics.footerHeight), appearance: NSAppearance(named: appearance))
                 defer { window.contentView = nil }
-                let labels = [link, "32 selected", "Previous selection", "14 kept", "Quit app", "Remove app data"]
+                let labels = [link, "32 selected", "Previous selection", "14 kept", "Quit app", "Review data"]
                 let frames = try RenderedViewText.frames(in: host, labels: labels)
                 for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label)), label) }
                 let selectionLink = try XCTUnwrap(frames[link])
                 XCTAssertFalse(selectionLink.intersects(try XCTUnwrap(frames["Quit app"])))
-                XCTAssertFalse(selectionLink.intersects(try XCTUnwrap(frames["Remove app data"])))
+                XCTAssertFalse(selectionLink.intersects(try XCTUnwrap(frames["Review data"])))
             }
         }
     }
@@ -159,8 +160,8 @@ final class InstalledAppDetailLayoutTests: XCTestCase {
         XCTAssertEqual(libraryScroll.convert(libraryScroll.bounds, to: host).maxY,
             scroll.convert(scroll.bounds, to: host).maxY, accuracy: 1,
             "Library and file review must end at the same footer boundary")
-        let labels = try RenderedViewText.frames(in: host, labels: ["Choose app", "Remove app"])
-        let choose = try XCTUnwrap(labels["Choose app"]), review = try XCTUnwrap(labels["Remove app"])
+        let labels = try RenderedViewText.frames(in: host, labels: ["Choose app", "Review removal"])
+        let choose = try XCTUnwrap(labels["Choose app"]), review = try XCTUnwrap(labels["Review removal"])
         XCTAssertEqual(choose.midY, review.midY, accuracy: 2, "Footer actions should share a visual baseline")
         print("APP_WORKSPACE_MINIMUM detailWidth=\(Int(scroll.bounds.width)) listHeight=\(Int(table.visibleRect.height))")
         if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {

@@ -13,11 +13,16 @@ final class OperationReceiptCell: NSTableCellView {
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
     func configure(_ receipt: OperationReceipt) {
-        name.stringValue = receipt.name; location.stringValue = receipt.appSummary ?? receipt.location
-        symbol.image = NSImage(systemSymbolName: receipt.symbol, accessibilityDescription: nil)
+        let title = receipt.name
+        let summary = receipt.appSummary
+        name.stringValue = title
+        let subtitle = summary ?? receipt.location
+        if location.stringValue != subtitle { location.stringValue = subtitle }
+        let image = EbbTheme.listSymbol(receipt.symbol)
+        if symbol.image !== image { symbol.image = image }
         symbol.contentTintColor = receipt.needsAttention ? EbbTheme.nativeOrange : receipt.restored ? EbbTheme.nativeTide : .secondaryLabelColor
         toolTip = receipt.operation.path
-        setAccessibilityLabel([receipt.name, receipt.appSummary, receipt.statusTitle, receipt.operation.path].compactMap { $0 }.joined(separator: ", "))
+        setAccessibilityLabel([title, summary, receipt.statusTitle, receipt.operation.path].compactMap { $0 }.joined(separator: ", "))
     }
     override func layout() {
         super.layout()

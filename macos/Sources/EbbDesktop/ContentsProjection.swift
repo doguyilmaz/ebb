@@ -23,8 +23,15 @@ struct ContentsProjection {
 
     mutating func rows(matching filter: String) -> ContentsRows {
         if let match, match.query == filter { return match.rows }
-        let visible = filter.isEmpty ? ordered : ordered.filter { $0.matches(filter) }
-        let rows = ContentsRows(visible: visible, total: ordered.count)
+        var allocated: UInt64 = 0
+        var unique: UInt64 = 0
+        let visible = filter.isEmpty ? ordered : ordered.filter { entry in
+            guard entry.matches(filter) else { return false }
+            allocated = allocated.addingBytes(entry.node.alloc)
+            unique = unique.addingBytes(entry.node.unique)
+            return true
+        }
+        let rows = ContentsRows(visible: visible, total: ordered.count, matchedAllocation: allocated, matchedUnique: unique)
         match = (filter, rows)
         return rows
     }

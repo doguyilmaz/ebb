@@ -205,4 +205,69 @@ final class ScanDetailsLayoutTests: XCTestCase {
             }
         }
     }
+
+    func testCloudAndExternalScanDetailsShowLocalDiskUseAndRemoteProtection() throws {
+        let root = "/Volumes/Studio Archive/Client Delivery/2026/Q4/RAW Exports/Project Alpha/Render Cache/Nested Subfolder/Final"
+        let mixedMeta = Meta(
+            id: "cloud-mixed",
+            time: "2026-11-14T12:00:00Z",
+            root: root,
+            used: 770_000_000_000,
+            free: 230_000_000_000,
+            scanned: 48_000_000_000,
+            elapsed: 12,
+            dirs: 34,
+            files: 420,
+            onlineOnly: ScanOnlineOnly(files: 12, folders: 1)
+        )
+        let filesOnlyMeta = Meta(
+            id: "cloud-files-only",
+            time: "2026-11-14T12:00:00Z",
+            root: root,
+            used: 770_000_000_000,
+            free: 230_000_000_000,
+            scanned: 48_000_000_000,
+            elapsed: 8,
+            dirs: 12,
+            files: 84,
+            onlineOnly: ScanOnlineOnly(files: 5, folders: 0)
+        )
+
+        for scheme in [ColorScheme.light, .dark] {
+            let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+            let store = EbbStore()
+            store.status = Status(version: "0.8.447", scan: ScanState(running: false), last: mixedMeta,
+                defaultRoot: root, fullDiskAccess: true, access: Access(kind: "app"), askAvailable: false, sandboxed: true)
+
+            let mixedView = ScanDetailsView(store: store, root: root, chooseLocation: {})
+                .background(EbbTheme.paper).environment(\.colorScheme, scheme)
+            let mixedSize = NSHostingView(rootView: mixedView).fittingSize
+            XCTAssertEqual(mixedSize.width, 360, accuracy: 1)
+            XCTAssertLessThan(mixedSize.height, 540)
+            let (mixedHost, mixedWindow) = AppLibraryFixture.mount(mixedView, size: mixedSize, appearance: appearance)
+            defer { mixedWindow.contentView = nil }
+            let mixedLabels = ["48 GB local disk use", "free on disk", "Online-only", "12 files", "1 folder",
+                               "skipped without downloading", "Cleanup keeps these items in place", "Check for changes"]
+            let mixedFrames = try RenderedViewText.frames(in: mixedHost, labels: mixedLabels, retryMissing: true)
+            for label in mixedLabels {
+                XCTAssertTrue(mixedHost.bounds.insetBy(dx: -1, dy: -1).contains(try XCTUnwrap(mixedFrames[label], label)), label)
+            }
+
+            store.status = Status(version: "0.8.447", scan: ScanState(running: false), last: filesOnlyMeta,
+                defaultRoot: root, fullDiskAccess: true, access: Access(kind: "app"), askAvailable: false, sandboxed: true)
+            let filesOnlyView = ScanDetailsView(store: store, root: root, chooseLocation: {})
+                .background(EbbTheme.paper).environment(\.colorScheme, scheme)
+            let filesOnlySize = NSHostingView(rootView: filesOnlyView).fittingSize
+            XCTAssertEqual(filesOnlySize.width, 360, accuracy: 1)
+            XCTAssertLessThan(filesOnlySize.height, 540)
+            let (filesOnlyHost, filesOnlyWindow) = AppLibraryFixture.mount(filesOnlyView, size: filesOnlySize, appearance: appearance)
+            defer { filesOnlyWindow.contentView = nil }
+            let filesOnlyLabels = ["48 GB local disk use", "free on disk", "5 files",
+                                   "0 B and are not downloaded", "Cleanup keeps these items in place", "Check for changes"]
+            let filesOnlyFrames = try RenderedViewText.frames(in: filesOnlyHost, labels: filesOnlyLabels, retryMissing: true)
+            for label in filesOnlyLabels {
+                XCTAssertTrue(filesOnlyHost.bounds.insetBy(dx: -1, dy: -1).contains(try XCTUnwrap(filesOnlyFrames[label], label)), label)
+            }
+        }
+    }
 }

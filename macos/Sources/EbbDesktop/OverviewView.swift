@@ -68,7 +68,7 @@ struct OverviewView: View {
 
     var body: some View {
         let reading = activeReading
-        return Group {
+        return ZStack {
             if let reading {
                 GeometryReader { geometry in
                     dashboard(reading: reading, width: geometry.size.width,
@@ -90,12 +90,12 @@ struct OverviewView: View {
                             .transition(.opacity)
                         }
                     }
-                }
+                }.transition(EbbMotion.swap(reduceMotion: reduceMotion))
             } else {
                 ScanWelcomeView(store: store)
+                    .transition(EbbMotion.swap(reduceMotion: reduceMotion))
             }
         }
-        .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: reading != nil)
         .onReceive(store.liveScan.$notice.removeDuplicates()) { scanNotice = $0 }
         .onReceive(store.liveScan.$savedLocationIssue.removeDuplicates()) { savedLocationIssue = $0 }
         .onReceive(store.liveScan.$command.map(\.isPending).removeDuplicates()) {
@@ -108,13 +108,6 @@ struct OverviewView: View {
                 releasedLoad = nil
             } else if store.client == nil || store.isOverviewReadyToPresent {
                 presentedSnapshot = latest
-            }
-        }
-        .onChange(of: store.section) { section in
-            if section != .overview {
-                showDetails = false
-                detailsFocus = nil
-                store.previousDashboard = nil
             }
         }
         .onChange(of: store.isOverviewReadyToPresent) { ready in
@@ -149,6 +142,10 @@ struct OverviewView: View {
         let source = SavedScanSource(client: store.client, scan: snapshot)
         let canOpen = { store.section == .overview && source.owns(store) && store.resultsRevision == reading.revision }
         let current = canOpen()
+        let showingEarlierScan = !source.owns(store) || reading.revision != store.resultsRevision
+        let scan = store.status?.scan
+        let showScanLight = !showDetails && store.expandedChart == nil && !store.statusUnavailable
+            && scan?.running == true && FilePathKey.matches(scan?.root, snapshot.root)
         let issue = savedLocationIssue.flatMap { $0.root == snapshot.root ? $0 : nil }
         let needsLocationChoice = issue != nil || scanNotice?.needsLocationChoice == true
         let sourceUnavailable = issue != nil || scanNotice?.unavailableLocation == snapshot.root
@@ -156,20 +153,20 @@ struct OverviewView: View {
         let canCheckConnection = issue?.canRecheck == true && store.engineCapabilities.contains("bound-scan-root-v1")
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 24) {
-                DashboardScanHeader(snapshot: snapshot, showsSavedScan: !current || showsSavedScan(snapshot, needsLocationChoice: needsLocationChoice),
+                DashboardScanHeader(snapshot: snapshot, showsSavedScan: showingEarlierScan || showsSavedScan(snapshot, needsLocationChoice: needsLocationChoice),
                                     canChooseLocation: !store.working,
                                     chooseLocation: needsLocationChoice ? { store.showStoragePicker = true } : nil,
                                     retry: canCheckConnection ? SavedLocationRetryButton(live: store.liveScan, recheck: store.recheckSavedLocation) : nil,
                                     rescanRemountedLocation: current && locationRemounted
                                         ? { Task { await store.rescanRemountedLocation() } } : nil,
-                                    previous: current ? store.comparablePreviousScan(before: snapshot) : nil,
-                                    mainChange: current ? mainChange(in: snapshot) : nil,
+                                    previous: reading.previous,
                                     openChanges: { if canOpen() { openDetails() } })
-                StorageCapacitySummary(disk: reading.disk, snapshot: snapshot, readPhase: reading.capacityPhase, state: store.capacityState) {
+                StorageCapacitySummary(disk: reading.disk, snapshot: snapshot, readPhase: reading.capacityPhase,
+                                       state: store.capacityState, scan: showScanLight ? store.liveScan : nil) {
                     if canOpen() { store.expandedChart = .capacity }
                 }
-                    .disabled(!current).frame(width: 440)
-            }.frame(height: 72).padding(.top, StorageWorkspaceLayout.bottomInset).padding(.bottom, 20)
+                    .disabled(!current).frame(width: min(640, width * 0.48))
+            }.frame(height: StorageWorkspaceLayout.headerHeight)
             HStack(spacing: 0) {
                 DashboardMapView(store: store, snapshot: snapshot, revision: reading.revision, slice: reading.slice, phase: reading.mapPhase, overviewHeight: workspaceHeight)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -193,18 +190,14 @@ struct OverviewView: View {
                     .accessibilityIdentifier("storage.open-scan-details")
                     .disabled(!current)
                 Spacer(minLength: 12)
+                if reading.changes.largest != nil || reading.changes.smallest != nil {
+                    DashboardChangeStrip(changes: reading.changes) { if canOpen() { openDetails() } }
+                        .disabled(!current)
+                        .transition(EbbMotion.swap(reduceMotion: reduceMotion))
+                }
                 if current { retryDetails }
             }.frame(height: StorageWorkspaceLayout.footerHeight)
         }.padding(.horizontal, StorageWorkspaceLayout.inset).padding(.bottom, StorageWorkspaceLayout.bottomInset)
-    }
-
-    private func mainChange(in snapshot: Meta) -> String? {
-        guard let previous = store.comparablePreviousScan(before: snapshot), let diff = store.latestDiff,
-              diff.to.id == snapshot.id, diff.from?.id == previous.id else { return nil }
-        let rows = HistoryChangeListing.rows(in: diff, filter: snapshot.scanned > previous.scanned ? .grew : .shrank)
-        guard let largest = rows.max(by: { $0.delta.magnitude < $1.delta.magnitude }) else { return nil }
-        let prefix = snapshot.root == "/" ? "/" : snapshot.root + "/"
-        return largest.path.hasPrefix(prefix) ? String(largest.path.dropFirst(prefix.count)) : URL(fileURLWithPath: largest.path).lastPathComponent
     }
 
     private func openDetails() {

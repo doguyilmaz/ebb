@@ -26,7 +26,7 @@ struct ExploreFolderList: View {
         let hoverContext = root.flatMap { state.mapHover.contextID(root: $0, base: base) }
         let total = root.map { unique ? $0.unique : $0.alloc } ?? 0
         return VStack(spacing: 0) {
-            contents(rows: visible, total: total, base: base, revision: revision, hoverContext: hoverContext, filter: filter, sort: sort,
+            contents(rows: visible, total: total, matched: unique ? rows.matchedUnique : rows.matchedAllocation, base: base, revision: revision, hoverContext: hoverContext, filter: filter, sort: sort,
                      reveal: reveal, outsideFilter: outsideFilter?.id)
                 .padding(.leading, 18).padding(.trailing, 18).padding(.top, 18)
             WorkspaceDivider()
@@ -34,11 +34,16 @@ struct ExploreFolderList: View {
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private func contents(rows: [ExploreFolderEntry], total: UInt64, base: String, revision: Int, hoverContext: UUID?, filter: String,
+    private func contents(rows: [ExploreFolderEntry], total: UInt64, matched: UInt64, base: String, revision: Int, hoverContext: UUID?, filter: String,
                           sort: ContentsSort, reveal: ExploreState.ContentsReveal?, outsideFilter: DiskMapHoverItem?) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("Contents").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
+                Text(filter.isEmpty ? "Contents" : "Matches").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
+                if !filter.isEmpty, root != nil {
+                    Text(DiskFormat.bytes(matched)).font(EbbTheme.body.weight(.medium)).monospacedDigit()
+                        .lineLimit(1).foregroundStyle(EbbTheme.tide)
+                        .help(unique ? "Unique size of matching map entries" : "Disk size of matching map entries")
+                }
                 Spacer()
                 Menu {
                     Picker("Sort contents", selection: $state.folderOrder) {

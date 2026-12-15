@@ -1,6 +1,55 @@
 package cli
 
-import "testing"
+import (
+	"bytes"
+	"io"
+	"strings"
+	"testing"
+
+	"github.com/spf13/cobra"
+
+	"github.com/doguyilmaz/ebb/internal/server/assets"
+	"github.com/doguyilmaz/ebb/internal/sys"
+)
+
+func TestInterfaceChoiceIsExplicitAndSeparateFromLoginConsent(t *testing.T) {
+	for _, tc := range []struct {
+		input        string
+		web, invalid bool
+	}{{"\n", false, false}, {"m\n", false, false}, {"web\nn\n", true, false}, {"", false, true}, {"maybe\n", false, true}} {
+		cmd := &cobra.Command{}
+		cmd.SetIn(strings.NewReader(tc.input))
+		cmd.SetErr(io.Discard)
+		cmd.SetOut(io.Discard)
+		web, err := chooseBrowser(cmd)
+		if (err != nil) != tc.invalid || web != tc.web {
+			t.Fatalf("choice %q: web=%v, err=%v", tc.input, web, err)
+		}
+		if web {
+			if yes, ok := ask(cmd, "Start at login?"); !ok || yes {
+				t.Fatal("the browser prompt consumed the service consent answer")
+			}
+		}
+	}
+}
+
+func TestNativeOpenAndServeDoNotLaunchAnAbsentWebPage(t *testing.T) {
+	if !assets.Native {
+		t.Skip("native helper only")
+	}
+	t.Setenv(sys.HomeEnv, t.TempDir())
+	t.Setenv(sys.SandboxEnv, "1")
+	for _, tc := range []struct {
+		args []string
+		code int
+	}{{[]string{"open", "--native"}, 0}, {[]string{"open", "--native", "--web"}, 1},
+		{[]string{"open", "--native", "https://example.org"}, 1}, {[]string{"serve", "--open"}, 1}} {
+		var output bytes.Buffer
+		if code := Main(tc.args, &output, &output); code != tc.code || strings.Contains(output.String(), "#token=") {
+			t.Errorf("%v returned %d or exposed a local token", tc.args, code)
+		}
+	}
+}
 
 func TestNeedsRefreshOnlyForAnOlderService(t *testing.T) {
 	for _, tc := range []struct {

@@ -88,7 +88,7 @@ final class PlanActionSummaryTests: XCTestCase {
             XCTAssertTrue(mixed.needsCaution)
             XCTAssertNil(mixed.recoveryNote)
             XCTAssertEqual(Set(mixed.mixedRecoveryEffects.map(\.message)),
-                           Set([consequence, "1 item moves to Trash and still uses space."]))
+                           Set([consequence, "1 to Trash · Uses space · Restore in Removed files"]))
             XCTAssertEqual(mixed.actionTitle, kind == "delete" ? "Delete 1 and move 1 to Trash" : "Clean up 2 items")
         }
         let kept = summary([manual, blocked])
@@ -114,7 +114,7 @@ final class PlanActionSummaryTests: XCTestCase {
         let otherMove = PlanItem(path: "/Volumes/Studio/Other", safety: "caution", action: .init(kind: "trash"))
         let plan = Plan(id: "mixed", created: "", expires: "", source: "ui", items: [move, contents, blocked, otherMove])
         XCTAssertEqual(PlanActionSummary(plan: plan).mixedRecoveryEffects.map(\.message),
-                       ["First delete 1 from Trash permanently. Keep 2.", "2 items move to Trash and still use space."])
+                       ["First delete 1 from Trash permanently. Keep 2.", "2 to Trash · Uses space · Restore in Removed files"])
     }
 
     func testCompletionDescribesWhatActuallyHappenedAndChecksRestoreReceipts() {

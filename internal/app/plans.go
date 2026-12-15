@@ -528,6 +528,17 @@ func (a *App) Ops(limit int) ([]clean.Op, error) {
 // Undo puts a trashed item back; the empty op ID means the latest one not
 // put back yet.
 func (a *App) Undo(opID string) error {
+	return a.undo(opID, nil)
+}
+
+func (a *App) UndoReviewed(expected clean.Op) error {
+	if expected.ID == "" {
+		return clean.ErrReceiptChanged
+	}
+	return a.undo(expected.ID, &expected)
+}
+
+func (a *App) undo(opID string, expected *clean.Op) error {
 	a.mu.Lock()
 	if err := a.admissionErrorLocked(); err != nil {
 		a.mu.Unlock()
@@ -592,7 +603,7 @@ func (a *App) Undo(opID string) error {
 			return errors.New("nothing to undo")
 		}
 	}
-	op, restoreErr := clean.Restore(a.Env, log, opID)
+	op, restoreErr := clean.RestoreReviewed(a.Env, log, opID, expected)
 	if op.ID == "" {
 		return restoreErr
 	}
