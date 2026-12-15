@@ -11,20 +11,21 @@ final class OperationOutcomeCell: NSTableCellView {
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
     func configure(_ receipt: OperationReceipt, groupedRestore: Bool = false) {
-        let wasEmpty = detail.stringValue.isEmpty
-        title.stringValue = receipt.restored && receipt.operation.action == "undo" ? receipt.actionTitle : receipt.statusTitle
+        let status = receipt.restored && receipt.operation.action == "undo" ? receipt.actionTitle : receipt.statusTitle
+        if title.stringValue != status { title.stringValue = status }
         title.textColor = receipt.operation.result != "done" ? EbbTheme.nativeOrange : receipt.restored ? EbbTheme.nativeTide : .labelColor
-        if receipt.hasReceiptWarning {
-            detail.stringValue = "History not saved"
-        } else if receipt.restored && receipt.operation.action == "trash" && !groupedRestore {
-            detail.stringValue = receipt.actionTitle
-        } else {
-            detail.stringValue = ""
+        let subtitle: String
+        if receipt.hasReceiptWarning { subtitle = "History not saved" }
+        else if receipt.restored && receipt.operation.action == "trash" && !groupedRestore { subtitle = receipt.actionTitle }
+        else { subtitle = "" }
+        if detail.stringValue != subtitle {
+            if detail.stringValue.isEmpty != subtitle.isEmpty { needsLayout = true }
+            detail.stringValue = subtitle
         }
-        if wasEmpty != detail.stringValue.isEmpty { needsLayout = true }
         detail.textColor = receipt.hasReceiptWarning ? EbbTheme.nativeOrange : .secondaryLabelColor
-        let labels = [title.stringValue, detail.stringValue].filter { !$0.isEmpty }
-        toolTip = (labels + [receipt.operation.logError ?? "", receipt.operation.error ?? ""]).filter { !$0.isEmpty }.joined(separator: "\n")
+        let labels = [status, subtitle].filter { !$0.isEmpty }
+        let hint = (labels + [receipt.operation.logError ?? "", receipt.operation.error ?? ""]).filter { !$0.isEmpty }.joined(separator: "\n")
+        if toolTip != hint { toolTip = hint }
         setAccessibilityLabel(labels.joined(separator: ", "))
     }
     override func layout() {

@@ -11,9 +11,13 @@ final class OperationDateCell: NSTableCellView {
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
     func configure(_ value: String) {
-        day.stringValue = DiskFormat.day(value)
-        time.stringValue = DiskFormat.shortTime(value)
-        toolTip = DiskFormat.date(value); setAccessibilityLabel(toolTip)
+        let date = DiskFormat.parsedDate(value)
+        let dayText = date.map(DiskFormat.day) ?? value
+        let timeText = DiskFormat.shortTime(value)
+        if day.stringValue != dayText { day.stringValue = dayText }
+        if time.stringValue != timeText { time.stringValue = timeText }
+        let label = date.map(DiskFormat.date) ?? value
+        if toolTip != label { toolTip = label; setAccessibilityLabel(label) }
     }
     override func layout() {
         super.layout()

@@ -71,14 +71,18 @@ final class OperationHistoryCoordinator: NSObject, NSTableViewDataSource, NSTabl
             cell.identifier = id; cell.configure(groupedRestore ?? receipt.operation.time); return cell
         }
         let cell = tableView.makeView(withIdentifier: id, owner: self) as? NativeFileValueCell ?? NativeFileValueCell()
-        cell.identifier = id
-        cell.leadingInset = 8
-        cell.trailingInset = 16
-        cell.value.font = .monospacedDigitSystemFont(ofSize: 14, weight: .regular)
-        cell.value.textColor = .secondaryLabelColor; cell.value.alignment = .right
+        if cell.identifier == nil {
+            cell.identifier = id
+            cell.leadingInset = 8
+            cell.trailingInset = 16
+            cell.value.font = .monospacedDigitSystemFont(ofSize: 14, weight: .regular)
+            cell.value.textColor = .secondaryLabelColor; cell.value.alignment = .right
+        }
         let size = receipt.sizeLabel
-        cell.value.stringValue = receipt.operation.result == "done" ? size : "—"
-        cell.toolTip = receipt.showsReviewedSize ? "Reviewed size: \(size)" : size
+        let text = receipt.operation.result == "done" ? size : "—"
+        let hint = receipt.showsReviewedSize ? "Reviewed size: \(size)" : size
+        if cell.value.stringValue != text { cell.value.stringValue = text }
+        if cell.toolTip != hint { cell.toolTip = hint }
         return cell
     }
     func action(row: Int) -> OperationHistoryAction? {

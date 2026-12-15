@@ -16,8 +16,10 @@ final class OperationReceiptCell: NSTableCellView {
         let title = receipt.name
         let summary = receipt.appSummary
         name.stringValue = title
-        location.stringValue = summary ?? receipt.location
-        symbol.image = EbbTheme.listSymbol(receipt.symbol)
+        let subtitle = summary ?? receipt.location
+        if location.stringValue != subtitle { location.stringValue = subtitle }
+        let image = EbbTheme.listSymbol(receipt.symbol)
+        if symbol.image !== image { symbol.image = image }
         symbol.contentTintColor = receipt.needsAttention ? EbbTheme.nativeOrange : receipt.restored ? EbbTheme.nativeTide : .secondaryLabelColor
         toolTip = receipt.operation.path
         setAccessibilityLabel([title, summary, receipt.statusTitle, receipt.operation.path].compactMap { $0 }.joined(separator: ", "))
