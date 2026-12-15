@@ -32,17 +32,19 @@ extension EbbStore {
             liveOperations.duplicates = nil
             pages.loadedSections.remove(.duplicates)
         case "scan.done", "findings.changed", "plan.done", "history.changed":
-            if event.name == "scan.done" {
+            let completed = event.name == "scan.done"
+            if completed, (try? event.decode(FailedScanEvent.self)) != nil, let client {
                 progress = nil
-                if (try? event.decode(FailedScanEvent.self)) != nil, let client {
-                    let current: Status = try await client.get("/status")
-                    guard self.client === client, !Task.isCancelled else { return }
-                    await reconcile(current)
-                    return
-                }
+                let current: Status = try await client.get("/status")
+                guard self.client === client, !Task.isCancelled else { return }
+                await reconcile(current)
+                return
             }
+            // Keep the final sample until status replaces it. Clearing it here
+            // would restart the indeterminate meter while the scan still reads as running.
+            if completed { statusRevision &+= 1 }
             invalidateResults()
-            await refresh()
+            await refresh(completingScan: completed)
         case "plans.changed": await refreshReviews()
         case "protection.changed":
             invalidateResults()

@@ -1,9 +1,10 @@
 import EbbCore
 
 extension EbbStore {
-    func refresh(includeDuplicates: Bool = false) async {
+    func refresh(includeDuplicates: Bool = false, completingScan: Bool = false) async {
         guard !Task.isCancelled, let client else { return }
         if let request = workspaceRefresh, request.client === client, let task = request.task {
+            if completingScan { request.completionRevision = statusRevision }
             request.repeatRequested = true
             request.includeDuplicates = request.includeDuplicates || includeDuplicates
             await task.value
@@ -12,6 +13,7 @@ extension EbbStore {
         cancelRefresh()
         let request = WorkspaceRefreshRequest(client: client)
         request.includeDuplicates = includeDuplicates
+        if completingScan { request.completionRevision = statusRevision }
         workspaceRefresh = request
         let task = Task { [weak self] in
             defer { request.task = nil }
@@ -36,7 +38,9 @@ extension EbbStore {
             do {
                 let current: Status = try await client.get("/status")
                 guard ownsRefresh(client, request: request) else { return }
-                accept(current)
+                if request.repeatRequested, request.completionRevision != nil { continue }
+                accept(current, afterCompletion: request.completionRevision == statusRevision)
+                request.completionRevision = nil
                 if duplicates?.running == true || request.includeDuplicates {
                     request.includeDuplicates = false
                     let state: DuplicatesState = try await client.get("/duplicates")
@@ -48,6 +52,11 @@ extension EbbStore {
                 _ = await (pageLoad, capacityLoad)
             } catch {
                 if ownsRefresh(client, request: request) {
+                    if request.repeatRequested, request.completionRevision != nil { continue }
+                    if request.completionRevision == statusRevision, scanRunning {
+                        statusUnavailable = true
+                        progress = nil
+                    }
                     capacityState.invalidate()
                     self.error = error.localizedDescription
                 }

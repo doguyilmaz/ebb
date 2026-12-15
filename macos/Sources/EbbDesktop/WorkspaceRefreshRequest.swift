@@ -6,6 +6,7 @@ final class WorkspaceRefreshRequest {
     var task: Task<Void, Never>?
     var repeatRequested = false
     var includeDuplicates = false
+    var completionRevision: UInt64?
 
     init(client: EbbClient) { self.client = client }
 }
