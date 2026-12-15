@@ -108,13 +108,13 @@ struct ExploreView: View {
                     ZStack {
                         if graphMode {
                             chartWorkspace(inspectorWidth: inspectorWidth)
-                                .transition(EbbMotion.swap(reduceMotion: reduceMotion))
+                                .transition(EbbMotion.enter(reduceMotion: reduceMotion))
                         } else {
                             VStack(spacing: 0) {
                                 if mode == .files { largeFileFilters }
                                 fileList.frame(maxHeight: .infinity)
                             }.padding(.top, 5).modifier(StorageWorkspacePanel())
-                                .transition(EbbMotion.swap(reduceMotion: reduceMotion))
+                                .transition(EbbMotion.enter(reduceMotion: reduceMotion))
                         }
                     }
                     workspaceFooter(inspectorWidth: inspectorWidth)

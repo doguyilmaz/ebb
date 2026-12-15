@@ -63,6 +63,32 @@ struct AppLibraryRegressionTests {
         #expect(retained.numberOfRows(in: table) == 0)
     }
 
+    @Test func firstLayoutSkipsRedundantScrollingButStillRevealsLaterSelections() throws {
+        let apps = (0..<80).map { AppLibraryFixture.app($0) }
+        let listing = InstalledAppsListing(apps: apps)
+        let table = AppListReloadRecorder()
+        let coordinator = InstalledAppsListCoordinator(selection: .constant(apps[0].path))
+        let scroll = InstalledAppsList.makeScroll(coordinator: coordinator, table: table)
+        defer { coordinator.detach() }
+        coordinator.update(listing: listing, running: [])
+        #expect(table.requestedRows.isEmpty)
+        scroll.frame = CGRect(x: 0, y: 0, width: 330, height: 330)
+        scroll.layoutSubtreeIfNeeded()
+        let reloads = table.reloads
+        coordinator.update(listing: listing, running: [])
+        #expect(table.reloads == reloads)
+        #expect(table.selectedRow == 0)
+        coordinator.selection = .constant(apps[70].path)
+        coordinator.update(listing: listing, running: [])
+        #expect(table.requestedRows.last == 70)
+        scroll.contentView.scroll(to: CGPoint(x: 0, y: 3300))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        coordinator.selection = .constant(apps[0].path)
+        coordinator.update(listing: listing, running: [])
+        #expect(table.requestedRows.last == 0)
+        #expect(table.selectedRow == 0)
+    }
+
     @Test func aRunningStatusRefreshDoesNotPullTheListBackToAnOffscreenSelection() throws {
         let apps = (0..<1000).map { AppLibraryFixture.app($0) }
         let listing = InstalledAppsListing(apps: apps)

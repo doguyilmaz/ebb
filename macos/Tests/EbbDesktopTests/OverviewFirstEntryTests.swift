@@ -300,7 +300,9 @@ final class OverviewFirstEntryTests: XCTestCase {
         for page in [SidebarSection.history, .overview, .history, .overview] {
             store.section = page
             XCTAssertEqual(store.displayedSection, page)
-            for map in maps() { XCTAssertEqual(host.convert(map.bounds, from: map), frame) }
+            let visible = maps()
+            XCTAssertEqual(visible.count, page == .overview ? 1 : 0, "The outgoing chart must retire on the first layout")
+            for map in visible { XCTAssertEqual(host.convert(map.bounds, from: map), frame) }
             try await Task.sleep(nanoseconds: 20_000_000)
         }
         XCTAssertEqual(maps().count, 1)

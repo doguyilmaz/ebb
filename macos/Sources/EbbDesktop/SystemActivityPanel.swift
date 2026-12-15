@@ -53,7 +53,7 @@ struct SystemActivityPanel: View {
             ZStack {
                 if let expanded = presentation.expanded {
                     SystemActivityMetricCard(metric: expanded, snapshot: snapshot, points: history.points, phase: phase, expanded: true) { presentation.expanded = nil }
-                        .transition(EbbMotion.swap(reduceMotion: reduceMotion))
+                        .transition(EbbMotion.enter(reduceMotion: reduceMotion))
                 } else {
                     overview.transition(EbbMotion.enter(reduceMotion: reduceMotion))
                 }

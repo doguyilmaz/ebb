@@ -17,7 +17,7 @@ struct DuplicatesView: View {
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
             }.padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 14)
             ZStack {
-                comparison.id(store.duplicateMode).transition(EbbMotion.swap(reduceMotion: reduceMotion))
+                comparison.id(store.duplicateMode).transition(EbbMotion.enter(reduceMotion: reduceMotion))
             }
         }
     }

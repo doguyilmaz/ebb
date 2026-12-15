@@ -29,8 +29,7 @@ struct InstalledAppsView: View {
             Color.clear.overlay {
                 if hasPresentedLibrary || state.page == .library {
                     library.opacity(state.page == .library ? 1 : 0)
-                        .animation(EbbMotion.swapAnimation(reduceMotion: reduceMotion), value: state.page == .library)
-                        .transition(EbbMotion.swap(reduceMotion: reduceMotion))
+                        .transition(EbbMotion.enter(reduceMotion: reduceMotion))
                         .allowsHitTesting(state.page == .library).disabled(state.page != .library)
                         .accessibilityElement(children: .contain).accessibilityHidden(state.page != .library)
                 }

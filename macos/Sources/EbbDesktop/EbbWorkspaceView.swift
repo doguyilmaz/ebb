@@ -45,7 +45,7 @@ struct EbbWorkspaceView: View {
             ZStack {
                 content.frame(maxWidth: .infinity, maxHeight: .infinity)
                     .id(store.displayedSection)
-                    .transition(EbbMotion.swap(reduceMotion: reduceMotion))
+                    .transition(EbbMotion.enter(reduceMotion: reduceMotion))
             }
                 .disabled(store.expandedChart != nil)
                 .opacity(store.expandedChart == nil ? 1 : 0)

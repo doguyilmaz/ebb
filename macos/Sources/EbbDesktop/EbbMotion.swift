@@ -14,16 +14,19 @@ enum EbbMotion {
         reduceMotion ? .identity : .opacity.animation(swapCurve)
     }
 
-    // Retire interactive tables immediately so their actions cannot outlive the tab.
-    static func enter(reduceMotion: Bool) -> AnyTransition {
-        .asymmetric(insertion: swap(reduceMotion: reduceMotion), removal: .identity)
+    // Retire the old page immediately. The first frame of the new page must already be legible.
+    @MainActor static func enter(reduceMotion: Bool) -> AnyTransition {
+        guard !reduceMotion, NSApp?.currentEvent?.type != .keyDown else { return .identity }
+        let entrance = AnyTransition.modifier(active: PageOpacity(value: 0.84), identity: PageOpacity(value: 1))
+        return .asymmetric(insertion: entrance.animation(fadeCurve), removal: .identity)
+    }
+
+    private struct PageOpacity: ViewModifier {
+        let value: Double
+        func body(content: Content) -> some View { content.opacity(value) }
     }
 
     private static let swapCurve = Animation.easeInOut(duration: fadeDuration)
-
-    static func swapAnimation(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : swapCurve
-    }
 
     static func fade(reduceMotion: Bool) -> Animation? {
         reduceMotion ? nil : fadeCurve

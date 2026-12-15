@@ -4,7 +4,7 @@ import SwiftUI
 struct InstalledAppsLibraryPane: View {
     @ObservedObject var store: EbbStore
     @ObservedObject var state: InstalledAppsState
-    @ObservedObject var activity: AppActivity
+    let activity: AppActivity
     let freshness: AppLibraryFreshnessState
     let exporting: Bool
     let export: (AppExportFormat, [ApplicationLibraryEntry], Bool) -> Void
@@ -42,7 +42,7 @@ struct InstalledAppsLibraryPane: View {
                             }.labelsHidden().frame(width: 110)
                         }
                     }.font(.system(size: 13)).padding(.horizontal, 18)
-                    InspectedAppsBrowser(inspection: store.appInspection, listing: listing, running: activity.runningPaths, selection: Binding(get: { selected?.path }, set: {
+                    InspectedAppsBrowser(inspection: store.appInspection, listing: listing, activity: activity, selection: Binding(get: { selected?.path }, set: {
                         showsInstallerSearch = false
                         state.selectApp($0)
                     }), context: state.listContext, isLive: state.usesLiveCatalogue, layout: state.layout,

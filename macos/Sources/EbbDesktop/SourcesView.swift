@@ -22,7 +22,7 @@ struct SourcesView: View {
             }.frame(height: 60).padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 14)
             Divider().opacity(0.5)
             ZStack {
-                insight.id(packages).transition(EbbMotion.swap(reduceMotion: reduceMotion))
+                insight.id(packages).transition(EbbMotion.enter(reduceMotion: reduceMotion))
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
             .onAppear { loadingGate.update(loading: isWaiting) }
