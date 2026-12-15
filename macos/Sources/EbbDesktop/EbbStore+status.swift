@@ -27,7 +27,14 @@ extension EbbStore {
             selectedPaths.removeAll()
             exploreState.detailTarget = nil
         }
-        if !newStatus.scan.running, progress != nil { progress = nil }
+        if !scan.running {
+            if progress != nil { progress = nil }
+        } else {
+            // A reconnect can miss the first events. A delayed status for
+            // the same scan must not rewind a more recent live count.
+            let switchedRoot = status?.scan.running == true && status?.scan.root != scan.root
+            if (progress == nil || switchedRoot) && progress != scan.progress { progress = scan.progress }
+        }
         let earlier = status?.scan
         var failedLocation: String?
         var locationFailure: ScanLocationFailure?

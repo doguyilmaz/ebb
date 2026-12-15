@@ -54,23 +54,43 @@ struct WorkspaceContextBar: View {
         else { detailButton }
     }
 
+    private var location: some View {
+        HStack(spacing: 7) {
+            Text(DiskFormat.locationName(root)).font(EbbTheme.heading)
+            Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(EbbTheme.muted)
+        }
+    }
+
+    private var caption: some View {
+        Text(subtitle).font(.system(size: 12)).monospacedDigit()
+            .foregroundStyle(live.displayedNotice == nil ? EbbTheme.muted : EbbTheme.orange)
+    }
+
     private var detailButton: some View {
         Button { details.isShown.toggle() } label: {
             HStack(spacing: 11) {
-                ZStack {
-                    if active { ProgressView().controlSize(.small).accessibilityHidden(true) }
-                    else { Circle().fill(model.status?.last == nil ? EbbTheme.control : EbbTheme.tide).frame(width: 6, height: 6) }
-                }.frame(width: 18, height: 24)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 7) {
-                        Text(DiskFormat.locationName(root)).font(EbbTheme.heading)
-                        Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(EbbTheme.muted)
+                Circle().fill(active || model.status?.last != nil ? EbbTheme.tide : EbbTheme.control)
+                    .frame(width: 6, height: 6).frame(width: 18, height: 24)
+                if active {
+                    VStack(spacing: 6) {
+                        HStack(spacing: 12) {
+                            location
+                            Spacer(minLength: 0)
+                            caption.layoutPriority(1)
+                        }
+                        ScanMeter(progress: live.progress, stopping: live.command == .stopping)
+                            .frame(height: 6).accessibilityHidden(true)
                     }
-                    Text(subtitle).font(.system(size: 12)).foregroundStyle(live.displayedNotice == nil ? EbbTheme.muted : EbbTheme.orange).monospacedDigit()
-                }.lineLimit(1).truncationMode(.middle).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-            }.frame(width: 390, height: 44).contentShape(Rectangle())
-        }.buttonStyle(.plain).help("Scan details and location")
+                } else {
+                    VStack(alignment: .leading, spacing: 2) {
+                        location
+                        caption
+                    }
+                    Spacer(minLength: 0)
+                }
+            }.lineLimit(1).truncationMode(.middle)
+                .frame(width: 390, height: 44).contentShape(Rectangle())
+        }.buttonStyle(.plain).help(active ? "Estimated scan progress and details" : "Scan details and location")
             .accessibilityLabel(DiskFormat.locationName(root) + ". " + subtitle)
     }
 }

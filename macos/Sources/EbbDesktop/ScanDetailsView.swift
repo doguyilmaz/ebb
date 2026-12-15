@@ -18,12 +18,15 @@ struct ScanDetailsView: View {
                 Text(DiskFormat.locationName(root)).font(EbbTheme.title)
             }
             Text(root).lineLimit(preview ? 1 : 3).truncationMode(.middle).help(root).font(EbbTheme.mono).foregroundStyle(EbbTheme.muted).textSelection(.enabled)
+            if store.scanRunning || live.command.isPending {
+                ScanMeter(progress: live.progress, stopping: live.command == .stopping)
+                    .frame(height: 7).help("Estimated scan progress").accessibilityHidden(true)
+            }
             if preview, let client = store.client {
                 LiveFoldersView(client: client, root: root).id(ObjectIdentifier(client)).id(root)
                 Text(live.progress?.path ?? root).font(EbbTheme.mono).foregroundStyle(EbbTheme.secondary)
                     .lineLimit(1).truncationMode(.middle)
             } else if store.scanRunning || live.command.isPending {
-                ProgressView().progressViewStyle(.linear).tint(EbbTheme.tide)
                 Text(live.progress?.phase == "checking-changes" ? "Checking the macOS change history" : live.progress?.phase == "analyzing" ? "Finding files to review and saving your results" : "Reading files and folders")
                     .font(.system(size: 14, weight: .medium))
                 if let progress = live.progress {

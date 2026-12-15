@@ -54,9 +54,15 @@ struct ScanWelcomeView: View {
                 HStack(spacing: 15) {
                     scanButton
                     if let feedback {
-                        Text(feedback).font(EbbTheme.caption).monospacedDigit().lineLimit(1)
-                            .foregroundStyle(live.notice == nil && !locationNeedsChoice ? EbbTheme.secondary : EbbTheme.orange)
-                            .help(live.notice?.detail ?? feedback)
+                        VStack(alignment: .leading, spacing: 5) {
+                            if store.scanRunning || live.command.isPending {
+                                ScanMeter(progress: live.progress, stopping: live.command == .stopping)
+                                    .frame(height: 6).help("Estimated scan progress").accessibilityHidden(true)
+                            }
+                            Text(feedback).font(EbbTheme.caption).monospacedDigit().lineLimit(1)
+                                .foregroundStyle(live.notice == nil && !locationNeedsChoice ? EbbTheme.secondary : EbbTheme.orange)
+                                .help(live.notice?.detail ?? feedback)
+                        }.frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }.frame(height: 40).padding(.top, 19)
 
