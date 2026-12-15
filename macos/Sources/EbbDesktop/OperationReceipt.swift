@@ -24,7 +24,11 @@ struct OperationReceipt: Identifiable, Equatable {
     }
     private var recorded: RecordedAppFilePresentation { .init(path: operation.path, context: operation.appContext) }
     var appSummary: String? { recorded.summary }
-    var location: String { operation.path.isEmpty ? "" : (URL(fileURLWithPath: operation.path).deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath }
+    var location: String {
+        guard !operation.path.isEmpty else { return "" }
+        let parent = (operation.path as NSString).deletingLastPathComponent
+        return (parent as NSString).abbreviatingWithTildeInPath
+    }
     var hasReceiptWarning: Bool { !(operation.logError ?? "").isEmpty }
     var needsAttention: Bool { operation.result != "done" || hasReceiptWarning || !(operation.error ?? "").isEmpty }
     var canRestore: Bool { trashLocation != nil && !hasReceiptWarning && !operation.path.isEmpty && !(operation.trashIdentity ?? "").isEmpty }

@@ -6,6 +6,23 @@ import Testing
 
 @MainActor
 struct OperationHistoryLayoutTests {
+    @Test func reusingAnOutcomeCellRestoresItsSingleLineLayout() {
+        let receipt = OperationReceipt(operation: OperationHistoryFixture.operation("a"), restored: true)
+        let cell = OperationOutcomeCell(frame: CGRect(x: 0, y: 0, width: 190, height: 64))
+        cell.configure(receipt, groupedRestore: true)
+        cell.layoutSubtreeIfNeeded()
+        #expect(cell.detail.isHidden)
+        let singleLine = cell.title.frame
+        cell.configure(receipt)
+        cell.layoutSubtreeIfNeeded()
+        #expect(!cell.detail.isHidden)
+        #expect(!cell.title.frame.intersects(cell.detail.frame))
+        cell.configure(receipt, groupedRestore: true)
+        cell.layoutSubtreeIfNeeded()
+        #expect(cell.detail.isHidden)
+        #expect(cell.title.frame == singleLine)
+    }
+
     @Test func restoreSheetSeparatesEligibleItemsFromOtherActions() throws {
         let store = OperationHistoryFixture.store("long")
         store.operations.append(OperationHistoryFixture.operation("other"))

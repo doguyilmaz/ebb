@@ -2,6 +2,15 @@ import AppKit
 import SwiftUI
 
 enum EbbTheme {
+    @MainActor private static var listSymbols: [String: NSImage] = [:]
+
+    @MainActor static func listSymbol(_ name: String) -> NSImage? {
+        if let image = listSymbols[name] { return image }
+        let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
+        listSymbols[name] = image
+        return image
+    }
+
     static let nativePaper = system { dark in dark ? .controlBackgroundColor : shade(.controlBackgroundColor, 0.035, of: .black) }
     static let nativePanel = system { dark in dark ? shade(.controlBackgroundColor, 0.04, of: .white) : .controlBackgroundColor }
     static let nativeRaised = system { dark in dark ? shade(.controlBackgroundColor, 0.09, of: .white) : shade(.controlBackgroundColor, 0.06, of: .black) }

@@ -39,7 +39,7 @@ final class BrewPackageCell: NSTableCellView {
         versionDirection.isHidden = catalogVersion.isHidden
         versionSummary = versions.summary
         needsLayout = true
-        symbol.image = NSImage(systemSymbolName: package.kind == .formula ? "terminal" : "app.dashed", accessibilityDescription: nil)
+        symbol.image = EbbTheme.listSymbol(package.kind == .formula ? "terminal" : "app.dashed")
         symbol.contentTintColor = EbbTheme.nativeTide
         if let path = package.cask?.applicationPaths.first { symbol.isHidden = true; appIcon.isHidden = false; appIcon.configure(path: path, name: package.name) }
         else { symbol.isHidden = false; appIcon.isHidden = true; appIcon.clear() }

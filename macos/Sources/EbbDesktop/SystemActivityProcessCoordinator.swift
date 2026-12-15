@@ -22,19 +22,19 @@ final class SystemActivityProcessCoordinator: NSObject, NSTableViewDataSource, N
     }
 
     func update(rows input: [SystemActivityProcess], rank: SystemActivityProcessRank) {
-        guard owns else { return }
+        guard owns, self.rank != rank || rows != input else { return }
         var seen: Set<SystemActivityProcessID> = []
         let rows = input.filter { seen.insert($0.id).inserted }
         guard self.rows != rows || self.rank != rank else { return }
         updating = true; defer { updating = false }
         if let previous = self.rank { state.viewports[previous] = viewport(); state.selections[previous] = selectedIDs }
         let viewport = state.viewports[rank]
-        let structureChanged = self.rows.map(\.id) != rows.map(\.id)
+        let structureChanged = !self.rows.elementsEqual(rows, by: { $0.id == $1.id })
         let rankChanged = self.rank != rank
         if rankChanged { context = UUID() }
         self.rank = rank; self.rows = rows
         if structureChanged { table?.reloadData() } else { refreshVisible() }
-        let selected = (state.selections[rank] ?? []).intersection(Set(rows.map(\.id)))
+        let selected = (state.selections[rank] ?? []).intersection(seen)
         state.selections[rank] = selected
         let indexes = IndexSet(rows.indices.filter { selected.contains(rows[$0].id) })
         if table?.selectedRowIndexes != indexes { table?.selectRowIndexes(indexes, byExtendingSelection: false) }

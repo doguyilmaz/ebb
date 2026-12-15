@@ -11,6 +11,7 @@ final class OperationOutcomeCell: NSTableCellView {
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
     func configure(_ receipt: OperationReceipt, groupedRestore: Bool = false) {
+        let wasEmpty = detail.stringValue.isEmpty
         title.stringValue = receipt.restored && receipt.operation.action == "undo" ? receipt.actionTitle : receipt.statusTitle
         title.textColor = receipt.operation.result != "done" ? EbbTheme.nativeOrange : receipt.restored ? EbbTheme.nativeTide : .labelColor
         if receipt.hasReceiptWarning {
@@ -20,6 +21,7 @@ final class OperationOutcomeCell: NSTableCellView {
         } else {
             detail.stringValue = ""
         }
+        if wasEmpty != detail.stringValue.isEmpty { needsLayout = true }
         detail.textColor = receipt.hasReceiptWarning ? EbbTheme.nativeOrange : .secondaryLabelColor
         let labels = [title.stringValue, detail.stringValue].filter { !$0.isEmpty }
         toolTip = (labels + [receipt.operation.logError ?? "", receipt.operation.error ?? ""]).filter { !$0.isEmpty }.joined(separator: "\n")
