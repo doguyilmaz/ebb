@@ -79,23 +79,27 @@ struct WorkspaceContextBar: View {
                             .help(active ? "Scan in progress" : model.status?.last != nil ? "Saved scan available" : "No saved scan")
                     }
                 }.frame(width: 18, height: 24).accessibilityHidden(true)
-                if active {
-                    VStack(spacing: 6) {
-                        HStack(spacing: 12) {
-                            location
-                            Spacer(minLength: 0)
-                            caption.layoutPriority(1)
-                        }
-                        ScanMeter(progress: live.progress, stopping: live.command == .stopping)
-                            .frame(height: 6).accessibilityHidden(true)
-                    }
-                } else {
-                    VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 12) {
                         location
-                        caption
-                    }
-                    Spacer(minLength: 0)
+                        Spacer(minLength: 0)
+                        if active {
+                            caption.layoutPriority(1)
+                                .transition(EbbMotion.swap(reduceMotion: reduceMotion))
+                        }
+                    }.frame(height: 22)
+                    ZStack(alignment: .leading) {
+                        if active {
+                            ScanMeter(progress: live.progress, stopping: live.command == .stopping)
+                                .frame(height: 6).accessibilityHidden(true)
+                                .transition(EbbMotion.swap(reduceMotion: reduceMotion))
+                        } else {
+                            caption.transition(EbbMotion.swap(reduceMotion: reduceMotion))
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading).frame(height: 17)
                 }
+                // On connection loss, tear down the live meter immediately, including its layer animations.
+                .id(model.statusUnavailable)
             }.lineLimit(1).truncationMode(.middle)
                 .frame(width: 390, height: 44).contentShape(Rectangle())
         }.buttonStyle(.plain).help(active ? "Estimated scan progress and details" : "Scan details and location")

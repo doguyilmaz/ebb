@@ -68,7 +68,7 @@ struct OverviewView: View {
 
     var body: some View {
         let reading = activeReading
-        return Group {
+        return ZStack {
             if let reading {
                 GeometryReader { geometry in
                     dashboard(reading: reading, width: geometry.size.width,
@@ -90,12 +90,12 @@ struct OverviewView: View {
                             .transition(.opacity)
                         }
                     }
-                }
+                }.transition(EbbMotion.swap(reduceMotion: reduceMotion))
             } else {
                 ScanWelcomeView(store: store)
+                    .transition(EbbMotion.swap(reduceMotion: reduceMotion))
             }
         }
-        .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: reading != nil)
         .onReceive(store.liveScan.$notice.removeDuplicates()) { scanNotice = $0 }
         .onReceive(store.liveScan.$savedLocationIssue.removeDuplicates()) { savedLocationIssue = $0 }
         .onReceive(store.liveScan.$command.map(\.isPending).removeDuplicates()) {
@@ -108,13 +108,6 @@ struct OverviewView: View {
                 releasedLoad = nil
             } else if store.client == nil || store.isOverviewReadyToPresent {
                 presentedSnapshot = latest
-            }
-        }
-        .onChange(of: store.section) { section in
-            if section != .overview {
-                showDetails = false
-                detailsFocus = nil
-                store.previousDashboard = nil
             }
         }
         .onChange(of: store.isOverviewReadyToPresent) { ready in
@@ -149,11 +142,10 @@ struct OverviewView: View {
         let source = SavedScanSource(client: store.client, scan: snapshot)
         let canOpen = { store.section == .overview && source.owns(store) && store.resultsRevision == reading.revision }
         let current = canOpen()
+        let showingEarlierScan = !source.owns(store) || reading.revision != store.resultsRevision
         let scan = store.status?.scan
-        let showScanLight = current && !showDetails && store.expandedChart == nil && !store.statusUnavailable
+        let showScanLight = !showDetails && store.expandedChart == nil && !store.statusUnavailable
             && scan?.running == true && FilePathKey.matches(scan?.root, snapshot.root)
-        let previous = current ? store.comparablePreviousScan(before: snapshot) : nil
-        let changes = DashboardChanges(snapshot: snapshot, previous: previous, comparison: store.latestDiff)
         let issue = savedLocationIssue.flatMap { $0.root == snapshot.root ? $0 : nil }
         let needsLocationChoice = issue != nil || scanNotice?.needsLocationChoice == true
         let sourceUnavailable = issue != nil || scanNotice?.unavailableLocation == snapshot.root
@@ -161,13 +153,13 @@ struct OverviewView: View {
         let canCheckConnection = issue?.canRecheck == true && store.engineCapabilities.contains("bound-scan-root-v1")
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 24) {
-                DashboardScanHeader(snapshot: snapshot, showsSavedScan: !current || showsSavedScan(snapshot, needsLocationChoice: needsLocationChoice),
+                DashboardScanHeader(snapshot: snapshot, showsSavedScan: showingEarlierScan || showsSavedScan(snapshot, needsLocationChoice: needsLocationChoice),
                                     canChooseLocation: !store.working,
                                     chooseLocation: needsLocationChoice ? { store.showStoragePicker = true } : nil,
                                     retry: canCheckConnection ? SavedLocationRetryButton(live: store.liveScan, recheck: store.recheckSavedLocation) : nil,
                                     rescanRemountedLocation: current && locationRemounted
                                         ? { Task { await store.rescanRemountedLocation() } } : nil,
-                                    previous: previous,
+                                    previous: reading.previous,
                                     openChanges: { if canOpen() { openDetails() } })
                 StorageCapacitySummary(disk: reading.disk, snapshot: snapshot, readPhase: reading.capacityPhase,
                                        state: store.capacityState, scan: showScanLight ? store.liveScan : nil) {
@@ -198,10 +190,12 @@ struct OverviewView: View {
                     .accessibilityIdentifier("storage.open-scan-details")
                     .disabled(!current)
                 Spacer(minLength: 12)
-                if current {
-                    DashboardChangeStrip(changes: changes) { if canOpen() { openDetails() } }
-                    retryDetails
+                if reading.changes.largest != nil || reading.changes.smallest != nil {
+                    DashboardChangeStrip(changes: reading.changes) { if canOpen() { openDetails() } }
+                        .disabled(!current)
+                        .transition(EbbMotion.swap(reduceMotion: reduceMotion))
                 }
+                if current { retryDetails }
             }.frame(height: StorageWorkspaceLayout.footerHeight)
         }.padding(.horizontal, StorageWorkspaceLayout.inset).padding(.bottom, StorageWorkspaceLayout.bottomInset)
     }

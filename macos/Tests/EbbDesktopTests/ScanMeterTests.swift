@@ -37,6 +37,27 @@ final class ScanMeterTests: XCTestCase {
         XCTAssertEqual(store.progress?.files, 80)
     }
 
+    func testTitlebarLocationStaysInPlaceFromIdleThroughCompletion() throws {
+        let store = try OverviewFixture.store()
+        let saved = try XCTUnwrap(store.status)
+        let (host, window) = AppLibraryFixture.mount(WorkspaceContextBar(store: store)
+            .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper), size: CGSize(width: 410, height: 52))
+        defer { window.contentView = nil }
+        func location() throws -> Data {
+            host.layoutSubtreeIfNeeded()
+            return try RenderedViewPixels.bytes(in: host, region: CGRect(x: 38, y: 4, width: 128, height: 23))
+        }
+        let initial = try location()
+        store.accept(Status(version: saved.version, scan: .init(running: true, root: saved.defaultRoot,
+            progress: .init(files: 50, estimatedItems: 100)), last: saved.last, defaultRoot: saved.defaultRoot,
+            fullDiskAccess: true, access: saved.access, askAvailable: false, sandboxed: true))
+        XCTAssertEqual(try location(), initial)
+        store.progress = .init(files: 100, phase: "analyzing")
+        XCTAssertEqual(try location(), initial)
+        store.accept(saved)
+        XCTAssertEqual(try location(), initial)
+    }
+
     func testTitlebarDropsTheMeterOnDisconnectAndRecoversWithoutRemounting() throws {
         let store = try OverviewFixture.store()
         let running = Status(version: "1.0.0", scan: .init(running: true, root: "/SampleDisk",

@@ -25,6 +25,7 @@ struct ScanWelcomeView: View {
     }
 
     private var location: String {
+        if let completed = store.status?.last { return completed.root }
         if case .starting(_, let root) = live.command { return root }
         if store.scanRunning, let root = store.status?.scan.root { return root }
         if let path = live.notice?.unavailableLocation { return path }
@@ -56,8 +57,9 @@ struct ScanWelcomeView: View {
                     scanButton
                     if let feedback {
                         VStack(alignment: .leading, spacing: 5) {
-                            if !store.statusUnavailable && (store.scanRunning || live.command.isPending) {
-                                ScanMeter(progress: live.progress, stopping: live.command == .stopping)
+                            if !store.statusUnavailable && (store.scanRunning || live.command.isPending || openingResults) {
+                                ScanMeter(progress: openingResults ? .init(phase: "analyzing") : live.progress,
+                                          stopping: live.command == .stopping || openingResults)
                                     .frame(height: 6).help("Estimated scan progress").accessibilityHidden(true)
                             }
                             Text(feedback).font(EbbTheme.caption).monospacedDigit().lineLimit(1)

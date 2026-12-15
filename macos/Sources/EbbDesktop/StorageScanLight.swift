@@ -84,6 +84,19 @@ final class StorageScanLightView: NSView {
                             wake.withAlphaComponent(0.0)].map(\.cgColor)
             crest.locations = [0, 0.39, 0.478, 0.5, 0.519]
         }
+        // Settle the highlight as enumeration ends, while the final cells are still in place.
+        let opacity: Float = fraction == 1 ? 0 : 1
+        if crest.opacity != opacity {
+            crest.removeAnimation(forKey: "settle")
+            if opacity == 0, !resized, window != nil {
+                let fade = CABasicAnimation(keyPath: "opacity")
+                fade.fromValue = crest.opacity
+                fade.toValue = opacity
+                fade.duration = EbbMotion.fadeDuration
+                crest.add(fade, forKey: "settle")
+            }
+            crest.opacity = opacity
+        }
         let position = extent * (fraction ?? 0.5)
         let start = crest.presentation()?.position.x ?? crest.position.x
         crest.position = CGPoint(x: position, y: grid.size.height / 2)

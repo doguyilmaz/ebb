@@ -131,8 +131,18 @@ final class FirstScanWorkspaceTests: XCTestCase {
         XCTAssertNil(finishing["Start scan"])
         XCTAssertEqual(try RenderedHeadingPixels.topEdges(in: host, headings: [initialHeading]).first, headingTop)
         try capture("finishing")
+        let meter = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? ScanMeterView }.first)
+        let fill = try XCTUnwrap(meter.layer?.sublayers?.first)
+        XCTAssertEqual(fill.bounds.width, meter.bounds.width, accuracy: 0.5)
+        XCTAssertNil(fill.animationKeys())
         store.overviewReads = Dictionary(uniqueKeysWithValues: OverviewReadPart.allCases.map { ($0, .ready) })
         host.layoutSubtreeIfNeeded()
+        let deadline = ProcessInfo.processInfo.systemUptime + 1
+        while meter.window != nil && ProcessInfo.processInfo.systemUptime < deadline {
+            try await Task.sleep(nanoseconds: 10_000_000)
+            host.layoutSubtreeIfNeeded()
+        }
+        XCTAssertNil(meter.window)
         let saved = try RenderedViewText.frames(in: host, labels: [heading, "What is taking up space"])
         XCTAssertNil(saved[heading])
         XCTAssertNotNil(saved["What is taking up space"])

@@ -64,7 +64,9 @@ final class EbbStore: ObservableObject {
     var sectionHoldTask: Task<Void, Never>?
 
     func setDisplayedSection(_ target: SidebarSection) {
-        if displayedSection != target { displayedSection = target }
+        guard displayedSection != target else { return }
+        if displayedSection == .overview { previousDashboard = nil }
+        displayedSection = target
     }
     @Published var expandedChart: WorkspaceChart? {
         willSet {

@@ -78,7 +78,8 @@ final class BrowseFirstEntryTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defaults.set(ExplorerMode.sunburst.rawValue, forKey: "explore.mode")
         defer { defaults.removePersistentDomain(forName: suite) }
-        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults), size: CGSize(width: 1200, height: 740))
+        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults)
+            .transaction { $0.disablesAnimations = true }, size: CGSize(width: 1200, height: 740))
         defer { window.contentView = nil }
         try render(host, stage: "storage")
         let storageEdges = try workspaceEdges(in: host)
@@ -663,7 +664,8 @@ final class BrowseFirstEntryTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defaults.set(ExplorerMode.list.rawValue, forKey: "explore.mode")
         defer { defaults.removePersistentDomain(forName: suite) }
-        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults), size: CGSize(width: 1200, height: 740))
+        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults)
+            .transaction { $0.disablesAnimations = true }, size: CGSize(width: 1200, height: 740))
         defer { window.contentView = nil }
         store.section = .explore
         let read = Task { await store.load() }

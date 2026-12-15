@@ -9,6 +9,11 @@ enum EbbMotion {
     static let discloseCurve = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.18)
     static let morphCurve = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.22)
 
+    // Scope motion to the replaced surface. Child lists and charts lay out at their final size.
+    static func swap(reduceMotion: Bool) -> AnyTransition {
+        reduceMotion ? .identity : .opacity.animation(.easeInOut(duration: fadeDuration))
+    }
+
     static func fade(reduceMotion: Bool) -> Animation? {
         reduceMotion ? nil : fadeCurve
     }

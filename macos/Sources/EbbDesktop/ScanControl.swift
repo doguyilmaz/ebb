@@ -16,7 +16,18 @@ struct ScanControl: View {
         if live.command.isPending { return "Starting…" }
         if live.checkingSavedLocation { return "Checking…" }
         if store.savedLocationNeedsChoice { return "Location…" }
-        return acknowledgedReceipt == nil ? "Scan" : "Scanned"
+        return showsReceipt ? "Scanned" : "Scan"
+    }
+
+    private var showsReceipt: Bool {
+        !live.command.isPending && !live.checkingSavedLocation && !store.savedLocationNeedsChoice &&
+            (acknowledgedReceipt != nil || completedReceipt != nil)
+    }
+
+    private var completedReceipt: String? {
+        guard awaitingReceipt, !store.scanRunning, !live.stopped,
+              let receipt = store.status?.last?.time, receipt != previousReceipt else { return nil }
+        return receipt
     }
 
     var body: some View {
@@ -26,16 +37,16 @@ struct ScanControl: View {
                 else { await store.scanCurrentLocation() }
             }
         } label: {
-            HStack(spacing: 7) {
-                if store.scanRunning {
-                    Image(systemName: "stop.fill").font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(EbbTheme.warning)
-                }
-                else if acknowledgedReceipt != nil && !store.savedLocationNeedsChoice && !live.checkingSavedLocation {
-                    Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold))
-                }
-                Text(title)
-                    .font(.system(size: 13, weight: .semibold))
+            ZStack {
+                HStack(spacing: 7) {
+                    if store.scanRunning {
+                        Image(systemName: "stop.fill").font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(EbbTheme.warning)
+                    } else if showsReceipt {
+                        Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold))
+                    }
+                    Text(title).font(.system(size: 13, weight: .semibold))
+                }.id(title).transition(EbbMotion.swap(reduceMotion: reduceMotion))
             }.frame(width: 78, height: 20)
         }.buttonStyle(.bordered).controlSize(.regular)
             .disabled(live.command.isPending || (!store.scanRunning && (store.working || live.checkingSavedLocation)))
@@ -51,7 +62,6 @@ struct ScanControl: View {
                 if running { observeScan() } else { acknowledgeCompletion() }
             }
             .onChange(of: live.stopped) { stopped in if stopped { awaitingReceipt = false; acknowledgedReceipt = nil } }
-            .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: acknowledgedReceipt != nil)
             .task(id: acknowledgedReceipt) {
                 guard acknowledgedReceipt != nil else { return }
                 // Acknowledgement stays visible briefly; the scan is already
@@ -69,8 +79,7 @@ struct ScanControl: View {
     }
 
     private func acknowledgeCompletion() {
-        guard awaitingReceipt, !store.scanRunning, !live.stopped,
-              let receipt = store.status?.last?.time, receipt != previousReceipt else { return }
+        guard let receipt = completedReceipt else { return }
         acknowledgedReceipt = receipt
         awaitingReceipt = false
     }

@@ -76,7 +76,7 @@ struct DashboardMapView: View {
             }
             if !expanded {
                 HStack(spacing: 7) {
-                    if !current {
+                    if !source.owns(store) || revision != store.resultsRevision {
                         Image(systemName: "clock").accessibilityHidden(true)
                         Text(store.status?.last == snapshot ? "Updating scan details…" : "Opening the new scan…")
                     } else if root?.children?.isEmpty == false {

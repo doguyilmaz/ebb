@@ -42,9 +42,11 @@ struct EbbWorkspaceView: View {
         let exitDetails: (() -> Void)? = covered ? { closeDetail() } : nil
         let dismissNativeCover: @MainActor () -> Void = { closeDetail() }
         return ZStack {
-            content.frame(maxWidth: .infinity, maxHeight: .infinity)
-                .animation(store.displayedSection == .duplicates ? nil : EbbMotion.fade(reduceMotion: reduceMotion),
-                           value: store.displayedSection)
+            ZStack {
+                content.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .id(store.displayedSection)
+                    .transition(EbbMotion.swap(reduceMotion: reduceMotion))
+            }
                 .disabled(store.expandedChart != nil)
                 .opacity(store.expandedChart == nil ? 1 : 0)
                 .animation(store.expandedChart == nil ? EbbMotion.fade(reduceMotion: reduceMotion) : nil, value: store.expandedChart == nil)

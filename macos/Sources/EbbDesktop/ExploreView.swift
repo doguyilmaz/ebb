@@ -105,19 +105,22 @@ struct ExploreView: View {
             GeometryReader { geometry in
                 let inspectorWidth = StorageWorkspaceLayout.inspectorWidth(in: geometry.size.width)
                 VStack(spacing: 0) {
-                    if graphMode {
-                        chartWorkspace(inspectorWidth: inspectorWidth)
-                    } else {
-                        VStack(spacing: 0) {
-                            if mode == .files { largeFileFilters }
-                            fileList.frame(maxHeight: .infinity)
-                        }.padding(.top, 5).modifier(StorageWorkspacePanel())
+                    ZStack {
+                        if graphMode {
+                            chartWorkspace(inspectorWidth: inspectorWidth)
+                                .transition(EbbMotion.swap(reduceMotion: reduceMotion))
+                        } else {
+                            VStack(spacing: 0) {
+                                if mode == .files { largeFileFilters }
+                                fileList.frame(maxHeight: .infinity)
+                            }.padding(.top, 5).modifier(StorageWorkspacePanel())
+                                .transition(EbbMotion.swap(reduceMotion: reduceMotion))
+                        }
                     }
                     workspaceFooter(inspectorWidth: inspectorWidth)
                 }
             }
         }.padding(.horizontal, StorageWorkspaceLayout.inset).padding(.bottom, StorageWorkspaceLayout.bottomInset)
-        .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: graphMode)
         .onChange(of: mode) { _ in state.cancelDirectoryEntryRead() }
         .onReceive(store.liveScan.$savedLocationIssue) { savedLocationIssue = $0 }
     }
