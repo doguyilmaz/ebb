@@ -6,6 +6,7 @@ struct StorageCapacitySummary: View {
     let snapshot: Meta
     let readPhase: OverviewReadPhase
     @ObservedObject var state: DiskCapacityState
+    let scan: LiveScanState?
     let showDetails: () -> Void
     private var current: VolumeCapacity? { state.current(for: snapshot) }
     private var recordedDisk: StorageBreakdown? { disk.flatMap { $0.capacity > 0 ? $0 : nil } }
@@ -33,7 +34,7 @@ struct StorageCapacitySummary: View {
                 }.font(.system(size: 13)).lineLimit(1)
                 let layout = StorageMosaic(capacity: capacity, used: used, free: free)
                 Button(action: showDetails) {
-                    StorageMosaicField(mosaic: layout)
+                    StorageMosaicField(mosaic: layout, scan: scan)
                         .frame(height: 40).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

@@ -149,6 +149,9 @@ struct OverviewView: View {
         let source = SavedScanSource(client: store.client, scan: snapshot)
         let canOpen = { store.section == .overview && source.owns(store) && store.resultsRevision == reading.revision }
         let current = canOpen()
+        let scan = store.status?.scan
+        let showScanLight = current && !showDetails && store.expandedChart == nil && !store.statusUnavailable
+            && scan?.running == true && FilePathKey.matches(scan?.root, snapshot.root)
         let previous = current ? store.comparablePreviousScan(before: snapshot) : nil
         let changes = DashboardChanges(snapshot: snapshot, previous: previous, comparison: store.latestDiff)
         let issue = savedLocationIssue.flatMap { $0.root == snapshot.root ? $0 : nil }
@@ -166,7 +169,8 @@ struct OverviewView: View {
                                         ? { Task { await store.rescanRemountedLocation() } } : nil,
                                     previous: previous,
                                     openChanges: { if canOpen() { openDetails() } })
-                StorageCapacitySummary(disk: reading.disk, snapshot: snapshot, readPhase: reading.capacityPhase, state: store.capacityState) {
+                StorageCapacitySummary(disk: reading.disk, snapshot: snapshot, readPhase: reading.capacityPhase,
+                                       state: store.capacityState, scan: showScanLight ? store.liveScan : nil) {
                     if canOpen() { store.expandedChart = .capacity }
                 }
                     .disabled(!current).frame(width: min(640, width * 0.48))

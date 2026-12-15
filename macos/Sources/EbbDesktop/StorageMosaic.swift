@@ -92,12 +92,27 @@ extension StorageMosaic.Kind {
 /// Draw the whole field in one pass. Brightness forms a wave, area encodes bytes.
 struct StorageMosaicField: View {
     let mosaic: StorageMosaic
+    var scan: LiveScanState?
     var detailed = false
     var highlight: Int?
     var hover: ((Int?) -> Void)?
     var select: ((Int) -> Void)?
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
+
+    struct Grid: Equatable {
+        let size: CGSize
+        let rows: Int
+        let columns: Int
+        var dx: CGFloat { size.width / CGFloat(columns) }
+        var dy: CGFloat { size.height / CGFloat(rows) }
+
+        func cell(_ index: Int, free: Bool) -> CGRect {
+            let width = min(dx, dy) * (free ? 0.58 : 0.80)
+            return CGRect(x: (CGFloat(index / rows) + 0.5) * dx - width / 2,
+                          y: (CGFloat(index % rows) + 0.5) * dy - width / 2, width: width, height: width)
+        }
+    }
 
     private static func brightness(column: Int, row: Int, rows: Int) -> Int {
         let phase = Double(column) * 0.115
@@ -114,9 +129,8 @@ struct StorageMosaicField: View {
             let rows = detailed ? 12 : 7
             let columns = max(1, min(220, Int((size.width * CGFloat(rows) / max(1, size.height)).rounded())))
             let ranges = mosaic.ranges(count: rows * columns)
-            Canvas { context, bounds in
-                let dx = bounds.width / CGFloat(columns), dy = bounds.height / CGFloat(rows)
-                let side = min(dx, dy)
+            let grid = Grid(size: size, rows: rows, columns: columns)
+            Canvas { context, _ in
                 for (index, cells) in ranges.enumerated() {
                     let band = mosaic.bands[index]
                     let free = band.kind == .free
@@ -126,17 +140,16 @@ struct StorageMosaicField: View {
                     for cell in cells {
                         let x = cell / rows, y = cell % rows
                         let level = levels == 1 ? 0 : Self.brightness(column: x, row: y, rows: rows)
-                        let width = side * (free ? 0.58 : 0.80)
-                        let rect = CGRect(x: (CGFloat(x) + 0.5) * dx - width / 2,
-                                          y: (CGFloat(y) + 0.5) * dy - width / 2, width: width, height: width)
-                        paths[level].addRoundedRect(in: rect, cornerSize: CGSize(width: width * 0.23, height: width * 0.23))
+                        let rect = grid.cell(cell, free: free)
+                        let radius = rect.width * 0.23
+                        paths[level].addRoundedRect(in: rect, cornerSize: CGSize(width: radius, height: radius))
                     }
                     let shade: GraphicsContext.Shading
                     if band.kind == .used {
                         let colors = scheme == .dark
                             ? [Color(red: 0.65, green: 0.54, blue: 1), Color(red: 0.30, green: 0.65, blue: 1), Color(red: 0.2, green: 0.94, blue: 0.77)]
                             : [Color(red: 0.40, green: 0.27, blue: 0.80), Color(red: 0.06, green: 0.44, blue: 0.88), EbbTheme.tide]
-                        let edge = dx * CGFloat(cells.count) / CGFloat(rows)
+                        let edge = grid.dx * CGFloat(cells.count) / CGFloat(rows)
                         shade = .linearGradient(Gradient(colors: colors), startPoint: .zero, endPoint: CGPoint(x: edge, y: 0))
                     } else {
                         shade = .color(band.kind.color)
@@ -149,6 +162,11 @@ struct StorageMosaicField: View {
                 }
             }
             .accessibilityHidden(true)
+            if let scan, mosaic.bands.first?.kind == .used, let used = ranges.first, !used.isEmpty {
+                StorageScanLight(live: scan, grid: grid, used: used)
+                    .frame(width: size.width, height: size.height)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
             if let hover {
                 ForEach(ranges.indices, id: \.self) { index in
                     let rects = StorageMosaic.hitRects(ranges[index], rows: rows, columns: columns, size: size)
