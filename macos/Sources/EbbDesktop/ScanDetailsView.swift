@@ -18,11 +18,14 @@ struct ScanDetailsView: View {
                 Text(DiskFormat.locationName(root)).font(EbbTheme.title)
             }
             Text(root).lineLimit(preview ? 1 : 3).truncationMode(.middle).help(root).font(EbbTheme.mono).foregroundStyle(EbbTheme.muted).textSelection(.enabled)
-            if store.scanRunning || live.command.isPending {
+            if !store.statusUnavailable && (store.scanRunning || live.command.isPending) {
                 ScanMeter(progress: live.progress, stopping: live.command == .stopping)
                     .frame(height: 7).help("Estimated scan progress").accessibilityHidden(true)
             }
-            if preview, let client = store.client {
+            if store.statusUnavailable {
+                Text("Scan status unavailable").font(EbbTheme.heading)
+                if store.status?.last != nil { Text("Showing your last saved scan.").foregroundStyle(EbbTheme.secondary) }
+            } else if preview, let client = store.client {
                 LiveFoldersView(client: client, root: root).id(ObjectIdentifier(client)).id(root)
                 Text(live.progress?.path ?? root).font(EbbTheme.mono).foregroundStyle(EbbTheme.secondary)
                     .lineLimit(1).truncationMode(.middle)
@@ -99,7 +102,7 @@ struct ScanDetailsView: View {
                 Text("See what uses local space. Scanning skips online-only items and removes nothing.")
                     .font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
             }
-            if !store.savedLocationNeedsChoice && !store.scanRunning && !live.command.isPending {
+            if !store.statusUnavailable && !store.savedLocationNeedsChoice && !store.scanRunning && !live.command.isPending {
                 Divider()
                 let saved = store.status?.last
                 let needsFullScan = saved?.rootIdentity != nil && !store.supportsBoundChangeChecks

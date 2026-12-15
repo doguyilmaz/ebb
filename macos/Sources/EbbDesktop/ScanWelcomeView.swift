@@ -16,6 +16,7 @@ struct ScanWelcomeView: View {
     }
 
     private var feedback: String? {
+        if store.statusUnavailable { return "Scan status unavailable" }
         if openingResults { return "Preparing your results…" }
         if let activity = live.activityTitle(isRunning: store.scanRunning) { return activity }
         if let notice = live.notice { return notice.summary }
@@ -55,7 +56,7 @@ struct ScanWelcomeView: View {
                     scanButton
                     if let feedback {
                         VStack(alignment: .leading, spacing: 5) {
-                            if store.scanRunning || live.command.isPending {
+                            if !store.statusUnavailable && (store.scanRunning || live.command.isPending) {
                                 ScanMeter(progress: live.progress, stopping: live.command == .stopping)
                                     .frame(height: 6).help("Estimated scan progress").accessibilityHidden(true)
                             }
@@ -76,7 +77,7 @@ struct ScanWelcomeView: View {
             }
             .frame(maxWidth: 432, alignment: .leading)
 
-            let active = (store.scanRunning || live.command.isPending || openingResults)
+            let active = !store.statusUnavailable && (store.scanRunning || live.command.isPending || openingResults)
                 && store.engineCapabilities.contains("live-folders-v1")
             ScanWelcomeGuide()
                 .opacity(active ? 0 : 1).accessibilityHidden(active)

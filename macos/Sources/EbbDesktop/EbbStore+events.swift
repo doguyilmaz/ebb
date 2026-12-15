@@ -15,7 +15,10 @@ extension EbbStore {
             liveOperations.duplicates = nil
             invalidateResults()
             await refresh(includeDuplicates: true)
-        case "scan.progress": progress = try event.decode(EbbCore.Progress.self)
+        case "scan.progress":
+            let sample = try event.decode(EbbCore.Progress.self)
+            markStatusAvailable()
+            progress = sample
         case "duplicates.progress":
             liveOperations.duplicates = try event.decode(DuplicateProgress.self)
             if duplicates?.running != true { duplicates = DuplicatesState(running: true, result: duplicates?.result) }

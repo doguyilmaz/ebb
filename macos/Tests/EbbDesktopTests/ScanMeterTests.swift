@@ -37,6 +37,46 @@ final class ScanMeterTests: XCTestCase {
         XCTAssertEqual(store.progress?.files, 80)
     }
 
+    func testTitlebarDropsTheMeterOnDisconnectAndRecoversWithoutRemounting() throws {
+        let store = try OverviewFixture.store()
+        let running = Status(version: "1.0.0", scan: .init(running: true, root: "/SampleDisk",
+            progress: .init(files: 300)), last: store.status?.last, defaultRoot: "/SampleDisk",
+            fullDiskAccess: true, access: .init(kind: "full"), askAvailable: false, sandboxed: true)
+        store.accept(running)
+        let (host, window) = AppLibraryFixture.mount(WorkspaceContextBar(store: store),
+            size: CGSize(width: 410, height: 52))
+        defer { window.contentView = nil }
+        func meter() -> ScanMeterView? {
+            window.layoutIfNeeded()
+            host.layoutSubtreeIfNeeded()
+            return SourcesFixture.views(host).compactMap { $0 as? ScanMeterView }.first
+        }
+        let original = try XCTUnwrap(meter())
+        store.statusUnavailable = true
+        store.progress = nil
+        XCTAssertNil(meter())
+        XCTAssertNil(original.layer?.sublayers?.first?.animationKeys())
+        store.accept(running)
+        XCTAssertNotNil(meter())
+    }
+
+    func testUnavailableEngineDoesNotShowAnActiveMeterOrFolderPreview() throws {
+        let store = try OverviewFixture.store()
+        store.statusUnavailable = true
+        store.engineCapabilities.insert("live-folders-v1")
+        store.status = Status(version: "1.0.0", scan: .init(running: true, root: "/SampleDisk"),
+            defaultRoot: "/SampleDisk", fullDiskAccess: true, access: .init(kind: "full"), askAvailable: false, sandboxed: true)
+        let bar = WorkspaceContextBar(store: store).frame(width: 410, height: 52)
+        for view in [AnyView(bar), AnyView(ScanWelcomeView(store: store)),
+                     AnyView(ScanDetailsView(store: store, root: "/SampleDisk", chooseLocation: {}))] {
+            let (host, window) = AppLibraryFixture.mount(view.foregroundStyle(EbbTheme.ink).background(EbbTheme.paper))
+            defer { window.contentView = nil }
+            XCTAssertFalse(SourcesFixture.views(host).contains { $0 is ScanMeterView })
+            let label = "Scan status unavailable"
+            XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: [label], retryMissing: true)[label])
+        }
+    }
+
     func testProgressFitsTitlebarAndFirstScanAndStopsMoving() throws {
         let store = try OverviewFixture.store()
         store.accept(Status(version: "1.0.0", scan: .init(running: true, root: "/SampleDisk",
@@ -72,7 +112,14 @@ final class ScanMeterTests: XCTestCase {
                 XCTAssertNil(stripes.animationKeys())
                 XCTAssertNil(fill.animationKeys())
                 meter.update(fraction: nil, moving: true)
+                XCTAssertLessThan(fill.bounds.width, frame.width / 2)
+                XCTAssertNotNil(fill.animation(forKey: "sweep"))
+                meter.update(fraction: 0.26, moving: true)
+                XCTAssertNil(fill.animation(forKey: "sweep"))
+                XCTAssertEqual(fill.frame.minX, 0, accuracy: 0.5)
+                meter.update(fraction: nil, moving: true)
                 window.contentView = nil
+                XCTAssertNil(fill.animationKeys())
                 XCTAssertNil(stripes.animationKeys())
             }
         }

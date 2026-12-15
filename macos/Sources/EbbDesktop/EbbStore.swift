@@ -203,7 +203,13 @@ final class EbbStore: ObservableObject {
     @Published var cleaning = false
     @Published var loading = false
     @Published var error: String?
-    @Published var eventWarning: String?
+    @Published var statusUnavailable = false
+    @Published var updatesWarning: String?
+    var statusRevision: UInt64 = 0
+    var eventWarning: String? {
+        if statusUnavailable { return "Can’t reach the scan engine. Reconnect to check its status." }
+        return updatesWarning
+    }
     @Published var slice: DiskSlice? {
         didSet {
             browseSliceRevision = resultsRevision
@@ -299,9 +305,9 @@ final class EbbStore: ObservableObject {
         return nil
     }
 
-    var scanRunning: Bool { status?.scan.running == true || progress != nil }
+    var scanRunning: Bool { !statusUnavailable && (status?.scan.running == true || progress != nil) }
     var duplicateRunning: Bool { duplicates?.running == true || folderDuplicateSearch.isBusy || imageSearch.isBusy || pdfSearch.isBusy }
-    var working: Bool { scanRunning || duplicateRunning || cleaning || busyAction != nil || maintenanceState.isRunning || brewState.isRunning || appInspection.isBusy || backgroundItemsState.isRunning }
+    var working: Bool { statusUnavailable || scanRunning || duplicateRunning || cleaning || busyAction != nil || maintenanceState.isRunning || brewState.isRunning || appInspection.isBusy || backgroundItemsState.isRunning }
     var supportsDirectAppInspection: Bool { engineCapabilities.contains("direct-app-inspection-v1") }
     var supportsAppObservation: Bool { engineCapabilities.contains("app-observation-review-v1") }
     var supportsBoundChangeChecks: Bool { engineCapabilities.contains("bound-scan-update-v1") }
@@ -359,7 +365,8 @@ final class EbbStore: ObservableObject {
             reviews = []
             reviewQueuePhase = .unloaded
             reviewQueueActionError = nil
-            eventWarning = nil
+            updatesWarning = nil
+            if progress != nil { progress = nil }
             liveScan.notice = nil
             liveScan.firstScanLocation = nil
             liveOperations.duplicates = nil
@@ -520,7 +527,7 @@ final class EbbStore: ObservableObject {
     }
 
     func stopScan() async {
-        guard !Task.isCancelled, let client, busyAction == nil else { return }
+        guard !Task.isCancelled, !statusUnavailable, let client, busyAction == nil else { return }
         busyAction = "Stopping scan…"
         liveScan.command = .stopping
         defer { if self.client === client { busyAction = nil; liveScan.command = .idle } }
@@ -908,7 +915,7 @@ final class EbbStore: ObservableObject {
                     do {
                         for try await event in events {
                             guard self?.client === client, !Task.isCancelled else { break }
-                            if self?.eventWarning != nil { self?.eventWarning = nil }
+                            if self?.updatesWarning != nil { self?.updatesWarning = nil }
                             let effective = attempt > 0 && event.name == "hello"
                                 ? EbbEvent(name: "sync.required", data: Data())
                                 : event
@@ -923,13 +930,17 @@ final class EbbStore: ObservableObject {
                 } catch is CancellationError {
                     return
                 } catch {
-                    guard self?.client === client, !Task.isCancelled else { return }
-                    self?.eventWarning = "Live updates disconnected. Reconnecting…"
+                    // A failed read and an unexpected end of stream both need a fresh status.
+                }
+                guard self?.client === client, !Task.isCancelled else { return }
+                if self?.updatesWarning == nil {
+                    self?.updatesWarning = "Restoring live updates…"
+                    if self?.scanRunning == true { await self?.pollConnection(client) }
                 }
                 do { try await Task.sleep(nanoseconds: UInt64(1 << attempt) * 1_000_000_000) }
                 catch { return }
             }
-            if self?.client === client { self?.eventWarning = "Live updates are unavailable. Reconnect to restore them." }
+            if self?.client === client { self?.updatesWarning = "Live updates are unavailable. Reconnect to restore them." }
         }
         let pollInterval = connectionPollNanoseconds
         pollingTask = Task { [weak self] in

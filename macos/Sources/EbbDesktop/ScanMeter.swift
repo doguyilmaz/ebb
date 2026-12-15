@@ -77,13 +77,16 @@ final class ScanMeterView: NSView {
         highlights.path = stripes
         CATransaction.commit()
         drawFill(animated: false)
+        updateMotion()
     }
 
     private func drawFill(animated: Bool) {
-        let width = bounds.width * (fraction ?? 1)
+        let width = bounds.width * (fraction ?? 0.26)
         let start = fill.presentation()?.bounds.width ?? fill.bounds.width
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        fill.position.x = fraction == nil ? (bounds.width - width) / 2 : 0
+        fill.cornerRadius = fraction == nil ? bounds.height / 2 : 0
         effectiveAppearance.performAsCurrentDrawingAppearance {
             layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.11).cgColor
             fill.backgroundColor = EbbTheme.nativeTide.withAlphaComponent(fraction == nil ? 0.19 : 1).cgColor
@@ -92,6 +95,7 @@ final class ScanMeterView: NSView {
         if width != fill.bounds.width || bounds.height != fill.bounds.height {
             fill.bounds = CGRect(x: 0, y: 0, width: width, height: bounds.height)
             fill.removeAnimation(forKey: "progress")
+            fill.removeAnimation(forKey: "sweep")
             if animated && width > start && window != nil {
                 let growth = CABasicAnimation(keyPath: "bounds.size.width")
                 growth.fromValue = start
@@ -113,6 +117,20 @@ final class ScanMeterView: NSView {
 
     private func updateMotion() {
         guard moving, window != nil, !isHiddenOrHasHiddenAncestor else { stop(); return }
+        if fraction == nil {
+            highlights.removeAnimation(forKey: "flow")
+            guard bounds.width > 0, fill.animation(forKey: "sweep") == nil else { return }
+            let sweep = CABasicAnimation(keyPath: "position.x")
+            sweep.fromValue = 0
+            sweep.toValue = bounds.width - fill.bounds.width
+            sweep.duration = 1.15
+            sweep.autoreverses = true
+            sweep.repeatCount = .infinity
+            sweep.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            fill.add(sweep, forKey: "sweep")
+            return
+        }
+        fill.removeAnimation(forKey: "sweep")
         guard highlights.animation(forKey: "flow") == nil else { return }
         let flow = CABasicAnimation(keyPath: "transform.translation.x")
         flow.fromValue = 0

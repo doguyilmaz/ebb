@@ -16,13 +16,14 @@ struct WorkspaceContextBar: View {
 
     private var connected: Bool { model.connected }
     private var scanRunning: Bool { model.status?.scan.running == true || live.progress != nil }
-    private var active: Bool { scanRunning || live.command.isPending }
+    private var active: Bool { !model.statusUnavailable && (scanRunning || live.command.isPending) }
     private var root: String {
         if case .starting(_, let root) = live.command { return root }
         if !scanRunning, let location = live.displayedNotice?.contextLocation { return location }
         return (model.status?.scan.running == true || live.stopped ? model.status?.scan.root : nil) ?? model.status?.last?.root ?? model.status?.defaultRoot ?? ""
     }
     private var subtitle: String {
+        if model.statusUnavailable { return "Scan status unavailable" }
         if let activity = live.activityTitle(isRunning: scanRunning) {
             return model.status?.last != nil && store.canPreviewScan ? activity + " · View folders" : activity
         }
@@ -69,8 +70,15 @@ struct WorkspaceContextBar: View {
     private var detailButton: some View {
         Button { details.isShown.toggle() } label: {
             HStack(spacing: 11) {
-                Circle().fill(active || model.status?.last != nil ? EbbTheme.tide : EbbTheme.control)
-                    .frame(width: 6, height: 6).frame(width: 18, height: 24)
+                Group {
+                    if model.statusUnavailable {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(EbbTheme.warning)
+                    } else {
+                        Circle().fill(active || model.status?.last != nil ? EbbTheme.tide : EbbTheme.control)
+                            .frame(width: 6, height: 6)
+                            .help(active ? "Scan in progress" : model.status?.last != nil ? "Saved scan available" : "No saved scan")
+                    }
+                }.frame(width: 18, height: 24).accessibilityHidden(true)
                 if active {
                     VStack(spacing: 6) {
                         HStack(spacing: 12) {

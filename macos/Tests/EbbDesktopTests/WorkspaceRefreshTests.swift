@@ -241,6 +241,69 @@ final class WorkspaceRefreshTests: XCTestCase {
         XCTAssertEqual(store.capacityState.reading?.free, free)
     }
 
+    func testInterruptedScanStopsPresentingLiveProgressUntilStatusRecovers() async throws {
+        try await fixture { store, client, _, token, _ in
+            let last = try XCTUnwrap(store.status?.last)
+            func running(_ files: UInt64) -> Status {
+                Status(version: "1.0.0", scan: .init(running: true, root: last.root, progress: .init(files: files)),
+                       last: last, defaultRoot: last.root, fullDiskAccess: true, access: .init(kind: "app"),
+                       askAvailable: false, sandboxed: true)
+            }
+            store.engineCapabilities.insert("live-folders-v1")
+            store.accept(running(100))
+            XCTAssertTrue(store.canPreviewScan)
+            let context = WorkspaceContextModel(store: store)
+            try await fail(token, path: "/status", message: "Offline")
+            await store.pollConnection(client)
+            XCTAssertTrue(context.statusUnavailable)
+            XCTAssertFalse(store.canPreviewScan)
+            XCTAssertFalse(store.scanRunning)
+            XCTAssertTrue(store.working)
+            XCTAssertTrue(store.canReconnect)
+            XCTAssertNil(store.progress)
+            XCTAssertNil(store.liveScan.activityTitle(isRunning: store.scanRunning))
+            XCTAssertEqual(store.status?.last, last)
+            try await respond(token, path: "/status", value: running(150))
+            await store.pollConnection(client)
+            XCTAssertNil(store.eventWarning)
+            XCTAssertFalse(context.statusUnavailable)
+            XCTAssertTrue(store.scanRunning)
+            XCTAssertEqual(store.progress?.files, 150)
+            store.updatesWarning = "Reconnecting"
+            try await respond(token, path: "/status", value: running(250))
+            await store.pollConnection(client)
+            XCTAssertEqual(store.progress?.files, 250)
+            XCTAssertEqual(store.eventWarning, store.updatesWarning)
+        }
+    }
+
+    func testNewProgressWinsOverALateHeartbeatFailure() async throws {
+        try await fixture { store, client, _, token, _ in
+            try await fail(token, path: "/status", message: "Offline")
+            let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "status")
+            let poll = Task { await store.pollConnection(client) }
+            await gate.waitUntilHeld()
+            let data = try JSONEncoder().encode(EbbCore.Progress(files: 110, estimatedItems: 500))
+            try await store.receive(EbbEvent(name: "scan.progress", data: data), from: client)
+            await gate.release()
+            await poll.value
+            XCTAssertTrue(store.scanRunning)
+            XCTAssertEqual(store.progress?.files, 110)
+            XCTAssertNil(store.eventWarning)
+        }
+    }
+
+    func testDuplicateReadFailureDoesNotReportAnEngineOutage() async throws {
+        try await fixture { store, client, _, token, _ in
+            try await respond(token, path: "/status", value: XCTUnwrap(store.status))
+            store.duplicates = DuplicatesState(running: true)
+            try await fail(token, path: "/duplicates", message: "Not ready")
+            await store.pollConnection(client)
+            XCTAssertNil(store.eventWarning)
+            XCTAssertTrue(store.duplicates?.running == true)
+        }
+    }
+
     func testHeartbeatAndExplicitRefreshFailureRetireCurrentCapacity() async throws {
         try await fixture { store, old, _, token, _ in
             try await fail(token, path: "/status", message: "Offline")
