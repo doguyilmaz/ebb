@@ -29,12 +29,18 @@ struct InstalledAppsView: View {
             Color.clear.overlay {
                 if hasPresentedLibrary || state.page == .library {
                     library.opacity(state.page == .library ? 1 : 0)
+                        .animation(EbbMotion.swapAnimation(reduceMotion: reduceMotion), value: state.page == .library)
+                        .transition(EbbMotion.swap(reduceMotion: reduceMotion))
                         .allowsHitTesting(state.page == .library).disabled(state.page != .library)
                         .accessibilityElement(children: .contain).accessibilityHidden(state.page != .library)
                 }
             }.overlay {
-                if state.page == .updates { AppUpdatesView(store: store) }
-                if state.page == .leftovers { RemovedAppsView(store: store) }
+                if state.page == .updates {
+                    AppUpdatesView(store: store).transition(EbbMotion.swap(reduceMotion: reduceMotion))
+                }
+                if state.page == .leftovers {
+                    RemovedAppsView(store: store).transition(EbbMotion.swap(reduceMotion: reduceMotion))
+                }
             }
                 .modifier(StorageWorkspacePanel())
                 .padding(.horizontal, StorageWorkspaceLayout.inset)

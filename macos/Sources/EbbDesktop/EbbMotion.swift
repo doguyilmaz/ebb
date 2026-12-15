@@ -11,7 +11,13 @@ enum EbbMotion {
 
     // Scope motion to the replaced surface. Child lists and charts lay out at their final size.
     static func swap(reduceMotion: Bool) -> AnyTransition {
-        reduceMotion ? .identity : .opacity.animation(.easeInOut(duration: fadeDuration))
+        reduceMotion ? .identity : .opacity.animation(swapCurve)
+    }
+
+    static let swapCurve = Animation.easeInOut(duration: fadeDuration)
+
+    static func swapAnimation(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : swapCurve
     }
 
     static func fade(reduceMotion: Bool) -> Animation? {
