@@ -7,7 +7,7 @@ import XCTest
 @MainActor
 final class AppLibraryRefreshTests: XCTestCase {
     private let app = ApplicationMetadata(name: "Studio", bundleId: "org.example.Studio", version: "1.0.0", path: "/owned/Apps/Studio.app")
-    private func workspace(freshness: AppLibraryFreshnessState = AppLibraryFreshnessState()) async throws -> (EbbStore, EbbClient, String, URLSession) {
+    private func workspace(cold: Bool = false, freshness: AppLibraryFreshnessState = AppLibraryFreshnessState()) async throws -> (EbbStore, EbbClient, String, URLSession) {
         let token = "library-refresh-fixture-" + UUID().uuidString
         await ReviewFixtureTransport.shared.register(token, reviews: [])
         let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [ReviewURLProtocol.self]
@@ -15,13 +15,85 @@ final class AppLibraryRefreshTests: XCTestCase {
         let client = try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: token, session: session)
         let preferences = try XCTUnwrap(UserDefaults(suiteName: token))
         let store = EbbStore(appsState: InstalledAppsState(preferences: preferences, freshness: freshness)); store.connection = .ready(client); store.section = .apps; store.engineCapabilities = ["direct-app-inspection-v1"]
-        store.appsState.replaceCatalogue(ApplicationCatalogue(apps: [app], locations: ["/owned/Apps"], complete: true))
+        if cold {
+            store.section = .overview
+            store.sectionHoldNanoseconds = 8_000_000_000
+        } else {
+            store.appsState.replaceCatalogue(ApplicationCatalogue(apps: [app], locations: ["/owned/Apps"], complete: true))
+        }
         return (store, client, token, session)
     }
     private func respond(_ token: String, apps: [ApplicationMetadata], complete: Bool = true, revision: String? = nil) async throws {
         let catalogue = ApplicationCatalogue(apps: apps, locations: ["/owned/Apps"], complete: complete, issues: complete ? [] : [ApplicationCatalogueIssue(path: "/owned/Apps", message: "Owned partial read")], revision: revision)
         await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/apps/catalogue", data: try JSONEncoder().encode(catalogue))
     }
+    func testFirstLibrarySelectionStartsOneReadBeforeTheViewLoads() async throws {
+        let (store, _, token, session) = try await workspace(cold: true)
+        defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
+        try await respond(token, apps: [app])
+        let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "catalogue")
+        store.selectSidebarSection(.apps, browseMode: .sunburst)
+        let read = try XCTUnwrap(store.pages.task)
+        await gate.waitUntilHeld()
+        XCTAssertTrue(store.loading)
+        XCTAssertEqual(store.displayedSection, .overview)
+        let load = Task { await store.load() }
+        await Task.yield()
+        await gate.release()
+        await load.value
+        await read.value
+        XCTAssertFalse(store.loading)
+        XCTAssertNil(store.pages.task)
+        XCTAssertEqual(store.displayedSection, .apps)
+        XCTAssertEqual(store.appsState.catalogue?.apps, [app])
+        XCTAssertEqual(store.appInspection.phase.path, app.path)
+        let writes = await ReviewFixtureTransport.shared.writes(token)
+        XCTAssertEqual(writes.filter { $0 == "catalogue" }.count, 1)
+        await store.stop()
+        await ReviewFixtureTransport.shared.unregister(token)
+    }
+
+    func testChangingAppsTabRetiresTheFirstLibraryRead() async throws {
+        let (store, _, token, session) = try await workspace(cold: true)
+        defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
+        try await respond(token, apps: [app])
+        let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "catalogue")
+        store.selectSidebarSection(.apps, browseMode: .sunburst)
+        let read = try XCTUnwrap(store.pages.task)
+        await gate.waitUntilHeld()
+        store.showAppsPage(.updates)
+        await gate.release()
+        await read.value
+        XCTAssertFalse(store.loading)
+        XCTAssertNil(store.appsState.catalogue)
+        XCTAssertNil(store.appInspection.phase.path)
+        XCTAssertFalse(store.pages.loadedSections.contains(.apps))
+        store.section = .overview
+        store.selectSidebarSection(.apps, browseMode: .sunburst)
+        XCTAssertNil(store.pages.task)
+        await store.stop()
+        await ReviewFixtureTransport.shared.unregister(token)
+    }
+
+    func testFirstLibraryReadCannotPublishForAnEarlierSetOfLocations() async throws {
+        let (store, _, token, session) = try await workspace(cold: true)
+        defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
+        try await respond(token, apps: [app])
+        let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "catalogue")
+        store.selectSidebarSection(.apps, browseMode: .sunburst)
+        let read = try XCTUnwrap(store.pages.task)
+        await gate.waitUntilHeld()
+        XCTAssertTrue(store.appsState.includeChosenPaths(["/owned/Extra.app"]))
+        await gate.release()
+        await read.value
+        XCTAssertNil(store.appsState.catalogue)
+        XCTAssertNil(store.appInspection.phase.path)
+        XCTAssertFalse(store.pages.loadedSections.contains(.apps))
+        XCTAssertFalse(store.loading)
+        await store.stop()
+        await ReviewFixtureTransport.shared.unregister(token)
+    }
+
     func testQuietReadUpdatesMetadataWithoutAGlobalLoadingPanelAndPartialReadKeepsRows() async throws {
         let (store, client, token, session) = try await workspace(); defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
         let updated = ApplicationMetadata(name: app.name, bundleId: app.bundleId, version: "2.0.0", path: app.path)

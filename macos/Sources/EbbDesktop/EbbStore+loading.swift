@@ -71,6 +71,12 @@ extension EbbStore {
     func selectSidebarSection(_ destination: SidebarSection, browseMode: ExplorerMode) {
         guard destination != section else { return }
         section = destination
+        if destination == .apps, appsState.page == .library, supportsDirectAppInspection,
+           !appsState.showsDiskScan, !isSectionDataReady(.apps) {
+            // Start on selection so the outgoing workspace and the library can share the read.
+            beginPageLoad(.apps, folder: "", request: pages.request, force: false)
+            return
+        }
         guard destination == .explore, canUseSavedLocation, let client, let query = directoryQuery(mode: browseMode) else { return }
         exploreState.beginDirectoryEntryRead(client: client, query: query)
     }
@@ -241,22 +247,32 @@ extension EbbStore {
             return
         }
         if requested == .explore && force { exploreState.invalidateDirectory() }
-        loading = true
-        pages.activeSection = requested
-        let task = Task { await fetchPage(requested, path: folder, request: request, force: force) }
-        pages.task = task
+        let task = beginPageLoad(requested, folder: folder, request: request, force: force)
         await withTaskCancellationHandler {
             await task.value
         } onCancel: {
             task.cancel()
         }
-        if pages.request == request {
+    }
+
+    @discardableResult
+    private func beginPageLoad(_ requested: SidebarSection, folder: String, request: UUID, force: Bool) -> Task<Void, Never> {
+        loading = true
+        pages.activeSection = requested
+        let task = Task {
+            guard pages.request == request else { return }
+            if !Task.isCancelled {
+                await fetchPage(requested, path: folder, request: request, force: force)
+            }
+            guard pages.request == request else { return }
             loading = false
             pages.task = nil
             pages.activeSection = nil
             if pendingFolderPath != nil { pendingFolderPath = nil }
             revealDisplayedSectionIfReady()
         }
+        pages.task = task
+        return task
     }
 
     private func fetchPage(_ requested: SidebarSection, path requestedPath: String, request: UUID, force: Bool) async {
@@ -289,12 +305,17 @@ extension EbbStore {
                 acceptCleanupFindings(response, includesIgnored: includeIgnoredFindings)
             case .apps:
                 if supportsDirectAppInspection && !appsState.showsDiskScan {
-                    let catalogue = try await client.applicationCatalogue(paths: appsState.chosenPaths)
+                    let paths = appsState.chosenPaths
+                    let catalogue = try await client.applicationCatalogue(paths: paths)
                     try Task.checkCancellation()
-                    guard pages.request == request, self.client === client else { return }
+                    guard pages.request == request, self.client === client, section == .apps,
+                          appsState.page == .library, !appsState.showsDiskScan,
+                          paths.elementsEqual(appsState.chosenPaths, by: FilePathKey.matches) else { return }
+                    let entering = appsState.catalogue == nil && displayedSection != .apps && appsState.pendingURL == nil
                     acceptLiveAppCatalogue(catalogue)
                     supportsAppRemovalSelection = true
                     resolvePendingApplication()
+                    if entering, let app = selectedAppForInspection { inspectApplication(app) }
                     break
                 }
                 guard status?.last != nil else { resolvePendingApplication(); return }
