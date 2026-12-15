@@ -55,8 +55,7 @@ struct SystemActivityPanel: View {
                     SystemActivityMetricCard(metric: expanded, snapshot: snapshot, points: history.points, phase: phase, expanded: true) { presentation.expanded = nil }
                         .transition(EbbMotion.swap(reduceMotion: reduceMotion))
                 } else {
-                    // Retire the process table and its copy actions immediately on expansion.
-                    overview.transition(.asymmetric(insertion: EbbMotion.swap(reduceMotion: reduceMotion), removal: .identity))
+                    overview.transition(EbbMotion.enter(reduceMotion: reduceMotion))
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .modifier(StorageWorkspacePanel())

@@ -14,7 +14,12 @@ enum EbbMotion {
         reduceMotion ? .identity : .opacity.animation(swapCurve)
     }
 
-    static let swapCurve = Animation.easeInOut(duration: fadeDuration)
+    // Retire interactive tables immediately so their actions cannot outlive the tab.
+    static func enter(reduceMotion: Bool) -> AnyTransition {
+        .asymmetric(insertion: swap(reduceMotion: reduceMotion), removal: .identity)
+    }
+
+    private static let swapCurve = Animation.easeInOut(duration: fadeDuration)
 
     static func swapAnimation(reduceMotion: Bool) -> Animation? {
         reduceMotion ? nil : swapCurve

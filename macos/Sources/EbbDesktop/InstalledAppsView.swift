@@ -36,10 +36,10 @@ struct InstalledAppsView: View {
                 }
             }.overlay {
                 if state.page == .updates {
-                    AppUpdatesView(store: store).transition(EbbMotion.swap(reduceMotion: reduceMotion))
+                    AppUpdatesView(store: store).transition(EbbMotion.enter(reduceMotion: reduceMotion))
                 }
                 if state.page == .leftovers {
-                    RemovedAppsView(store: store).transition(EbbMotion.swap(reduceMotion: reduceMotion))
+                    RemovedAppsView(store: store).transition(EbbMotion.enter(reduceMotion: reduceMotion))
                 }
             }
                 .modifier(StorageWorkspacePanel())
