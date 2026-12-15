@@ -84,7 +84,10 @@ struct StorageScanDetailsPane<Back: View>: View {
                     if diff.changes.count > 6 {
                         WorkspaceScrollView {
                             VStack(alignment: .leading, spacing: 0) { changes(diff, limited: limited) }
+                                .padding(.trailing, 20)
                         }
+                        // Put the overlay scroller in the card inset, beyond the size column.
+                        .padding(.trailing, -14)
                     } else {
                         changes(diff, limited: limited)
                     }

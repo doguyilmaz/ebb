@@ -18,7 +18,8 @@ struct HistoryChanges: View {
                 Button { open(change.path) } label: {
                     HStack(spacing: 14) {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(URL(fileURLWithPath: change.path).lastPathComponent).font(EbbTheme.caption.weight(.medium))
+                            Text(URL(fileURLWithPath: change.path, isDirectory: true).lastPathComponent)
+                                .font(EbbTheme.caption.weight(.medium)).lineLimit(1).truncationMode(.middle)
                             Text(change.path).font(EbbTheme.mono).foregroundStyle(EbbTheme.muted).lineLimit(1).truncationMode(.middle)
                         }.frame(maxWidth: .infinity, alignment: .leading)
                         GeometryReader { geometry in
@@ -26,7 +27,7 @@ struct HistoryChanges: View {
                                 .frame(width: geometry.size.width * Double(change.delta.magnitude) / maximum)
                         }.frame(width: 120, height: 5)
                         Text("\(change.delta > 0 ? "+" : "−")\(DiskFormat.bytes(change.delta.magnitude))")
-                            .monospacedDigit().frame(width: 85, alignment: .trailing)
+                            .monospacedDigit().lineLimit(1).frame(minWidth: 85, alignment: .trailing).fixedSize()
                             .foregroundStyle(change.delta > 0 ? EbbTheme.orange : EbbTheme.green)
                     }.padding(.vertical, 7).contentShape(Rectangle())
                 }.buttonStyle(.plain).help("\(DiskFormat.bytes(change.before)) → \(DiskFormat.bytes(change.after))")
