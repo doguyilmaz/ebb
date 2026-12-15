@@ -23,10 +23,21 @@ type Disk struct {
 }
 
 type mount struct {
-	on, fs              string
-	capacity, free      uint64
-	id                  [2]int32
-	rdonly, local, hide bool
+	on, fs                string
+	capacity, free, items uint64
+	id                    [2]int32
+	rdonly, local, hide   bool
+}
+
+// EstimatedItems reads the cached mount table only. A directory within a
+// volume must never inherit the item count of the entire disk.
+func EstimatedItems(root string) uint64 {
+	for _, m := range mounts() {
+		if m.on == root && m.local && m.fs != "autofs" {
+			return m.items
+		}
+	}
+	return 0
 }
 
 // Disks lists the startup disk first, then the others by name.

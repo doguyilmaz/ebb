@@ -28,3 +28,9 @@ func TestProviderLocationUsesDeepestLocalMount(t *testing.T) {
 		}
 	}
 }
+
+func TestFolderDoesNotUseWholeDiskItemCount(t *testing.T) {
+	if got := EstimatedItems(t.TempDir()); got != 0 {
+		t.Fatalf("a folder received an estimate for the whole disk: %d", got)
+	}
+}

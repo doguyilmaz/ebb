@@ -249,6 +249,39 @@ func TestBrowseReviewUsesTheDisplayedScan(t *testing.T) {
 	}
 }
 
+func TestShortScanPublishesBothEnumerationBoundaries(t *testing.T) {
+	c, root := scanned(t)
+	events := c.s.hub.subscribe()
+	defer c.s.hub.unsubscribe(events)
+	if err := c.s.StartScan(app.ScanOptions{Root: root, Full: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.After(10 * time.Second)
+	var phases []string
+	for {
+		select {
+		case e := <-events:
+			switch e.name {
+			case api.EventScanProgress:
+				var p api.Progress
+				if err := json.Unmarshal(e.data, &p); err != nil || p.EstimatedItems == 0 {
+					t.Fatalf("missing progress estimate: %s", e.data)
+				}
+				if p.Phase != "" {
+					phases = append(phases, p.Phase)
+				}
+			case api.EventScanDone:
+				if strings.Join(phases, ",") != "reading-files,analyzing" {
+					t.Fatalf("scan phases: %v", phases)
+				}
+				return
+			}
+		case <-deadline:
+			t.Fatalf("scan did not finish after phases %v", phases)
+		}
+	}
+}
+
 func TestScanConflictAndBackgroundScan(t *testing.T) {
 	c, root := scanned(t)
 	code, out := c.post("/api/v1/scans", "", true, `{"root":"`+root+`"}`)

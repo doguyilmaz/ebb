@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/doguyilmaz/ebb/internal/api"
+	"github.com/doguyilmaz/ebb/internal/volume"
 	"github.com/doguyilmaz/ebb/internal/walk"
 )
 
@@ -51,6 +52,25 @@ func (a *App) StopScan() bool {
 	return true
 }
 
+// A full walk counts both files and folders. Reuse a matching inventory
+// without loading a saved tree just to estimate progress.
+func (a *App) estimatedScanItems(root, identity string) uint64 {
+	display := a.Links.Display(root)
+	a.mu.Lock()
+	var total uint64
+	if cur := a.cur; cur != nil && cur.Meta.Root == display && cur.Meta.RootIdentity == identity &&
+		cur.Meta.ReadCoverage == nil && !cur.Meta.Incremental {
+		if n := cur.Meta.Files + cur.Meta.Dirs; n > cur.Meta.Files && n > 1 {
+			total = n
+		}
+	}
+	a.mu.Unlock()
+	if total != 0 {
+		return total
+	}
+	return volume.EstimatedItems(root)
+}
+
 // StartScan runs a scan in the background. progress is called every 100 ms
 // and done once at the end.
 func (a *App) StartScan(opt ScanOptions, progress func(api.Progress), done func(*ScanResult, error)) error {
@@ -72,8 +92,14 @@ func (a *App) StartScan(opt ScanOptions, progress func(api.Progress), done func(
 	go func() {
 		defer finish()
 		defer cancel()
+		var estimatedItems uint64
 		res, err := a.scan(ctx, opt, func(p walk.Progress) {
-			ap := api.Progress{Phase: p.Phase, Dirs: p.Dirs, Files: p.Files, Bytes: p.Bytes, Problems: p.Problems, Path: a.Links.Display(p.Path), ElapsedMs: p.Elapsed.Milliseconds()}
+			// Incremental walks only enumerate changed folders. They enter
+			// reading-files only if a full rescan becomes necessary.
+			if p.Phase == "reading-files" {
+				estimatedItems = a.estimatedScanItems(p.Path, opt.ExpectedRootIdentity)
+			}
+			ap := api.Progress{EstimatedItems: estimatedItems, Phase: p.Phase, Dirs: p.Dirs, Files: p.Files, Bytes: p.Bytes, Problems: p.Problems, Path: a.Links.Display(p.Path), ElapsedMs: p.Elapsed.Milliseconds()}
 			a.mu.Lock()
 			a.progress = &ap
 			a.mu.Unlock()

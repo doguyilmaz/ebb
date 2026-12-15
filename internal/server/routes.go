@@ -200,7 +200,8 @@ func (s *Server) StartScan(opt app.ScanOptions, done func(*app.ScanResult, error
 		func(p api.Progress) {
 			mu.Lock()
 			defer mu.Unlock()
-			if time.Since(last) >= 250*time.Millisecond {
+			// Don't throttle the start of a full walk or the handoff to analysis.
+			if p.Phase == "reading-files" || p.Phase == "analyzing" || time.Since(last) >= 250*time.Millisecond {
 				last = time.Now()
 				s.Notify(api.EventScanProgress, p)
 			}
