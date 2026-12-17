@@ -64,7 +64,7 @@ Then `ebb open https://ebb.example.com` opens it through a one-time link that co
 
 ## Product page
 
-`site/` holds the page at `ebb.doguyilmaz.com`: plain HTML and CSS with one small script for the copy buttons, no
+`site/` holds the page at `ebb.doguyilmaz.com`: plain HTML and CSS with one small script for the map previews and copy button, no
 build step. It runs as its own Worker, `ebb-site`. Its `_headers` allow only the page's own files, so it loads nothing
 from other hosts and sends nothing anywhere.
 
@@ -85,5 +85,7 @@ To deploy by hand:
 cd site && npm ci && npx cf deploy
 ```
 
-The screenshots in `site/public/img` come from a real scan with the folder names changed. Keep them anonymous when
-they are replaced.
+The site and README share native screenshots in `site/public/img`. Render the maps with
+`OverviewPatternTests` and `EBB_LANDING_RENDER_DIR`. Use `EBB_QA_RENDER_DIR` with
+`SourceFlowWorkspaceLayoutTests` and `CleanupWorkspaceLayoutTests` for the detail views.
+Use sample data and export the selected images as WebP without metadata.

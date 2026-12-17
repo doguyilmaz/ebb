@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 740" preserveAspectRatio="xMaxYMid slice">
+  <defs>
+    <linearGradient id="water" x1="0" y1="0" x2=".3" y2="1">
+      <stop stop-color="#b193e9"/>
+      <stop offset=".45" stop-color="#87a5ef"/>
+      <stop offset="1" stop-color="#4ac5d2"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke="url(#water)" stroke-dasharray="6 4" stroke-width="6" transform="translate(-33 380)">
+    <circle r="192" opacity=".85"/>
+    <circle r="202" opacity=".9"/>
+    <circle r="212" opacity=".84"/>
+    <circle r="222" opacity=".74"/>
+    <circle r="232" opacity=".62"/>
+    <circle r="242" opacity=".52"/>
+    <circle r="252" opacity=".42"/>
+    <circle r="262" opacity=".34"/>
+    <circle r="272" opacity=".27"/>
+    <circle r="282" opacity=".21"/>
+    <circle r="292" opacity=".16"/>
+    <circle r="302" opacity=".11"/>
+  </g>
+</svg>
