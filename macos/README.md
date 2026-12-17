@@ -4,11 +4,11 @@ The SwiftUI/AppKit client uses the existing Go engine and the same scan, plan, a
 
 ## Release identity
 
-The universal release keeps the original `com.doguyilmaz.ebb` identifier. GoReleaser runs `scripts/macapp.sh` to package the SwiftUI executable at `Contents/MacOS/EbbDesktop` and the CLI at `Contents/Helpers/ebb`. Tapster signs and notarizes the app. The hub entry must link the CLI from the helper path.
+Both Apple silicon and Intel releases keep the original `com.doguyilmaz.ebb` identifier. GoReleaser runs `scripts/macapp.sh` to package the SwiftUI executable at `Contents/MacOS/EbbDesktop` and the CLI at `Contents/Helpers/ebb`. Tapster signs and notarizes each app, then creates a separate DMG per architecture. The hub entry maps both Darwin archives, enables `app.disk_images` and links the CLI from the helper path.
 
-Direct downloads and local builds use `cmd/ebb-desktop` with `-tags ebb_desktop`. The helper accepts authenticated requests over a private Unix socket. Swift checks the peer user and process before sending a credential. The engine shares scan, review, cleanup and restore operations with the web server. It opens no TCP listener. A running compatible service can still be reused.
+Local app-only builds use `cmd/ebb-desktop` with `-tags ebb_desktop`. The helper accepts authenticated requests over a private Unix socket. Swift checks the peer user and process before sending a credential. The engine shares scan, review, cleanup and restore operations with the web server. It opens no TCP listener. A running compatible service can still be reused.
 
-The universal Homebrew package uses `-tags ebb_native,nethttpomithttp2` to provide its linked terminal command, MCP, loopback API and background service. Only the standalone CLI embeds the local web frontend. To switch to these tools from a direct build, open the download link in Service settings, quit ebb and install the universal package. No service is installed automatically.
+Each DMG and Homebrew package uses `-tags ebb_native,nethttpomithttp2` to provide its linked terminal command, MCP, loopback API and background service. Only the standalone CLI embeds the local web frontend. To switch to these tools from a direct build, open the download link in Service settings, quit ebb and install the matching DMG. No service is installed automatically.
 
 Run `go test -race -tags ebb_desktop ./cmd/ebb-desktop` for the socket protocol and `EBB_SMOKE_DESKTOP=1 scripts/native-smoke.sh` for the Swift integration. To test a packaged helper, pass its absolute path in `NATIVE_SMOKE_ENGINE`. The smoke script reads the transport from the app's Info.plist.
 
@@ -47,7 +47,7 @@ Build 944's DMG was accepted by Apple's notary service and the ticket was staple
 
 The copied helper passed eight packaged checks covering fresh scan and rescan, exact duplicate search, mixed review and discard, and removable APFS volume replacement. The source test run passed 1,470 Go tests, 1,411 XCTest cases with 9 skipped, and 405 Swift Testing cases. Gatekeeper and copy verification used a temporary Applications directory on the build Mac. The fresh-user permission and foreground accessibility checks are tracked separately.
 
-Validate a fresh install, including the first scan and Full Disk Access prompt, before making a DMG public. The tag workflow distributes a universal archive through Tapster.
+Validate a fresh install, including the first scan and Full Disk Access prompt, before making a DMG public. The tag workflow uploads an archive per architecture. Tapster publishes these alongside the signed disk images.
 
 ### Direct Intel download
 
@@ -64,7 +64,7 @@ scripts/packaging/make-dmg.sh --arch x86_64 "$signed_universal_app"
 
 The output filenames end in `-macos-arm64.dmg` and `-macos-x86_64.dmg`. Omitting `--arch` selects arm64. Notarize, staple and validate each DMG separately. This local packaging step does not change the public Tapster feed.
 
-### Universal candidate
+### Optional local universal candidate
 
 Pass the absolute path of the matching universal standalone CLI to verify its architectures, along with the version and build number. The app helper builds separately from source.
 

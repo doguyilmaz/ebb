@@ -3,13 +3,13 @@
 <p align="center">See where space goes. Decide what stays.</p>
 <p align="center"><a href="https://ebb.doguyilmaz.com">ebb.doguyilmaz.com</a></p>
 
-ebb is a native Mac app for finding what takes up space and reviewing what you could remove. Scan your Mac or a folder you choose, explore its largest files and see what would happen before you confirm a cleanup. Scan data stays on your Mac. The universal app supports Apple silicon and Intel Macs running macOS 12 or later. The command line, MCP server and local web window use the same engine and background service.
+ebb is a native Mac app for finding what takes up space and reviewing what you could remove. Scan your Mac or a folder you choose, explore its largest files and see what would happen before you confirm a cleanup. Scan data stays on your Mac. ebb supports Apple silicon and Intel Macs running macOS 12 or later. The command line, MCP server and local web window use the same engine and background service.
 
 ## Install
 
 Install the app and the `ebb` command with `brew install doguyilmaz/tap/ebb`. To update, quit ebb and run `brew upgrade doguyilmaz/tap/ebb`.
 
-For a manual install, download the universal macOS archive from [Releases](https://github.com/doguyilmaz/ebb/releases/latest), extract it and drag `ebb.app` into Applications. Open ebb, choose a location and click **Start scan**.
+For a manual install, choose the DMG for your Mac in [Releases](https://github.com/doguyilmaz/ebb/releases/latest). Use `arm64` for Apple silicon or `x86_64` for Intel. Check **Apple menu → About This Mac** if unsure. Open the DMG and drag `ebb.app` into Applications. Open ebb, choose a location and click **Start scan**.
 
 ## Start
 
@@ -22,7 +22,7 @@ ebb open --web     # connect an allowed website to the local engine
 ebb                # print the overview in the terminal
 ```
 
-The Mac app includes the local API, CLI and background service. For a self-contained browser interface without installing the app, use the separate `ebb` executable from the release archive. Run `./ebb serve --open` from the extracted folder with the Mac app and its service stopped. Both editions use the same scan history and only one engine can own it at a time.
+The Mac app includes the local API, CLI and background service. For a self-contained browser interface without installing the app, use the separate `ebb` executable from the `.tar.gz` archive for your Mac (`arm64` or `amd64` for Intel). Run `./ebb serve --open` from the extracted folder with the Mac app and its service stopped. Both editions use the same scan history and only one engine can own it at a time.
 
 `ebb daemon install` starts the service at login, keeps scans fresh and warns when space runs low. `ebb daemon stop` pauses the installed service until your next login. Resume it sooner with `ebb daemon start`. To remove it from login, use `ebb daemon uninstall`.
 

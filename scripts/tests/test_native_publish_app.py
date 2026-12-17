@@ -172,7 +172,7 @@ case " $* " in *" --show-bin-path "*) printf '%s\\n' "$EBB_PACKAGE_FIXTURE_ROOT/
         self.tool("go", '''if [ "${EBB_PACKAGE_FIXTURE_FAIL-}" = go ]; then exit 18; fi
 if [ "$*" = "list -m" ]; then echo github.com/example/ebb; exit 0; fi
 if [ "$*" = "env GOARCH" ]; then echo arm64; exit 0; fi
-if [ -n "${EBB_NATIVE_UNIVERSAL_HELPER-}" ]; then
+if [ -n "${EBB_NATIVE_UNIVERSAL_HELPER-}" ] || [ "${EBB_NATIVE_INCLUDE_TOOLS-}" = 1 ]; then
   case " $* " in *" -tags ebb_native,nethttpomithttp2 "*" ./cmd/ebb ") ;; *) exit 23 ;; esac
 else
   case " $* " in *" -tags ebb_desktop "*" ./cmd/ebb-desktop ") ;; *) exit 24 ;; esac
@@ -232,24 +232,26 @@ exec /usr/bin/xcrun "$@"''')
         self.assertNotIn("CFBundleIconName", plistlib.loads(local.read_bytes()))
         self.assertTrue(plistlib.loads(local.read_bytes())["EbbDesktopEngine"])
 
-        # The fixture's /usr/bin/true binaries stand in for the universal build.
-        self.tool("lipo", '''if [ "$1" = -create ]; then
-  test "$4" = -output && test -x "$2" && test -x "$3"
-  cp "$2" "$5"
-else
-  test "$2" = -verify_arch
-fi''')
+        self.tool("lipo", 'test "$1" = -archs && echo "$EBB_TEST_ARCH"')
         self.env["EBB_TEST_REAL_SDK"] = "1"
-        result = subprocess.run(["/bin/bash", "scripts/macapp.sh", "0.2.1", "/usr/bin/true"],
-                                cwd=self.root, env=self.env, capture_output=True, text=True, timeout=20)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        app = self.root / "dist/macapp/ebb.app"
-        info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
-        self.assertEqual(info["CFBundleIdentifier"], "com.doguyilmaz.ebb")
-        self.assertEqual(info["CFBundleExecutable"], "EbbDesktop")
-        self.assertNotIn("EbbDesktopEngine", info)
-        self.assertTrue(os.access(app / "Contents/Helpers/ebb", os.X_OK))
-        self.assertTrue((self.root / "stripped").exists())
+        def package(cpu):
+            return subprocess.run(["/bin/bash", "scripts/macapp.sh", "0.3.1", "/usr/bin/true", cpu],
+                                  cwd=self.root, env=self.env, capture_output=True, text=True, timeout=20)
+        for cpu, arch in [("arm64", "arm64"), ("amd64", "x86_64")]:
+            self.env["EBB_TEST_ARCH"] = arch
+            result = package(cpu)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            app = self.root / "dist/macapp" / cpu / "ebb.app"
+            info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+            self.assertEqual(info["CFBundleIdentifier"], "com.doguyilmaz.ebb")
+            self.assertEqual(info["CFBundleExecutable"], "EbbDesktop")
+            self.assertNotIn("EbbDesktopEngine", info)
+            self.assertTrue(os.access(app / "Contents/Helpers/ebb", os.X_OK))
+            self.assertTrue((self.root / "stripped").exists())
+            PUBLISH.verify(app)
+        self.assertNotEqual(package("arm64").returncode, 0)
+        self.assertNotEqual(package("universal").returncode, 0)
+        self.assertTrue((self.root / "dist/macapp/arm64/ebb.app").is_dir())
         self.assertEqual((self.root / "helper-arches").read_text().splitlines(), ["arm64", "arm64", "amd64"])
         self.assertEqual((self.root / "swift-bin/EbbDesktop").read_bytes(), Path("/usr/bin/true").read_bytes())
         sdk = subprocess.check_output(["xcrun", "--sdk", "macosx", "--show-sdk-version"], text=True)
