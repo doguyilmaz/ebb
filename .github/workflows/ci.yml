@@ -4,10 +4,10 @@ name: CI
 # pass drives the preinstalled Chrome and runs after merges only.
 on:
   pull_request:
-    paths-ignore: ["**.md", "docs/**", "LICENSE", "assets/**"]
+    paths-ignore: ["**.md", "docs/**", "LICENSE", "assets/**", "site/**", ".github/workflows/site.yml"]
   push:
     branches: [main]
-    paths-ignore: ["**.md", "docs/**", "LICENSE", "assets/**"]
+    paths-ignore: ["**.md", "docs/**", "LICENSE", "assets/**", "site/**", ".github/workflows/site.yml"]
 
 concurrency:
   group: ci-${{ github.ref }}
