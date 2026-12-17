@@ -65,8 +65,8 @@ Then `ebb open https://ebb.example.com` opens it through a one-time link that co
 ## Product page
 
 `site/` holds the page at `ebb.doguyilmaz.com`: plain HTML and CSS with one small script for the map previews and copy button, no
-build step. It runs as its own Worker, `ebb-site`. Its `_headers` allow only the page's own files, so it loads nothing
-from other hosts and sends nothing anywhere.
+build step. It runs as its own Worker, `ebb-site`. Cloudflare injects the Web Analytics beacon on the product page.
+The site policy allows both the plain and versioned beacon paths and limits reports to the site's `/cdn-cgi/rum` endpoint.
 
 Pushes to `main` that touch `site/` deploy it through Workers Builds. Unlike the window, the page does not wait for a
 release, so text fixes go out at once. Its build settings are:
