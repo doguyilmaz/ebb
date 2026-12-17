@@ -83,7 +83,7 @@ if [[ "$direct_release" == 1 ]]; then
     x86_64) go_arch=amd64 ;;
     *) echo "EBB_NATIVE_RELEASE_ARCH must be arm64 or x86_64." >&2; exit 2 ;;
   esac
-  swift_args+=(--arch "$release_arch" -Xswiftc -Osize)
+  swift_args+=(--arch "$release_arch" -Xswiftc -Osize -Xlinker -rpath -Xlinker @executable_path/../Frameworks)
   suffix="$release_arch"
   if [[ "$include_tools" == 1 ]]; then suffix+="-tools"; fi
   app="$root/dist/native-release/$version-$build-$suffix/ebb.app"
@@ -158,6 +158,18 @@ else
   build_helper "$(go env GOARCH)" "$helper"
 fi
 sed -e "s/__VERSION__/$version/g" -e "s/__BUILD__/$build/g" packaging/NativeInfo.plist > "$staged_app/Contents/Info.plist"
+if [[ "$direct_release" == 1 ]]; then
+  bash scripts/embed-sparkle.sh "$swift_bin/Sparkle.framework" "$staged_app/Contents" "$release_arch" "${sign_args[@]}"
+  plist="$staged_app/Contents/Info.plist"
+  plutil -insert SUFeedURL -string "https://$module/releases/latest/download/ebb-macos-$release_arch.xml" "$plist"
+  plutil -insert SUPublicEDKey -string "$(cat packaging/SparklePublicKey)" "$plist"
+  plutil -insert SURequireSignedFeed -bool true "$plist"
+  plutil -insert SURequireFeedBundleIdentifier -bool true "$plist"
+  plutil -insert SUVerifyUpdateBeforeExtraction -bool true "$plist"
+  plutil -insert SUEnableAutomaticChecks -bool true "$plist"
+  plutil -insert SUScheduledCheckInterval -integer 3600 "$plist"
+  plutil -insert SUAllowsAutomaticUpdates -bool false "$plist"
+fi
 if [[ "$include_tools" == 0 && -z "$universal_helper" ]]; then
   plutil -insert EbbToolsURL -string "https://$module/releases/latest" "$staged_app/Contents/Info.plist"
   plutil -insert EbbDesktopEngine -bool true "$staged_app/Contents/Info.plist"

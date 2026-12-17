@@ -1,5 +1,6 @@
 """Check both release profiles before GoReleaser archives them."""
 import os
+import plistlib
 from pathlib import Path
 import subprocess
 import sys
@@ -21,13 +22,36 @@ def check(app, cli, arch):
     contents = app / "Contents"
     desktop = contents / "MacOS/EbbDesktop"
     helper = contents / "Helpers/ebb"
-    files = [p for p in contents.rglob("*") if p.is_file()]
+    with (contents / "Info.plist").open("rb") as plist:
+        info = plistlib.load(plist)
+    module = subprocess.check_output(["go", "list", "-m"], text=True).strip()
+    require(info.get("SUFeedURL") == f"https://{module}/releases/latest/download/ebb-macos-{cpu}.xml",
+            "Wrong update feed for this Mac")
+    require(info.get("SUPublicEDKey") == Path("packaging/SparklePublicKey").read_text().strip(),
+            "Unexpected update key")
+    require(info.get("SUScheduledCheckInterval") == 3600 and info.get("SUEnableAutomaticChecks") is True,
+            "Missing hourly update checks")
+    for key in ("SURequireSignedFeed", "SURequireFeedBundleIdentifier", "SUVerifyUpdateBeforeExtraction"):
+        require(info.get(key) is True, f"Missing update protection: {key}")
+    framework = contents / "Frameworks/Sparkle.framework/Versions/B"
+    updater = {framework / name for name in (
+        "Sparkle", "Autoupdate", "Updater.app/Contents/MacOS/Updater",
+        "XPCServices/Installer.xpc/Contents/MacOS/Installer",
+        "XPCServices/Downloader.xpc/Contents/MacOS/Downloader",
+    )}
+    for path in updater:
+        executable(path, cpu)
+    require("@rpath/Sparkle.framework/" in subprocess.check_output(["otool", "-L", desktop], text=True),
+            "The desktop app does not link Sparkle")
+    files = [p for p in contents.rglob("*") if p.is_file() and not p.is_symlink()]
     for path in files:
-        require(path in (desktop, helper) or not os.access(path, os.X_OK),
+        require(path in (desktop, helper) or path in updater or not os.access(path, os.X_OK),
                 f"Unexpected executable inside ebb.app: {path}")
+        if path == framework / "Resources/ReleaseNotesColorStyle.css":
+            continue
         require(not any(part.endswith((".dSYM", ".swiftmodule", ".xctest", ".framework", ".dylib",
                                        ".js", ".css", ".woff2", ".map"))
-                        for part in path.relative_to(contents).parts), f"Unexpected distribution file: {path}")
+                        for part in path.relative_to(framework if path.is_relative_to(framework) else contents).parts), f"Unexpected distribution file: {path}")
     resources = sum(p.stat().st_size for p in files if p not in (desktop, helper))
     shell = Path("internal/server/assets/dist/index.html").read_bytes()
     require(shell, "Missing web frontend for the standalone CLI")

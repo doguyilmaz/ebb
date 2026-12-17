@@ -98,7 +98,10 @@ h3 { font-size: 18px; font-weight: 600; }
 }
 .eyebrow { color: var(--tide); font-size: 14px; font-weight: 500; }
 .lead { max-width: 680px; font-size: clamp(18px, 2vw, 21px); color: var(--text-2); }
-.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.downloads { display: flex; flex-wrap: wrap; gap: 12px; }
+.downloads .btn { justify-content: center; gap: 10px; }
+.downloads svg { flex: none; }
+@media (max-width: 560px) { .downloads .btn { width: 100%; } }
 .meta { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 14px; color: var(--text-3); }
 
 /* a command with its copy button */
