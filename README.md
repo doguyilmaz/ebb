@@ -1,19 +1,59 @@
-<p align="center"><img src="assets/brand/icon-spectrum-1024.png" width="128" alt=""></p>
+<p align="center"><img src="assets/brand/icon-spectrum-1024.png" width="96" alt=""></p>
 <h1 align="center">ebb</h1>
 <p align="center">See where space goes. Decide what stays.</p>
-<p align="center"><a href="https://ebb.doguyilmaz.com">ebb.doguyilmaz.com</a></p>
+<p align="center">
+  <a href="https://ebb.doguyilmaz.com">Product tour</a> ·
+  <a href="https://github.com/doguyilmaz/ebb/releases/latest/download/ebb-macos-arm64.dmg">Apple silicon</a> ·
+  <a href="https://github.com/doguyilmaz/ebb/releases/latest/download/ebb-macos-x86_64.dmg">Intel</a> ·
+  <a href="#commands">CLI</a>
+</p>
 
-ebb is a native Mac app for finding what takes up space and reviewing what you could remove. Scan your Mac or a folder you choose, explore its largest files and see what would happen before you confirm a cleanup. Scan data stays on your Mac. ebb supports Apple silicon and Intel Macs running macOS 12 or later. The command line, MCP server and local web window use the same engine and background service.
+ebb is a native disk analyzer for macOS 12 or later. Scan your Mac, an external drive or one folder. See which files take up space and review each change before you confirm a cleanup. Scans run locally and leave your files in place.
+
+[![Storage in Orbit view shows how 14.82 GB is divided among the folders in Studio Files.](site/public/img/orbit.webp)](site/public/img/orbit.webp)
 
 ## Install
 
-Install the app and the `ebb` command with `brew install doguyilmaz/tap/ebb`. To update, quit ebb and run `brew upgrade doguyilmaz/tap/ebb`.
+Choose the disk image for your Mac above. **Apple menu → About This Mac** shows your chip or processor. Open the DMG and drag **ebb.app** into Applications.
 
-For a manual install, choose the DMG for your Mac in [Releases](https://github.com/doguyilmaz/ebb/releases/latest). Use `arm64` for Apple silicon or `x86_64` for Intel. Check **Apple menu → About This Mac** if unsure. Open the DMG and drag `ebb.app` into Applications. Open ebb, choose a location and click **Start scan**.
+To install the app and link the `ebb` command with Homebrew, run
 
-## Start
+```sh
+brew install doguyilmaz/tap/ebb
+```
 
-Opening ebb.app starts the native interface. Homebrew links the command inside the app. In an interactive terminal you can choose how to open ebb.
+Open ebb, choose a location and click **Start scan**. Start with a folder you know to try the maps.
+
+While ebb is open, Sparkle checks hourly for signed updates. You choose when to install. Use **ebb → Check for Updates…** to check now or turn off **Check for Updates Hourly** in the same menu. To update through Homebrew, quit ebb and run `brew upgrade doguyilmaz/tap/ebb`.
+
+## Explore a scan
+
+**Storage** shows the largest folders, file ages and cleanup suggestions. Open **Browse** to follow a folder into its subfolders, inspect the file list or sort large files by size. The screenshots use sample data. Select an image to see it at full size.
+
+| Mosaic in Storage | Blocks in Browse |
+| --- | --- |
+| [![Mosaic groups the files in each folder into tiles.](site/public/img/mosaic.webp)](site/public/img/mosaic.webp) | [![Blocks shows nested files alongside the folder list.](site/public/img/blocks.webp)](site/public/img/blocks.webp) |
+
+- **History** compares two saved scans so you can see what grew or shrank.
+- **Apps** shows related caches, settings and background helpers. Inspect what stays on disk when you remove an app or check what a previous uninstall left behind.
+- **Duplicates** compares copies side by side. Pick the copy to keep. Search separately for similar images or PDFs.
+- **Clean up** explains build folders, package caches, Xcode data, logs, installers and local snapshots. Review what a tool can rebuild and what you might need again.
+- **Homebrew** shows installed packages and available upgrades. **Maintenance** can refresh Finder previews or ask Spotlight to reindex a folder.
+
+| Space flows | Cleanup review |
+| --- | --- |
+| [![Trace folders to the tools that use them and the kinds of data they store.](site/public/img/space-flows.webp)](site/public/img/space-flows.webp) | [![See what goes to Trash, what is permanent and which locations stay protected.](site/public/img/cleanup.webp)](site/public/img/cleanup.webp) |
+
+## Safety
+
+- **Review the plan.** Each item lists its location, size, action and any reason it cannot be removed. To preview a plan in Terminal, run `ebb clean --preset dev-caches --dry-run`.
+- **Check what stays.** ebb protects system folders, Keychains, recognized cloud locations and paths on your protect list. It rechecks targets before acting and blocks removal of running apps. It refuses to run as root.
+- **Put files back.** Items in Trash still use disk space. Open **Removed files** to restore eligible items from a cleanup while they remain in Trash. In Terminal, use `ebb ops` and `ebb undo`. Permanent deletion and changes made by external tools cannot be undone through ebb.
+- **Control agent approval.** By default, an agent can run a cleanup plan without approval only when it contains rebuildable caches. See [AI agents](#ai-agents) to require approval for every plan.
+
+## Open ebb
+
+Open **ebb.app** for the Mac interface. With the Homebrew command you can also choose how to open ebb from Terminal.
 
 ```sh
 ebb open           # choose Mac app or browser
@@ -38,32 +78,6 @@ Full Disk Access lets ebb include protected data that macOS would otherwise skip
 
 For the CLI, grant access to the app or terminal that started the engine. The Full Disk Access guide shows which one to select.
 
-## What it finds
-
-- **Caches that rebuild themselves:** npm, Bun, pnpm, Yarn, Cargo, Go, Gradle, CocoaPods, pip and more. Also browser caches and the build folders of projects untouched for months.
-- **Xcode:** DerivedData, archives, device support, unavailable simulators, old runtimes and docsets.
-- **Other tools:** Docker data, old IDE versions, logs, installers in Downloads, Trash on other volumes and local snapshots.
-- **Apps:** what each app keeps in your Library and what removed apps left behind.
-- **Your files:** duplicates and the largest and oldest files.
-
-Each finding says why it is there, what removing it costs, how safe it is and how to remove it (the tool's own command when there is one). The window adds:
-
-- the disk as a sunburst, treemap, list or file table;
-- what changed since yesterday, last week or last month;
-- where space comes from and which packages your projects share.
-
-## Safety
-
-- **Plan first.** Every cleanup is a plan before anything happens. Each item shows its action (Trash, delete, the tool's command or a manual step), its size, its safety and anything blocking it.
-- **What it never touches:**
-  - anything outside the scanned folder;
-  - protected paths: system folders, the top-level home folders, Keychains, iCloud and other cloud storage folders and your protect list;
-  - anything that changed since the plan was made;
-  - an app while it is running.
-- **Undo.** Your own files go to the Trash. `ebb undo` puts them back. `ebb ops` lists everything ebb did.
-- **No root.** ebb refuses to run as root.
-- **Agents can only plan.** An AI agent can make a plan, but only a person approves it, in the window or with `ebb approve`. Plans made only of rebuildable caches are the exception.
-
 ## Commands
 
 ```sh
@@ -83,11 +97,20 @@ ebb approve <plan>               # review and approve a plan an agent made
 ebb web allow|deny|confirm|ls    # which web pages may use this machine's ebb
 ```
 
-Every command takes `--json`.
+Use `--json` for machine-readable output.
 
 ## AI agents
 
-`ebb assistant install` gives AI tools the ebb skill and registers `ebb mcp`, through [lockstep](https://github.com/doguyilmaz/lockstep) when it is installed. Agents can scan, read findings, explain any path and plan cleanups. When the window or the service runs, agents share its scan and their plans appear there for approval.
+`ebb assistant install` installs the ebb skill and registers `ebb mcp` with your AI tools. It uses [lockstep](https://github.com/doguyilmaz/lockstep) when available. Agents can scan, read findings, explain any path and plan cleanups. When the app or service is running, agents use the same scan.
+
+To require approval for every agent cleanup plan, set `auto_execute` in the `[mcp]` section of `~/.config/ebb/config.toml`.
+
+```toml
+[mcp]
+auto_execute = "never"
+```
+
+Review a pending plan in ebb or run `ebb approve <plan>` in Terminal.
 
 ## Hosted window
 
@@ -99,7 +122,7 @@ Every command takes `--json`.
 - `~/.config/ebb/config.toml`: settings.
 - `~/.config/ebb/rules/*.toml`: your own rules, the same format as [rules/](rules). ebb always asks before acting on them.
 
-## Not done on purpose
+## What ebb leaves alone
 
 - **Stripping app language files or thinning universal binaries.** It breaks code signatures for little space.
 - **RAM "cleaning", maintenance scripts and privacy erasers.** They are not about disk space and rarely help.

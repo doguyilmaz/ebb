@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ebb · Disk analyzer for macOS</title>
-<meta name="description" content="See where space goes on your Mac. Scan a disk or folder, explore what takes up room, and review the files you choose to remove.">
-<link rel="canonical" href="https://ebb.doguyilmaz.com/">
-<meta name="theme-color" content="#0c0c0e">
+<meta name="description" content="See where space goes on your Mac. Scan a disk or folder, explore what takes up room and review the files you choose to remove.">
+<link rel="canonical" href="https://ebb.doguyilmaz.com">
+<meta name="theme-color" content="#f6f8fc">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://ebb.doguyilmaz.com/">
+<meta property="og:url" content="https://ebb.doguyilmaz.com">
 <meta property="og:title" content="ebb · Disk analyzer for macOS">
 <meta property="og:description" content="See where space goes. Explore the files on your Mac and decide what stays.">
 <meta property="og:image" content="https://ebb.doguyilmaz.com/og.png">
@@ -25,251 +25,165 @@
 <body>
 <svg class="sprite" aria-hidden="true">
 <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
-<symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
-<symbol id="i-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
-<symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></symbol>
-<symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
 <!-- Apple mark from Simple Icons -->
 <symbol id="i-apple" viewBox="0 0 24 24" fill="currentColor"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
 <symbol id="i-cpu" viewBox="0 0 18 18" fill="currentColor">
 <path d="M5 2v2m4-2v2m4-2v2M5 14v2m4-2v2m4-2v2M2 5h2M2 9h2m-2 4h2M14 5h2m-2 4h2m-2 4h2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
 <path fill-rule="evenodd" d="M5 3h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 3a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1Z"/>
 </symbol>
+<symbol id="i-orbit" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+<circle cx="12" cy="12" r="9" stroke-width="3" stroke-dasharray="2.14 1"/>
+<circle cx="12" cy="12" r="5" stroke-width="3" stroke-dasharray="2.14 1"/>
+</symbol>
+<symbol id="i-mosaic" viewBox="0 0 24 24" fill="currentColor">
+<path d="M2 2h9v9H2zm11 0h9v9h-9zM2 13h9v9H2zm11 0h9v9h-9z"/>
+</symbol>
+<symbol id="i-rings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+<circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="9.5" stroke-dasharray="12 3 25 3 14 3"/>
+</symbol>
+<symbol id="i-blocks" viewBox="0 0 24 24" fill="currentColor">
+<path d="M2 2h11v13H2zm0 15h11v5H2zM15 2h7v7h-7zm0 9h7v11h-7z"/>
+</symbol>
 </svg>
 <a class="skip" href="#main">Skip to content</a>
-
-<header class="top">
+<header>
 <nav class="wrap nav" aria-label="Main">
-<a class="brand" href="/"><img src="/favicon.svg" alt="" width="32" height="32">ebb</a>
+<a class="brand" href="/"><img src="/img/ebb-spectrum-mark.png" alt="" width="42" height="42">ebb</a>
 <div class="links">
+<a href="#tour">Tour</a>
 <a href="#finds">What it finds</a>
 <a href="#safety">Safety</a>
 <a href="#cli">CLI and agents</a>
-<a href="https://github.com/doguyilmaz/ebb">GitHub</a>
 </div>
-<a class="btn" href="#start">Get ebb</a>
+<a href="https://github.com/doguyilmaz/ebb">GitHub <span aria-hidden="true">↗</span></a>
 </nav>
 </header>
 
 <main id="main">
-
-<section class="wrap hero">
-<div class="hero-intro">
-<div class="hero-text">
-<p class="eyebrow">Disk analyzer for macOS</p>
-<h1>See where space goes. Decide what stays.</h1>
-<p class="lead">Find what filled your Mac. Scan a disk or one folder, see what takes up room, and review every change before you make it.</p>
+<section class="hero" aria-labelledby="title">
+<div class="wrap">
+<h1 id="title">See where space goes.</h1>
+<p class="lead">Scan your Mac for large files and duplicates. Review what to remove without uploading your scan.</p>
 <div class="downloads">
 <a class="btn" href="https://github.com/doguyilmaz/ebb/releases/latest/download/ebb-macos-arm64.dmg">
-<svg width="19" height="19" aria-hidden="true"><use href="#i-apple"/></svg>
-Download for Apple silicon
-</a>
+<svg width="21" height="21" aria-hidden="true"><use href="#i-apple"/></svg>Download for Apple silicon</a>
 <a class="btn" href="https://github.com/doguyilmaz/ebb/releases/latest/download/ebb-macos-x86_64.dmg">
-<svg width="20" height="20" aria-hidden="true"><use href="#i-cpu"/></svg>
-Download for Intel
+<svg width="22" height="22" aria-hidden="true"><use href="#i-cpu"/></svg>Download for Intel</a>
+</div>
+<p class="compat">Free and open source for macOS 12 or later. <a href="#start">Install with Homebrew</a></p>
+</div>
+
+<figure id="tour" class="wrap tour">
+<nav class="views" aria-label="Preview a disk map">
+<a href="/img/orbit.webp" aria-current="true" data-caption="In this sample scan, Projects takes the largest share of Studio Files." data-alt="Storage in Orbit view with 14.82 GB in Studio Files. Projects uses 2.28 GB."><svg aria-hidden="true"><use href="#i-orbit"/></svg>Orbit</a>
+<a href="/img/mosaic.webp" data-caption="Mosaic groups the sample files by folder. Compare Projects with Photos and Archive." data-alt="Mosaic groups the Studio Files folders into colored grids of tiles."><svg aria-hidden="true"><use href="#i-mosaic"/></svg>Mosaic</a>
+<a href="/img/rings.webp" data-caption="Follow a folder from the center out. Each ring takes you one level deeper in Browse." data-alt="Browse in Rings view with folders near the center and their files on the outside."><svg aria-hidden="true"><use href="#i-rings"/></svg>Rings</a>
+<a href="/img/blocks.webp" data-caption="In Browse, the largest files get the biggest blocks. Open a block to inspect its contents." data-alt="Browse in Blocks view with nested rectangles and a list of folders sorted by size."><svg aria-hidden="true"><use href="#i-blocks"/></svg>Blocks</a>
+</nav>
+<a class="screen" href="/img/orbit.webp">
+<img src="/img/orbit.webp" width="1380" height="900" fetchpriority="high" alt="Storage in Orbit view with 14.82 GB in Studio Files. Projects uses 2.28 GB.">
 </a>
-</div>
-<ul class="meta">
-<li>Apple silicon and Intel, macOS 12 or later</li>
-<li>Scan data stays on your Mac</li>
-<li>Scanning leaves files in place</li>
-</ul>
-</div>
-<img class="hero-mark" src="/img/ebb-spectrum-mark.png" alt="" width="512" height="512">
-</div>
-
-<figure class="shot storage-preview">
-<img src="/img/storage-native.webp" width="1380" height="900" alt="ebb’s macOS Storage view with a circular map, a ranked list of the largest folders, file ages and a Review files button">
-<figcaption>Storage in the native Mac app, shown with sample data. Open a folder on the map or review the files ebb found.</figcaption>
-</figure>
-
-<ol class="workflow" aria-label="From scan to review">
-<li><b>Choose where to look</b><span>Scan your Mac or start with a folder you know.</span></li>
-<li><b>Find what filled up</b><span>Open the largest folders to see what’s inside.</span></li>
-<li><b>Review what can go</b><span>See each location and its planned change before you confirm.</span></li>
-</ol>
-</section>
-
-<section class="wrap section near" aria-label="The window">
-<figure class="shot">
-<img src="/img/explore.webp" width="2400" height="1500" alt="ebb's Explore view: a sunburst of 436.2 GB in the home folder, with .bun, Library and Developer as the largest rings">
-<figcaption>The same scan in ebb’s web window. Click a ring to open its folder. Folder names are changed.</figcaption>
+<figcaption><span aria-live="polite">In this sample scan, Projects takes the largest share of Studio Files.</span> <a href="/img/orbit.webp">Full size</a></figcaption>
 </figure>
 </section>
 
-<section id="finds" class="wrap section">
-<div class="intro">
-<h2>See what’s taking up room.</h2>
-<p>Recognized files come with an explanation. A cache can rebuild itself. A project archive may be the only copy you have.</p>
-</div>
-<ul class="grid">
-<li class="card">
-<h3>Package caches</h3>
-<p>npm, Bun, pnpm, Yarn, Cargo, Go, Gradle, CocoaPods, pip and more.</p>
-<div class="card-foot"><p class="path"><span>~/.bun/install/cache</span><b>33.8 GB</b></p><div class="meter"><i class="w100"></i></div></div>
-</li>
-<li class="card">
-<h3>Apps</h3>
-<p>What each app keeps in your Library and what removed apps left behind.</p>
-<div class="card-foot"><p class="path"><span>88 apps, Library data</span><b>16.5 GB</b></p><div class="meter"><i class="w49"></i></div></div>
-</li>
-<li class="card">
-<h3>Logs and other tools</h3>
-<p>Docker data, old IDE versions, logs, installers in Downloads and local snapshots.</p>
-<div class="card-foot"><p class="path"><span>~/Library/Logs</span><b>7.9 GB</b></p><div class="meter"><i class="w23"></i></div></div>
-</li>
-<li class="card">
-<h3>Your own files</h3>
-<p>Duplicates and the largest and oldest files. These are never cleaned for you.</p>
-<div class="card-foot"><p class="path"><span>large files</span><b>5.8 GB</b></p><div class="meter"><i class="w17"></i></div></div>
-</li>
-<li class="card">
-<h3>Xcode and simulators</h3>
-<p>DerivedData, archives, device support, unavailable simulators, old runtimes and docsets.</p>
-<div class="card-foot"><p class="path"><span>~/Library/Developer</span><b>4.3 GB</b></p><div class="meter"><i class="w13"></i></div></div>
-</li>
-<li class="card">
-<h3>Old projects</h3>
-<p>Build folders of projects you have not touched for months.</p>
-<div class="card-foot"><p class="path"><span>node_modules, target, build</span><b>2.6 GB</b></p><div class="meter"><i class="w8"></i></div></div>
-</li>
-</ul>
-</section>
-
-<section class="wrap section" aria-labelledby="tiers">
-<div class="intro">
-<h2 id="tiers">Know what changes before you act.</h2>
-<p>Each finding explains why it was flagged and what you should check. The review shows whether ebb will use the Trash, delete a file, or run a tool’s cleanup command.</p>
-</div>
-<div class="tierbar" role="img" aria-label="Of 98.3 GB, 75.4 GB rebuilds itself and 22.9 GB should be checked first"><i></i><i></i></div>
-<ul class="grid">
-<li class="card">
-<span class="badge good"><svg width="14" height="14" aria-hidden="true"><use href="#i-ok"/></svg>Rebuilds itself</span>
-<p class="tier-num">75.4 GB <span>in 19 findings</span></p>
-<p>The tool downloads or builds it again when it needs it. The first build after may be slower.</p>
-</li>
-<li class="card">
-<span class="badge warning"><svg width="14" height="14" aria-hidden="true"><use href="#i-alert"/></svg>Check first</span>
-<p class="tier-num">22.9 GB <span>in 10 findings</span></p>
-<p>Check what still uses these files before selecting them.</p>
-</li>
-<li class="card">
-<span class="badge serious"><svg width="14" height="14" aria-hidden="true"><use href="#i-lock"/></svg>Your data</span>
-<p class="tier-num">Your call</p>
-<p>Duplicates and large files in your own folders go to the Trash only when you say so.</p>
-</li>
-</ul>
-<figure class="shot">
-<img src="/img/findings.webp" width="2400" height="1500" loading="lazy" decoding="async" alt="The findings list with the Bun install cache at 33.8 GB, Gradle caches at 8.9 GB and CocoaPods cache at 4.2 GB, each marked Rebuilds itself">
-</figure>
-</section>
-
-<section id="safety" class="wrap section">
-<div class="intro">
-<h2>In the app, you approve the cleanup.</h2>
-<p>Review each location, its size and what ebb will do. The review shows protected items and explains what blocks a change.</p>
-</div>
-<div class="cols">
-<div class="never">
-<h3>Built-in protections</h3>
-<ul>
-<li><svg width="18" height="18" aria-hidden="true"><use href="#i-lock"/></svg>Scan-based cleanup protects system paths, Keychains, iCloud and your protect list</li>
-<li><svg width="18" height="18" aria-hidden="true"><use href="#i-lock"/></svg>Changed files and running apps block the corresponding action</li>
-<li><svg width="18" height="18" aria-hidden="true"><use href="#i-lock"/></svg>Scans run locally, without an account or telemetry</li>
-</ul>
-<p>Items moved to the Trash can be restored. The review marks permanent deletion and tool commands separately.</p>
-</div>
-<figure class="shot plan">
-<img src="/img/plan.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="The cleanup review: 49 items, 73.2 GB, each with its action and safety">
-</figure>
-</div>
-</section>
-
-<section id="cli" class="wrap section">
-<h2 class="mono-h">Scan, read, plan, undo.</h2>
-<div class="cols">
-<ol class="steps">
-<li><code><span class="p">$</span> ebb scan</code><p>Read the disk and save a scan. On repeat scans ebb can use the macOS change log when it is available.</p></li>
-<li><code><span class="p">$</span> ebb findings</code><p>What takes space, why it is there and how safe it is to remove.</p></li>
-<li><code><span class="p">$</span> ebb clean --preset dev-caches</code><p>Shows the plan, then runs it after you confirm.</p></li>
-<li><code><span class="p">$</span> ebb undo</code><p>Puts back what went to the Trash.</p></li>
-<li><p class="note">every command takes --json</p></li>
-</ol>
-<figure class="term" aria-label="Output of ebb in Terminal">
-<div class="term-bar" aria-hidden="true"><i></i><i></i><i></i></div>
-<pre><span class="p">$</span> <span class="tc">ebb</span>
-<span class="tb">ebb</span>  /System/Volumes/Data  ·  6071190 files in 3.1s
-<span class="tc">Disk</span>  494.4 GB total · 493.8 GB used · <span class="tr">604.1 MB free</span>
-
-<span class="tc">Reclaimable</span>  <span class="tg">98.8 GB</span> in 9 findings ebb can act on
-
-<span class="tc">Findings</span>
-  <span class="tc">33.8 GB</span>  <span class="tg">regenerable</span>  Bun install cache       ~/.bun/install/cache
-   <span class="tc">8.9 GB</span>  <span class="tg">regenerable</span>  Gradle caches           ~/.gradle/caches
-   <span class="tc">8.5 GB</span>  <span class="tg">regenerable</span>  Logs and crash reports  8 locations
-   <span class="tc">7.1 GB</span>  <span class="tw">caution</span>      Unity Asset Store       ~/Library/Unity
-   <span class="tc">5.8 GB</span>  <span class="tw">caution</span>      Large files             2 locations
-   <span class="tc">4.2 GB</span>  <span class="tg">regenerable</span>  CocoaPods cache         ~/Library/Caches/CocoaPods</pre>
-</figure>
-</div>
-</section>
-
-<section class="wrap section" aria-label="AI agents">
-<div class="cols">
-<div class="agents">
-<h2 class="mono-h minor">Agents plan. You approve.</h2>
-<p class="muted"><code>ebb assistant install</code> registers ebb's MCP server with your AI tools. An agent can scan, read findings, explain any path and make a cleanup plan. The plan waits until you approve it in the window or with <code>ebb approve</code>.</p>
-</div>
-<div class="tools">
-<p class="note">ebb mcp · tools</p>
-<ul>
-<li>ebb_scan</li><li>ebb_overview</li><li>ebb_findings</li><li>ebb_explain</li><li>ebb_top</li><li>ebb_search</li><li>ebb_apps</li><li>ebb_duplicates</li><li>ebb_history_diff</li><li>ebb_cleanup_plan</li><li>ebb_undo</li>
-</ul>
-<p class="faint small">When the window or the background service runs, agents share its scan.</p>
-</div>
-</div>
-</section>
-
-<section class="wrap section" aria-label="Background service">
-<div class="fresh-head">
-<div class="fresh-text">
-<h2 class="mono-h minor">Then it keeps the numbers fresh.</h2>
-<p>The background service starts at login, scans what changed and warns you before space runs out.</p>
-</div>
-<div class="cmd"><span class="p" aria-hidden="true">$</span><code>ebb daemon install</code><button class="copy" type="button" data-copy="ebb daemon install" aria-label="Copy ebb daemon install"><svg class="idle" width="16" height="16"><use href="#i-copy"/></svg><svg class="done" width="16" height="16"><use href="#i-check"/></svg></button></div>
-</div>
-<div class="gallery">
-<figure class="shot"><img src="/img/sources.webp" width="1200" height="750" loading="lazy" decoding="async" alt="Sources: a flow from folders to tools to kinds of data"><figcaption><strong>Sources.</strong> Which folder holds the space, which tool put it there and what kind it is.</figcaption></figure>
-<figure class="shot"><img src="/img/history.webp" width="1200" height="750" loading="lazy" decoding="async" alt="History: used space over 21 scans and the folders that grew or shrank"><figcaption><strong>History.</strong> Pick two scans and see what grew between them.</figcaption></figure>
-<figure class="shot"><img src="/img/apps.webp" width="1200" height="750" loading="lazy" decoding="async" alt="Apps: 88 apps with their size and the data they keep in the Library"><figcaption><strong>Apps.</strong> Review an app and its related files before moving selected items to the Trash.</figcaption></figure>
-</div>
-</section>
-
-<div class="wrap" id="start">
-<div class="cta">
+<section class="wrap split" id="finds">
 <div>
-<h2>Try it on your Mac.</h2>
-<p class="muted">Check <strong>Apple menu → About This Mac</strong> for your chip. Open the matching DMG and drag <strong>ebb.app</strong> to Applications.</p>
+<h2>What filled your disk?</h2>
+<p>Follow your Library folder through Space flows. See which tools use the most space and how much goes to caches, build output and your own files.</p>
+<p>Scan a folder, your Mac or an external drive. Pick two scans in History to find out what grew.</p>
+</div>
+<a class="screen" href="/img/space-flows.webp"><img src="/img/space-flows.webp" width="1112" height="612" loading="lazy" alt="Space flows traces storage from Library, Documents and Projects to owners and types of data."></a>
+</section>
+<section class="wrap split reverse" id="safety">
+<div>
+<h2 id="tiers">Decide what stays.</h2>
+<p>Scanning leaves files in place. Review the paths, actions and protected items before you confirm. ebb checks for changes again and won’t remove a running app.</p>
+<p>Items in Trash still use disk space. Put eligible items back from <strong>Removed files</strong> while they’re still there. ebb can’t undo permanent deletion or changes made by a cleanup tool.</p>
+</div>
+<a class="screen" href="/img/cleanup.webp"><img src="/img/cleanup.webp" width="1112" height="704" loading="lazy" alt="Clean up separates permanent deletion, tool actions and moves to Trash from items that stay in place."></a>
+</section>
+
+<section class="wrap split questions" aria-labelledby="tasks">
+<div>
+<h2 id="tasks">Start with one task.</h2>
+<p>Choose a small folder for your first scan. Try the views with files you recognize.</p>
 </div>
 <div>
-<p class="faint small">Prefer a browser? The <a href="https://github.com/doguyilmaz/ebb/releases/latest">.tar.gz archives</a> include the standalone <code>ebb</code> command with the local web interface. Run <code>./ebb serve --open</code> from the extracted folder.</p>
-<p class="faint small">Homebrew installs the app and command with <code>brew install doguyilmaz/tap/ebb</code>. Run <code>ebb open</code> to choose the Mac app or the <a href="https://ebb.apps.doguyilmaz.com">hosted web window</a>.</p>
+<details open>
+<summary>Compare duplicates</summary>
+<p>Choose a folder or a reference file. Compare exact copies side by side and pick the one to keep. Similar images and PDFs have separate searches so you can judge the differences yourself.</p>
+</details>
+<details>
+<summary>Remove an app and review its leftovers</summary>
+<p>In Apps, select an app to inspect its caches, settings and helpers. Check which files stay behind before you move anything to Trash. Use Left behind to investigate files from apps you already removed.</p>
+</details>
+<details>
+<summary>Clear build folders and caches</summary>
+<p>Review old project builds, Xcode DerivedData, simulators and caches from tools like npm, Bun, Cargo and Gradle. A cache can rebuild on the next run. An archive may be your only copy.</p>
+</details>
+<details>
+<summary>Review Homebrew updates</summary>
+<p>Check installed packages against the catalog. Review the proposed upgrade before running it and follow its progress in ebb.</p>
+</details>
+<details>
+<summary>Refresh Finder or Spotlight</summary>
+<p>Open Maintenance to refresh Finder previews or ask Spotlight to reindex a folder. Inspect background helpers to see which apps start them.</p>
+</details>
+<details>
+<summary>Check cloud storage</summary>
+<p>Choose a synced folder to see its local footprint. ebb skips online-only contents without downloading them and protects cloud locations from cleanup.</p>
+</details>
 </div>
-</div>
-</div>
+</section>
 
+<section id="cli" class="terminal">
+<div class="wrap split">
+<div>
+<h2>Prefer Terminal?</h2>
+<p>Homebrew links the <code>ebb</code> command. Scan a folder and preview a cleanup with <code>--dry-run</code>. Add <code>--json</code> for scripts.</p>
+<p>For scheduled scans and low-space warnings, run <code>ebb daemon install</code>. The service is optional.</p>
+</div>
+<div>
+<pre aria-label="Example commands"><code><span>$</span> ebb scan ~/Projects
+<span>$</span> ebb findings
+<span>$</span> ebb clean --preset dev-caches --dry-run
+<span>$</span> ebb history
+<span>$</span> ebb diff</code></pre>
+<details>
+<summary>Use ebb with an AI agent</summary>
+<p><code>ebb assistant install</code> registers the MCP server. Agents can inspect scans and propose cleanups. By default, plans limited to rebuildable caches can run without approval. Set <code>auto_execute = "never"</code> under <code>[mcp]</code> in <code>config.toml</code> to require approval for every cleanup plan.</p>
+</details>
+<details>
+<summary>Open the web interface</summary>
+<p>Run <code>ebb open --web</code> to connect the <a href="https://ebb.apps.doguyilmaz.com">hosted web interface</a> to your local engine. For a local web interface, download the standalone <a href="https://github.com/doguyilmaz/ebb/releases/latest">.tar.gz archive</a> for your Mac and run <code>./ebb serve --open</code> with the app and service stopped.</p>
+</details>
+</div>
+</div>
+</section>
+
+<section id="start" class="wrap split install">
+<div>
+<h2>Get ebb for Mac</h2>
+<p>Check <strong>Apple menu → About This Mac</strong> for your chip. Open the matching disk image and drag ebb into Applications.</p>
+<p><a href="https://github.com/doguyilmaz/ebb/releases/latest/download/ebb-macos-arm64.dmg">Apple silicon DMG</a> · <a href="https://github.com/doguyilmaz/ebb/releases/latest/download/ebb-macos-x86_64.dmg">Intel DMG</a></p>
+</div>
+<div>
+<h3>Install with Homebrew</h3>
+<div class="cmd"><code>brew install doguyilmaz/tap/ebb</code><button type="button" data-copy hidden aria-label="Copy Homebrew command"><svg width="19" height="19" aria-hidden="true"><use href="#i-copy"/></svg></button></div>
+<p>While open, ebb checks hourly for signed updates through Sparkle. You choose when to install. Use <strong>ebb → Check for Updates…</strong> to check now.</p>
+</div>
+</section>
 </main>
 
-<footer class="foot">
-<div class="wrap">
-<p>ebb · MIT license · <a href="https://doguyilmaz.com">doguyilmaz.com</a></p>
-<nav aria-label="Links">
+<footer class="wrap">
+<p>ebb · <a href="https://github.com/doguyilmaz/ebb/blob/main/LICENSE">MIT license</a></p>
+<nav aria-label="Resources">
 <a href="https://github.com/doguyilmaz/ebb">GitHub</a>
 <a href="https://github.com/doguyilmaz/ebb/releases">Releases</a>
 <a href="https://github.com/doguyilmaz/ebb/blob/main/docs/API.md">API</a>
 <a href="https://github.com/doguyilmaz/ebb/blob/main/docs/PERF.md">Performance</a>
 </nav>
-</div>
 </footer>
 </body>
 </html>
