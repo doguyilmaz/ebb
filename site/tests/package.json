@@ -1,0 +1,10 @@
+{
+  "name": "ebb-site-tests",
+  "private": true,
+  "scripts": {
+    "test": "node --check ../public/site.js && node smoke.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.55.1"
+  }
+}
