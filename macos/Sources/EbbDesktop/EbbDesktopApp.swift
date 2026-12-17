@@ -6,11 +6,22 @@ struct EbbDesktopApp<Placement: WorkspaceWindowPlacement>: App {
     @StateObject private var store = EbbStore(appObservationDefaults: .standard)
     @NSApplicationDelegateAdaptor(EbbAppDelegate.self) private var delegate
 
+    #if EBB_UPDATES
+    @StateObject private var updates = AppUpdates()
+    #endif
+
     init() { StartupTiming.mark(.appInitialized) }
 
     var body: some Scene {
         Placement.apply(to: WorkspaceWindowScene(store: store, appearance: appearance, delegate: delegate))
         .commands {
+            #if EBB_UPDATES
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") { updates.check() }
+                    .disabled(!updates.available || store.cleaning)
+                Toggle("Check for Updates Hourly", isOn: $updates.automatic)
+            }
+            #endif
             CommandGroup(replacing: .help) {
                 Button("ebb Help") {
                     store.showCommands = false

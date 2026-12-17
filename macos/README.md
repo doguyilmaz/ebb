@@ -6,6 +6,10 @@ The SwiftUI/AppKit client uses the existing Go engine and the same scan, plan, a
 
 Both Apple silicon and Intel releases keep the original `com.doguyilmaz.ebb` identifier. GoReleaser runs `scripts/macapp.sh` to package the SwiftUI executable at `Contents/MacOS/EbbDesktop` and the CLI at `Contents/Helpers/ebb`. Tapster signs and notarizes each app, then creates a separate DMG per architecture. The hub entry maps both Darwin archives, enables `app.disk_images` and links the CLI from the helper path.
 
+Distribution builds check for updates hourly while ebb runs. Use **ebb → Check for Updates…** for an immediate check or turn off **Check for Updates Hourly** in the same menu. Installation requires confirmation.
+
+Each architecture reads its own signed Sparkle feed beside its DMG. The hub entry needs `sparkle.key` and the matching `sparkle.public_key` from `packaging/SparklePublicKey` before publishing. Development builds omit the updater.
+
 Local app-only builds use `cmd/ebb-desktop` with `-tags ebb_desktop`. The helper accepts authenticated requests over a private Unix socket. Swift checks the peer user and process before sending a credential. The engine shares scan, review, cleanup and restore operations with the web server. It opens no TCP listener. A running compatible service can still be reused.
 
 Each DMG and Homebrew package uses `-tags ebb_native,nethttpomithttp2` to provide its linked terminal command, MCP, loopback API and background service. Only the standalone CLI embeds the local web frontend. To switch to these tools from a direct build, open the download link in Service settings, quit ebb and install the matching DMG. No service is installed automatically.
