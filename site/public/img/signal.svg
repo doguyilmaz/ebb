@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 140" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="levels">
+      <stop stop-color="#a481ff"/>
+      <stop offset=".48" stop-color="#4baaff"/>
+      <stop offset="1" stop-color="#3bdfb1"/>
+    </linearGradient>
+    <pattern id="cells" width="10" height="10" patternUnits="userSpaceOnUse">
+      <rect width="7" height="7" rx="1.5" fill="white"/>
+    </pattern>
+    <mask id="grid"><rect width="700" height="140" fill="url(#cells)"/></mask>
+  </defs>
+  <path fill="url(#levels)" mask="url(#grid)" d="M0 140V100h20V70h20V90h10V80h10V50h10V90h20V110h30V90h10V70h10V20h10V50h10V70h10V80h30V100h20V110h30V90h10V60h10V80h10V60h10V20h10V40h10V0h10V50h20V80h10V90h20V60h10V80h10V110h40V100h20V80h10V70h20V50h10V80h10V40h10V70h10V100h20V110h40V90h10V70h10V100h10V90h20V120h30V110h20V130h20V140Z"/>
+</svg>
