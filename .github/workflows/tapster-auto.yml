@@ -113,6 +113,9 @@ jobs:
             return explicit && rank[explicit] >= rank[natural.kind] ? { kind: explicit, reason: `a Release: ${explicit} trailer requests this version bump` } : natural;
           }
           var releaseFile = (file) => !/^(?:docs?\/|\.github\/|\.agents\/|\.claude\/|(?:README|CHANGELOG|CONTRIBUTING|CODE_OF_CONDUCT|LICEN[CS]E)(?:\.(?:[a-z-]+\.)?(?:md|mdx|rst|txt|adoc))?$)/i.test(file);
+          function matchesPath(file, paths) {
+            return paths?.some((path) => path.endsWith("/") ? file.startsWith(path) : file === path) ?? false;
+          }
           function autoDecision(changes, highest, netFiles, options = {}) {
             const stop = (reason, blocked = false) => ({ tag: null, kind: null, reason, blocked });
             if (!changes.length)
@@ -121,20 +124,21 @@ jobs:
             if (highest && (!version || version.pre !== null || ![version.major, version.minor, version.patch].every(Number.isSafeInteger))) {
               return stop("The highest tag is a prerelease or an unsupported version. Make a stable release manually first.", true);
             }
-            const remaining = new Set(netFiles.filter(releaseFile));
+            const included = (file) => releaseFile(file) && !matchesPath(file, options.ignorePaths);
+            const remaining = new Set(netFiles.filter(included));
             const relevant = changes.filter((c) => {
               if (c.files.some((file) => remaining.has(file)))
                 return true;
               const signal = releaseSignal(c.message);
-              return signal.explicit || signal.invalid || signal.breaking && c.files.some(releaseFile);
+              return signal.explicit || signal.invalid || signal.breaking && c.files.some(included);
             });
             const signals = relevant.map((c) => releaseSignal(c.message));
             if (signals.some((s) => s.invalid))
               return stop("Invalid Release trailer. Use Release: patch, Release: minor or Release: major.", true);
             if (!remaining.size && !signals.some((s) => s.explicit))
-              return stop("Only documentation or automation changed, or the changes were fully reverted.");
+              return stop("No changes remain outside documentation, automation and ignored paths.");
             let bump = suggestBump(relevant.map((c) => c.message), highest);
-            if (bump.kind === "patch" && options.minorPaths?.some((path) => path.endsWith("/") ? [...remaining].some((file) => file.startsWith(path)) : remaining.has(path))) {
+            if (bump.kind === "patch" && options.minorPaths?.length && [...remaining].some((file) => matchesPath(file, options.minorPaths))) {
               bump = { kind: "minor", reason: "A changed file matches the project's minorPaths rule." };
             }
             const requested = options.bump;
@@ -155,21 +159,24 @@ jobs:
           class AutoReleaseError extends Error {
           }
           var shaPattern = /^[0-9a-f]{40,64}$/;
-          async function minorPaths(git, sha) {
-            const path = ".github/tapster-release.json";
-            const entry = await git("ls-tree", "-l", sha, "--", path);
+          var RELEASE_CONFIG = ".github/tapster-release.json";
+          function validPaths(paths) {
+            return Array.isArray(paths) && paths.length <= 100 && paths.every((p) => typeof p === "string" && !/[\x00-\x1f*?\\]/.test(p) && p.replace(/\/$/, "").split("/").every((part) => part && part !== "." && part !== ".."));
+          }
+          async function pathRules(git, sha) {
+            const entry = await git("ls-tree", "-l", sha, "--", RELEASE_CONFIG);
             if (!entry)
-              return [];
+              return {};
             const blob = /^100(?:644|755) blob ([a-f0-9]{40,64})\s+(\d+)\t/.exec(entry);
             if (!blob || Number(blob[2]) > 16384)
               throw new AutoReleaseError("Use a regular .github/tapster-release.json file up to 16 KiB.");
             try {
               const config = JSON.parse(await git("cat-file", "blob", blob[1]));
-              const paths = config.minorPaths;
-              if (Object.keys(config).length === 1 && Array.isArray(paths) && paths.length <= 100 && paths.every((p) => typeof p === "string" && !/[\x00-\x1f*?\\]/.test(p) && p.replace(/\/$/, "").split("/").every((part) => part && part !== "." && part !== "..")))
-                return paths;
+              const keys = Object.keys(config);
+              if (keys.length && keys.every((key) => (key === "minorPaths" || key === "ignorePaths") && validPaths(config[key])))
+                return config;
             } catch {}
-            throw new AutoReleaseError("Expected .github/tapster-release.json with only minorPaths, an array of up to 100 literal paths.");
+            throw new AutoReleaseError("Expected .github/tapster-release.json with minorPaths or ignorePaths. Each list accepts up to 100 literal paths.");
           }
           async function history(git, range) {
             const raw = await git("log", "--no-notes", "--no-show-signature", "--no-ext-diff", "--no-textconv", "--no-renames", "--diff-merges=first-parent", "--root", "--name-only", "-z", "--format=tformat:%x00%H%x00%B", `--max-count=${MAX_RELEASE_COMMITS + 1}`, range, "--");
@@ -196,7 +203,8 @@ jobs:
             const changes = await history(git, base ? `${base}..${sha}` : sha);
             const paths = base ? await git("diff", "--name-only", "--no-renames", "--no-ext-diff", "--no-textconv", "-z", base, sha) : await git("ls-tree", "-r", "--name-only", "-z", sha);
             const netFiles = paths.split("\x00").filter(Boolean);
-            const decision = autoDecision(changes, highest, netFiles, { bump, minorPaths: await minorPaths(git, sha) });
+            const rules = await pathRules(git, sha);
+            const decision = autoDecision(changes, highest, netFiles, { ...rules, bump });
             return { decision, commits: changes.length, paths: netFiles.length };
           }
           // src/web/status.ts
@@ -427,6 +435,9 @@ jobs:
             return explicit && rank[explicit] >= rank[natural.kind] ? { kind: explicit, reason: `a Release: ${explicit} trailer requests this version bump` } : natural;
           }
           var releaseFile = (file) => !/^(?:docs?\/|\.github\/|\.agents\/|\.claude\/|(?:README|CHANGELOG|CONTRIBUTING|CODE_OF_CONDUCT|LICEN[CS]E)(?:\.(?:[a-z-]+\.)?(?:md|mdx|rst|txt|adoc))?$)/i.test(file);
+          function matchesPath(file, paths) {
+            return paths?.some((path) => path.endsWith("/") ? file.startsWith(path) : file === path) ?? false;
+          }
           function autoDecision(changes, highest, netFiles, options = {}) {
             const stop = (reason, blocked = false) => ({ tag: null, kind: null, reason, blocked });
             if (!changes.length)
@@ -435,20 +446,21 @@ jobs:
             if (highest && (!version || version.pre !== null || ![version.major, version.minor, version.patch].every(Number.isSafeInteger))) {
               return stop("The highest tag is a prerelease or an unsupported version. Make a stable release manually first.", true);
             }
-            const remaining = new Set(netFiles.filter(releaseFile));
+            const included = (file) => releaseFile(file) && !matchesPath(file, options.ignorePaths);
+            const remaining = new Set(netFiles.filter(included));
             const relevant = changes.filter((c) => {
               if (c.files.some((file) => remaining.has(file)))
                 return true;
               const signal = releaseSignal(c.message);
-              return signal.explicit || signal.invalid || signal.breaking && c.files.some(releaseFile);
+              return signal.explicit || signal.invalid || signal.breaking && c.files.some(included);
             });
             const signals = relevant.map((c) => releaseSignal(c.message));
             if (signals.some((s) => s.invalid))
               return stop("Invalid Release trailer. Use Release: patch, Release: minor or Release: major.", true);
             if (!remaining.size && !signals.some((s) => s.explicit))
-              return stop("Only documentation or automation changed, or the changes were fully reverted.");
+              return stop("No changes remain outside documentation, automation and ignored paths.");
             let bump = suggestBump(relevant.map((c) => c.message), highest);
-            if (bump.kind === "patch" && options.minorPaths?.some((path) => path.endsWith("/") ? [...remaining].some((file) => file.startsWith(path)) : remaining.has(path))) {
+            if (bump.kind === "patch" && options.minorPaths?.length && [...remaining].some((file) => matchesPath(file, options.minorPaths))) {
               bump = { kind: "minor", reason: "A changed file matches the project's minorPaths rule." };
             }
             const requested = options.bump;
@@ -469,21 +481,24 @@ jobs:
           class AutoReleaseError extends Error {
           }
           var shaPattern = /^[0-9a-f]{40,64}$/;
-          async function minorPaths(git, sha) {
-            const path = ".github/tapster-release.json";
-            const entry = await git("ls-tree", "-l", sha, "--", path);
+          var RELEASE_CONFIG = ".github/tapster-release.json";
+          function validPaths(paths) {
+            return Array.isArray(paths) && paths.length <= 100 && paths.every((p) => typeof p === "string" && !/[\x00-\x1f*?\\]/.test(p) && p.replace(/\/$/, "").split("/").every((part) => part && part !== "." && part !== ".."));
+          }
+          async function pathRules(git, sha) {
+            const entry = await git("ls-tree", "-l", sha, "--", RELEASE_CONFIG);
             if (!entry)
-              return [];
+              return {};
             const blob = /^100(?:644|755) blob ([a-f0-9]{40,64})\s+(\d+)\t/.exec(entry);
             if (!blob || Number(blob[2]) > 16384)
               throw new AutoReleaseError("Use a regular .github/tapster-release.json file up to 16 KiB.");
             try {
               const config = JSON.parse(await git("cat-file", "blob", blob[1]));
-              const paths = config.minorPaths;
-              if (Object.keys(config).length === 1 && Array.isArray(paths) && paths.length <= 100 && paths.every((p) => typeof p === "string" && !/[\x00-\x1f*?\\]/.test(p) && p.replace(/\/$/, "").split("/").every((part) => part && part !== "." && part !== "..")))
-                return paths;
+              const keys = Object.keys(config);
+              if (keys.length && keys.every((key) => (key === "minorPaths" || key === "ignorePaths") && validPaths(config[key])))
+                return config;
             } catch {}
-            throw new AutoReleaseError("Expected .github/tapster-release.json with only minorPaths, an array of up to 100 literal paths.");
+            throw new AutoReleaseError("Expected .github/tapster-release.json with minorPaths or ignorePaths. Each list accepts up to 100 literal paths.");
           }
           async function history(git, range) {
             const raw = await git("log", "--no-notes", "--no-show-signature", "--no-ext-diff", "--no-textconv", "--no-renames", "--diff-merges=first-parent", "--root", "--name-only", "-z", "--format=tformat:%x00%H%x00%B", `--max-count=${MAX_RELEASE_COMMITS + 1}`, range, "--");
@@ -510,7 +525,8 @@ jobs:
             const changes = await history(git, base ? `${base}..${sha}` : sha);
             const paths = base ? await git("diff", "--name-only", "--no-renames", "--no-ext-diff", "--no-textconv", "-z", base, sha) : await git("ls-tree", "-r", "--name-only", "-z", sha);
             const netFiles = paths.split("\x00").filter(Boolean);
-            const decision = autoDecision(changes, highest, netFiles, { bump, minorPaths: await minorPaths(git, sha) });
+            const rules = await pathRules(git, sha);
+            const decision = autoDecision(changes, highest, netFiles, { ...rules, bump });
             return { decision, commits: changes.length, paths: netFiles.length };
           }
           // src/web/status.ts
